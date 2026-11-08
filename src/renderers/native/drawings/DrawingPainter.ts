@@ -235,8 +235,11 @@ export class DrawingPainter {
         if (d instanceof SegmentDrawing) {
             this.paintSegments(ctx, d, proj);
             if (d.type === 'path') {
-                const pts = d.handlePoints(proj); // a path ends in an arrowhead along its last segment
-                if (pts.length >= 2) this.paintArrowhead(ctx, pts[pts.length - 2]!, pts[pts.length - 1]!, d.style);
+                const pts = d.handlePoints(proj);
+                if (pts.length >= 2) {
+                    if (d.style.arrowLeft) this.paintArrowhead(ctx, pts[1]!, pts[0]!, d.style);
+                    if (d.style.arrowRight !== false) this.paintArrowhead(ctx, pts[pts.length - 2]!, pts[pts.length - 1]!, d.style);
+                }
             }
             this.paintLabel(ctx, d, proj, theme);
             return;

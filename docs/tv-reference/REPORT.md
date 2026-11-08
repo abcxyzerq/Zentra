@@ -1,6 +1,6 @@
 # TradingView Drawing Reference Report
 
-Status: **IN PROGRESS — tools 1–5 are PARTIAL; continuing with tool 6 (Path)**.
+Status: **IN PROGRESS — tools 1–6 are PARTIAL; continuing with tool 7 (Price label)**.
 
 ## Object Tree
 
@@ -8,7 +8,7 @@ The original recorded baseline contained five rows: `NAS100 · BlackBull Markets
 
 The earlier inspection showed six rows, including two `Rectangle` rows, so work stopped before starting Fib retracement. After the user cleared the Object Tree, TradingView was raised and the current list was verified as four rows: `NAS100 · BlackBull Markets, 5`, `AA-VP`, `SMT³`, and `indexlibraryy`. This is the fresh baseline for continuing.
 
-**Original baseline restored: No. Fresh four-row resume baseline verified after Long and Short position cleanup: Yes.** Other annotations remain visible on the chart and were not touched. The Vela chart returned to its baseline (`MAIN CHART`, `BTCUSDT`, `Volume`) after the Short position UI smoke test.
+**Original baseline restored: No. Fresh four-row resume baseline verified after Long, Short, and Path cleanup: Yes.** Other annotations remain visible on the chart and were not touched. The Vela chart returned to its baseline (`MAIN CHART`, `BTCUSDT`, `Volume`) after the Short position and Path UI smoke tests.
 
 ## Tool status
 
@@ -19,7 +19,8 @@ The earlier inspection showed six rows, including two `Rectangle` rows, so work 
 | 3 | Fib retracement | PARTIAL | `feat(drawing): fib retracement match TradingView behavior` | Targeted tests pass. Interaction, toolbar, menu, visibility, and rendered Vela log-scale parity remain incomplete; see `fib-retracement/behavior.md`. |
 | 4 | Long position | PARTIAL | `feat(drawing): long position match TradingView behavior` | One-click placement, default geometry, risk/account defaults, and four handles updated with targeted tests. Vela visual smoke test and several TradingView interactions remain unverified; see `long-position/behavior.md`. |
 | 5 | Short position | PARTIAL | `feat(drawing): short position match TradingView behavior` | Added a distinct `shortposition` key backed by `PositionTool`; one-click geometry places target below and stop above entry. Targeted tests pass (81 drawing tests). TradingView More, Reverse, and Text color were observed; Vela one-click smoke test passed, but edge parity and several TradingView states remain unverified; see `short-position/behavior.md`. |
-| 6–14 | Path, Price label, Anchored volume profile, Fixed range volume profile, Brush, Horizontal line, Vertical line, Text, Gann box | TODO | Not started | No observations or Vela changes made. |
+| 6 | Path | PARTIAL | `feat(drawing): path match TradingView behavior` | Added endpoint arrow settings and painter behavior; geometry, hit-test, serialization, painter, and placement tests added. Vela UI smoke confirmed Path placement, selected toolbar with 2 px width, terminal arrow, and cleanup. TradingView marker menus, UI parity, interactions, and several settings remain unverified; see `path/behavior.md`. |
+| 7–14 | Price label, Anchored volume profile, Fixed range volume profile, Brush, Horizontal line, Vertical line, Text, Gann box | TODO | Not started | Resume with Price label. |
 
 ## Files and verification
 
@@ -31,6 +32,8 @@ The earlier inspection showed six rows, including two `Rectangle` rows, so work 
 - Long position tests: `test/drawings-interaction.test.ts` and `test/drawings-measure.test.ts`.
 - Short position implementation: `src/core/drawings/Drawing.ts`, `src/core/drawings/toolbar.ts`, `src/core/drawings/registry.ts`, `src/core/drawings/types/PositionTool.ts`, and locale catalogs.
 - Short position tests: `test/drawings-interaction.test.ts` and `test/drawings-measure.test.ts`.
+- Path implementation: `src/core/drawings/types/Path.ts`, `src/core/drawings/registry.ts`, and `src/renderers/native/drawings/DrawingPainter.ts`; shared geometry/input remain in `PathDrawing.ts` and `DrawingInteraction.ts`.
+- Path tests: `test/drawings-path.test.ts`, `test/drawings-interaction.test.ts`, and `test/drawings-painter.test.ts`.
 - Per-tool notes and status: `docs/tv-reference/long-position/behavior.md`, `docs/tv-reference/short-position/behavior.md`, `docs/tv-reference/vela-architecture.md`, and `docs/tv-reference/progress.json`.
 - Verification: `npm run typecheck`, `npm run i18n:check`, `npm run build`, and CSS lint passed. `npm run test -- --maxWorkers=4` passed 2,837 tests. Source ESLint passed.
 - The unscoped `npm run lint` command reports two parsing errors from generated `.js` artifacts in `src-tauri/target`; those are build outputs, not source files.
@@ -45,8 +48,9 @@ The earlier inspection showed six rows, including two `Rectangle` rows, so work 
 - Fib is implemented only for its log-scale option and remains PARTIAL; do not read this report as full TradingView parity.
 - Long position remains PARTIAL: Vela UI placement was not visually verified, and settings/menu/drag details remain incomplete.
 - Short position remains PARTIAL: only one-click Vela placement/selection was smoke-tested; the near-edge labels/handles crowded the price scale, and the same edge was not tested in TradingView. Remaining toolbar, settings, dragging, modifiers, and timeframe behaviors remain incomplete.
-- Tools 6–14 have not been inspected or implemented yet.
+- Path remains PARTIAL: exact endpoint selector options, right-click menu, handle/body interaction, modifiers, magnet, zoom/pan, edge placement, and timeframe visibility remain unverified. DPI/scale was not revalidated for the TradingView continuation capture; Vela's 1435×900 capture also has unknown DPI/scale. Screenshots were not persisted.
+- Tools 7–14 have not been inspected or implemented yet.
 
 ## Resume point
 
-Continue with Path using the verified four-row TradingView baseline. Leave all visible pre-existing chart annotations untouched, and compare the Object Tree with this baseline after each test.
+Continue with Price label using the verified four-row TradingView baseline. Leave all visible pre-existing chart annotations untouched, and compare the Object Tree with this baseline after each test.

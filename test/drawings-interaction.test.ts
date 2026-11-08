@@ -512,6 +512,21 @@ describe('DrawingInteraction: variable + freehand placement', () => {
         expect(create?.kind === 'create' && create.doc.anchors.length).toBe(3); // the duplicate was dropped
     });
 
+    it('path: clicks add vertices; a double-click drops the dup and finalizes', () => {
+        const h = harness('path');
+        h.it.down(10, 90);
+        h.it.move(40, 60);
+        h.it.down(40, 60);
+        h.it.move(70, 90);
+        h.it.down(70, 90);
+        expect(h.it.isPlacing()).toBe(true);
+        h.it.down(70, 90);
+        expect(h.it.finishPlacing(true)).toBe(true);
+        const create = h.intents.find((i) => i.kind === 'create');
+        expect(create?.kind === 'create' && create.doc.type).toBe('path');
+        expect(create?.kind === 'create' && create.doc.anchors).toHaveLength(3);
+    });
+
     it('freehand: press + drag captures a path; release finalizes', () => {
         const h = harness('freehand');
         h.it.down(10, 90); // start

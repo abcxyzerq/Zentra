@@ -56,4 +56,11 @@
 - `DrawingSettingsPanel.ts`, `DrawingSettingsPopup.ts`, and `DrawingSettingsSections.ts` expose position controls; the toolbar and generic interval visibility actions use the shared drawing chrome.
 - Targeted coverage: `test/drawings-measure.test.ts` covers position geometry, settings, and handles; `test/drawings-interaction.test.ts` covers one-click placement.
 
+## Path touch points
+
+- `Path.ts` uses the shared `PathDrawing` geometry from `PathDrawing.ts`; anchors are epoch-millisecond time plus price, projected only for drawing and hit-testing.
+- `DrawingInteraction.ts` places variable-length paths by clicks and finishes on double-click; `DrawingPainter.ts` paints each segment, endpoint arrows, and selected vertex handles.
+- `Path` exposes line cosmetics, start/end arrow controls, optional text, and the generic timeframe visibility actions. `Polyline` and freehand tools continue to use the shared base without Path's arrow controls.
+- Targeted coverage: `test/drawings-path.test.ts`, `test/drawings-painter.test.ts`, and `test/drawings-interaction.test.ts`.
+
 The Graphify skill recommends direct source search for a focused lookup; no persistent graph was built.

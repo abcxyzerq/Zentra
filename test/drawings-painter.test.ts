@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { DrawingPainter } from '../src/renderers/native/drawings/DrawingPainter';
 import { sliceKeyFor } from '../src/renderers/native/drawings/UserDrawingController';
-import { createDrawing, type Projector } from '../src/core/drawings';
+import { createDrawing, type DrawingStyle, type Projector } from '../src/core/drawings';
 import type { VelaTheme } from '../src/core/options';
 
 /** Linear projector: x = time, y = 100 − price, single pane 'price'. */
@@ -115,6 +115,32 @@ describe('DrawingPainter rectangles', () => {
         expect(segments()).toHaveLength(0);
         expect(rects()).toContainEqual([0, 50, 50, 40]);
         expect(d.bounds(fakeProjector())?.x).toBe(0);
+    });
+});
+
+describe('DrawingPainter path endpoints', () => {
+    const make = (style: Partial<DrawingStyle> = {}) => {
+        const path = createDrawing('path', {
+            paneId: 'price',
+            anchors: [{ time: 10, price: 10 }, { time: 50, price: 50 }, { time: 80, price: 20 }],
+        })!;
+        path.style = { ...path.style, ...style };
+        return path;
+    };
+
+    it('paints the default end arrow and honors each endpoint setting', () => {
+        const painter = new DrawingPainter();
+        const defaultPath = recordingCtx();
+        painter.paintAll(defaultPath.ctx, [make()], fakeProjector(), theme);
+        expect(defaultPath.lines()).toBe(4); // two path segments + the end arrowhead
+
+        const startOnly = recordingCtx();
+        painter.paintAll(startOnly.ctx, [make({ arrowLeft: true, arrowRight: false })], fakeProjector(), theme);
+        expect(startOnly.lines()).toBe(4); // two path segments + the start arrowhead
+
+        const noArrows = recordingCtx();
+        painter.paintAll(noArrows.ctx, [make({ arrowLeft: false, arrowRight: false })], fakeProjector(), theme);
+        expect(noArrows.lines()).toBe(2);
     });
 });
 

@@ -152,8 +152,17 @@
       "shortcut": "Not shown in tooltip",
       "velaTool": "path",
       "velaFile": "src/core/drawings/types/Path.ts",
-      "status": "TODO",
-      "knownGaps": []
+      "status": "PARTIAL",
+      "knownGaps": [
+        "TradingView start/end marker option menus, right-click menu, exact handle count/size, handle/body dragging, hover cursors, and crosshair states remain unverified.",
+        "Shift/Ctrl/Alt, magnet, Escape during Path placement, pan/zoom, future-space/edge placement, and timeframe visibility changes remain unverified.",
+        "DPI/scale was not revalidated for the 1180x810 continuation capture; logical-pixel measurements are omitted.",
+        "Vela's UI visual parity and full toolbar/settings interactions remain incomplete. TradingView screenshots could not be persisted."
+      ],
+      "tradingViewObservations": "Favorite tooltip Path; no shortcut shown. Three clicks created a connected path with a terminal arrow; double-click finished and left it selected. Floating width read 2 px. Style and Visibility dialogs were canceled. More exposed visual order, interval visibility, clone, copy, and hide.",
+      "velaImplementation": "Path already used variable-click PathDrawing geometry and time/price anchors. Added editable start/end arrow settings and made DrawingPainter honor them while preserving the default terminal arrow. Added geometry, hit-test, serialization, endpoint-rendering, and click/double-click tests.",
+      "velaVerification": "Confirmed Path checked in the Shapes flyout. Placed three vertices plus a double-clicked endpoint; Vela created a selected Path with a 2 px floating-toolbar control and visible terminal arrow. Deleted only the test Path and verified the Vela baseline MAIN CHART, BTCUSDT, Volume. An earlier mis-targeted temporary Rotated Rectangle was also individually deleted. Vela capture was 1435x900; DPI/scale unknown; no measurements taken.",
+      "tradingViewCleanup": "Removed only the Path test through its individual Object Tree Remove control. Verified the exact four-row continuation baseline; all visible annotations were left untouched."
     },
     {
       "order": 7,

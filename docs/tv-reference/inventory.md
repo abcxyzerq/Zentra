@@ -21,7 +21,7 @@
 | 3 | Fib retracement | Not shown | `fibretracement` | `src/core/drawings/types/FibRetracement.ts` | PARTIAL |
 | 4 | Long position | Not shown | `position` | `src/core/drawings/types/PositionTool.ts` | PARTIAL |
 | 5 | Short position | Not shown | `shortposition` | `src/core/drawings/types/PositionTool.ts` | PARTIAL |
-| 6 | Path | Not shown | `path` | `src/core/drawings/types/Path.ts` | TODO |
+| 6 | Path | Not shown | `path` | `src/core/drawings/types/Path.ts` | PARTIAL |
 | 7 | Price label | Not shown | `pricelabel` | `src/core/drawings/types/PriceLabel.ts` | TODO |
 | 8 | Anchored volume profile | Not shown | No dedicated equivalent found | — | TODO |
 | 9 | Fixed range volume profile | Not shown | `fixedrangevp` | `src/core/drawings/types/FixedRangeVolumeProfile.ts` | TODO |
@@ -40,3 +40,7 @@
 ## Continuation baseline
 
 After the user cleared the TradingView Object Tree, the fresh baseline was four rows: `NAS100 · BlackBull Markets, 5`, `AA-VP`, `SMT³`, and `indexlibraryy` (zero drawing rows). Long and Short position test drawings were individually removed. A second Short test was reversed to Long, then removed through its own toolbar; the four-row baseline was rechecked. Existing chart marks remained untouched.
+
+Path was then drawn as a three-vertex path, its Style and Visibility settings were opened and canceled, and the test drawing was removed individually. The Object Tree returned to the same four rows. The Path tooltip showed no shortcut. The current CUA capture displayed at 1180×810 image pixels; DPI/scale was not revalidated for this capture, so no logical-pixel conversion is claimed.
+
+The Vela debug app also completed a Path smoke test: the Shapes flyout showed Path checked, a multi-vertex Path was placed and selected, the floating toolbar showed 2 px, and the terminal arrow rendered. The test Path and one earlier mis-targeted temporary Rotated Rectangle were individually deleted. Vela's Object Tree returned to `MAIN CHART`, `BTCUSDT`, and `Volume`. The Vela CUA capture was 1435×900; its DPI/scale is unknown and no measurements were taken.

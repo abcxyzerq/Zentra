@@ -560,7 +560,7 @@ registerDrawingType({
     group: 'shapes',
     label: msg('drawing.path.label', 'Path'),
     icon: PATH_ICON,
-    defaultStyle: { lineColor: DEFAULT_DRAWING_COLOR, lineWidth: 2, lineStyle: 'solid' },
+    defaultStyle: { lineColor: DEFAULT_DRAWING_COLOR, lineWidth: 2, lineStyle: 'solid', arrowLeft: false, arrowRight: true },
     create: (init) => new Path(init),
 });
 
