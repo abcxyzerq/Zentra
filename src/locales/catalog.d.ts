@@ -408,6 +408,7 @@ export interface VelaCoreMessageCatalog {
     'drawing.position.profitColor': string;
     'drawing.position.quantity': string;
     'drawing.position.riskPercent': string;
+    'drawing.position.shortLabel': string;
     'drawing.position.showHeader': string;
     'drawing.position.showLossSize': string;
     'drawing.position.showPrices': string;

@@ -35,7 +35,8 @@ export const DIRECTION_OPTIONS: ReadonlyArray<{ value: string; label: MessageLik
  * prices), and the three price levels are all editable through settings.
  */
 export class PositionTool extends Drawing {
-    readonly type = 'position' as const;
+    readonly type: 'position' | 'shortposition' = 'position';
+    protected readonly placementDirection: 'long' | 'short' = 'long';
 
     /** TradingView's newly placed position starts with equal target and stop offsets. */
     protected static readonly DEFAULT_RR = 1;
@@ -182,8 +183,9 @@ export class PositionTool extends Drawing {
         const ey = proj.yOf(e.price, this.paneId);
         if (ey == null) return;
 
-        const targetPx = ey - PositionTool.DEFAULT_RISK_PX;
-        const stopPx = ey + PositionTool.DEFAULT_RISK_PX;
+        const side = this.placementDirection === 'long' ? -1 : 1;
+        const targetPx = ey + side * PositionTool.DEFAULT_RISK_PX;
+        const stopPx = ey - side * PositionTool.DEFAULT_RISK_PX;
         const endPx = ex + PositionTool.DEFAULT_WIDTH_PX;
         const endTime = proj.pxToPoint(endPx, ey, this.paneId).time;
         this.anchors = [
@@ -457,6 +459,12 @@ export class PositionTool extends Drawing {
         if (typeof props.profitColor === 'string') this.profitColor = props.profitColor;
         if (typeof props.lossColor === 'string') this.lossColor = props.lossColor;
     }
+}
+
+/** Separate toolbar identity for the short setup; geometry and editing stay shared. */
+export class ShortPositionTool extends PositionTool {
+    override readonly type = 'shortposition' as const;
+    protected override readonly placementDirection = 'short' as const;
 }
 
 /** Compact money string (drops trailing .00; keeps two decimals otherwise). */

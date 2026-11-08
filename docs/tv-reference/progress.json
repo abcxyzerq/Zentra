@@ -133,10 +133,17 @@
       "hint": "Short position candidate",
       "verifiedName": "Short position",
       "shortcut": "Not shown in tooltip",
-      "velaTool": "position",
+      "velaTool": "shortposition",
       "velaFile": "src/core/drawings/types/PositionTool.ts",
-      "status": "TODO",
-      "knownGaps": []
+      "status": "PARTIAL",
+      "knownGaps": [
+        "TradingView handle/body drags, hover cursors, modifiers, magnet, pan/zoom, edge behavior, and timeframe visibility were not tested.",
+        "Remaining context-menu actions, toolbar color controls other than Text color, and full settings control ranges/effects remain unverified.",
+        "Only one-click Vela placement/selection was smoke-tested; edge geometry, settings, toolbar actions, and visual parity remain incomplete. Screenshots were not persisted."
+      ],
+      "velaVerification": "Added a separate shortposition registry key backed by PositionTool. The Measurements flyout exposed Short Position; one click created a selected Short Position row and drawing toolbar. Near the right plot edge, labels/handles crowded the price scale; full edge parity is unverified. Individually removed the test and verified Vela returned to MAIN CHART, BTCUSDT, Volume.",
+      "tradingViewObservations": "More exposed Visual order, Visibility on intervals, Clone, Copy, Reverse, and Hide. Reverse changed the selected drawing from Short to Long. Text color opened a swatch palette with opacity at 100%; no color was changed.",
+      "tradingViewCleanup": "Canceled settings. Individually removed the first Short test; reversed the second Short test to Long and removed it with its own floating-toolbar Remove control. Verified the exact fresh four-row Object Tree baseline."
     },
     {
       "order": 6,

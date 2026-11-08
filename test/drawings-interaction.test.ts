@@ -474,6 +474,20 @@ describe('DrawingInteraction: measurement and position placement', () => {
         }
     });
 
+    it('a short position is placed by one click with target below and stop above entry', () => {
+        const h = harness('shortposition');
+        h.it.down(20, 60);
+        const create = h.intents.find((i) => i.kind === 'create');
+        expect(h.it.isPlacing()).toBe(false);
+        expect(create?.kind === 'create' && create.doc.type).toBe('shortposition');
+        if (create?.kind === 'create') {
+            const [entry, stop, target] = create.doc.anchors;
+            expect(stop!.price).toBeGreaterThan(entry!.price);
+            expect(target!.price).toBeLessThan(entry!.price);
+            expect(entry!.price - target!.price).toBe(stop!.price - entry!.price);
+        }
+    });
+
     it('a single click leaves a range placing (waiting for the second click)', () => {
         const h = harness('datepricerange');
         h.it.down(10, 90); // one click → still placing, nothing committed yet

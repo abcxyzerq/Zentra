@@ -404,6 +404,7 @@
     "drawing.position.profitColor": "Profit zone",
     "drawing.position.quantity": "Position size",
     "drawing.position.riskPercent": "Risk %",
+    "drawing.position.shortLabel": "Short Position",
     "drawing.position.showHeader": "Show direction & ratio",
     "drawing.position.showLossSize": "Show loss & size",
     "drawing.position.showPrices": "Show level prices",

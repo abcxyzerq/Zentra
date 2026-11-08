@@ -396,6 +396,7 @@
     "drawing.position.entryPrice": "Giá vào lệnh",
     "drawing.position.header": "{direction, select, long {LONG} other {SHORT}}  ·  R:R {ratio}",
     "drawing.position.label": "Vị thế Long/Short",
+    "drawing.position.shortLabel": "Vị thế Short",
     "drawing.position.lossColor": "Vùng lỗ",
     "drawing.position.lossSize": "Lỗ {loss}  ·  Khối lượng {size}",
     "drawing.position.option.long": "Long",

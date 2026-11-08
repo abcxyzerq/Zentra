@@ -74,6 +74,7 @@ export type DrawingTypeKey =
     | 'goldensupersonic'
     | 'datepricerange'
     | 'position'
+    | 'shortposition'
     | 'magnifier'
     | 'xabcd'
     | 'abcd'

@@ -78,6 +78,17 @@ describe('drawings/position tools', () => {
         expect((d as PositionTool).rr()).toBeCloseTo(2, 6); // |30−50| / |50−60| = 20/10
     });
 
+    it('short tool creates downward reward geometry and survives serialization', () => {
+        const d = createDrawing('shortposition', { paneId: 'price', anchors: [{ time: 0, price: 50 }] })! as PositionTool;
+        d.onPlaced(proj);
+        expect(d.directionLabel()).toBe('SHORT');
+        expect(d.anchors[1]!.price).toBeGreaterThan(d.anchors[0]!.price); // stop above
+        expect(d.anchors[2]!.price).toBeLessThan(d.anchors[0]!.price); // target below
+        const round = deserializeDrawing(d.serialize());
+        expect(round?.type).toBe('shortposition');
+        expect((round as PositionTool).directionLabel()).toBe('SHORT');
+    });
+
     it('direction is purely geometric — the same tool reads SHORT when the target is below the entry', () => {
         // target (30) below entry (50) → SHORT (one tool covers both directions, by where the stop/target land)
         const d = createDrawing('position', { paneId: 'price', anchors: [{ time: 0, price: 50 }, { time: 5 * HR, price: 60 }, { time: 10 * HR, price: 30 }] })!;

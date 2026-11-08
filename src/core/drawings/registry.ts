@@ -76,7 +76,7 @@ import { Crab } from './types/Crab';
 import { Shark } from './types/Shark';
 import { Cypher } from './types/Cypher';
 import { DatePriceRange } from './types/DatePriceRange';
-import { PositionTool } from './types/PositionTool';
+import { PositionTool, ShortPositionTool } from './types/PositionTool';
 import { Magnifier } from './types/Magnifier';
 import { FairValueGap } from './types/FairValueGap';
 import { OrderBlock } from './types/OrderBlock';
@@ -952,6 +952,10 @@ const POSITION_ICON = svg24(
     '<rect x="4.5" y="4.5" width="15" height="7.5" rx="1" fill="currentColor" fill-opacity="0.25"/>' +
         '<rect x="4.5" y="12" width="15" height="7.5" rx="1"/>',
 );
+const SHORT_POSITION_ICON = svg24(
+    '<rect x="4.5" y="4.5" width="15" height="7.5" rx="1"/>' +
+        '<rect x="4.5" y="12" width="15" height="7.5" rx="1" fill="currentColor" fill-opacity="0.25"/>',
+);
 
 registerDrawingType({
     type: 'position',
@@ -960,6 +964,15 @@ registerDrawingType({
     icon: POSITION_ICON,
     defaultStyle: { lineColor: DEFAULT_DRAWING_COLOR, lineWidth: 1, lineStyle: 'solid' },
     create: (init) => new PositionTool(init),
+});
+
+registerDrawingType({
+    type: 'shortposition',
+    group: 'measure',
+    label: msg('drawing.position.shortLabel', 'Short Position'),
+    icon: SHORT_POSITION_ICON,
+    defaultStyle: { lineColor: DEFAULT_DRAWING_COLOR, lineWidth: 1, lineStyle: 'solid' },
+    create: (init) => new ShortPositionTool(init),
 });
 
 // ── magnifier (lower-timeframe inset) ──
