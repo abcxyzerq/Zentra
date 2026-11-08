@@ -61,8 +61,8 @@ describe('drawings/position tools', () => {
     it('long position: risk:reward + reward/risk %, box hit-test', () => {
         // entry 50, stop 40 (risk 10), target 70 (reward 20) → R:R 2.0
         const d = createDrawing('position', { paneId: 'price', anchors: [{ time: 0, price: 50 }, { time: 5 * HR, price: 40 }, { time: 10 * HR, price: 70 }] })!;
-        expect(d.anchorSchema().min).toBe(2); // click entry + click target; onPlaced derives the stop
-        expect(d.anchorSchema().max).toBe(2);
+        expect(d.anchorSchema().min).toBe(1); // one placement click; onPlaced derives the default levels
+        expect(d.anchorSchema().max).toBe(1);
         const p = d as PositionTool;
         expect(p.directionLabel()).toBe('LONG'); // target (70) above entry (50)
         expect(p.rr()).toBeCloseTo(2, 6);
@@ -108,12 +108,12 @@ describe('drawings/position tools', () => {
     });
 
     it('account risk % + balance drive the loss amount and position size', () => {
-        // entry 50, stop 40 → risk 10; 1% of $10_000 = $100 → size 10
+        // entry 50, stop 40 → risk 10; 25% of $1_000 = $250 → size 25
         const d = createDrawing('position', { paneId: 'price', anchors: [{ time: 0, price: 50 }, { time: 5 * HR, price: 40 }, { time: 10 * HR, price: 70 }] })! as PositionTool;
-        expect(d.riskPercent).toBe(1);
-        expect(d.accountBalance).toBe(10_000);
-        expect(d.dollarLoss()).toBe(100);
-        expect(d.positionSize()).toBeCloseTo(10, 6);
+        expect(d.riskPercent).toBe(25);
+        expect(d.accountBalance).toBe(1_000);
+        expect(d.dollarLoss()).toBe(250);
+        expect(d.positionSize()).toBeCloseTo(25, 6);
         d.applySettings({ riskPercent: 2, accountBalance: 5_000 });
         expect(d.dollarLoss()).toBe(100); // 2% of 5000
         expect(d.positionSize()).toBeCloseTo(10, 6);
@@ -125,8 +125,22 @@ describe('drawings/position tools', () => {
         // only entry + target above — stop is derived opposite; direction reads LONG
         const d = createDrawing('position', { paneId: 'price', anchors: [{ time: 0, price: 50 }, { time: 5 * HR, price: 70 }] })! as PositionTool;
         expect(d.directionLabel()).toBe('LONG');
-        expect(d.rr()).toBeCloseTo(2, 6); // reward 20 / derived risk 10
+        expect(d.rr()).toBeCloseTo(1, 6); // default preview has equal reward and risk offsets
         expect(d.layout(proj)?.ty).toBeLessThan(d.layout(proj)!.ey); // target above entry on screen (y down)
+    });
+
+    it('position exposes three left-side price handles and a separate width handle', () => {
+        const d = createDrawing('position', {
+            paneId: 'price',
+            anchors: [{ time: 0, price: 50 }, { time: 5 * HR, price: 40 }, { time: 5 * HR, price: 70 }],
+        })! as PositionTool;
+        expect(d.handlePoints(proj)).toEqual([[0, 50], [0, 60], [0, 30], [5, 50]]);
+        d.dragHandle(3, { time: 8 * HR, price: 50 });
+        expect(d.anchors[1]!.time).toBe(8 * HR);
+        expect(d.anchors[2]!.time).toBe(8 * HR);
+        d.dragHandle(1, { time: 99 * HR, price: 45 });
+        expect(d.anchors[1]).toEqual({ time: 8 * HR, price: 45 }); // stop handle edits price only
+        expect(d.anchors[2]!.price).toBe(70);
     });
 
     it('price-level settings paths edit the anchors and keep the stop/target opposed', () => {
@@ -176,15 +190,15 @@ describe('drawings/position tools', () => {
     });
 
     it('typing a position size back-solves the risk % (size × stop distance = balance × risk%)', () => {
-        // entry 50, stop 40 → distance 10; balance 10_000
+        // entry 50, stop 40 → distance 10; balance 1_000
         const d = createDrawing('position', { paneId: 'price', anchors: [{ time: 0, price: 50 }, { time: 5 * HR, price: 40 }, { time: 10 * HR, price: 70 }] })! as PositionTool;
-        expect(d.quantity).toBeCloseTo(10, 6); // 1% of 10k = $100 / 10
+        expect(d.quantity).toBeCloseTo(25, 6); // 25% of 1k = $250 / 10
         d.applySettings({ quantity: 20 });
-        expect(d.riskPercent).toBeCloseTo(2, 6); // 20 units × $10 = $200 = 2% of $10k
+        expect(d.riskPercent).toBeCloseTo(20, 6); // 20 units × $10 = $200 = 20% of $1k
         expect(d.dollarLoss()).toBeCloseTo(200, 6);
         expect(d.positionSize()).toBeCloseTo(20, 6); // round-trips
         d.applySettings({ quantity: -5 }); // invalid → ignored
-        expect(d.riskPercent).toBeCloseTo(2, 6);
+        expect(d.riskPercent).toBeCloseTo(20, 6);
     });
 
     it('stop/target convert between price and points around the entry', () => {

@@ -444,7 +444,7 @@ describe('DrawingInteraction: marquee (Ctrl/Cmd-drag on the empty plot)', () => 
     });
 });
 
-describe('DrawingInteraction: click-move-click placement (measurement / position)', () => {
+describe('DrawingInteraction: measurement and position placement', () => {
     it('a measurement box is placed click → move → click (2 anchors)', () => {
         const h = harness('datepricerange');
         h.it.down(10, 90); // click the first corner
@@ -457,39 +457,21 @@ describe('DrawingInteraction: click-move-click placement (measurement / position
         expect(create?.kind === 'create' && create.doc.anchors).toHaveLength(2);
     });
 
-    it('a long position click-move-click → 3 anchors, target above the entry (drag higher = profit)', () => {
+    it('a long position is placed by one click with a default 1:1 box', () => {
         const h = harness('position');
-        h.it.down(20, 60); // entry (price 40)
-        h.it.move(40, 40);
-        h.it.down(40, 40); // target above the entry (price 60) → long (profit up)
+        h.it.down(20, 60); // entry (price 40) → commit the default box
         const create = h.intents.find((i) => i.kind === 'create');
+        expect(h.it.isPlacing()).toBe(false);
         expect(create?.kind === 'create' && create.doc.anchors).toHaveLength(3);
         if (create?.kind === 'create') {
             const [entry, stop, target] = create.doc.anchors;
+            expect(entry!.time).toBe(20);
+            expect(stop!.time).toBe(70); // 50 logical pixel default width
+            expect(target!.time).toBe(70);
+            expect(target!.price - entry!.price).toBe(entry!.price - stop!.price);
             expect(target!.price).toBeGreaterThan(entry!.price); // reward above → long
             expect(stop!.price).toBeLessThan(entry!.price); // stop opposite, below
         }
-    });
-
-    it('placing the target the other way flips to short (drag lower = profit)', () => {
-        const h = harness('position');
-        h.it.down(20, 60); // entry (price 40)
-        h.it.move(40, 80);
-        h.it.down(40, 80); // target below the entry (price 20) → short (profit down)
-        const create = h.intents.find((i) => i.kind === 'create');
-        if (create?.kind === 'create') {
-            const [entry, stop, target] = create.doc.anchors;
-            expect(target!.price).toBeLessThan(entry!.price); // reward below → short
-            expect(stop!.price).toBeGreaterThan(entry!.price); // stop opposite, above
-        }
-    });
-
-    it('a degenerate second click (≈ the entry) drops a default position box (3 anchors)', () => {
-        const h = harness('position');
-        h.it.down(30, 50); // entry
-        h.it.down(30, 50); // second click ≈ the entry → default R:R box
-        const create = h.intents.find((i) => i.kind === 'create');
-        expect(create?.kind === 'create' && create.doc.anchors).toHaveLength(3);
     });
 
     it('a single click leaves a range placing (waiting for the second click)', () => {

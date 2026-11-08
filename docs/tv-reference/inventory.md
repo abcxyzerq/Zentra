@@ -19,7 +19,7 @@
 | 1 | Trendline | Not shown | `trendline` | `src/core/drawings/types/TrendLine.ts` | PARTIAL |
 | 2 | Rectangle | Not shown | `box` | `src/core/drawings/types/Box.ts` | PARTIAL |
 | 3 | Fib retracement | Not shown | `fibretracement` | `src/core/drawings/types/FibRetracement.ts` | PARTIAL |
-| 4 | Long position | Not shown | `position` | `src/core/drawings/types/PositionTool.ts` | TODO |
+| 4 | Long position | Not shown | `position` | `src/core/drawings/types/PositionTool.ts` | PARTIAL |
 | 5 | Short position | Not shown | `position` | `src/core/drawings/types/PositionTool.ts` | TODO |
 | 6 | Path | Not shown | `path` | `src/core/drawings/types/Path.ts` | TODO |
 | 7 | Price label | Not shown | `pricelabel` | `src/core/drawings/types/PriceLabel.ts` | TODO |
@@ -36,3 +36,7 @@
 - Do not use bulk drawing deletion or alter favorites.
 - Treat all pre-existing chart marks as user data, even if the Object Tree lists only Rectangle.
 - Trading and account controls remain untouched.
+
+## Continuation baseline
+
+After the user cleared the TradingView Object Tree, the fresh baseline was four rows: `NAS100 · BlackBull Markets, 5`, `AA-VP`, `SMT³`, and `indexlibraryy` (zero drawing rows). The Long position test was individually removed and this four-row baseline was rechecked. Existing chart marks remained untouched.

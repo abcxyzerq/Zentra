@@ -28,27 +28,22 @@ export const DIRECTION_OPTIONS: ReadonlyArray<{ value: string; label: MessageLik
 ];
 
 /**
- * A long/short position tool. Two clicks place the entry (anchor[0]) + target (anchor[1]);
- * onPlaced derives the stop (anchor[1] after finalize) and keeps the target as anchor[2]. The
- * second click is the *profit* direction — dragging higher from the entry paints the green
- * reward zone above (a long); dragging lower paints it below (a short). The shaded reward
- * (entry↔target) and risk (entry↔stop) zones carry a computed risk:reward, target/stop
- * percentages, and — from the account balance + risk % settings — the amount lost at the
+ * A long/short position tool. One click places the entry; onPlaced builds a default 1:1
+ * position box. The shaded reward (entry↔target) and risk (entry↔stop) zones carry a computed
+ * risk:reward, target/stop percentages, and — from account balance + risk % — the amount lost at the
  * stop and the position size. Zone colors, the label text (visibility, size, color, level
  * prices), and the three price levels are all editable through settings.
  */
 export class PositionTool extends Drawing {
     readonly type = 'position' as const;
 
-    /** Default reward:risk used to derive the stop from the placed (or default) target. */
-    protected static readonly DEFAULT_RR = 2;
-    /** Below this vertical drag (media px) a placement is treated as a bare click → default box. */
-    private static readonly MIN_DRAG_PX = 6;
-    private static readonly DEFAULT_RISK_PX = 64;
-    private static readonly DEFAULT_WIDTH_PX = 150;
-    private static readonly MIN_WIDTH_PX = 48;
-    private static readonly DEFAULT_RISK_PERCENT = 1;
-    private static readonly DEFAULT_ACCOUNT_BALANCE = 10_000;
+    /** TradingView's newly placed position starts with equal target and stop offsets. */
+    protected static readonly DEFAULT_RR = 1;
+    /** Approximate TV default risk offset, measured in logical chart pixels. */
+    private static readonly DEFAULT_RISK_PX = 32;
+    private static readonly DEFAULT_WIDTH_PX = 50;
+    private static readonly DEFAULT_RISK_PERCENT = 25;
+    private static readonly DEFAULT_ACCOUNT_BALANCE = 1_000;
     private static readonly DEFAULT_PROFIT_COLOR = VALID;
     private static readonly DEFAULT_LOSS_COLOR = INVALID;
 
@@ -162,12 +157,10 @@ export class PositionTool extends Drawing {
     }
 
     anchorSchema(): { min: number; max: number; slots: AnchorSlot[] } {
-        // Click-move-click: click 1 = entry, click 2 = target (max 2 clicks finalize). onPlaced then
-        // derives the stop and rewrites anchors as [entry, stop, target]. The 3 slots give all three
-        // handles their free axes after placement.
+        // A single click places the entry; onPlaced expands it to entry/stop/target handles.
         return {
-            min: 2,
-            max: 2,
+            min: 1,
+            max: 1,
             slots: [
                 { role: 'entry', free: 'both' },
                 { role: 'stop', free: 'both' },
@@ -176,14 +169,11 @@ export class PositionTool extends Drawing {
         };
     }
 
-    // Placed click-move-click (the inherited 'click' mode), consistent with the box/Gann/range tools.
+    // Inherited click mode: placement finalizes at the first anchor.
 
     /**
-     * Resolve the two placed anchors (entry + target) into the final entry/stop/target box,
-     * computing the stop/width in PIXEL space so the box has a consistent visual size at any
-     * scale. The second click is the profit direction — a target above the entry yields a long
-     * (stop below); below yields a short. A degenerate second click (≈ the entry) falls back to
-     * a default-sized long-facing box.
+     * Resolve the placed entry into a default-size long box in pixel space. Users adjust its
+     * target, stop, and time width with the three handles after placement.
      */
     override onPlaced(proj: Projector): void {
         const e = this.anchors[0];
@@ -192,20 +182,9 @@ export class PositionTool extends Drawing {
         const ey = proj.yOf(e.price, this.paneId);
         if (ey == null) return;
 
-        const t = this.anchors[1];
-        const ty = t ? proj.yOf(t.price, this.paneId) : null;
-        let targetPx: number;
-        let endPx: number;
-        if (t && ty != null && Math.abs(ty - ey) >= PositionTool.MIN_DRAG_PX) {
-            targetPx = ty; // a real drag: the target (profit) is where the user released
-            endPx = ex + Math.max(Math.abs(proj.xOf(t.time) - ex), PositionTool.MIN_WIDTH_PX);
-        } else {
-            // a degenerate second click (≈ the entry): a default long-facing box (target above)
-            targetPx = ey - PositionTool.DEFAULT_RISK_PX * PositionTool.DEFAULT_RR;
-            endPx = ex + PositionTool.DEFAULT_WIDTH_PX;
-        }
-        // stop on the opposite side of the entry at 1/R:R of the reward distance
-        const stopPx = ey - (targetPx - ey) / PositionTool.DEFAULT_RR;
+        const targetPx = ey - PositionTool.DEFAULT_RISK_PX;
+        const stopPx = ey + PositionTool.DEFAULT_RISK_PX;
+        const endPx = ex + PositionTool.DEFAULT_WIDTH_PX;
         const endTime = proj.pxToPoint(endPx, ey, this.paneId).time;
         this.anchors = [
             { time: e.time, price: e.price },
@@ -233,15 +212,13 @@ export class PositionTool extends Drawing {
         else target.price = 2 * entry.price - target.price; // dragged stop (or entry) → flip the target
     }
 
-    /** The three levels — entry, stop, target — deriving the stop while only two anchors exist
-     *  (the live drag preview, before onPlaced sets the precise box). During preview the second
-     *  anchor is the target (profit); after placement anchors are [entry, stop, target]. */
+    /** Legacy two-anchor positions use anchor 1 as target and derive a matching stop. */
     private resolved(): Array<{ time: number; price: number }> | null {
         const e = this.anchors[0];
         const a1 = this.anchors[1];
         if (!e || !a1) return null;
         if (this.anchors[2]) return [e, a1, this.anchors[2]];
-        // live preview: a1 is the target; stop sits opposite at 1/R:R of the reward
+        // Compatibility for two-anchor drawings: a1 is target; derive stop at 1 / DEFAULT_RR of its distance.
         const stop = {
             time: a1.time,
             price: e.price - (a1.price - e.price) / PositionTool.DEFAULT_RR,
@@ -369,13 +346,35 @@ export class PositionTool extends Drawing {
     handlePoints(proj: Projector): Array<[number, number]> {
         const r = this.resolved();
         if (!r) return [];
-        const pts: Array<[number, number]> = [];
-        for (const a of r) {
-            const y = proj.yOf(a.price, this.paneId);
-            if (y == null) return [];
-            pts.push([proj.xOf(a.time), y]);
-        }
-        return pts;
+        const entry = r[0]!;
+        const stop = r[1]!;
+        const target = r[2]!;
+        const ey = proj.yOf(entry.price, this.paneId);
+        const sy = proj.yOf(stop.price, this.paneId);
+        const ty = proj.yOf(target.price, this.paneId);
+        if (ey == null || sy == null || ty == null) return [];
+        const x1 = proj.xOf(entry.time);
+        const x2 = proj.xOf(this.widthTime(r));
+        // Three level handles share the left edge; the fourth handle extends the time width.
+        return [[x1, ey], [x1, sy], [x1, ty], [x2, ey]];
+    }
+
+    override dragHandle(index: number, pt: { time: number; price: number }): void {
+        const entry = this.anchors[0];
+        const stop = this.anchors[1];
+        const target = this.anchors[2];
+        if (!entry || !stop || !target) return;
+        if (index === 0) {
+            const dt = pt.time - entry.time;
+            const dp = pt.price - entry.price;
+            for (const anchor of this.anchors) {
+                anchor.time += dt;
+                anchor.price += dp;
+            }
+        } else if (index === 1) stop.price = pt.price;
+        else if (index === 2) target.price = pt.price;
+        else if (index === 3) stop.time = target.time = pt.time;
+        else super.dragHandle(index, pt);
     }
 
     hitHandle(px: number, py: number, proj: Projector, tol: number): number {
@@ -394,6 +393,12 @@ export class PositionTool extends Drawing {
         if (!r) return null;
         const ps = r.map((a) => a.price);
         return { min: Math.min(...ps), max: Math.max(...ps) };
+    }
+
+    private widthTime(levels: Array<{ time: number; price: number }>): number {
+        const [entry, stop, target] = levels;
+        if (!entry || !stop || !target) return entry?.time ?? 0;
+        return Math.abs(stop.time - entry.time) >= Math.abs(target.time - entry.time) ? stop.time : target.time;
     }
 
     schema(): SettingsSchema {

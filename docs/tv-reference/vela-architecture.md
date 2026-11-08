@@ -48,4 +48,11 @@
 - Settings UI: `src/renderers/native/drawings/DrawingSettingsPanel.ts` exposes the retracement-only log-scale toggle; English/Vietnamese catalogs carry its label.
 - Targeted tests: `test/drawings-fib.test.ts` covers logarithmic interpolation, legacy linear fallback, and serialization; `test/drawings-settings-panel.test.ts` covers the toggle.
 
+## Position tool touch points
+
+- `src/core/drawings/types/PositionTool.ts` stores entry, stop, and target as time/price anchors. `onPlaced()` converts the observed default pixel dimensions to data coordinates; four screen handles edit the three prices and the shared right edge.
+- `DrawingInteraction.ts` finalizes click-placement tools at `anchorSchema().max`, then invokes `onPlaced()` before creating the drawing. `DrawingPainter.ts` paints the reward/risk zones and selection handles.
+- `DrawingSettingsPanel.ts`, `DrawingSettingsPopup.ts`, and `DrawingSettingsSections.ts` expose position controls; the toolbar and generic interval visibility actions use the shared drawing chrome.
+- Targeted coverage: `test/drawings-measure.test.ts` covers position geometry, settings, and handles; `test/drawings-interaction.test.ts` covers one-click placement.
+
 The Graphify skill recommends direct source search for a focused lookup; no persistent graph was built.

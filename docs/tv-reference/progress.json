@@ -119,8 +119,14 @@
       "shortcut": "Not shown in tooltip",
       "velaTool": "position",
       "velaFile": "src/core/drawings/types/PositionTool.ts",
-      "status": "TODO",
-      "knownGaps": []
+      "status": "PARTIAL",
+      "knownGaps": [
+        "Vela's Long/Short Position flyout could not be opened in the current UI session, so its drawing geometry and toolbar were not visually verified there.",
+        "TradingView handle/body drag mapping, hover cursors, crosshair, modifiers, magnet/snap, pan/zoom anchoring, edge/future placement, and timeframe visibility remain unverified.",
+        "The context menu, every floating-toolbar submenu, and all setting ranges/effects were not exhaustively explored; screenshots were not persisted."
+      ],
+      "velaVerification": "Attempted to open Measurements and place a test position. No drawing was created; Vela Object Tree remained at MAIN CHART, BTCUSDT, Volume. Visual parity is unverified.",
+      "tradingViewCleanup": "Individually removed the Long position test; Object Tree returned to the fresh four-row baseline."
     },
     {
       "order": 5,
