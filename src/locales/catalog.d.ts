@@ -490,6 +490,7 @@ export interface VelaCoreMessageCatalog {
     'drawing.settings.extendBothWays': string;
     'drawing.settings.extendLeft': string;
     'drawing.settings.extendRight': string;
+    'drawing.settings.fibLogScale': string;
     'drawing.settings.fill': string;
     'drawing.settings.hiddenOnEveryTimeframe': string;
     'drawing.settings.hiddenOnThisTimeframe': string;

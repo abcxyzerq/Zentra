@@ -35,6 +35,35 @@
     "screenshotStoredInRepo": false,
     "note": "Chart shows additional lines, shaded boxes, and labels whose ownership is unverified; leave untouched."
   },
+  "previousMismatch": {
+    "objectTreeRows": [
+      "NAS100 · BlackBull Markets, 5",
+      "AA-VP",
+      "SMT³",
+      "indexlibraryy",
+      "Rectangle",
+      "Rectangle"
+    ],
+    "rowCount": 6,
+    "resolvedBy": "User cleared the object tree before resuming."
+  },
+  "resumeBaseline": {
+    "objectTreeRows": [
+      "NAS100 · BlackBull Markets, 5",
+      "AA-VP",
+      "SMT³",
+      "indexlibraryy"
+    ],
+    "rowCount": 4,
+    "indicators": [
+      "AA-VP",
+      "SMT³",
+      "indexlibraryy"
+    ],
+    "drawingCount": 0,
+    "verifiedAfterRaisingTradingView": true,
+    "note": "Fresh continuation baseline. Existing chart annotations remain visible, have no Object Tree rows, and were left untouched."
+  },
   "tools": [
     {
       "order": 1,
@@ -74,8 +103,14 @@
       "shortcut": "Not shown in tooltip",
       "velaTool": "fibretracement",
       "velaFile": "src/core/drawings/types/FibRetracement.ts",
-      "status": "TODO",
-      "knownGaps": []
+      "status": "PARTIAL",
+      "knownGaps": [
+        "Escape/preview, handle and body dragging, hover cursors, modifiers, magnet, pan/zoom, future space, and timeframe visibility remain unverified.",
+        "Floating toolbar submenus and the full settings/context menu behavior were not exhaustively tested; exact handle and pixel measurements are incomplete.",
+        "Log-scale toggle is implemented and tested, but its rendered chart effect has not been visually confirmed in Vela.",
+        "TradingView screenshot bytes could not be persisted to this repository."
+      ],
+      "velaVerification": "Log-scale checkbox appeared unchecked, was toggled for inspection, then canceled. Individually removed the test Fib; Object Tree returned to MAIN CHART, BTCUSDT, and Volume."
     },
     {
       "order": 4,

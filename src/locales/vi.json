@@ -486,6 +486,7 @@
     "drawing.settings.extendLeft": "Kéo dài sang trái",
     "drawing.settings.extendRight": "Kéo dài sang phải",
     "drawing.settings.fill": "Tô màu",
+    "drawing.settings.fibLogScale": "Tính các mức Fibonacci theo thang log",
     "drawing.settings.hiddenOnEveryTimeframe": "Ẩn trên mọi khung thời gian.",
     "drawing.settings.hiddenOnThisTimeframe": "Ẩn trên khung thời gian của biểu đồ này.",
     "drawing.settings.intraday": "Trong ngày",

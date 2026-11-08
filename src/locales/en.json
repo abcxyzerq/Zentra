@@ -486,6 +486,7 @@
     "drawing.settings.extendBothWays": "Extend both ways",
     "drawing.settings.extendLeft": "Extend left",
     "drawing.settings.extendRight": "Extend right",
+    "drawing.settings.fibLogScale": "Fib levels based on log scale",
     "drawing.settings.fill": "Fill",
     "drawing.settings.hiddenOnEveryTimeframe": "Hidden on every timeframe.",
     "drawing.settings.hiddenOnThisTimeframe": "Hidden on this chart's timeframe.",

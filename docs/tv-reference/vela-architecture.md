@@ -41,4 +41,11 @@
 - Settings are generated from the type schema through `DrawingSettingsPopup.ts`, `DrawingSettingsPanel.ts`, and `DrawingSettingsSections.ts`.
 - Targeted tests: `test/drawings-box-handles.test.ts`, `test/drawings-painter.test.ts`, and `test/drawings-interaction.test.ts`.
 
+## Fib retracement touch points
+
+- Model and price interpolation: `src/core/drawings/types/FibRetracement.ts` overrides `FibLevels.levelPrice`; the `logScale` flag is persisted with the drawing props.
+- Shared level projection, price range, and fill bands: `src/core/drawings/types/FibLevels.ts` calls the override for each enabled ratio and derives pixel positions through `Projector`.
+- Settings UI: `src/renderers/native/drawings/DrawingSettingsPanel.ts` exposes the retracement-only log-scale toggle; English/Vietnamese catalogs carry its label.
+- Targeted tests: `test/drawings-fib.test.ts` covers logarithmic interpolation, legacy linear fallback, and serialization; `test/drawings-settings-panel.test.ts` covers the toggle.
+
 The Graphify skill recommends direct source search for a focused lookup; no persistent graph was built.

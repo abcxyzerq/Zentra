@@ -40,6 +40,31 @@ describe('drawings/FibRetracement', () => {
         expect(d.priceRange()).toEqual({ min: 0, max: 100 });
     });
 
+    it('uses logarithmic prices for positive anchors and persists the setting', () => {
+        const d = createDrawing('fibretracement', {
+            paneId: 'price',
+            anchors: [{ time: 0, price: 100 }, { time: 50, price: 400 }],
+        }) as FibRetracement;
+        d.applySettings({ logScale: true });
+        const priceAt = (ratio: number): number | undefined => d.levelLines(proj)!.find((l) => l.ratio === ratio)?.price;
+        expect(priceAt(0)).toBe(400);
+        expect(priceAt(0.5)).toBeCloseTo(200, 8);
+        expect(priceAt(1)).toBe(100);
+
+        const restored = deserializeDrawing(d.serialize()) as FibRetracement;
+        expect(restored.logScale).toBe(true);
+        expect(restored.levelLines(proj)!.find((l) => l.ratio === 0.5)?.price).toBeCloseTo(200, 8);
+    });
+
+    it('keeps linear level prices when log mode receives a non-positive anchor', () => {
+        const d = createDrawing('fibretracement', {
+            paneId: 'price',
+            anchors: [{ time: 0, price: -100 }, { time: 50, price: 400 }],
+            props: { logScale: true },
+        }) as FibRetracement;
+        expect(d.levelLines(proj)!.find((l) => l.ratio === 0.5)?.price).toBe(150);
+    });
+
     it('reverse round-trips through serialize and applies through store.update', () => {
         const d = make();
         expect(d.serialize().props!.reverse).toBe(false);

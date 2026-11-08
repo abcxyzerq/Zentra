@@ -17,8 +17,8 @@
 | # | Tooltip name | Shortcut shown | Current Vela tool | Vela file | Status |
 |---:|---|---|---|---|---|
 | 1 | Trendline | Not shown | `trendline` | `src/core/drawings/types/TrendLine.ts` | PARTIAL |
-| 2 | Rectangle | Not shown | `box` | `src/core/drawings/types/Box.ts` | TODO |
-| 3 | Fib retracement | Not shown | `fibretracement` | `src/core/drawings/types/FibRetracement.ts` | TODO |
+| 2 | Rectangle | Not shown | `box` | `src/core/drawings/types/Box.ts` | PARTIAL |
+| 3 | Fib retracement | Not shown | `fibretracement` | `src/core/drawings/types/FibRetracement.ts` | PARTIAL |
 | 4 | Long position | Not shown | `position` | `src/core/drawings/types/PositionTool.ts` | TODO |
 | 5 | Short position | Not shown | `position` | `src/core/drawings/types/PositionTool.ts` | TODO |
 | 6 | Path | Not shown | `path` | `src/core/drawings/types/Path.ts` | TODO |

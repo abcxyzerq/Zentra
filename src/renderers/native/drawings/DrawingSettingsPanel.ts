@@ -68,6 +68,7 @@ const TEXT = {
     prices: msg('drawing.settings.prices', 'Prices'),
     background: msg('drawing.settings.background', 'Background'),
     reverse: msg('drawing.settings.reverse', 'Reverse'),
+    fibLogScale: msg('drawing.settings.fibLogScale', 'Fib levels based on log scale'),
     show: msg('drawing.settings.show', 'Show'),
     labelSide: msg('drawing.settings.labelSide', 'Label side'),
     left: msg('drawing.settings.left', 'Left'),
@@ -715,6 +716,13 @@ export class DrawingSettingsPanel {
                     ], () => fib().labelSide, (v) => b.edit({ labelSide: v })),
                 ),
             );
+            if (d instanceof FibRetracement) {
+                rows.push(row(this.t(TEXT.fibLogScale), this.switch(
+                    b,
+                    () => (b.live() as FibRetracement).logScale,
+                    (value) => b.edit({ logScale: value }),
+                )));
+            }
         }
         return block(this.t(TEXT.levels), ...rows);
     }

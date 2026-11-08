@@ -281,6 +281,21 @@ describe('the drawing settings panel', () => {
         s.popup.destroy();
     });
 
+    it('exposes the retracement log-price setting and applies it to the drawing', async () => {
+        const s = setup(make('fibretracement'));
+        await s.openPanel();
+        const setting = s.$$('.vela-dsp-row').find((r) =>
+            r.querySelector('.vela-dsp-lab')?.textContent === 'Fib levels based on log scale',
+        )!;
+        expect(setting).toBeDefined();
+        expect((s.live() as FibRetracement).logScale).toBe(false);
+
+        setting.querySelector<HTMLButtonElement>('.vela-switch')!.click();
+        expect((s.live() as FibRetracement).logScale).toBe(true);
+        expect(s.live().serialize().props?.logScale).toBe(true);
+        s.popup.destroy();
+    });
+
     it('choosing OTE swaps which levels are on, and editing a level clears the choice', async () => {
         const s = setup(make('fibretracement'));
         await s.openPanel();

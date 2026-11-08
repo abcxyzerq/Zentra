@@ -15,10 +15,13 @@ export class FibRetracement extends FibLevels {
 
     /** Level 0 on the first anchor (the layout drawings had before the default flipped). */
     declare reverse: boolean;
+    /** Interpolate each level in log-price space when both anchors are positive. */
+    declare logScale: boolean;
 
     constructor(init: ConstructorParameters<typeof FibLevels>[0]) {
         super(init);
         if (this.reverse === undefined) this.reverse = false;
+        if (this.logScale === undefined) this.logScale = false;
     }
 
     defaultLevels(): readonly FibLevel[] {
@@ -26,11 +29,17 @@ export class FibRetracement extends FibLevels {
     }
 
     protected override levelPrice(ratio: number, p1: number, p2: number): number {
-        return this.reverse ? p1 + ratio * (p2 - p1) : p2 + ratio * (p1 - p2);
+        const startPrice = this.reverse ? p1 : p2;
+        const endPrice = this.reverse ? p2 : p1;
+        if (!this.logScale || p1 <= 0 || p2 <= 0) return startPrice + ratio * (endPrice - startPrice);
+        if (ratio === 0) return startPrice;
+        if (ratio === 1) return endPrice;
+        const start = Math.log(startPrice);
+        return Math.exp(start + ratio * (Math.log(endPrice) - start));
     }
 
     protected override writeProps(): Record<string, unknown> {
-        return { ...super.writeProps(), reverse: this.reverse };
+        return { ...super.writeProps(), reverse: this.reverse, logScale: this.logScale };
     }
 
     protected override readProps(props: Record<string, unknown>): void {
@@ -38,5 +47,6 @@ export class FibRetracement extends FibLevels {
         // A document saved before the flag existed was laid out with level 0 on the first
         // anchor; keep it that way instead of letting it jump to the new default.
         this.reverse = typeof props.reverse === 'boolean' ? props.reverse : true;
+        this.logScale = typeof props.logScale === 'boolean' ? props.logScale : false;
     }
 }
