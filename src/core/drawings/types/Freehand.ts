@@ -1,12 +1,11 @@
-import type { Projector } from '../geometry';
+import type { DrawingPoint, Projector } from '../geometry';
 import { PathDrawing } from './PathDrawing';
 
 /**
  * Shared base for captured freehand strokes (brush, highlighter): press, drag to
  * capture the sampled path, release to finish. A stroke has too many points to edit
- * per-vertex, so it shows no handles and moves as a whole (its bounds come from the
- * captured path, for the settings-popup anchor). Subclasses set `type` (+ any style
- * schema); the placement/handle/bounds behavior is identical across them.
+ * per-vertex, so the base exposes no handles and moves as a whole (its bounds come
+ * from the captured path, for the settings-popup anchor). Brush adds endpoint handles.
  */
 export abstract class BrushStroke extends PathDrawing {
     override placementMode(): 'click' | 'freehand' {
@@ -36,4 +35,19 @@ export abstract class BrushStroke extends PathDrawing {
 /** A freehand brush stroke — a solid, thin captured line in the drawing's color. */
 export class Freehand extends BrushStroke {
     readonly type = 'freehand' as const;
+
+    override handlePoints(proj: Projector): Array<[number, number]> {
+        const first = this.anchors[0];
+        const last = this.anchors[this.anchors.length - 1];
+        if (!first || !last || first === last) return [];
+        const firstY = proj.yOf(first.price, this.paneId);
+        const lastY = proj.yOf(last.price, this.paneId);
+        if (firstY == null || lastY == null) return [];
+        return [[proj.xOf(first.time), firstY], [proj.xOf(last.time), lastY]];
+    }
+
+    override dragHandle(index: number, pt: DrawingPoint): void {
+        if (index === 0) super.dragHandle(0, pt);
+        else if (index === 1) super.dragHandle(this.anchors.length - 1, pt);
+    }
 }

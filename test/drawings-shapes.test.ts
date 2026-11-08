@@ -69,12 +69,16 @@ describe('drawings/Polyline + Freehand', () => {
         expect(d.priceRange()).toEqual({ min: 0, max: 50 });
     });
 
-    it('freehand: capture mode, no per-vertex handles, bounds from the path', () => {
+    it('freehand: capture mode, endpoint-only handles, bounds from the path', () => {
         const d = createDrawing('freehand', { paneId: 'price', anchors: [{ time: 0, price: 0 }, { time: 50, price: 50 }, { time: 100, price: 0 }] })!;
         expect(d.placementMode()).toBe('freehand');
-        expect(d.handlePoints(proj)).toEqual([]); // moved as a whole, not per-point
+        expect(d.handlePoints(proj)).toEqual([[0, 100], [100, 100]]);
+        expect(d.hitHandle(0, 100, proj, 4)).toBe(0);
+        expect(d.hitHandle(100, 100, proj, 4)).toBe(1);
+        d.dragHandle(1, { time: 125, price: 20 });
+        expect(d.anchors).toEqual([{ time: 0, price: 0 }, { time: 50, price: 50 }, { time: 125, price: 20 }]);
         expect(d.hitTest(25, 75, proj, 4)).toBe(true);
-        expect(d.bounds(proj)).toEqual({ x: 0, y: 50, w: 100, h: 50 }); // path pixel extent
+        expect(d.bounds(proj)).toEqual({ x: 0, y: 50, w: 125, h: 50 }); // path pixel extent
     });
 
     it('highlighter: freehand capture like the brush, but a wide + translucent default style', () => {

@@ -232,6 +232,11 @@ export class DrawingPainter {
             this.paintLabel(ctx, d, proj, theme);
             return;
         }
+        if (d.type === 'freehand' && d instanceof SegmentDrawing) {
+            this.paintFreehand(ctx, d, proj);
+            this.paintLabel(ctx, d, proj, theme);
+            return;
+        }
         if (d instanceof SegmentDrawing) {
             this.paintSegments(ctx, d, proj);
             if (d.type === 'path') {
@@ -1651,6 +1656,21 @@ export class DrawingPainter {
         ctx.beginPath();
         const first = g.segments[0]!;
         ctx.moveTo(first[0], first[1]);
+        for (const s of g.segments) ctx.lineTo(s[2], s[3]);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    /** Paint a brush as one rounded stroke so sampled segments join without gaps. */
+    private paintFreehand(ctx: CanvasRenderingContext2D, d: SegmentDrawing, proj: Projector): void {
+        const g = d.geometry(proj);
+        if (!g || g.segments.length === 0) return;
+        ctx.save();
+        this.applyStroke(ctx, d.style);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(g.segments[0]![0], g.segments[0]![1]);
         for (const s of g.segments) ctx.lineTo(s[2], s[3]);
         ctx.stroke();
         ctx.restore();

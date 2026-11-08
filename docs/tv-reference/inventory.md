@@ -25,7 +25,7 @@
 | 7 | Price label | Not shown | `pricelabel` | `src/core/drawings/types/PriceLabel.ts` | PARTIAL |
 | 8 | Anchored volume profile | Not shown | `anchoredvolumeprofile` | `src/core/drawings/types/FixedRangeVolumeProfile.ts` | PARTIAL |
 | 9 | Fixed range volume profile | Not shown | `fixedrangevp` | `src/core/drawings/types/FixedRangeVolumeProfile.ts` | PARTIAL |
-| 10 | Brush | Not shown | `freehand` | `src/core/drawings/types/Freehand.ts` | TODO |
+| 10 | Brush | Not shown | `freehand` | `src/core/drawings/types/Freehand.ts` | PARTIAL |
 | 11 | Horizontal line | Not shown | `hline` | `src/core/drawings/types/HorizontalLine.ts` | TODO |
 | 12 | Vertical line | Not shown | `vline` | `src/core/drawings/types/VerticalLine.ts` | TODO |
 | 13 | Text | Not shown | `text` | `src/core/drawings/types/TextLabel.ts` | TODO |
@@ -48,3 +48,5 @@ The Vela debug app also completed a Path smoke test: the Shapes flyout showed Pa
 Price Label was observed with one price/bar point, the font-size options 8–40, coordinate and interval visibility controls, a lock toggle, and More actions. Its test drawing was removed individually. TradingView returned to the exact four-row baseline; Vela returned to `MAIN CHART`, `BTCUSDT`, and `Volume` after its one-click smoke test and 18 px selection.
 
 Fixed Range Volume Profile was verified as a two-click tool with no shortcut shown. Its settings showed Width 30%, Placement Left, profile on, values off, VAH/VAL/POC on, and developing levels off. More exposed Visual order, Visibility on intervals, Copy (`Ctrl+C`), and Hide; interval choices were Current interval and above, Current interval and below, Current interval only, and All intervals. The test object was removed through its own floating toolbar; the Tree returned to the four-row continuation baseline. The latest capture was 1179×809; the prior 192 DPI / 200% calibration was not rechecked, so no pixel measurements are claimed.
+
+Brush was observed next. It remained armed after a press-drag-release stroke and Escape exited the tool. The selected stroke showed two endpoint handles; width was 2 px with choices 1–4 px. Its More menu included visual order, interval visibility, Clone (`Ctrl`+drag), Copy (`Ctrl+C`), and Hide. Two test strokes were individually removed, restoring the exact four-row continuation baseline. Capture was 1180×810; DPI/scale was not revalidated. See `brush/behavior.md` for limitations.

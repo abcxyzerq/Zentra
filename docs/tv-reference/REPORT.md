@@ -1,6 +1,6 @@
 # TradingView Drawing Reference Report
 
-Status: **IN PROGRESS — tools 1–8 are PARTIAL; continuing with tool 9 (Fixed range volume profile)**.
+Status: **IN PROGRESS — tools 1–10 are PARTIAL; continuing with tool 11 (Horizontal line)**.
 
 ## Object Tree
 
@@ -8,7 +8,7 @@ The original recorded baseline contained five rows: `NAS100 · BlackBull Markets
 
 The earlier inspection showed six rows, including two `Rectangle` rows, so work stopped before starting Fib retracement. After the user cleared the Object Tree, TradingView was raised and the current list was verified as four rows: `NAS100 · BlackBull Markets, 5`, `AA-VP`, `SMT³`, and `indexlibraryy`. This is the fresh baseline for continuing.
 
-**Original baseline restored: No. Fresh four-row TradingView resume baseline verified after Price Label cleanup: Yes.** Other annotations remain visible on the chart and were not touched. The Vela chart returned to its baseline (`MAIN CHART`, `BTCUSDT`, `Volume`) after the Price Label smoke test.
+**Original five-row baseline restored: No. Fresh four-row TradingView resume baseline verified after Brush cleanup: Yes.** Other annotations remain visible on the chart and were not touched. The Vela chart returned to its baseline (`MAIN CHART`, `BTCUSDT`, `Volume`) after the Price Label smoke test.
 
 ## Tool status
 
@@ -22,7 +22,9 @@ The earlier inspection showed six rows, including two `Rectangle` rows, so work 
 | 6 | Path | PARTIAL | `feat(drawing): path match TradingView behavior` | Added endpoint arrow settings and painter behavior; geometry, hit-test, serialization, painter, and placement tests added. Vela UI smoke confirmed Path placement, selected toolbar with 2 px width, terminal arrow, and cleanup. TradingView marker menus, UI parity, interactions, and several settings remain unverified; see `path/behavior.md`. |
 | 7 | Price label | PARTIAL | `e571f9a` — `feat(drawing): price label match TradingView behavior` | Added the 8–40 px size ladder and corrected tag hit bounds; 34 targeted tests and typecheck pass. Vela smoke selected 18 px and restored its baseline. Drawing menu, interval, coordinate, and drag parity remain incomplete; see `price-label/behavior.md`. |
 | 8 | Anchored volume profile | PARTIAL | `feat(drawing): anchored volume profile match TradingView behavior` | One-anchor data range, right placement, one handle, defaults, settings, serialization, and toolbar registration tested. Vela UI placement/defaults confirmed and test drawing removed; full suite (2,850 tests), build, typecheck, i18n, CSS lint, and source lint passed. Lower-timeframe accuracy, Ticks Per Row, scale labels, and full settings/menu/drag parity remain incomplete; see `anchored-volume-profile/behavior.md`. |
-| 9–14 | Fixed range volume profile, Brush, Horizontal line, Vertical line, Text, Gann box | TODO | Not started | Resume with Fixed range volume profile. |
+| 9 | Fixed range volume profile | PARTIAL | `b7cecdb` — `feat(drawing): fixed range volume profile match TradingView behavior` | OHLCV approximation and several interaction/settings gaps remain; see `fixed-range-volume-profile/behavior.md`. |
+| 10 | Brush | PARTIAL | `feat(drawing): brush match TradingView behavior` | Added rounded continuous painting and endpoint handles; 37 targeted tests and typecheck pass. Vela UI smoke verified placement, endpoint/body drag, and cleanup. TradingView drawing/handle gestures, curved previews, full settings, and interval visibility remain incomplete; see `brush/behavior.md`. |
+| 11–14 | Horizontal line, Vertical line, Text, Gann box | TODO | Not started | Continue with Horizontal line. |
 
 ## Files and verification
 
@@ -40,6 +42,8 @@ The earlier inspection showed six rows, including two `Rectangle` rows, so work 
 - Price Label tests: `test/drawings-annotations.test.ts` and `test/drawings-painter.test.ts`.
 - Anchored Volume Profile implementation: `src/core/drawings/Drawing.ts`, `src/core/drawings/types/FixedRangeVolumeProfile.ts`, `src/core/drawings/registry.ts`, `src/core/drawings/toolbar.ts`, `src/core/drawings/index.ts`, `src/renderers/native/drawings/DrawingPainter.ts`, and `src/renderers/native/drawings/DrawingSettingsSections.ts`.
 - Anchored Volume Profile tests: `test/drawings-avp.test.ts` and Volume toolbar expectations in `test/drawings-frvp.test.ts` and `test/drawings-vwap.test.ts`.
+- Brush implementation: `src/core/drawings/types/Freehand.ts` and `src/renderers/native/drawings/DrawingPainter.ts`; capture remains in the shared `DrawingInteraction.ts`.
+- Brush tests: `test/drawings-shapes.test.ts` and `test/drawings-painter.test.ts`.
 - Full-suite expectation updates: `test/drawings-controller.test.ts` and `test/drawings-magnifier.test.ts` now include the existing Short Position entry in the Measurements flyout.
 - Per-tool notes and status: `docs/tv-reference/price-label/behavior.md`, `docs/tv-reference/long-position/behavior.md`, `docs/tv-reference/short-position/behavior.md`, `docs/tv-reference/vela-architecture.md`, and `docs/tv-reference/progress.json`.
 - Verification: `npm run typecheck`, `npm run i18n:check`, `npm run build`, and CSS lint passed. `npm test -- --maxWorkers=4 --silent` passed 2,850 tests across 244 files. Source ESLint passed.
@@ -60,8 +64,9 @@ The earlier inspection showed six rows, including two `Rectangle` rows, so work 
 - Path remains PARTIAL: exact endpoint selector options, right-click menu, handle/body interaction, modifiers, magnet, zoom/pan, edge placement, and timeframe visibility remain unverified. DPI/scale was not revalidated for the TradingView continuation capture; Vela's 1435×900 capture also has unknown DPI/scale. Screenshots were not persisted.
 - Price Label remains PARTIAL: drag/handle behavior, modifiers, magnet, exact settings ranges, crosshair, right-click, and most toolbar actions remain unverified. Vela's interval/coordinate controls and More menu do not fully match TradingView. Its test was placed at the right plot edge where the tag body clipped; matching TradingView edge behavior remains unverified.
 - Anchored Volume Profile remains PARTIAL: Vela uses estimated OHLCV distribution; Ticks Per Row, price-scale labels, Histogram Box styling, exact volume formatting, and UI parity remain incomplete. TradingView modifiers, magnet, preview, cursor/drag states, and pixel measurements remain unverified.
-- Tools 9–14 have not been inspected or implemented yet.
+- Brush remains PARTIAL: TradingView body/handle dragging, freeform preview, modifiers, snap, zoom/pan, right-click, and timeframe behavior are unverified. Vela settings and interval visibility remain generic. See `brush/behavior.md`.
+- Tools 11–14 have not been inspected or implemented yet.
 
 ## Resume point
 
-Continue with Fixed range volume profile using the verified four-row TradingView baseline. Leave all visible pre-existing chart annotations untouched, and compare the Object Tree with this baseline after each test.
+Continue with Horizontal line using the verified four-row TradingView baseline. Leave all visible pre-existing chart annotations untouched, and compare the Object Tree with this baseline after each test.

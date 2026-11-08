@@ -63,7 +63,8 @@
     "drawingCount": 0,
     "verifiedAfterRaisingTradingView": true,
     "verifiedAfterPriceLabelCleanup": true,
-    "note": "Fresh continuation baseline verified after Price Label cleanup and again after individually removing the FRVP test. Object Tree returned to these four rows; existing chart annotations remain visible, have no Object Tree rows, and were left untouched."
+    "verifiedAfterBrushCleanup": true,
+    "note": "Fresh continuation baseline verified after Price Label cleanup, FRVP cleanup, and individually removing both Brush tests. Object Tree returned to these four rows; existing chart annotations remain visible, have no Object Tree rows, and were left untouched."
   },
   "tools": [
     {
@@ -226,8 +227,15 @@
       "shortcut": "Not shown in tooltip",
       "velaTool": "freehand",
       "velaFile": "src/core/drawings/types/Freehand.ts",
-      "status": "TODO",
-      "knownGaps": []
+      "status": "PARTIAL",
+      "knownGaps": [
+        "Curved stroke preview, body drag, endpoint drag, Escape during capture, hover/crosshair, modifiers, snap, pan/zoom, chart-edge placement, and timeframe behavior remain unverified in TradingView.",
+        "Vela settings, interval visibility, floating-toolbar actions, and exact style controls remain generic; screenshots and DPI-calibrated measurements were not persisted."
+      ],
+      "tradingViewObservations": "Tooltip confirmed Brush with no shortcut. One press-drag-release created one stroke and the tool remained armed; Escape exited after placement. Selected stroke showed two endpoint handles. Width menu offered 1/2/3/4 px (2 selected); color opacity was 100%. Style exposed start/end controls and Background; Visibility ranges were enabled. More exposed order, interval visibility, Clone, Copy, and Hide. See brush/behavior.md.",
+      "velaVerification": "Updated Freehand endpoint handles to map to first/last sampled anchors and painted the sample sequence as one rounded path. Fresh Vela playground smoke confirmed a 2 px Brush, two visible endpoint handles, endpoint dragging, and body dragging; the test stroke was individually removed and the tree returned to MAIN CHART, BTCUSDT, Volume. Existing capture, time/price anchors, raw sampling, and theme-token default remain unchanged; TradingView snap parity is unverified.",
+      "tradingViewCleanup": "Individually removed both Brush test drawings. Rechecked exact four-row resume baseline: NAS100 · BlackBull Markets, 5; AA-VP; SMT³; indexlibraryy.",
+      "verification": "Targeted shape and painter tests passed: 37 tests. Typecheck passed. Source ESLint passed; test files are not covered by the repository ESLint configuration. Vela UI smoke passed and its test object was removed."
     },
     {
       "order": 11,

@@ -21,6 +21,7 @@ function fakeProjector(): Projector {
 function recordingCtx() {
     let arcs = 0;
     let lines = 0;
+    let strokes = 0;
     let start: [number, number] | null = null;
     const segments: Array<[number, number, number, number]> = [];
     const rects: Array<[number, number, number, number]> = [];
@@ -37,7 +38,7 @@ function recordingCtx() {
             start = null;
         },
         arcTo() {},
-        stroke() {},
+        stroke() { strokes += 1; },
         fill() {},
         setLineDash() {},
         arc() {
@@ -52,8 +53,10 @@ function recordingCtx() {
         fillText() {},
         strokeText() {},
         measureText: () => ({ width: 0 }),
+        lineCap: 'butt',
+        lineJoin: 'miter',
     };
-    return { ctx: ctx as unknown as CanvasRenderingContext2D, arcs: () => arcs, lines: () => lines, segments: () => segments, rects: () => rects };
+    return { ctx: ctx as unknown as CanvasRenderingContext2D, arcs: () => arcs, lines: () => lines, strokes: () => strokes, segments: () => segments, rects: () => rects };
 }
 
 const theme = { textColor: '#fff', fontFamily: 'sans-serif' } as unknown as VelaTheme;
@@ -141,6 +144,25 @@ describe('DrawingPainter path endpoints', () => {
         const noArrows = recordingCtx();
         painter.paintAll(noArrows.ctx, [make({ arrowLeft: false, arrowRight: false })], fakeProjector(), theme);
         expect(noArrows.lines()).toBe(2);
+    });
+});
+
+describe('DrawingPainter Brush', () => {
+    it('paints sampled points as one rounded stroke and shows endpoint handles', () => {
+        const d = createDrawing('freehand', {
+            id: 'brush', paneId: 'price',
+            anchors: [{ time: 10, price: 10 }, { time: 50, price: 50 }, { time: 80, price: 20 }],
+        })!;
+        const plain = recordingCtx();
+        new DrawingPainter().paintAll(plain.ctx, [d], fakeProjector(), theme);
+        expect(plain.lines()).toBe(2);
+        expect(plain.strokes()).toBe(1);
+        expect((plain.ctx as unknown as { lineCap: string }).lineCap).toBe('round');
+        expect((plain.ctx as unknown as { lineJoin: string }).lineJoin).toBe('round');
+
+        const selected = recordingCtx();
+        new DrawingPainter().paintAll(selected.ctx, [d], fakeProjector(), theme, { selected: new Set(['brush']) });
+        expect(selected.arcs()).toBe(2);
     });
 });
 
