@@ -9,6 +9,8 @@ export interface FibLevel {
     ratio: number;
     color: string;
     enabled: boolean;
+    /** Gann Box time-axis visibility; Fibonacci tools leave this unset. */
+    timeEnabled?: boolean;
     label?: string;
 }
 
@@ -25,6 +27,7 @@ function sanitizeLevel(v: unknown): FibLevel | null {
         ratio: o.ratio,
         color: o.color,
         enabled: o.enabled !== false,
+        ...(typeof o.timeEnabled === 'boolean' ? { timeEnabled: o.timeEnabled } : {}),
         ...(typeof o.label === 'string' && o.label ? { label: o.label } : {}),
     };
 }
@@ -41,6 +44,10 @@ export interface FibEntryLine {
     numberX: number;
     numberY: number;
     numberAlign: 'left' | 'center' | 'right';
+    secondaryNumberText?: string;
+    secondaryNumberX?: number;
+    secondaryNumberY?: number;
+    secondaryNumberAlign?: 'left' | 'center' | 'right';
     labelX: number;
     labelY: number;
 }

@@ -94,6 +94,16 @@ describe('DrawingPainter vertical-line time label', () => {
     });
 });
 
+describe('DrawingPainter Gann Box labels', () => {
+    it('paints the default price/time labels on both configured edges', () => {
+        const d = createDrawing('gannbox', { id: 'g', paneId: 'price', anchors: [{ time: 10, price: 40 }, { time: 30, price: 60 }] })!;
+        const { ctx, texts } = recordingCtx();
+        new DrawingPainter().paintAll(ctx, [d], fakeProjector(), theme);
+        expect(texts().map(([text]) => text)).toHaveLength(14); // 5 price + 2 time levels, each labelled twice
+        expect(texts().map(([text]) => text)).toContain('0.25');
+    });
+});
+
 describe('DrawingPainter.paintAll handle highlighting', () => {
     it('paints handles for every selected id', () => {
         const drawings = [hline('a', 30), hline('b', 50)];

@@ -331,6 +331,18 @@ describe('the drawing settings panel', () => {
         s.popup.destroy();
     });
 
+    it('Gann Box settings keep time levels separate from price levels and persist angle toggles', async () => {
+        const s = setup(make('gannbox'));
+        await s.openPanel();
+        const row = (label: string): HTMLElement => s.$$('.vela-dsp-row').find((r) => r.querySelector('.vela-dsp-lab')?.textContent === label)!;
+        row('Time level 0.25').querySelector<HTMLButtonElement>('.vela-switch')!.click();
+        row('Angles').querySelector<HTMLButtonElement>('.vela-switch')!.click();
+        const props = s.live().serialize().props!;
+        expect(props.showAngles).toBe(true);
+        expect((props.levels as Array<{ timeEnabled?: boolean }>)[1]!.timeEnabled).toBe(true);
+        s.popup.destroy();
+    });
+
     it('a retracement level can be set beyond the swing, as a negative ratio', async () => {
         const s = setup(make('fibretracement'));
         await s.openPanel();

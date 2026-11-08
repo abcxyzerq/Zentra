@@ -784,7 +784,7 @@ registerDrawingType({
     group: 'fibonacci',
     label: msg('drawing.gannbox.label', 'Gann Box'),
     icon: GANN_BOX_ICON,
-    defaultStyle: { lineColor: DEFAULT_DRAWING_COLOR, lineWidth: 1, lineStyle: 'solid' },
+    defaultStyle: { lineColor: DEFAULT_DRAWING_COLOR, lineWidth: 2, lineStyle: 'solid' },
     create: (init) => new GannBox(init),
 });
 

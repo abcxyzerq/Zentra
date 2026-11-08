@@ -590,6 +590,10 @@ export class DrawingPainter {
             ctx.font = numFont;
             ctx.textAlign = l.numberAlign;
             ctx.fillText(this.num(l.numberText), l.numberX, l.numberY);
+            if (l.secondaryNumberText != null && l.secondaryNumberX != null && l.secondaryNumberY != null) {
+                ctx.textAlign = l.secondaryNumberAlign ?? 'left';
+                ctx.fillText(this.num(l.secondaryNumberText), l.secondaryNumberX, l.secondaryNumberY);
+            }
             if (l.label) {
                 ctx.font = lblFont;
                 ctx.textAlign = 'center';

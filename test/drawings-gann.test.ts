@@ -47,14 +47,44 @@ describe('drawings/gann fan', () => {
 describe('drawings/gann box', () => {
     const proj = fakeProjector();
 
-    it('builds a grid (H+V per ratio) + the 2 diagonals; click-placed; grabbable inside', () => {
+    it('matches the observed default price/time levels, labels both edges, and is grabbable inside', () => {
         const d = createDrawing('gannbox', { paneId: 'price', anchors: [{ time: 0, price: 40 }, { time: 10 * HR, price: 60 }] })! as GannBox;
         const lines = d.entryLines(proj)!;
-        expect(lines.length).toBe(7 * 2 + 2); // 7 ratios × (horizontal + vertical) + 2 diagonals
+        expect(d.levels.map(({ ratio, enabled, timeEnabled }) => [ratio, enabled, timeEnabled])).toEqual([
+            [0, true, true], [0.25, true, false], [0.382, false, false], [0.5, true, false], [0.618, false, false], [0.75, true, false], [1, true, true],
+        ]);
+        expect(lines).toHaveLength(7); // 5 price levels + 2 time levels; angles are off by default
+        expect(lines.filter((l) => l.x1 !== l.x2)).toHaveLength(5);
+        expect(lines.filter((l) => l.y1 !== l.y2)).toHaveLength(2);
+        expect(lines.find((l) => l.y1 === l.y2)).toMatchObject({ numberText: '0', secondaryNumberText: '0', numberAlign: 'right', secondaryNumberAlign: 'left' });
+        expect(lines.find((l) => l.x1 === l.x2)).toMatchObject({ numberText: '0', secondaryNumberText: '0', numberAlign: 'center', secondaryNumberAlign: 'center' });
+        expect(d.handlePoints(proj)).toEqual([[0, 60], [10, 40], [10, 60], [0, 40]]);
+        expect(d.hitHandle(10, 60, proj, 0)).toBe(2);
+        expect(d.style.lineWidth).toBe(2);
         expect(d.placementMode()).toBe('click'); // click-move-click, like the plain Rectangle
         expect(d.hitTest(5, 50, proj, 4)).toBe(true); // inside the box (x 0..10, y 40..60)
         expect(d.hitTest(5, 90, proj, 4)).toBe(false);
         expect(d.priceRange()).toEqual({ min: 40, max: 60 });
+    });
+
+    it('moves the axes associated with the selected corner handle', () => {
+        const d = createDrawing('gannbox', { paneId: 'price', anchors: [{ time: 0, price: 40 }, { time: 10 * HR, price: 60 }] })! as GannBox;
+        d.dragHandle(2, { time: 6 * HR, price: 45 });
+        expect(d.anchors).toEqual([{ time: 0, price: 45 }, { time: 6 * HR, price: 60 }]);
+    });
+
+    it('enables time subdivisions and angles independently and persists them', () => {
+        const d = createDrawing('gannbox', { paneId: 'price', anchors: [{ time: 0, price: 40 }, { time: 10 * HR, price: 60 }] })! as GannBox;
+        d.levels[1]!.timeEnabled = true;
+        d.showAngles = true;
+        d.showRightLabels = false;
+        const lines = d.entryLines(proj)!;
+        expect(lines).toHaveLength(10); // one added time level + two angles
+        expect(lines[0]!.secondaryNumberText).toBeUndefined();
+        const round = deserializeDrawing(d.serialize())! as GannBox;
+        expect(round.levels[1]!.timeEnabled).toBe(true);
+        expect(round.showAngles).toBe(true);
+        expect(round.showRightLabels).toBe(false);
     });
 
     it('round-trips through serialize', () => {

@@ -29,7 +29,7 @@
 | 11 | Horizontal line | Not shown | `hline` | `src/core/drawings/types/HorizontalLine.ts` | PARTIAL |
 | 12 | Vertical line | Not shown | `vline` | `src/core/drawings/types/VerticalLine.ts` | PARTIAL |
 | 13 | Text | Not shown | `text` | `src/core/drawings/types/TextLabel.ts` | PARTIAL |
-| 14 | Gann box | Not shown | `gannbox` | `src/core/drawings/types/GannBox.ts` | TODO |
+| 14 | Gann box | Not shown | `gannbox` | `src/core/drawings/types/GannBox.ts` | PARTIAL |
 
 ## Safety notes
 
@@ -56,3 +56,5 @@ Horizontal line was observed next. One click placed a line with one price anchor
 Vertical line was observed next. One click placed a full-height line anchored to time; its single square handle was at the bottom, and the time label appeared on the bottom axis. Vela's default is now 1 px solid with a persisted time-label toggle and a bottom-positioned handle. The TradingView and Vela test lines were individually removed; the TradingView four-row baseline and Vela three-row baseline were rechecked. Current capture DPI/scale was not revalidated, and screenshots were not persisted. See `vertical-line/behavior.md`.
 
 Text was observed next. One click opened an inline editor at the anchor; Escape ended editing and kept the typed text, and a second Escape deselected it. Settings exposed a 22 px default and a fixed size list; the test was individually removed and the four-row TradingView baseline was rechecked. Vela's Text Escape path was smoke-tested and its test object individually removed, restoring `MAIN CHART`, `BTCUSDT`, and `Volume`. Capture DPI/scale was not revalidated and screenshots were not persisted. See `text/behavior.md`.
+
+Gann Box was observed last. Two clicks completed the box; default price levels were 0, .25, .5, .75, and 1, while only time levels 0 and 1 were enabled. Labels were on at left/right/top/bottom, Angles and both backgrounds were off, and the selected object showed four corner handles. Visibility groups were enabled, and the toolbar width default was 2 px. Vela now models independent time-level states, edge labels, optional diagonals, and four handles. Its temporary object was reset to factory width and individually removed; the Vela Object Tree returned to `MAIN CHART`, `BTCUSDT`, `Volume`. Details and gaps are in `gann-box/behavior.md`.

@@ -66,7 +66,8 @@
     "verifiedAfterBrushCleanup": true,
     "verifiedAfterHorizontalLineCleanup": true,
     "verifiedAfterVerticalLineCleanup": true,
-    "note": "Fresh continuation baseline verified after individually removing Price Label, FRVP, both Brush tests, Horizontal line, and Vertical line. Object Tree returned to these four rows; existing chart annotations remain visible, have no Object Tree rows, and were left untouched."
+    "verifiedAfterGannBoxCleanup": true,
+    "note": "Fresh continuation baseline verified after individually removing each test drawing, including Gann Box. Object Tree returned to these four rows; existing chart annotations remain visible, have no Object Tree rows, and were left untouched."
   },
   "tools": [
     {
@@ -320,8 +321,27 @@
       "shortcut": "Not shown in tooltip",
       "velaTool": "gannbox",
       "velaFile": "src/core/drawings/types/GannBox.ts",
-      "status": "TODO",
-      "knownGaps": []
+      "status": "PARTIAL",
+      "knownGaps": [
+        "TradingView handle/body dragging, hover cursors, modifiers, snap, pan/zoom, edge/future placement, minimum size, and timeframe visibility remain unverified; Vela handle-axis mapping has only model tests, not visual drag verification.",
+        "Price/Time background rendering, Reverse, Use one color state/effect, exact label sizing, and per-level color behavior remain incomplete or unverified.",
+        "More/context-menu actions were observed but clone/copy/lock/hide/order actions were not executed; full floating-toolbar parity is incomplete.",
+        "Current TradingView DPI/scale was not rechecked and screenshot files could not be persisted."
+      ],
+      "implementationFiles": [
+        "src/core/drawings/types/GannBox.ts",
+        "src/core/drawings/types/FibRatios.ts",
+        "src/core/drawings/registry.ts",
+        "src/renderers/native/drawings/DrawingPainter.ts",
+        "test/drawings-gann.test.ts",
+        "test/drawings-painter.test.ts",
+        "test/drawings-settings-panel.test.ts"
+      ],
+      "tradingViewObservations": "Two-click placement; first click set an anchor/crosshair, second completed and exited the tool. Escape canceled an unfinished preview and deselected a completed object. Defaults: price 0/.25/.5/.75/1 on and .382/.618 off; time 0/1 on; left/right/top/bottom labels on; price/time backgrounds, Angles, and Reverse off. Selected object showed four corner handles. Floating line width default was 2 px, with 1/2/3/4 px choices. Visibility groups were all on: Ticks, Seconds (1–59), Minutes (1–59), Hours (1–24), Days (1–366), Weeks (1–52), Months (1–12), and Ranges. Context menus were read but actions not applied. See gann-box/behavior.md.",
+      "velaImplementation": "GannBox now has independent price/time level visibility, the observed default level states, labels at both enabled edge positions, four corner handles with axis-aware drag mapping, and off-by-default angle diagonals. FibLevel serialization preserves timeEnabled; the painter supports the second label; factory width is 2 px.",
+      "velaVerification": "Vela placed a two-click Gann Box in future chart space. The selected drawing showed four corner handles and labels on both sides; settings defaults appeared as expected. The first smoke test inherited 1 px from the pre-change factory, so the temporary object's settings were reset to the new 2 px factory, clearing the remembered override. Only the temporary Gann Box was individually removed. Object Tree returned to MAIN CHART, BTCUSDT, Volume.",
+      "tradingViewCleanup": "Individually removed the Gann Box test and verified the exact four-row continuation baseline: NAS100 · BlackBull Markets, 5; AA-VP; SMT³; indexlibraryy.",
+      "verification": "Targeted Gann, painter, and settings-panel tests passed (56 tests); typecheck and npm run build passed; touched-source git diff check passed. Build emitted unused external-import warnings in generated bundles. Vela UI smoke confirmed two-click placement, four handles, 2 px factory reset, and individual cleanup."
     }
   ]
 }
