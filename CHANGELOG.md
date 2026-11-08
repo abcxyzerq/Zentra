@@ -6,6 +6,7 @@ All notable changes to Vela, newest first.
 
 ### Added
 
+- **Fixed-range volume profile defaults.** New profiles use a 30% histogram width, matching the default placement and width seen on the chart.
 - **Rectangle drawing behavior.** Create rectangles with one drag, show the default dashed middle line, and extend the drawing to either chart edge.
 
 ## [0.10.2]

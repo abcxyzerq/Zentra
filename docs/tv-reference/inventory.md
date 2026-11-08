@@ -24,7 +24,7 @@
 | 6 | Path | Not shown | `path` | `src/core/drawings/types/Path.ts` | PARTIAL |
 | 7 | Price label | Not shown | `pricelabel` | `src/core/drawings/types/PriceLabel.ts` | PARTIAL |
 | 8 | Anchored volume profile | Not shown | `anchoredvolumeprofile` | `src/core/drawings/types/FixedRangeVolumeProfile.ts` | PARTIAL |
-| 9 | Fixed range volume profile | Not shown | `fixedrangevp` | `src/core/drawings/types/FixedRangeVolumeProfile.ts` | TODO |
+| 9 | Fixed range volume profile | Not shown | `fixedrangevp` | `src/core/drawings/types/FixedRangeVolumeProfile.ts` | PARTIAL |
 | 10 | Brush | Not shown | `freehand` | `src/core/drawings/types/Freehand.ts` | TODO |
 | 11 | Horizontal line | Not shown | `hline` | `src/core/drawings/types/HorizontalLine.ts` | TODO |
 | 12 | Vertical line | Not shown | `vline` | `src/core/drawings/types/VerticalLine.ts` | TODO |
@@ -46,3 +46,5 @@ Path was then drawn as a three-vertex path, its Style and Visibility settings we
 The Vela debug app also completed a Path smoke test: the Shapes flyout showed Path checked, a multi-vertex Path was placed and selected, the floating toolbar showed 2 px, and the terminal arrow rendered. The test Path and one earlier mis-targeted temporary Rotated Rectangle were individually deleted. Vela's Object Tree returned to `MAIN CHART`, `BTCUSDT`, and `Volume`. The Vela CUA capture was 1435×900; its DPI/scale is unknown and no measurements were taken.
 
 Price Label was observed with one price/bar point, the font-size options 8–40, coordinate and interval visibility controls, a lock toggle, and More actions. Its test drawing was removed individually. TradingView returned to the exact four-row baseline; Vela returned to `MAIN CHART`, `BTCUSDT`, and `Volume` after its one-click smoke test and 18 px selection.
+
+Fixed Range Volume Profile was verified as a two-click tool with no shortcut shown. Its settings showed Width 30%, Placement Left, profile on, values off, VAH/VAL/POC on, and developing levels off. More exposed Visual order, Visibility on intervals, Copy (`Ctrl+C`), and Hide; interval choices were Current interval and above, Current interval and below, Current interval only, and All intervals. The test object was removed through its own floating toolbar; the Tree returned to the four-row continuation baseline. The latest capture was 1179×809; the prior 192 DPI / 200% calibration was not rechecked, so no pixel measurements are claimed.

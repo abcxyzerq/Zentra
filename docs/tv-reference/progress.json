@@ -63,7 +63,7 @@
     "drawingCount": 0,
     "verifiedAfterRaisingTradingView": true,
     "verifiedAfterPriceLabelCleanup": true,
-    "note": "Fresh continuation baseline verified again after Price Label cleanup. Existing chart annotations remain visible, have no Object Tree rows, and were left untouched."
+    "note": "Fresh continuation baseline verified after Price Label cleanup and again after individually removing the FRVP test. Object Tree returned to these four rows; existing chart annotations remain visible, have no Object Tree rows, and were left untouched."
   },
   "tools": [
     {
@@ -210,8 +210,14 @@
       "shortcut": "Not shown in tooltip",
       "velaTool": "fixedrangevp",
       "velaFile": "src/core/drawings/types/FixedRangeVolumeProfile.ts",
-      "status": "TODO",
-      "knownGaps": []
+      "status": "PARTIAL",
+      "velaVerification": "Vela smoke showed Rows 24, Value Area 70, Width 30, Placement Left, profile on, Values off, VAH/VAL/POC on, developing levels off. Its More menu has Duplicate, Bring to front, Send to back, and Reset settings; settings expose Show on All timeframes. A same-position two-click drawing was removed individually; Object Tree returned to Main chart and Volume.",
+      "knownGaps": [
+        "Escape, rubber-band preview, modifiers, magnet, hover cursors, body drag, zoom/pan, future-space placement, and exact handle geometry remain unverified.",
+        "TradingView row-count default and complete settings controls were not captured; screenshots were not persisted.",
+        "Copy was not activated to preserve the user's clipboard; Clone and right-click menus remain unverified.",
+        "Vela estimates volume from OHLCV bars instead of reproducing lower-timeframe allocation; its More menu and interval-visibility controls differ, and non-degenerate drawing interaction remains unverified."
+      ]
     },
     {
       "order": 10,

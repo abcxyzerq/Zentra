@@ -93,7 +93,7 @@ function defaultFrvpStyle(): FrvpStyle {
     return {
         rows: 24,
         valueAreaPct: 70,
-        widthPct: 35,
+        widthPct: 30,
         anchor: 'left',
         volumeMode: 'updown',
         showProfile: true,

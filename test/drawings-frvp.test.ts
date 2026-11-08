@@ -128,7 +128,7 @@ describe('drawings/FixedRangeVolumeProfile', () => {
         expect(d.anchorSchema()).toMatchObject({ min: 2, max: 2 });
         expect(d.frvp.rows).toBe(24);
         expect(d.frvp.valueAreaPct).toBe(70);
-        expect(d.frvp.widthPct).toBe(35);
+        expect(d.frvp.widthPct).toBe(30);
         expect(d.frvp.anchor).toBe('left');
         // Defaults come from the shared semantic palette, never from local literals — and
         // the value area is the emphasized (more opaque) region, the outside tails recede.
@@ -163,7 +163,10 @@ describe('drawings/FixedRangeVolumeProfile', () => {
             [105, 100],
             [120, 900],
         ]);
-        const proj = fakeProjector(data);
+        const proj: Projector = {
+            ...fakeProjector(data),
+            xOf: (time) => (time / HR) * 10,
+        };
         const d = createDrawing('fixedrangevp', {
             paneId: 'price',
             anchors: [
@@ -179,7 +182,10 @@ describe('drawings/FixedRangeVolumeProfile', () => {
         // Layout places handles on the POC line at the time bounds.
         const L = d.layout(proj)!;
         expect(L.x0).toBe(0);
-        expect(L.x1).toBe(3);
+        expect(L.x1).toBe(30);
+        expect(L.anchorX).toBe(0);
+        expect(L.grow).toBe(1);
+        expect(L.maxW).toBe(9);
         expect(d.handlePoints(proj)).toHaveLength(2);
     });
 
