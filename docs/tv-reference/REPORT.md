@@ -1,6 +1,6 @@
 # TradingView Drawing Reference Report
 
-Status: **IN PROGRESS — tools 1–12 are PARTIAL; continuing with tool 13 (Text)**.
+Status: **IN PROGRESS — tools 1–13 are PARTIAL; continuing with tool 14 (Gann box)**.
 
 ## Object Tree
 
@@ -8,7 +8,7 @@ The original recorded baseline contained five rows: `NAS100 · BlackBull Markets
 
 The earlier inspection showed six rows, including two `Rectangle` rows, so work stopped before starting Fib retracement. After the user cleared the Object Tree, TradingView was raised and the current list was verified as four rows: `NAS100 · BlackBull Markets, 5`, `AA-VP`, `SMT³`, and `indexlibraryy`. This is the fresh baseline for continuing.
 
-**Original five-row baseline restored: No. Fresh four-row TradingView resume baseline verified after Vertical line cleanup: Yes.** Other annotations remain visible on the chart and were not touched. Vela returned to its baseline (`MAIN CHART`, `BTCUSDT`, `Volume`) after the Vertical line smoke test.
+**Original five-row baseline restored: No. Fresh four-row TradingView resume baseline verified after Text cleanup: Yes.** Other annotations remain visible on the chart and were not touched. Vela returned to its baseline (`MAIN CHART`, `BTCUSDT`, `Volume`) after the Text smoke test.
 
 ## Tool status
 
@@ -26,7 +26,8 @@ The earlier inspection showed six rows, including two `Rectangle` rows, so work 
 | 10 | Brush | PARTIAL | `feat(drawing): brush match TradingView behavior` | Added rounded continuous painting and endpoint handles; 37 targeted tests and typecheck pass. Vela UI smoke verified placement, endpoint/body drag, and cleanup. TradingView drawing/handle gestures, curved previews, full settings, and interval visibility remain incomplete; see `brush/behavior.md`. |
 | 11 | Horizontal line | PARTIAL | `feat(drawing): horizontal line match TradingView behavior` | One-price-anchor geometry reused; 1 px solid default and optional price tag added with model/painter tests. 118 targeted tests, typecheck, and source ESLint passed. Right-axis tag placement and many interaction/settings states remain unverified; see `horizontal-line/behavior.md`. |
 | 12 | Vertical line | PARTIAL | `feat(drawing): vertical line match TradingView behavior` | One-click time anchor, 1 px default, bottom handle, and persisted time label implemented; 114 targeted tests, typecheck, source ESLint, and Vela smoke passed. Axis placement, handle shape, modifiers, snap, visibility, and menu parity remain incomplete; see `vertical-line/behavior.md`. |
-| 13–14 | Text, Gann box | TODO | Not started | Continue with Text. |
+| 13 | Text | PARTIAL | `feat(drawing): text match TradingView behavior` | 11 targeted tests passed; Vela smoke confirmed Escape keeps the entered label and cleanup restored its tree. Background, Border, wrap, toolbar, dragging, snap, and visibility parity remain incomplete; see `text/behavior.md`. |
+| 14 | Gann box | TODO | Not started | Continue with Gann box. |
 
 ## Files and verification
 
@@ -50,6 +51,8 @@ The earlier inspection showed six rows, including two `Rectangle` rows, so work 
 - Horizontal line tests: `test/drawings-model.test.ts` and `test/drawings-painter.test.ts`.
 - Vertical line implementation: `src/core/drawings/types/VerticalLine.ts`, `src/core/drawings/registry.ts`, `src/core/drawings/geometry.ts`, `src/renderers/native/drawings/Projector.ts`, `src/renderers/native/NativeRenderer.ts`, and `src/renderers/native/drawings/DrawingPainter.ts`.
 - Vertical line tests: `test/drawings-lines.test.ts`, `test/drawings-interaction.test.ts`, and `test/drawings-painter.test.ts`.
+- Text implementation: `src/core/drawings/types/TextLabel.ts` and Escape handling in `src/renderers/native/drawings/UserDrawingController.ts`.
+- Text tests: `test/drawings-annotations.test.ts` and `test/drawings-text-inline.test.ts`.
 - Full-suite expectation updates: `test/drawings-controller.test.ts` and `test/drawings-magnifier.test.ts` now include the existing Short Position entry in the Measurements flyout.
 - Per-tool notes and status: `docs/tv-reference/price-label/behavior.md`, `docs/tv-reference/long-position/behavior.md`, `docs/tv-reference/short-position/behavior.md`, `docs/tv-reference/vela-architecture.md`, and `docs/tv-reference/progress.json`.
 - Verification: `npm run typecheck`, `npm run i18n:check`, `npm run build`, and CSS lint passed. `npm test -- --maxWorkers=4 --silent` passed 2,850 tests across 244 files. Source ESLint passed.
@@ -58,6 +61,7 @@ The earlier inspection showed six rows, including two `Rectangle` rows, so work 
 - Short position continuation: typecheck, i18n check, and build passed; the same targeted drawing files passed 81 tests. Vela UI created and selected a Short Position from Measurements; the test was individually removed and Object Tree returned to MAIN CHART, BTCUSDT, Volume.
 - Price Label continuation: `npm run typecheck` passed; `npm test -- test/drawings-annotations.test.ts test/drawings-painter.test.ts` passed 34 tests. Vela UI showed sizes 8–40, selected 18 on the test drawing, then returned to MAIN CHART, BTCUSDT, Volume.
 - Anchored Volume Profile: AVP + FRVP targeted tests passed (13 tests); the full suite (2,850), typecheck, i18n check, build, CSS lint, and source ESLint passed. Vela UI created the correct tool from its flyout, settings defaults were checked and canceled, then the individual test drawing was deleted; Vela Object Tree returned to baseline.
+- Text continuation: the full suite passed (245 files, 2,858 tests); typecheck, build, CSS lint, and targeted source ESLint passed. The unscoped `npm run lint` reports two generated binary JavaScript assets under `src-tauri/target`. Vela and TradingView Object Trees were restored to their respective baselines.
 - TradingView and Vela screenshots were captured during UI checks but were not persisted as files in this repository.
 
 ## UNVERIFIED and Known gaps
@@ -73,8 +77,9 @@ The earlier inspection showed six rows, including two `Rectangle` rows, so work 
 - Brush remains PARTIAL: TradingView body/handle dragging, freeform preview, modifiers, snap, zoom/pan, right-click, and timeframe behavior are unverified. Vela settings and interval visibility remain generic. See `brush/behavior.md`.
 - Horizontal line remains PARTIAL: the Vela price tag is inside the plot instead of the price-scale gutter; exact formatting, drag/handle states, modifiers, snap, zoom/pan, edge behavior, timeframe visibility, and many menu/settings controls remain unverified. Current capture DPI/scale was not revalidated; see `horizontal-line/behavior.md`.
 - Vertical line remains PARTIAL: the Vela time tag is inside the plot instead of the time-axis gutter, its handle shape and setting label differ, and preview, modifiers, snap, zoom/pan, edge behavior, timeframe visibility, and most menu/settings effects remain unverified. Screenshots were not persisted and current capture DPI/scale was not revalidated; see `vertical-line/behavior.md`.
-- Tools 13–14 have not been inspected or implemented yet.
+- Text remains PARTIAL: Vela now uses a 22 px default and the observed fixed size choices; Escape keeps typed Text while Callout Escape remains cancelable. Background, Border, wrap, toolbar actions, handles, dragging, modifiers, snap, zoom/pan, edge placement, timeframe visibility, and pixel dimensions remain unverified. Screenshots were not persisted and capture DPI/scale was not revalidated; see `text/behavior.md`.
+- Gann box has not been inspected or implemented yet.
 
 ## Resume point
 
-Continue with Text using the verified four-row TradingView baseline. Leave all visible pre-existing chart annotations untouched, and compare the Object Tree with this baseline after each test.
+Continue with Gann box using the verified four-row TradingView baseline. Leave all visible pre-existing chart annotations untouched, and compare the Object Tree with this baseline after each test.

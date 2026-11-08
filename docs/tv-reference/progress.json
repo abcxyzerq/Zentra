@@ -296,8 +296,22 @@
       "shortcut": "Not shown in tooltip",
       "velaTool": "text",
       "velaFile": "src/core/drawings/types/TextLabel.ts",
-      "status": "TODO",
-      "knownGaps": []
+      "status": "PARTIAL",
+      "knownGaps": [
+        "Vela does not yet expose the observed Background, Border, and Text wrap controls or match their checked-state defaults.",
+        "Drawing toolbar actions, hover/selection handles, body and handle dragging, modifiers, snap, zoom/pan anchoring, future-space and edge placement, and visibility changes across timeframes remain unverified.",
+        "Capture DPI/scale was not revalidated and screenshots were not persisted."
+      ],
+      "implementationFiles": [
+        "src/core/drawings/types/TextLabel.ts",
+        "src/renderers/native/drawings/UserDrawingController.ts",
+        "test/drawings-annotations.test.ts",
+        "test/drawings-text-inline.test.ts"
+      ],
+      "tradingViewObservations": "Tooltip confirmed Text with no shortcut shown. One click opened an inline editor at the text anchor with placeholder Add text; Escape kept the typed text and closed the editor, and a second Escape deselected the object. Text settings showed default size 22 and choices 8, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 40; bold/italic controls, Background on, Border off, and Text wrap off. All interval groups were enabled. See text/behavior.md.",
+      "velaVerification": "TextLabel uses the existing one-anchor PinnedLabel model. Its default size is now 22 with the observed numeric choices, and Escape commits the plain Text edit while Callout Escape remains cancelable. Browser smoke confirmed typed text remained in the chart and Object Tree after Escape; the one test object was individually removed and the tree returned to MAIN CHART, BTCUSDT, Volume.",
+      "tradingViewCleanup": "Individually removed the Text test object. Rechecked the exact four-row baseline: NAS100 · BlackBull Markets, 5; AA-VP; SMT³; indexlibraryy.",
+      "verification": "Full suite passed: 245 files, 2,858 tests. Typecheck, build, CSS lint, and targeted source ESLint passed. Unscoped npm run lint reports two generated binary JavaScript assets under src-tauri/target. Browser smoke verified type → Escape → retained drawing and individual cleanup."
     },
     {
       "order": 14,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createDrawing, deserializeDrawing, getDrawingType, CalloutBase, PinnedLabel, type DrawingTypeKey, type Projector } from '../src/core/drawings';
+import { createDrawing, deserializeDrawing, getDrawingType, CalloutBase, PinnedLabel, TextLabel, type DrawingTypeKey, type Projector } from '../src/core/drawings';
 
 const mk = (type: DrawingTypeKey, n: number) =>
     createDrawing(type, { paneId: 'price', anchors: Array.from({ length: n }, (_, i) => ({ time: i * 10, price: 100 + i })) })!;
@@ -16,6 +16,29 @@ describe('drawings/annotations (Wave 13)', () => {
         expect(mk('pricelabel', 1).anchorSchema()).toMatchObject({ min: 1, max: 1 });
         expect(mk('note', 1)).toBeInstanceOf(PinnedLabel);
         expect(mk('pricelabel', 1)).toBeInstanceOf(PinnedLabel);
+    });
+
+    it('Text is a one-anchor pinned label with a 22 px default and matching size choices', () => {
+        const d = createDrawing('text', { paneId: 'price', anchors: [{ time: 10, price: 20 }] })!;
+        expect(d).toBeInstanceOf(TextLabel);
+        expect(d.anchorSchema()).toMatchObject({ min: 1, max: 1 });
+        expect(d.text?.size).toBe('22');
+        expect(d.schema().textIsContent).toBe(true);
+        expect(d.schema().fields.find((f) => f.path === 'text.size')?.options?.map((o) => o.value)).toEqual(
+            ['8', '10', '11', '12', '14', '16', '18', '20', '22', '24', '28', '32', '40'],
+        );
+
+        const proj = {
+            xOf: (time: number) => time,
+            yOf: (price: number) => 100 - price,
+            pxToPoint: () => ({ time: 0, price: 0 }),
+            paneIdAtY: () => 'price',
+            width: 500,
+            height: 400,
+        } as Projector;
+        expect(d.handlePoints(proj)).toEqual([[10, 80]]);
+        const bounds = d.bounds(proj)!;
+        expect(d.hitTest(bounds.x + 1, bounds.y + 1, proj, 0)).toBe(true);
     });
 
     it('Price Note / Comment / Signpost share the two-anchor CalloutBase rig', () => {

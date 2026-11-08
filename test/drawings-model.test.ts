@@ -130,7 +130,7 @@ describe('drawings/Ray Box TextLabel', () => {
     it('TextLabel starts empty (typed inline) with an approximate hit box', () => {
         const t = createDrawing('text', { paneId: 'price', anchors: [{ time: 10, price: 50 }] })!;
         expect(t.text?.value).toBe(''); // no seeded literal — the inline editor's placeholder invites the text
-        expect(t.text?.size).toBe('large'); // reads at a glance without reaching for the size control
+        expect(t.text?.size).toBe('22'); // matches the default size shown by the drawing settings
         expect(t.hitTest(20, 60, proj, 5)).toBe(true);
         expect(t.hitTest(400, 400, proj, 5)).toBe(false);
         // round-trips the text block
@@ -228,7 +228,7 @@ describe('drawings/resetDrawingSettings', () => {
         resetDrawingSettings(d);
         expect(d.text?.value).toBe('Buy zone');
         expect(d.text?.color).toBeUndefined();
-        expect(d.text?.size).toBe('large'); // back to the type's own default, not the global one
+        expect(d.text?.size).toBe('22'); // back to the type's own default, not the global one
         expect(d.text?.bold).toBeUndefined();
     });
 

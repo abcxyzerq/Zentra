@@ -146,7 +146,7 @@ export class UserDrawingController implements IDrawingsRendererPort {
     private eraserMode = false; // click/drag over a drawing deletes it
     private erasing = false; // a button is held during eraser mode (so a drag erases multiple)
     // The inline on-chart text editor: its element, the id of the drawing it edits, the text it
-    // opened with (so Escape can put it back), and the text the core currently holds (so an edit is
+    // opened with (so a canceled edit can restore it), and the text the core currently holds (so an edit is
     // reported exactly when it actually changes).
     private textEditor: { el: HTMLTextAreaElement; id: string; initial: string; stored: string } | null = null;
 
@@ -636,9 +636,8 @@ export class UserDrawingController implements IDrawingsRendererPort {
      * a callout fills its bubble, a plain text label sits exactly where the glyphs paint (the
      * canvas label is muted meanwhile, so what you type IS what the chart shows) inside a thin frame
      * that marks the text as being edited. An empty label shows a placeholder. Enter breaks the line,
-     * a press on the chart (or Ctrl/Cmd+Enter) keeps the text, Escape puts back what was there. The
-     * editor and the settings popup are one unit: reaching for a control in the popup does not end
-     * the edit.
+     * a press on the chart or Ctrl/Cmd+Enter keeps the edit; Escape keeps plain Text and restores
+     * the prior Callout text. Reaching for a control in the settings popup does not end the edit.
      */
     private editTextInline(id: string): void {
         const d = this.editedDrawing(id);
@@ -674,7 +673,7 @@ export class UserDrawingController implements IDrawingsRendererPort {
                 this.finishTextEditor(true);
             } else if (e.key === 'Escape') {
                 e.preventDefault();
-                this.finishTextEditor(false);
+                this.finishTextEditor(d instanceof TextLabel);
             }
         });
         ta.addEventListener('blur', (e) => {
@@ -847,7 +846,8 @@ export class UserDrawingController implements IDrawingsRendererPort {
     handleKey(e: KeyboardEvent): boolean {
         if (e.key === 'Escape') {
             if (this.textEditor) {
-                this.finishTextEditor(false); // cancel the edit before the popup/selection
+                // The plain Text tool commits on Escape; Callout editing remains cancelable.
+                this.finishTextEditor(this.editedDrawing(this.textEditor.id) instanceof TextLabel);
                 return true;
             }
             if (this.popup.isOpen()) {

@@ -28,7 +28,7 @@
 | 10 | Brush | Not shown | `freehand` | `src/core/drawings/types/Freehand.ts` | PARTIAL |
 | 11 | Horizontal line | Not shown | `hline` | `src/core/drawings/types/HorizontalLine.ts` | PARTIAL |
 | 12 | Vertical line | Not shown | `vline` | `src/core/drawings/types/VerticalLine.ts` | PARTIAL |
-| 13 | Text | Not shown | `text` | `src/core/drawings/types/TextLabel.ts` | TODO |
+| 13 | Text | Not shown | `text` | `src/core/drawings/types/TextLabel.ts` | PARTIAL |
 | 14 | Gann box | Not shown | `gannbox` | `src/core/drawings/types/GannBox.ts` | TODO |
 
 ## Safety notes
@@ -54,3 +54,5 @@ Brush was observed next. It remained armed after a press-drag-release stroke and
 Horizontal line was observed next. One click placed a line with one price anchor; selected-line deletion restored the four-row continuation baseline. The Style dialog showed Price label enabled and the line style offered four widths plus Solid/Dashed/Dotted. Vela was updated to a 1 px solid default with a persisted Show price option; the UI smoke test was individually deleted. See `horizontal-line/behavior.md`. Current capture DPI/scale was not revalidated.
 
 Vertical line was observed next. One click placed a full-height line anchored to time; its single square handle was at the bottom, and the time label appeared on the bottom axis. Vela's default is now 1 px solid with a persisted time-label toggle and a bottom-positioned handle. The TradingView and Vela test lines were individually removed; the TradingView four-row baseline and Vela three-row baseline were rechecked. Current capture DPI/scale was not revalidated, and screenshots were not persisted. See `vertical-line/behavior.md`.
+
+Text was observed next. One click opened an inline editor at the anchor; Escape ended editing and kept the typed text, and a second Escape deselected it. Settings exposed a 22 px default and a fixed size list; the test was individually removed and the four-row TradingView baseline was rechecked. Vela's Text Escape path was smoke-tested and its test object individually removed, restoring `MAIN CHART`, `BTCUSDT`, and `Volume`. Capture DPI/scale was not revalidated and screenshots were not persisted. See `text/behavior.md`.
