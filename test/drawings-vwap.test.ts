@@ -88,6 +88,7 @@ describe('drawings/AnchoredVwap', () => {
         expect(measure?.sections?.map((s) => en(s.label))).toEqual(['Measurements', 'Volume']);
         expect(measure?.sections?.find((s) => en(s.label) === 'Volume')?.tools.map((t) => t.type)).toEqual([
             'anchoredvwap',
+            'anchoredvolumeprofile',
             'fixedrangevp',
         ]);
     });

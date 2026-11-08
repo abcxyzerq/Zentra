@@ -150,6 +150,14 @@ export interface VelaCoreMessageCatalog {
     'chart.settings.width': string;
     'chart.settingsButton': string;
     'drawing.abcd.label': string;
+    'drawing.anchoredvolumeprofile.label': string;
+    'drawing.anchoredvolumeprofile.placement': string;
+    'drawing.anchoredvolumeprofile.rowSize': string;
+    'drawing.anchoredvolumeprofile.valueAreaVolume': string;
+    'drawing.anchoredvolumeprofile.values': string;
+    'drawing.anchoredvolumeprofile.volume': string;
+    'drawing.anchoredvolumeprofile.volumeProfile': string;
+    'drawing.anchoredvolumeprofile.width': string;
     'drawing.anchoredvwap.label': string;
     'drawing.anchoredvwap.vwapBandFill': string;
     'drawing.anchoredvwap.vwapLowerColor': string;
@@ -308,6 +316,12 @@ export interface VelaCoreMessageCatalog {
     'drawing.fixedrangevp.label': string;
     'drawing.fixedrangevp.option.left': string;
     'drawing.fixedrangevp.option.right': string;
+    'drawing.fixedrangevp.showProfile': string;
+    'drawing.fixedrangevp.showValues': string;
+    'drawing.fixedrangevp.volumeMode': string;
+    'drawing.fixedrangevp.volumeMode.delta': string;
+    'drawing.fixedrangevp.volumeMode.total': string;
+    'drawing.fixedrangevp.volumeMode.updown': string;
     'drawing.flagmark.glyph': string;
     'drawing.flagmark.label': string;
     'drawing.flagmark.lineColor': string;

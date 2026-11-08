@@ -23,7 +23,7 @@
 | 5 | Short position | Not shown | `shortposition` | `src/core/drawings/types/PositionTool.ts` | PARTIAL |
 | 6 | Path | Not shown | `path` | `src/core/drawings/types/Path.ts` | PARTIAL |
 | 7 | Price label | Not shown | `pricelabel` | `src/core/drawings/types/PriceLabel.ts` | PARTIAL |
-| 8 | Anchored volume profile | Not shown | No dedicated equivalent found | — | TODO |
+| 8 | Anchored volume profile | Not shown | `anchoredvolumeprofile` | `src/core/drawings/types/FixedRangeVolumeProfile.ts` | PARTIAL |
 | 9 | Fixed range volume profile | Not shown | `fixedrangevp` | `src/core/drawings/types/FixedRangeVolumeProfile.ts` | TODO |
 | 10 | Brush | Not shown | `freehand` | `src/core/drawings/types/Freehand.ts` | TODO |
 | 11 | Horizontal line | Not shown | `hline` | `src/core/drawings/types/HorizontalLine.ts` | TODO |

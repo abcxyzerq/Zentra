@@ -189,12 +189,19 @@
       "hint": "Anchored volume profile candidate",
       "verifiedName": "Anchored volume profile",
       "shortcut": "Not shown in tooltip",
-      "velaTool": "No dedicated equivalent found",
-      "velaFile": "Initial search of src/core/drawings/types",
-      "status": "TODO",
+      "velaTool": "anchoredvolumeprofile",
+      "velaFile": "src/core/drawings/types/FixedRangeVolumeProfile.ts",
+      "status": "PARTIAL",
       "knownGaps": [
-        "AnchoredVwap exists, but it is not an anchored volume profile."
-      ]
+        "Vela estimates volume from OHLCV bars and does not match TradingView lower-timeframe allocation.",
+        "Ticks Per Row, price-scale labels, and Histogram Box style are not implemented.",
+        "TradingView modifiers, magnet, preview, drag/cursor states, and exact measurements remain unverified.",
+        "Vela exposes a simplified all-timeframes visibility control and omits several TradingView profile style controls."
+      ],
+      "tradingViewObservations": "One click creates one bar-time anchor; default Inputs were Number Of Rows / 400 / Up/Down / 70. Style defaults included Volume profile on, Values off, Width 30%, Placement Right, VAH/VAL/POC on, developing levels off, and price-scale labels on. Visibility was enabled for Ticks through Months and disabled for Ranges. The profile remained visible at 15m. See anchored-volume-profile/behavior.md.",
+      "velaVerification": "Added a one-anchor subclass of FixedRangeVolumeProfile. It queries bars from the anchor through the newest bar, places the histogram on the right, and exposes one time handle. Vela UI placed the correct Anchored Volume Profile after selecting the flyout item by coordinate. Its settings showed 400 rows, 70 value-area volume, 30% width, Volume profile on, Values off, Up/Down, and Right; the dialog was canceled. The test object was individually deleted and Vela Object Tree returned to MAIN CHART, BTCUSDT, Volume. Capture was 1436x907; DPI/scale unknown, no pixel measurements taken.",
+      "tradingViewCleanup": "Individually deleted the AVP test and restored the verified four-row Object Tree baseline: NAS100 · BlackBull Markets, 5; AA-VP; SMT³; indexlibraryy. Timeframe restored to 5m.",
+      "verification": "Full suite passed: 244 files, 2850 tests. Build, typecheck, i18n check, CSS lint, and targeted source ESLint passed. AVP + FRVP targeted tests passed (13 tests)."
     },
     {
       "order": 9,

@@ -151,6 +151,7 @@ describe('drawings/FixedRangeVolumeProfile', () => {
         const measure = definition.groups.find((g) => g.id === 'measurements');
         expect(measure?.sections?.find((s) => en(s.label) === 'Volume')?.tools.map((t) => t.type)).toEqual([
             'anchoredvwap',
+            'anchoredvolumeprofile',
             'fixedrangevp',
         ]);
     });

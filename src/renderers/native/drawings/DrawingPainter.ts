@@ -1226,6 +1226,11 @@ export class DrawingPainter {
         const { profile, maxW, anchorX, grow, yEdges } = L;
         if (profile.maxTotal <= 0 || maxW <= 0) return;
 
+        let maxDelta = 0;
+        if (s.volumeMode === 'delta') {
+            for (const row of profile.rows) maxDelta = Math.max(maxDelta, Math.abs(row.up - row.down));
+        }
+
         for (let k = 0; k < profile.rows.length; k += 1) {
             const row = profile.rows[k]!;
             const total = row.up + row.down;
@@ -1235,19 +1240,35 @@ export class DrawingPainter {
             const yB = yEdges[k + 1]!;
             const yTop = Math.min(yA, yB);
             const h = Math.max(1, Math.abs(yB - yA) - 1);
-            const w = (total / profile.maxTotal) * maxW;
-            const upW = (row.up / total) * w;
             const inVa = k >= profile.vaFrom && k <= profile.vaTo;
-            const upColor = inVa ? s.vaUpColor : s.upColor;
-            const downColor = inVa ? s.vaDownColor : s.downColor;
+            const delta = row.up - row.down;
+            const metric = s.volumeMode === 'delta' ? Math.abs(delta) : total;
+            const w = (metric / (s.volumeMode === 'delta' ? maxDelta || 1 : profile.maxTotal)) * maxW;
             const x0 = grow === 1 ? anchorX : anchorX - w;
-            if (upW > 0) {
-                ctx.fillStyle = upColor;
-                ctx.fillRect(x0, yTop, upW, h);
+            if (s.showProfile) {
+                if (s.volumeMode === 'updown') {
+                    const upW = (row.up / total) * w;
+                    ctx.fillStyle = inVa ? s.vaUpColor : s.upColor;
+                    if (upW > 0) ctx.fillRect(x0, yTop, upW, h);
+                    ctx.fillStyle = inVa ? s.vaDownColor : s.downColor;
+                    if (w - upW > 0) ctx.fillRect(x0 + upW, yTop, w - upW, h);
+                } else {
+                    const positive = s.volumeMode === 'total' || delta >= 0;
+                    ctx.fillStyle = positive
+                        ? (inVa ? s.vaUpColor : s.upColor)
+                        : (inVa ? s.vaDownColor : s.downColor);
+                    if (w > 0) ctx.fillRect(x0, yTop, w, h);
+                }
             }
-            if (w - upW > 0) {
-                ctx.fillStyle = downColor;
-                ctx.fillRect(x0 + upW, yTop, w - upW, h);
+            if (s.showValues && w > 0) {
+                ctx.save();
+                ctx.font = `9px ${theme.fontFamily}`;
+                ctx.fillStyle = theme.textColor;
+                ctx.textAlign = grow === 1 ? 'left' : 'right';
+                ctx.textBaseline = 'middle';
+                const value = s.volumeMode === 'delta' ? delta : total;
+                ctx.fillText(String(Math.round(value)), grow === 1 ? x0 + w + 2 : x0 - 2, yTop + h / 2);
+                ctx.restore();
             }
         }
 

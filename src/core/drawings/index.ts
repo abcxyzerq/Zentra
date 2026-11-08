@@ -40,6 +40,7 @@ export { DisjointChannel } from './types/DisjointChannel';
 export { FlatTopBottom } from './types/FlatTopBottom';
 export { RegressionChannel, computeRegressionFit, type RegressionFit, type RegressionStyle, type RegressionLayout } from './types/RegressionChannel';
 export { AnchoredVwap, computeVwap, type VwapPoint, type VwapStyle, type VwapLayout } from './types/AnchoredVwap';
+export { AnchoredVolumeProfile } from './types/FixedRangeVolumeProfile';
 export {
     FixedRangeVolumeProfile,
     buildEstimatedProfile,

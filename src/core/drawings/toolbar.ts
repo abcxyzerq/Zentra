@@ -88,7 +88,7 @@ const ELLIOTT_TYPES: DrawingTypeKey[] = ['elliottimpulse', 'elliottcorrection'];
 const HARMONIC_TYPES: DrawingTypeKey[] = ['gartley', 'bat', 'butterfly', 'crab', 'shark', 'cypher'];
 
 const MEASUREMENT_TYPES: DrawingTypeKey[] = ['position', 'shortposition', 'datepricerange', 'magnifier'];
-const VOLUME_TYPES: DrawingTypeKey[] = ['anchoredvwap', 'fixedrangevp'];
+const VOLUME_TYPES: DrawingTypeKey[] = ['anchoredvwap', 'anchoredvolumeprofile', 'fixedrangevp'];
 
 const BRUSH_TYPES: DrawingTypeKey[] = ['freehand', 'highlighter'];
 const ARROW_TYPES: DrawingTypeKey[] = ['arrow', 'arrowmarkup', 'arrowmarkdown'];

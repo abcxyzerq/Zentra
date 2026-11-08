@@ -52,6 +52,9 @@ export interface FrvpStyle {
     widthPct: number;
     /** Which side of the range the histogram grows from. */
     anchor: 'left' | 'right';
+    volumeMode: 'updown' | 'total' | 'delta';
+    showProfile: boolean;
+    showValues: boolean;
     /** Buy / up volume outside the value area (typically translucent). */
     upColor: string;
     /** Sell / down volume outside the value area (typically translucent). */
@@ -92,6 +95,9 @@ function defaultFrvpStyle(): FrvpStyle {
         valueAreaPct: 70,
         widthPct: 35,
         anchor: 'left',
+        volumeMode: 'updown',
+        showProfile: true,
+        showValues: false,
         upColor: OUTSIDE_UP,
         downColor: OUTSIDE_DOWN,
         vaUpColor: VA_UP,
@@ -290,12 +296,13 @@ export interface FrvpLayout {
  * recompute live as an endpoint is dragged or new bars arrive, via {@link Projector.barsInRange}.
  */
 export class FixedRangeVolumeProfile extends Drawing {
-    readonly type = 'fixedrangevp' as const;
+    readonly type: 'fixedrangevp' | 'anchoredvolumeprofile' = 'fixedrangevp';
 
     /** Cosmetics + behavior (seeded from defaults, persisted via props). */
     frvp!: FrvpStyle;
 
     private cachedRange: { min: number; max: number } | null = null;
+    private cachedExtent: { min: number; max: number } | null = null;
 
     constructor(init: Partial<SerializedDrawing> & { paneId: string }) {
         super(init);
@@ -303,6 +310,9 @@ export class FixedRangeVolumeProfile extends Drawing {
     }
 
     anchorSchema(): { min: number; max: number; slots: AnchorSlot[] } {
+        if (this.type === 'anchoredvolumeprofile') {
+            return { min: 1, max: 1, slots: [{ role: 'anchor', free: 'x' }] };
+        }
         // Two points bound the time range; the profile ignores their price (data-driven),
         // so handles are constrained to horizontal moves — same UX as the regression channel.
         return { min: 2, max: 2, slots: [{ role: 'start', free: 'x' }, { role: 'end', free: 'x' }] };
@@ -312,11 +322,17 @@ export class FixedRangeVolumeProfile extends Drawing {
     private barsInSpan(proj: Projector): FrvpBar[] | null {
         const a = this.anchors[0];
         const b = this.anchors[1];
-        if (!a || !b) return null;
-        const from = Math.min(a.time, b.time);
-        const to = Math.max(a.time, b.time);
+        const anchored = this.type === 'anchoredvolumeprofile';
+        if (!a || (!anchored && !b)) return null;
+        const from = anchored ? a.time : Math.min(a.time, b!.time);
+        const to = anchored ? Number.POSITIVE_INFINITY : Math.max(a.time, b!.time);
         const raw = proj.barsInRange?.(from, to) ?? null;
         if (!raw || raw.length < 1) return null;
+        if (anchored) {
+            let last = a.time;
+            for (const bar of raw) last = Math.max(last, bar.time);
+            this.cachedExtent = { min: a.time, max: last };
+        }
         return raw.map((bar) => ({
             time: bar.time,
             open: bar.open,
@@ -329,6 +345,7 @@ export class FixedRangeVolumeProfile extends Drawing {
 
     /** Compute the profile (+ developing series when enabled), caching the price span for autoscale. */
     compute(proj: Projector): FrvpCompute | null {
+        if (this.type === 'anchoredvolumeprofile') this.cachedExtent = null;
         const bars = this.barsInSpan(proj);
         if (!bars) return null;
         const s = this.frvp;
@@ -348,12 +365,14 @@ export class FixedRangeVolumeProfile extends Drawing {
     layout(proj: Projector): FrvpLayout | null {
         const a = this.anchors[0];
         const b = this.anchors[1];
-        if (!a || !b) return null;
+        const anchored = this.type === 'anchoredvolumeprofile';
+        if (!a || (!anchored && !b)) return null;
         const computed = this.compute(proj);
         if (!computed) return null;
         const { profile } = computed;
-        const t0 = Math.min(a.time, b.time);
-        const t1 = Math.max(a.time, b.time);
+        const t0 = anchored ? a.time : Math.min(a.time, b!.time);
+        const t1 = anchored ? this.cachedExtent?.max : Math.max(a.time, b!.time);
+        if (t1 == null) return null;
         const x0 = proj.xOf(t0);
         const x1 = proj.xOf(t1);
         const spanW = Math.abs(x1 - x0);
@@ -434,6 +453,12 @@ export class FixedRangeVolumeProfile extends Drawing {
 
     handlePoints(proj: Projector): Array<[number, number]> {
         const L = this.layout(proj);
+        if (this.type === 'anchoredvolumeprofile') {
+            const a = this.anchors[0];
+            if (!a) return [];
+            const y = L?.pocY ?? proj.yOf(a.price, this.paneId);
+            return y == null ? [] : [[proj.xOf(a.time), y]];
+        }
         if (L && L.pocY != null) return [[L.x0, L.pocY], [L.x1, L.pocY]];
         const pts: Array<[number, number]> = [];
         for (const a of this.anchors) {
@@ -466,6 +491,12 @@ export class FixedRangeVolumeProfile extends Drawing {
         return { min: Math.min(a.price, b.price), max: Math.max(a.price, b.price) };
     }
 
+    override timeExtent(): { min: number; max: number } | null {
+        if (this.type !== 'anchoredvolumeprofile') return super.timeExtent();
+        const a = this.anchors[0];
+        return a ? { min: a.time, max: Number.POSITIVE_INFINITY } : null;
+    }
+
     schema(): SettingsSchema {
         // All FRVP controls live in the gear panel — the schema paths gate that UI branch.
         return {
@@ -483,6 +514,19 @@ export class FixedRangeVolumeProfile extends Drawing {
                     ],
                     group: 'behavior',
                 },
+                {
+                    path: 'frvp.volumeMode',
+                    label: msg('drawing.fixedrangevp.volumeMode', 'Volume'),
+                    kind: 'select',
+                    options: [
+                        { value: 'updown', label: msg('drawing.fixedrangevp.volumeMode.updown', 'Up/Down') },
+                        { value: 'total', label: msg('drawing.fixedrangevp.volumeMode.total', 'Total') },
+                        { value: 'delta', label: msg('drawing.fixedrangevp.volumeMode.delta', 'Delta') },
+                    ],
+                    group: 'behavior',
+                },
+                { path: 'frvp.showProfile', label: msg('drawing.fixedrangevp.showProfile', 'Volume profile'), kind: 'boolean', group: 'behavior' },
+                { path: 'frvp.showValues', label: msg('drawing.fixedrangevp.showValues', 'Values'), kind: 'boolean', group: 'behavior' },
                 { path: 'frvp.upColor', label: msg('drawing.fixedrangevp.frvpUpColor', 'Up Volume'), kind: 'color', group: 'fill' },
                 { path: 'frvp.downColor', label: msg('drawing.fixedrangevp.frvpDownColor', 'Down Volume'), kind: 'color', group: 'fill' },
                 { path: 'frvp.vaUpColor', label: msg('drawing.fixedrangevp.frvpVaUpColor', 'Value Area Up'), kind: 'color', group: 'fill' },
@@ -512,5 +556,17 @@ export class FixedRangeVolumeProfile extends Drawing {
 
     protected override readProps(props: Record<string, unknown>): void {
         this.frvp = { ...defaultFrvpStyle(), ...(props as Partial<FrvpStyle>) };
+    }
+}
+
+/** A one-click profile accumulated from its anchor through the latest available bar. */
+export class AnchoredVolumeProfile extends FixedRangeVolumeProfile {
+    override readonly type = 'anchoredvolumeprofile' as const;
+
+    constructor(init: Partial<SerializedDrawing> & { paneId: string }) {
+        super(init);
+        if (init.props?.rows == null) this.frvp.rows = 400;
+        if (init.props?.widthPct == null) this.frvp.widthPct = 30;
+        if (init.props?.anchor == null) this.frvp.anchor = 'right';
     }
 }

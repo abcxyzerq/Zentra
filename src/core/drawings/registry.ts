@@ -28,6 +28,7 @@ import { DisjointChannel } from './types/DisjointChannel';
 import { FlatTopBottom } from './types/FlatTopBottom';
 import { RegressionChannel } from './types/RegressionChannel';
 import { AnchoredVwap } from './types/AnchoredVwap';
+import { AnchoredVolumeProfile } from './types/FixedRangeVolumeProfile';
 import { FixedRangeVolumeProfile } from './types/FixedRangeVolumeProfile';
 import { Pitchfork } from './types/Pitchfork';
 import { SchiffPitchfork } from './types/SchiffPitchfork';
@@ -1007,6 +1008,17 @@ registerDrawingType({
 });
 
 // ── fixed-range volume profile ──
+const AVP_ICON = svg24('<path d="M20 3v18"/><path d="M4 6h9M4 10h13M4 14h7M4 18h11"/>');
+
+registerDrawingType({
+    type: 'anchoredvolumeprofile',
+    group: 'measure',
+    label: msg('drawing.anchoredvolumeprofile.label', 'Anchored Volume Profile'),
+    icon: AVP_ICON,
+    defaultStyle: { lineColor: BULLISH, lineWidth: 1, lineStyle: 'solid' },
+    create: (init) => new AnchoredVolumeProfile(init),
+});
+
 const FRVP_ICON =
     svg24('<path d="M4 4v16"/><path d="M4 8h10"/><path d="M4 12h14"/><path d="M4 16h8"/><path d="M4 20h12"/>');
 

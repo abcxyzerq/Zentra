@@ -31,6 +31,7 @@ export type DrawingTypeKey =
     | 'flattopbottom'
     | 'regressionchannel'
     | 'anchoredvwap'
+    | 'anchoredvolumeprofile'
     | 'fixedrangevp'
     | 'pitchfork'
     | 'schiffpitchfork'

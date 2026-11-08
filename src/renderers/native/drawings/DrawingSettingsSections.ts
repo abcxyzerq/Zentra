@@ -26,9 +26,15 @@ const TEXT = {
     showStopLabel: msg('drawing.section.showStopLabel', 'Show stop label'),
     showLevelPrices: msg('drawing.section.showLevelPrices', 'Show level prices'),
     rows: msg('drawing.section.rows', 'Rows'),
+    rowSize: msg('drawing.anchoredvolumeprofile.rowSize', 'Row Size'),
     valueArea: msg('drawing.section.valueArea', 'Value Area'),
+    valueAreaVolume: msg('drawing.anchoredvolumeprofile.valueAreaVolume', 'Value Area Volume'),
     widthPct: msg('drawing.section.widthPct', 'Width %'),
     anchor: msg('drawing.section.anchor', 'Anchor'),
+    placement: msg('drawing.anchoredvolumeprofile.placement', 'Placement'),
+    volume: msg('drawing.anchoredvolumeprofile.volume', 'Volume'),
+    volumeProfile: msg('drawing.anchoredvolumeprofile.volumeProfile', 'Volume profile'),
+    values: msg('drawing.anchoredvolumeprofile.values', 'Values'),
     upVolume: msg('drawing.section.upVolume', 'Up Volume'),
     downVolume: msg('drawing.section.downVolume', 'Down Volume'),
     valueAreaUp: msg('drawing.section.valueAreaUp', 'Value Area Up'),
@@ -57,6 +63,11 @@ const LEVEL_UNITS: ReadonlyArray<{ value: string; label: MessageLike }> = [
 const FRVP_ANCHOR: ReadonlyArray<{ value: string; label: MessageLike }> = [
     { value: 'right', label: msg('drawing.fixedrangevp.anchor.right', 'Right') },
     { value: 'left', label: msg('drawing.fixedrangevp.anchor.left', 'Left') },
+];
+const AVP_VOLUME: ReadonlyArray<{ value: string; label: MessageLike }> = [
+    { value: 'updown', label: msg('drawing.fixedrangevp.volumeMode.updown', 'Up/Down') },
+    { value: 'total', label: msg('drawing.fixedrangevp.volumeMode.total', 'Total') },
+    { value: 'delta', label: msg('drawing.fixedrangevp.volumeMode.delta', 'Delta') },
 ];
 
 /** Options with their labels in the chart's language. */
@@ -195,6 +206,7 @@ export function buildProfileSection(grid: HTMLElement, drawing: FixedRangeVolume
         return d instanceof FixedRangeVolumeProfile ? d.frvp : drawing.frvp;
     };
     const s = styleOf();
+    const anchored = drawing.type === 'anchoredvolumeprofile';
 
     const numberRow = (label: string, path: keyof FrvpStyle, min: number, max: number, step: number, integer = true): void => {
         grid.appendChild(fieldRow({
@@ -212,11 +224,34 @@ export function buildProfileSection(grid: HTMLElement, drawing: FixedRangeVolume
             }).el,
         }));
     };
-    numberRow(t(TEXT.rows), 'rows', 1, 500, 1);
-    numberRow(t(TEXT.valueArea), 'valueAreaPct', 0, 100, 1);
-    numberRow(t(TEXT.widthPct), 'widthPct', 0, 100, 1);
+    numberRow(t(anchored ? TEXT.rowSize : TEXT.rows), 'rows', 1, 500, 1);
+    numberRow(t(anchored ? TEXT.valueAreaVolume : TEXT.valueArea), 'valueAreaPct', 0, 100, 1);
+    numberRow(t(anchored ? msg('drawing.anchoredvolumeprofile.width', 'Width (% of the box)') : TEXT.widthPct), 'widthPct', 0, 100, 1);
+    if (anchored) {
+        for (const [label, path] of [[TEXT.volumeProfile, 'showProfile'], [TEXT.values, 'showValues']] as const) {
+            grid.appendChild(fieldRow({
+                label: t(label),
+                control: buildFieldControl({
+                    kind: 'switch',
+                    checked: Boolean(s[path as 'showProfile' | 'showValues']),
+                    onChange: (v) => actions.patch({ [`frvp.${path}`]: v }),
+                }).el,
+            }));
+        }
+        grid.appendChild(fieldRow({
+            label: t(TEXT.volume),
+            control: buildFieldControl({
+                kind: 'select',
+                options: choices(AVP_VOLUME, t),
+                value: s.volumeMode,
+                fill: false,
+                theme: theme,
+                onChange: (v) => actions.patch({ 'frvp.volumeMode': v }),
+            }).el,
+        }));
+    }
     grid.appendChild(fieldRow({
-        label: t(TEXT.anchor),
+        label: t(anchored ? TEXT.placement : TEXT.anchor),
         control: buildFieldControl({
             kind: 'select',
             options: choices(FRVP_ANCHOR, t),

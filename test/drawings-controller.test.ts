@@ -581,7 +581,7 @@ describe('buildToolbar grouping', () => {
         expect(measureGroup?.tools.map((t) => t.type)).toEqual(expect.arrayContaining(['datepricerange', 'position']));
         // Long/Short Position is the group's default (tools[0] arms when the button is clicked directly).
         expect(measureGroup?.tools[0]?.type).toBe('position');
-        expect(measureGroup?.sections?.find((s) => en(s.label) === 'Measurements')?.tools.map((t) => t.type)).toEqual(['position', 'datepricerange', 'magnifier']);
+        expect(measureGroup?.sections?.find((s) => en(s.label) === 'Measurements')?.tools.map((t) => t.type)).toEqual(['position', 'shortposition', 'datepricerange', 'magnifier']);
     });
     it('explicit groups resolve type keys + drop unknown ones', () => {
         const { definition } = buildToolbar({

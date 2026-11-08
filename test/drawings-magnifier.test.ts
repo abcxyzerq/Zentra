@@ -55,6 +55,7 @@ describe('drawings/Magnifier', () => {
         const measure = definition.groups.find((g) => g.id === 'measurements');
         expect(measure?.sections?.find((s) => en(s.label) === 'Measurements')?.tools.map((t) => t.type)).toEqual([
             'position',
+            'shortposition',
             'datepricerange',
             'magnifier',
         ]);
