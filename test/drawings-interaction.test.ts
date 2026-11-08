@@ -163,6 +163,14 @@ describe('DrawingInteraction: placing', () => {
         expect(create?.kind === 'create' && create.doc.anchors).toHaveLength(1);
     });
 
+    it('a 1-anchor vline finalizes on the first click and keeps the clicked time', () => {
+        const h = harness('vline');
+        h.it.down(50, 70);
+        const create = h.intents.find((i) => i.kind === 'create');
+        expect(h.it.isPlacing()).toBe(false);
+        expect(create?.kind === 'create' && create.doc.anchors).toEqual([{ time: 50, price: 30 }]);
+    });
+
     it('parallel channel width tracks the cursor (no jump-open) after the sloped baseline is set', () => {
         const h = harness('parallelchannel');
         h.it.down(0, 100); // p1 → {time:0, price:0}

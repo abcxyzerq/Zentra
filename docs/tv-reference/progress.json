@@ -65,7 +65,8 @@
     "verifiedAfterPriceLabelCleanup": true,
     "verifiedAfterBrushCleanup": true,
     "verifiedAfterHorizontalLineCleanup": true,
-    "note": "Fresh continuation baseline verified after individually removing Price Label, FRVP, both Brush tests, and Horizontal line. Object Tree returned to these four rows; existing chart annotations remain visible, have no Object Tree rows, and were left untouched."
+    "verifiedAfterVerticalLineCleanup": true,
+    "note": "Fresh continuation baseline verified after individually removing Price Label, FRVP, both Brush tests, Horizontal line, and Vertical line. Object Tree returned to these four rows; existing chart annotations remain visible, have no Object Tree rows, and were left untouched."
   },
   "tools": [
     {
@@ -268,8 +269,25 @@
       "shortcut": "Not shown in tooltip",
       "velaTool": "vline",
       "velaFile": "src/core/drawings/types/VerticalLine.ts",
-      "status": "TODO",
-      "knownGaps": []
+      "status": "PARTIAL",
+      "knownGaps": [
+        "Vela paints the time tag inside the plot instead of in the bottom time-axis gutter; its shared handle is circular and the setting label differs.",
+        "Preview, hover/crosshair, modifiers, magnet/snap, pan/zoom anchoring, future-space and edge behavior, timeframe visibility, and exact dimensions remain unverified.",
+        "Full settings effects, floating-toolbar parity, and most context actions remain unverified; alert, clone/copy, lock, and hide were not activated.",
+        "TradingView and Vela screenshots were shown during Computer Use but not persisted; capture DPI/scale was not revalidated."
+      ],
+      "tradingViewObservations": "One click created a full-height line anchored to time; selected line showed one square bottom handle and a date/time label on the bottom axis. Style showed Extend and Time label checked and 1 px; Coordinates showed #1 (bar) = 336. See vertical-line/behavior.md.",
+      "implementationFiles": [
+        "src/core/drawings/types/VerticalLine.ts",
+        "src/core/drawings/registry.ts",
+        "src/core/drawings/geometry.ts",
+        "src/renderers/native/drawings/Projector.ts",
+        "src/renderers/native/NativeRenderer.ts",
+        "src/renderers/native/drawings/DrawingPainter.ts"
+      ],
+      "tradingViewCleanup": "Individually removed the Vertical line test and verified the exact four-row baseline: NAS100 · BlackBull Markets, 5; AA-VP; SMT³; indexlibraryy.",
+      "velaVerification": "One-click Vela placement and settings smoke passed; the 1 px setting and time-label control were checked and settings canceled. Individually removed the test and verified MAIN CHART, BTCUSDT, Volume.",
+      "verification": "Targeted drawing lines, interaction, and painter tests passed (114 tests). Typecheck and targeted source ESLint passed."
     },
     {
       "order": 13,

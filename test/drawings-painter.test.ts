@@ -78,6 +78,22 @@ describe('DrawingPainter horizontal-line price label', () => {
     });
 });
 
+describe('DrawingPainter vertical-line time label', () => {
+    it('paints the anchor time by default and hides it when disabled', () => {
+        const d = createDrawing('vline', { id: 'v', paneId: 'price', anchors: [{ time: Date.UTC(2026, 10, 8, 21, 20), price: 30 }] })!;
+        const proj = { ...fakeProjector(), xOf: () => 50, timeZone: 'UTC', barIntervalMs: 300_000 };
+        const visible = recordingCtx();
+        new DrawingPainter().paintAll(visible.ctx, [d], proj, theme);
+        expect(visible.texts()).toEqual([["Sun 8 Nov '26 21:20", 50, 91]]);
+        expect(visible.rects().some(([, top, , height]) => top === 82 && height === 18)).toBe(true);
+
+        d.applySettings({ showTimeLabel: false });
+        const hidden = recordingCtx();
+        new DrawingPainter().paintAll(hidden.ctx, [d], proj, theme);
+        expect(hidden.texts()).toHaveLength(0);
+    });
+});
+
 describe('DrawingPainter.paintAll handle highlighting', () => {
     it('paints handles for every selected id', () => {
         const drawings = [hline('a', 30), hline('b', 50)];

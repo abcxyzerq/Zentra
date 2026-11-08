@@ -1,5 +1,5 @@
 import type { Drawing, Projector, DrawingStyle } from '../../../core/drawings';
-import { Box, HorizontalLine, SegmentDrawing, TrendLine, FibRatios, RadialFib, FibSpiral, GannSquare, GANN_SQUARE_ARCS, DedekindTessellation, MachFigure, MeasureBox, PositionTool, PatternDrawing, CalloutBase, Callout, Comment, PriceNote, Signpost, Note, PriceLabel, ArrowMark, GlyphStamp, RegressionChannel, AnchoredVwap, FixedRangeVolumeProfile, Magnifier, PriceActionZone, Liquidity, magnifierTimeframeLabel, lineSegmentIntersection, effectiveFillColor, VALID_FILL, INVALID_FILL, DEFAULT_DRAWING_COLOR } from '../../../core/drawings';
+import { Box, HorizontalLine, VerticalLine, SegmentDrawing, TrendLine, FibRatios, RadialFib, FibSpiral, GannSquare, GANN_SQUARE_ARCS, DedekindTessellation, MachFigure, MeasureBox, PositionTool, PatternDrawing, CalloutBase, Callout, Comment, PriceNote, Signpost, Note, PriceLabel, ArrowMark, GlyphStamp, RegressionChannel, AnchoredVwap, FixedRangeVolumeProfile, Magnifier, PriceActionZone, Liquidity, magnifierTimeframeLabel, lineSegmentIntersection, effectiveFillColor, VALID_FILL, INVALID_FILL, DEFAULT_DRAWING_COLOR } from '../../../core/drawings';
 import type { VelaTheme } from '../../../core/options';
 import { contrastColor, dashPattern, extendEndpoints, namedFontSize, labelLineHeight, TEXT_FRAME_INSET, TEXT_FRAME_RISE, uprightLineAngle } from '../../shared/drawing-geometry';
 import { BEARISH, BULLISH, NEUTRAL, SLATE, SLATE_DEEP } from '../../../core/palette';
@@ -431,6 +431,8 @@ export class DrawingPainter {
                     ctx.moveTo(pts[0]![0], 0);
                     ctx.lineTo(pts[0]![0], proj.height);
                 });
+                const line = d as VerticalLine;
+                if (line.showTimeLabel) this.paintVerticalLineTimeLabel(ctx, line, pts[0]![0], proj, theme);
                 break;
             }
             case 'hray': {
@@ -1573,6 +1575,31 @@ export class DrawingPainter {
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         ctx.fillText(label, x + padX, y);
+        ctx.restore();
+    }
+
+    /** Paint a vertical line's time tag just above the plot's bottom edge. */
+    private paintVerticalLineTimeLabel(ctx: CanvasRenderingContext2D, d: VerticalLine, x: number, proj: Projector, theme: VelaTheme): void {
+        const time = d.anchors[0]?.time;
+        if (time == null) return;
+        const label = this.i18n.format.timeStamp(time, {
+            timeZone: proj.timeZone ?? 'UTC',
+            withTime: proj.barIntervalMs == null || proj.barIntervalMs < 86_400_000,
+            surface: 'drawing',
+        });
+        const padX = 5;
+        const height = 18;
+        ctx.save();
+        ctx.font = `11px ${theme.fontFamily}`;
+        const width = ctx.measureText(label).width + padX * 2;
+        const left = Math.max(0, Math.min(proj.width - width, x - width / 2));
+        const top = Math.max(0, proj.height - height);
+        ctx.fillStyle = d.style.lineColor || theme.textColor;
+        ctx.fillRect(left, top, width, height);
+        ctx.fillStyle = contrastColor(d.style.lineColor || theme.background);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, left + padX, top + height / 2);
         ctx.restore();
     }
 

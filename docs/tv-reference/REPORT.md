@@ -1,6 +1,6 @@
 # TradingView Drawing Reference Report
 
-Status: **IN PROGRESS — tools 1–11 are PARTIAL; continuing with tool 12 (Vertical line)**.
+Status: **IN PROGRESS — tools 1–12 are PARTIAL; continuing with tool 13 (Text)**.
 
 ## Object Tree
 
@@ -8,7 +8,7 @@ The original recorded baseline contained five rows: `NAS100 · BlackBull Markets
 
 The earlier inspection showed six rows, including two `Rectangle` rows, so work stopped before starting Fib retracement. After the user cleared the Object Tree, TradingView was raised and the current list was verified as four rows: `NAS100 · BlackBull Markets, 5`, `AA-VP`, `SMT³`, and `indexlibraryy`. This is the fresh baseline for continuing.
 
-**Original five-row baseline restored: No. Fresh four-row TradingView resume baseline verified after Horizontal line cleanup: Yes.** Other annotations remain visible on the chart and were not touched. Vela returned to its baseline (`MAIN CHART`, `BTCUSDT`, `Volume`) after the Horizontal line smoke test.
+**Original five-row baseline restored: No. Fresh four-row TradingView resume baseline verified after Vertical line cleanup: Yes.** Other annotations remain visible on the chart and were not touched. Vela returned to its baseline (`MAIN CHART`, `BTCUSDT`, `Volume`) after the Vertical line smoke test.
 
 ## Tool status
 
@@ -25,7 +25,8 @@ The earlier inspection showed six rows, including two `Rectangle` rows, so work 
 | 9 | Fixed range volume profile | PARTIAL | `b7cecdb` — `feat(drawing): fixed range volume profile match TradingView behavior` | OHLCV approximation and several interaction/settings gaps remain; see `fixed-range-volume-profile/behavior.md`. |
 | 10 | Brush | PARTIAL | `feat(drawing): brush match TradingView behavior` | Added rounded continuous painting and endpoint handles; 37 targeted tests and typecheck pass. Vela UI smoke verified placement, endpoint/body drag, and cleanup. TradingView drawing/handle gestures, curved previews, full settings, and interval visibility remain incomplete; see `brush/behavior.md`. |
 | 11 | Horizontal line | PARTIAL | `feat(drawing): horizontal line match TradingView behavior` | One-price-anchor geometry reused; 1 px solid default and optional price tag added with model/painter tests. 118 targeted tests, typecheck, and source ESLint passed. Right-axis tag placement and many interaction/settings states remain unverified; see `horizontal-line/behavior.md`. |
-| 12–14 | Vertical line, Text, Gann box | TODO | Not started | Continue with Vertical line. |
+| 12 | Vertical line | PARTIAL | `feat(drawing): vertical line match TradingView behavior` | One-click time anchor, 1 px default, bottom handle, and persisted time label implemented; 114 targeted tests, typecheck, source ESLint, and Vela smoke passed. Axis placement, handle shape, modifiers, snap, visibility, and menu parity remain incomplete; see `vertical-line/behavior.md`. |
+| 13–14 | Text, Gann box | TODO | Not started | Continue with Text. |
 
 ## Files and verification
 
@@ -47,6 +48,8 @@ The earlier inspection showed six rows, including two `Rectangle` rows, so work 
 - Brush tests: `test/drawings-shapes.test.ts` and `test/drawings-painter.test.ts`.
 - Horizontal line implementation: `src/core/drawings/types/HorizontalLine.ts`, `src/core/drawings/registry.ts`, and `src/renderers/native/drawings/DrawingPainter.ts`.
 - Horizontal line tests: `test/drawings-model.test.ts` and `test/drawings-painter.test.ts`.
+- Vertical line implementation: `src/core/drawings/types/VerticalLine.ts`, `src/core/drawings/registry.ts`, `src/core/drawings/geometry.ts`, `src/renderers/native/drawings/Projector.ts`, `src/renderers/native/NativeRenderer.ts`, and `src/renderers/native/drawings/DrawingPainter.ts`.
+- Vertical line tests: `test/drawings-lines.test.ts`, `test/drawings-interaction.test.ts`, and `test/drawings-painter.test.ts`.
 - Full-suite expectation updates: `test/drawings-controller.test.ts` and `test/drawings-magnifier.test.ts` now include the existing Short Position entry in the Measurements flyout.
 - Per-tool notes and status: `docs/tv-reference/price-label/behavior.md`, `docs/tv-reference/long-position/behavior.md`, `docs/tv-reference/short-position/behavior.md`, `docs/tv-reference/vela-architecture.md`, and `docs/tv-reference/progress.json`.
 - Verification: `npm run typecheck`, `npm run i18n:check`, `npm run build`, and CSS lint passed. `npm test -- --maxWorkers=4 --silent` passed 2,850 tests across 244 files. Source ESLint passed.
@@ -69,8 +72,9 @@ The earlier inspection showed six rows, including two `Rectangle` rows, so work 
 - Anchored Volume Profile remains PARTIAL: Vela uses estimated OHLCV distribution; Ticks Per Row, price-scale labels, Histogram Box styling, exact volume formatting, and UI parity remain incomplete. TradingView modifiers, magnet, preview, cursor/drag states, and pixel measurements remain unverified.
 - Brush remains PARTIAL: TradingView body/handle dragging, freeform preview, modifiers, snap, zoom/pan, right-click, and timeframe behavior are unverified. Vela settings and interval visibility remain generic. See `brush/behavior.md`.
 - Horizontal line remains PARTIAL: the Vela price tag is inside the plot instead of the price-scale gutter; exact formatting, drag/handle states, modifiers, snap, zoom/pan, edge behavior, timeframe visibility, and many menu/settings controls remain unverified. Current capture DPI/scale was not revalidated; see `horizontal-line/behavior.md`.
-- Tools 12–14 have not been inspected or implemented yet.
+- Vertical line remains PARTIAL: the Vela time tag is inside the plot instead of the time-axis gutter, its handle shape and setting label differ, and preview, modifiers, snap, zoom/pan, edge behavior, timeframe visibility, and most menu/settings effects remain unverified. Screenshots were not persisted and current capture DPI/scale was not revalidated; see `vertical-line/behavior.md`.
+- Tools 13–14 have not been inspected or implemented yet.
 
 ## Resume point
 
-Continue with Vertical line using the verified four-row TradingView baseline. Leave all visible pre-existing chart annotations untouched, and compare the Object Tree with this baseline after each test.
+Continue with Text using the verified four-row TradingView baseline. Leave all visible pre-existing chart annotations untouched, and compare the Object Tree with this baseline after each test.

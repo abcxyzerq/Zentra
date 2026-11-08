@@ -243,7 +243,7 @@ registerDrawingType({
     group: 'lines',
     label: msg('drawing.vline.label', 'Vertical Line'),
     icon: VLINE_ICON,
-    defaultStyle: { lineColor: DEFAULT_DRAWING_COLOR, lineWidth: 2, lineStyle: 'solid' },
+    defaultStyle: { lineColor: DEFAULT_DRAWING_COLOR, lineWidth: 1, lineStyle: 'solid' },
     create: (init) => new VerticalLine(init),
 });
 

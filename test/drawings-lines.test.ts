@@ -60,10 +60,20 @@ describe('drawings/VerticalLine', () => {
         expect(d.hitTest(60, 50, proj, 4)).toBe(false);
     });
 
-    it('places its handle at the clicked point and does not constrain the price axis', () => {
-        expect(make().handlePoints(proj)).toEqual([[50, 70]]); // y = 100 − 30
+    it('keeps its handle at the plot bottom and does not constrain the price axis', () => {
+        expect(make().handlePoints(proj)).toEqual([[50, 95]]);
         expect(make().priceRange()).toBeNull();
         expect(make().bounds(proj)).toEqual({ x: 49, y: 0, w: 2, h: 100 });
+    });
+
+    it('defaults to a 1px solid line with a visible, persisted time label', () => {
+        const d = make();
+        expect(d.style).toMatchObject({ lineWidth: 1, lineStyle: 'solid' });
+        expect(d.serialize().props).toEqual({ showTimeLabel: true });
+        expect(d.schema().fields.map((field) => field.path)).toContain('showTimeLabel');
+
+        d.applySettings({ showTimeLabel: false });
+        expect(deserializeDrawing(d.serialize())?.serialize().props).toEqual({ showTimeLabel: false });
     });
 
     it('round-trips through serialize', () => {

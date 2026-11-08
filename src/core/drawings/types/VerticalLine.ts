@@ -1,12 +1,19 @@
-import { Drawing, type AnchorSlot } from '../Drawing';
+import { Drawing, type AnchorSlot, type SerializedDrawing } from '../Drawing';
 import type { Projector } from '../geometry';
 import type { SettingsSchema } from '../schema';
+import { msg } from '../../i18n/message';
 import { LINE_FIELDS, TEXT_FIELDS } from '../schema';
 import { handleAt } from '../hittest';
 
 /** A vertical line at a single time, spanning the full pane height. */
 export class VerticalLine extends Drawing {
     readonly type = 'vline' as const;
+    declare showTimeLabel: boolean;
+
+    constructor(init: Partial<SerializedDrawing> & { paneId: string }) {
+        super(init);
+        if (this.showTimeLabel === undefined) this.showTimeLabel = true;
+    }
 
     anchorSchema(): { min: number; max: number; slots: AnchorSlot[] } {
         // One anchor; only its time (x) matters — its price pins the drag handle.
@@ -24,11 +31,8 @@ export class VerticalLine extends Drawing {
     }
 
     handlePoints(proj: Projector): Array<[number, number]> {
-        const a = this.anchors[0];
         const x = this.x(proj);
-        if (!a || x == null) return [];
-        const y = proj.yOf(a.price, this.paneId);
-        return y == null ? [] : [[x, y]];
+        return this.anchors[0] && x != null ? [[x, Math.max(0, proj.height - 5)]] : [];
     }
 
     hitHandle(px: number, py: number, proj: Projector, tol: number): number {
@@ -45,6 +49,21 @@ export class VerticalLine extends Drawing {
     }
 
     schema(): SettingsSchema {
-        return { fields: [...LINE_FIELDS, ...TEXT_FIELDS] };
+        return {
+            fields: [
+                ...LINE_FIELDS,
+                { path: 'showTimeLabel', label: msg('drawing.bar.showDate', 'Show date'), kind: 'boolean', group: 'line' },
+                ...TEXT_FIELDS,
+            ],
+        };
+    }
+
+    protected override writeProps(): Record<string, unknown> {
+        return { ...super.writeProps(), showTimeLabel: this.showTimeLabel };
+    }
+
+    protected override readProps(props: Record<string, unknown>): void {
+        super.readProps(props);
+        if (typeof props.showTimeLabel === 'boolean') this.showTimeLabel = props.showTimeLabel;
     }
 }

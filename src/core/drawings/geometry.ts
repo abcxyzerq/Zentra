@@ -79,6 +79,9 @@ export interface Projector {
      * an anchors-only rendering.
      */
     seriesInRange?(timeframe: string, from: number, to: number): DrawingSeriesState;
+    /** Chart time zone and bar cadence for time-axis labels attached to drawings. */
+    readonly timeZone?: string;
+    readonly barIntervalMs?: number;
     /** Plot width in media px (excludes the right price-axis strip). */
     readonly width: number;
     /** Plot height in media px (excludes the bottom time-axis strip). */
