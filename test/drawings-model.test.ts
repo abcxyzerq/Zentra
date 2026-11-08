@@ -192,7 +192,7 @@ describe('drawings/resetDrawingSettings', () => {
         expect(d.locked).toBe(true);
         expect(d.anchors).toEqual(anchors);
         expect(d.style.lineColor).toBe(DEFAULT_DRAWING_COLOR);
-        expect(d.style.lineWidth).toBe(2);
+        expect(d.style.lineWidth).toBe(1);
         expect(d.style.lineStyle).toBe('solid');
     });
 
@@ -236,7 +236,7 @@ describe('drawings/resetDrawingSettings', () => {
         store.update(d.id, d.serialize());
         const live = store.get(d.id)!;
         expect(live.style.lineColor).toBe(DEFAULT_DRAWING_COLOR);
-        expect(live.style.lineWidth).toBe(1);
+        expect(live.style.lineWidth).toBe(2);
         expect(live.style.lineStyle).toBe('solid');
         expect(live.style.fillColor).toBe(`${DEFAULT_DRAWING_COLOR}26`);
     });

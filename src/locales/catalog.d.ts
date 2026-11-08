@@ -217,6 +217,7 @@ export interface VelaCoreMessageCatalog {
     'drawing.bat.patternName': string;
     'drawing.box.fillColor': string;
     'drawing.box.label': string;
+    'drawing.box.midline': string;
     'drawing.butterfly.label': string;
     'drawing.butterfly.patternName': string;
     'drawing.callout.label': string;

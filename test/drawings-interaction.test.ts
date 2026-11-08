@@ -64,6 +64,27 @@ function harness(tool: DrawingTypeKey | null, drawings: Drawing[] = []) {
 }
 
 describe('DrawingInteraction: placing', () => {
+    it('places a rectangle with press-drag-release and previews the release corner', () => {
+        const h = harness('box');
+        h.it.down(10, 90); // first corner → {time:10, price:10}
+        h.it.move(40, 60); // moving second corner → {time:40, price:40}
+        expect(h.it.isPlacing()).toBe(true);
+        expect(h.it.ghost()?.anchors).toEqual([
+            { time: 10, price: 10 },
+            { time: 40, price: 40 },
+        ]);
+        expect(h.intents.some((i) => i.kind === 'create')).toBe(false);
+
+        h.it.up(40, 60);
+        expect(h.it.isPlacing()).toBe(false);
+        const create = h.intents.find((i) => i.kind === 'create');
+        expect(create?.kind === 'create' && create.doc.anchors).toEqual([
+            { time: 10, price: 10 },
+            { time: 40, price: 40 },
+        ]);
+        expect(h.intents.some((i) => i.kind === 'tool-finished')).toBe(true);
+    });
+
     it('a 2-anchor trend line places over two clicks + a moving ghost', () => {
         const h = harness('trendline');
         h.it.down(10, 90); // p1 → price 10

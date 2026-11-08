@@ -287,7 +287,7 @@ registerDrawingType({
     group: 'shapes',
     label: msg('drawing.box.label', 'Rectangle'),
     icon: BOX_ICON,
-    defaultStyle: { lineColor: DEFAULT_DRAWING_COLOR, lineWidth: 1, lineStyle: 'solid', fillColor: `${DEFAULT_DRAWING_COLOR}26` },
+    defaultStyle: { lineColor: DEFAULT_DRAWING_COLOR, lineWidth: 2, lineStyle: 'solid', fillColor: `${DEFAULT_DRAWING_COLOR}26` },
     create: (init) => new Box(init),
 });
 

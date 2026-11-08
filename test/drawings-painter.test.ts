@@ -21,15 +21,20 @@ function fakeProjector(): Projector {
 function recordingCtx() {
     let arcs = 0;
     let lines = 0;
+    let start: [number, number] | null = null;
+    const segments: Array<[number, number, number, number]> = [];
+    const rects: Array<[number, number, number, number]> = [];
     const ctx = {
         globalAlpha: 1,
         setTransform() {},
         clearRect() {},
         beginPath() {},
         closePath() {},
-        moveTo() {},
-        lineTo() {
+        moveTo(x: number, y: number) { start = [x, y]; },
+        lineTo(x: number, y: number) {
             lines += 1;
+            if (start) segments.push([start[0], start[1], x, y]);
+            start = null;
         },
         arcTo() {},
         stroke() {},
@@ -38,8 +43,8 @@ function recordingCtx() {
         arc() {
             arcs += 1;
         },
-        fillRect() {},
-        strokeRect() {},
+        fillRect(x: number, y: number, w: number, h: number) { rects.push([x, y, w, h]); },
+        strokeRect(x: number, y: number, w: number, h: number) { rects.push([x, y, w, h]); },
         save() {},
         restore() {},
         translate() {},
@@ -48,7 +53,7 @@ function recordingCtx() {
         strokeText() {},
         measureText: () => ({ width: 0 }),
     };
-    return { ctx: ctx as unknown as CanvasRenderingContext2D, arcs: () => arcs, lines: () => lines };
+    return { ctx: ctx as unknown as CanvasRenderingContext2D, arcs: () => arcs, lines: () => lines, segments: () => segments, rects: () => rects };
 }
 
 const theme = { textColor: '#fff', fontFamily: 'sans-serif' } as unknown as VelaTheme;
@@ -85,6 +90,31 @@ describe('DrawingPainter.paintAll handle highlighting', () => {
         new DrawingPainter().paintHighlights(ctx, drawings, fakeProjector(), new Set(['b']));
         expect(arcs()).toBe(1); // b's handle …
         expect(lines()).toBe(0); // … and neither body
+    });
+});
+
+describe('DrawingPainter rectangles', () => {
+    it('paints a dashed midpoint line across the rectangle by default', () => {
+        const d = createDrawing('box', {
+            id: 'box', paneId: 'price',
+            anchors: [{ time: 10, price: 10 }, { time: 50, price: 50 }],
+        })!;
+        const { ctx, segments } = recordingCtx();
+        new DrawingPainter().paintAll(ctx, [d], fakeProjector(), theme);
+        expect(segments()).toContainEqual([10, 70, 50, 70]);
+    });
+
+    it('extends the painted box only to the enabled chart edges', () => {
+        const d = createDrawing('box', {
+            id: 'box', paneId: 'price',
+            anchors: [{ time: 10, price: 10 }, { time: 50, price: 50 }],
+            props: { extendLeft: true, midline: false },
+        })!;
+        const { ctx, segments, rects } = recordingCtx();
+        new DrawingPainter().paintAll(ctx, [d], fakeProjector(), theme);
+        expect(segments()).toHaveLength(0);
+        expect(rects()).toContainEqual([0, 50, 50, 40]);
+        expect(d.bounds(fakeProjector())?.x).toBe(0);
     });
 });
 

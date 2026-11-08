@@ -213,6 +213,7 @@
     "drawing.bat.patternName": "Bat",
     "drawing.box.fillColor": "Fill color",
     "drawing.box.label": "Rectangle",
+    "drawing.box.midline": "Middle line",
     "drawing.butterfly.label": "Butterfly",
     "drawing.butterfly.patternName": "Butterfly",
     "drawing.callout.label": "Callout",

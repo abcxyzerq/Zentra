@@ -1,5 +1,5 @@
 import { msg } from '../../i18n/message';
-import { Drawing, type AnchorSlot } from '../Drawing';
+import { Drawing, type AnchorSlot, type SerializedDrawing } from '../Drawing';
 import type { DrawingPoint, Projector } from '../geometry';
 import type { SettingsSchema } from '../schema';
 import { TEXT_FIELDS, BORDER_FIELDS } from '../schema';
@@ -13,9 +13,22 @@ import { distToSegment, handleAt, pointInBox } from '../hittest';
  */
 export class Box extends Drawing {
     readonly type = 'box' as const;
+    midline = true;
+    extendLeft = false;
+    extendRight = false;
+
+    constructor(init: Partial<SerializedDrawing> & { paneId: string }) {
+        const props = init.props;
+        super({ ...init, props: undefined });
+        if (props) this.readProps(props);
+    }
 
     anchorSchema(): { min: number; max: number; slots: AnchorSlot[] } {
         return { min: 2, max: 2, slots: [{ role: 'c1', free: 'both' }, { role: 'c2', free: 'both' }] };
+    }
+
+    override placementMode(): 'click' | 'drag' | 'freehand' {
+        return 'drag';
     }
 
     private rect(proj: Projector): { x1: number; y1: number; x2: number; y2: number } | null {
@@ -28,8 +41,19 @@ export class Box extends Drawing {
         return { x1: proj.xOf(a.time), y1: ya, x2: proj.xOf(b.time), y2: yb };
     }
 
-    hitTest(px: number, py: number, proj: Projector, tol: number): boolean {
+    visualRect(proj: Projector): { x1: number; y1: number; x2: number; y2: number } | null {
         const r = this.rect(proj);
+        if (!r) return null;
+        return {
+            x1: this.extendLeft ? 0 : Math.min(r.x1, r.x2),
+            y1: r.y1,
+            x2: this.extendRight ? proj.width : Math.max(r.x1, r.x2),
+            y2: r.y2,
+        };
+    }
+
+    hitTest(px: number, py: number, proj: Projector, tol: number): boolean {
+        const r = this.visualRect(proj);
         if (!r) return false;
         // A filled box is grabbable anywhere inside; otherwise only near its border.
         if (this.style.fillColor && pointInBox(px, py, r.x1, r.y1, r.x2, r.y2)) return true;
@@ -85,9 +109,13 @@ export class Box extends Drawing {
     }
 
     bounds(proj: Projector): { x: number; y: number; w: number; h: number } | null {
-        const r = this.rect(proj);
+        const r = this.visualRect(proj);
         if (!r) return null;
         return { x: Math.min(r.x1, r.x2), y: Math.min(r.y1, r.y2), w: Math.abs(r.x2 - r.x1), h: Math.abs(r.y2 - r.y1) };
+    }
+
+    override timeExtent(): { min: number; max: number } | null {
+        return this.extendLeft || this.extendRight ? null : super.timeExtent();
     }
 
     priceRange(): { min: number; max: number } | null {
@@ -101,9 +129,22 @@ export class Box extends Drawing {
         return {
             fields: [
                 ...BORDER_FIELDS,
+                { path: 'midline', label: msg('drawing.box.midline', 'Middle line'), kind: 'boolean', group: 'line' },
                 { path: 'style.fillColor', label: msg('drawing.box.fillColor', 'Fill color'), kind: 'color', group: 'fill' },
+                { path: 'extendLeft', label: msg('drawing.settings.extendLeft', 'Extend left'), kind: 'boolean', group: 'behavior' },
+                { path: 'extendRight', label: msg('drawing.settings.extendRight', 'Extend right'), kind: 'boolean', group: 'behavior' },
                 ...TEXT_FIELDS,
             ],
         };
+    }
+
+    protected override writeProps(): Record<string, unknown> {
+        return { midline: this.midline, extendLeft: this.extendLeft, extendRight: this.extendRight };
+    }
+
+    protected override readProps(props: Record<string, unknown>): void {
+        this.midline = typeof props.midline === 'boolean' ? props.midline : true;
+        this.extendLeft = props.extendLeft === true;
+        this.extendRight = props.extendRight === true;
     }
 }

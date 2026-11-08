@@ -58,8 +58,14 @@
       "shortcut": "Not shown in tooltip",
       "velaTool": "box",
       "velaFile": "src/core/drawings/types/Box.ts",
-      "status": "TODO",
-      "knownGaps": []
+      "status": "PARTIAL",
+      "knownGaps": [
+        "Handle/body drag, hover cursors, context menu, modifiers, magnet, pan/zoom, future-space placement, and timeframe visibility remain unverified.",
+        "Floating toolbar submenus and full settings ranges were not exhaustively explored; exact tooltip strings are incomplete.",
+        "Vela's extend-left/right effect is inferred from the settings labels; TradingView's effect was not toggled.",
+        "TradingView and Vela screenshots were not persisted."
+      ],
+      "velaVerification": "One drag created a selected rectangle with a dashed midpoint, eight handles, and floating toolbar. Deleted only that test object; Object Tree returned to MAIN CHART, BTCUSDT, and Volume."
     },
     {
       "order": 3,

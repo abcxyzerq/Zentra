@@ -32,4 +32,13 @@
 - Settings and selection actions: src/renderers/native/drawings/DrawingSettingsPanel.ts, DrawingSettingsPopup.ts
 - Existing targeted tests: test/drawings-lines.test.ts, test/drawings-trendline-extend.test.ts, test/drawings-interaction.test.ts, test/drawing-geometry.test.ts
 
+## Rectangle touch points
+
+- Model/anchors/settings: `src/core/drawings/types/Box.ts` (two time/price corners, eight handles, persisted midline and extension flags, drag placement).
+- Type registration/defaults: `src/core/drawings/registry.ts`.
+- Placement and preview: `src/renderers/native/drawings/DrawingInteraction.ts` reads each drawing's `placementMode()`; Box overrides the default click-per-anchor mode with press-drag-release.
+- Rendering and selection bounds: `src/renderers/native/drawings/DrawingPainter.ts` paints the box, dashed midpoint, and optional chart-edge extensions.
+- Settings are generated from the type schema through `DrawingSettingsPopup.ts`, `DrawingSettingsPanel.ts`, and `DrawingSettingsSections.ts`.
+- Targeted tests: `test/drawings-box-handles.test.ts`, `test/drawings-painter.test.ts`, and `test/drawings-interaction.test.ts`.
+
 The Graphify skill recommends direct source search for a focused lookup; no persistent graph was built.

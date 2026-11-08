@@ -2,6 +2,12 @@
 
 All notable changes to Vela, newest first.
 
+## [Unreleased]
+
+### Added
+
+- **Rectangle drawing behavior.** Create rectangles with one drag, show the default dashed middle line, and extend the drawing to either chart edge.
+
 ## [0.10.2]
 
 ### Added

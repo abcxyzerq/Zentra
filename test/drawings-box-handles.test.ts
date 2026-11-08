@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { DrawingInteraction } from '../src/renderers/native/drawings/DrawingInteraction';
-import { createDrawing, type Drawing, type DrawingIntent, type DrawingPoint, type Projector } from '../src/core/drawings';
+import { Box, createDrawing, type Drawing, type DrawingIntent, type DrawingPoint, type Projector } from '../src/core/drawings';
 
 /** Linear projector: x = time, y = 100 − price, single pane 'price'. */
 function fakeProjector(): Projector {
@@ -86,5 +86,35 @@ describe('rectangle handles', () => {
             { time: 4, price: 4 },
             { time: 50, price: 50 },
         ]);
+    });
+});
+
+describe('rectangle settings', () => {
+    it('defaults to a visible middle line and round-trips extensions through props', () => {
+        const fresh = createDrawing('box', { paneId: 'price' }) as Box;
+        expect(fresh.midline).toBe(true);
+        expect(fresh.style.lineWidth).toBe(2);
+        expect(fresh.extendLeft).toBe(false);
+        expect(fresh.extendRight).toBe(false);
+
+        const saved = createDrawing('box', {
+            paneId: 'price',
+            anchors: [{ time: 10, price: 10 }, { time: 50, price: 50 }],
+            props: { midline: false, extendLeft: true, extendRight: true },
+        })!;
+        const restored = createDrawing('box', saved.serialize()) as Box;
+        expect([restored.midline, restored.extendLeft, restored.extendRight]).toEqual([false, true, true]);
+    });
+
+    it('extends the visible bounds without moving the anchor handles', () => {
+        const d = createDrawing('box', {
+            paneId: 'price',
+            anchors: [{ time: 10, price: 10 }, { time: 50, price: 50 }],
+            props: { extendLeft: true, extendRight: false },
+        }) as Box;
+        expect(d.bounds(fakeProjector())).toEqual({ x: 0, y: 50, w: 50, h: 40 });
+        expect(d.handlePoints(fakeProjector())[0]).toEqual([10, 90]);
+        expect(d.timeExtent()).toBeNull();
+        expect(d.hitTest(5, 70, fakeProjector(), 2)).toBe(true);
     });
 });
