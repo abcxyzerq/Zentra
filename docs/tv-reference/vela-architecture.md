@@ -63,4 +63,11 @@
 - `Path` exposes line cosmetics, start/end arrow controls, optional text, and the generic timeframe visibility actions. `Polyline` and freehand tools continue to use the shared base without Path's arrow controls.
 - Targeted coverage: `test/drawings-path.test.ts`, `test/drawings-painter.test.ts`, and `test/drawings-interaction.test.ts`.
 
+## Price Label touch points
+
+- `PriceLabel.ts` is a one-anchor time/price drawing over the shared `PinnedLabel` geometry. Its schema carries the observed numeric font-size ladder.
+- `DrawingPainter.ts` paints the left-pointing formatted-price tag; `PinnedLabel.ts` supplies hit-test/selection bounds and the anchor handle.
+- `DrawingSettingsPopup.ts` and `DrawingSettingsPanel.ts` read the Price Label size options from its schema. `drawing-geometry.ts` resolves numeric drawing text sizes.
+- Targeted coverage: `test/drawings-annotations.test.ts` checks options, serialization, and hit-box geometry; `test/drawings-painter.test.ts` checks numeric font rendering; `test/drawings-interaction.test.ts` covers shared one-anchor placement.
+
 The Graphify skill recommends direct source search for a focused lookup; no persistent graph was built.

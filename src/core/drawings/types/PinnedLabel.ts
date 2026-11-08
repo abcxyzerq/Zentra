@@ -39,7 +39,9 @@ export abstract class PinnedLabel extends Drawing {
         if (!a) return null;
         const y = proj.yOf(a.price, this.paneId);
         if (y == null) return null;
-        const fs = SIZE_PX[this.text?.size ?? 'normal'] ?? 14;
+        const size = this.text?.size ?? 'normal';
+        const numericSize = Number(size);
+        const fs = SIZE_PX[size] ?? (numericSize >= 6 && numericSize <= 48 ? numericSize : 14);
         const lines = this.labelText().split('\n');
         const cols = Math.max(1, ...lines.map((l) => l.length));
         return { x: proj.xOf(a.time), y, w: Math.max(12, cols * fs * 0.6) + 8, h: lines.length * fs * 1.4 + 4 };

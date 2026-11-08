@@ -62,7 +62,8 @@
     ],
     "drawingCount": 0,
     "verifiedAfterRaisingTradingView": true,
-    "note": "Fresh continuation baseline. Existing chart annotations remain visible, have no Object Tree rows, and were left untouched."
+    "verifiedAfterPriceLabelCleanup": true,
+    "note": "Fresh continuation baseline verified again after Price Label cleanup. Existing chart annotations remain visible, have no Object Tree rows, and were left untouched."
   },
   "tools": [
     {
@@ -171,8 +172,17 @@
       "shortcut": "Not shown in tooltip",
       "velaTool": "pricelabel",
       "velaFile": "src/core/drawings/types/PriceLabel.ts",
-      "status": "TODO",
-      "knownGaps": []
+      "status": "PARTIAL",
+      "knownGaps": [
+        "Handle/body drag, hover cursor, crosshair, modifiers, magnet/snap, right-click, clone/copy, zoom/pan, and exact interval edge behavior remain unverified.",
+        "Vela's Points and Show on controls are only partial matches for TradingView's Coordinates tab and per-unit Visibility settings; the More menus differ.",
+        "The right-edge smoke placement clipped the tag body in Vela; equivalent TradingView edge behavior was not verified.",
+        "TradingView settings ranges and toolbar tooltip strings are incomplete. Screenshots were not persisted."
+      ],
+      "tradingViewObservations": "One click created a selected price/bar label showing the anchor price. The Coordinates row contained price 27314.44, bar 304. Font-size menu listed 8, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 40. Visibility could be set to Current interval only; hidden at 1m and visible at 5m, then restored to All intervals. More exposed order, interval visibility, clone, copy, and hide. Settings were canceled.",
+      "velaImplementation": "PriceLabel already used a one-click PinnedLabel anchor and a theme-driven painter. Added the TradingView numeric font-size options, numeric font rendering, grouped/magnitude-aware sizing text, and a centered hit box covering the tag pointer/body. Added geometry, serialization, and painter tests.",
+      "velaVerification": "Placed one Price Label in future chart space, opened the font menu, selected 18, and verified 18 was highlighted. Removed only this drawing and verified Object Tree returned to MAIN CHART, BTCUSDT, Volume. Vela capture was 1435x900; DPI/scale unknown; no measurements taken.",
+      "tradingViewCleanup": "Removed only the Price Label through its own Object Tree Remove control and verified the exact four-row resume baseline. Favorite Drawing Tools Toolbar was restored to its prior hidden state."
     },
     {
       "order": 8,

@@ -1,4 +1,5 @@
 import type { LineStyle } from '../model/series';
+import type { DrawingTextSize } from '../model/drawings';
 import { ACCENT_BRIGHT } from '../palette';
 
 /**
@@ -27,7 +28,7 @@ export interface DrawingText {
     value: string;
     /** `undefined` ⇒ auto-contrast against the fill/background. */
     color?: string;
-    size: 'tiny' | 'small' | 'normal' | 'large' | 'huge' | 'auto';
+    size: DrawingTextSize;
     hAlign: 'left' | 'center' | 'right';
     vAlign: 'top' | 'center' | 'bottom';
     bold?: boolean;

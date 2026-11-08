@@ -25,6 +25,7 @@ export type {
     DrawingXLoc,
     DrawingExtend,
     BoxTextSize,
+    DrawingTextSize,
     BoxHAlign,
     BoxVAlign,
     BoxFontFamily,

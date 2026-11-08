@@ -1,5 +1,5 @@
 import type { LineStyle } from '../../core/model/series';
-import type { DrawingExtend, BoxTextSize } from '../../core/model/drawings';
+import type { DrawingExtend, DrawingTextSize, BoxTextSize } from '../../core/model/drawings';
 
 /**
  * Pure geometry/colour/text helpers for the {@link DrawingLayer}. No
@@ -163,7 +163,9 @@ export const TEXT_FRAME_INSET = 5;
 export const TEXT_FRAME_RISE = 3;
 
 /** Fixed px for a named box text size; `auto` returns 0 (caller fits to box). */
-export function namedFontSize(size: BoxTextSize): number {
+export function namedFontSize(size: DrawingTextSize): number {
+    const numericSize = Number(size);
+    if (Number.isInteger(numericSize) && numericSize >= 6 && numericSize <= 48) return numericSize;
     switch (size) {
         case 'tiny':
             return 10;

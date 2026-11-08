@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createDrawing, deserializeDrawing, getDrawingType, CalloutBase, PinnedLabel, type DrawingTypeKey } from '../src/core/drawings';
+import { createDrawing, deserializeDrawing, getDrawingType, CalloutBase, PinnedLabel, type DrawingTypeKey, type Projector } from '../src/core/drawings';
 
 const mk = (type: DrawingTypeKey, n: number) =>
     createDrawing(type, { paneId: 'price', anchors: Array.from({ length: n }, (_, i) => ({ time: i * 10, price: 100 + i })) })!;
@@ -33,6 +33,33 @@ describe('drawings/annotations (Wave 13)', () => {
             expect(paths).toContain('text.color');
             expect(paths).toContain('style.fillColor');
         }
+    });
+
+    it('Price Label exposes TradingView font sizes and its hit box covers the centered price tag', () => {
+        const d = createDrawing('pricelabel', { paneId: 'price', anchors: [{ time: 10, price: 12_345.67 }] })!;
+        expect(d.schema().fields.find((f) => f.path === 'text.size')?.options?.map((o) => o.value)).toEqual(
+            ['8', '10', '11', '12', '14', '16', '18', '20', '22', '24', '28', '32', '40'],
+        );
+        const proj = {
+            xOf: (time: number) => time,
+            yOf: (price: number) => 100 - price,
+            pxToPoint: () => ({ time: 0, price: 0 }),
+            paneIdAtY: () => 'price',
+            width: 500,
+            height: 400,
+        } as Projector;
+        const bounds = d.bounds(proj)!;
+        const centerY = 100 - 12_345.67;
+        expect(bounds.y).toBeLessThan(centerY); // tag body is centered around its price anchor
+        expect(d.hitTest(bounds.x + bounds.w - 1, bounds.y + 1, proj, 0)).toBe(true);
+
+        const smallPrice = createDrawing('pricelabel', { paneId: 'price', anchors: [{ time: 10, price: 0.00123 }] })!;
+        expect(smallPrice.bounds(proj)!.w).toBeGreaterThan(bounds.w); // six decimal digits, not `0.00`
+        const sized = createDrawing('pricelabel', {
+            paneId: 'price', anchors: [{ time: 10, price: 12_345.67 }],
+            text: { value: '', size: '18', hAlign: 'left', vAlign: 'center' },
+        })!;
+        expect(deserializeDrawing(sized.serialize())?.text?.size).toBe('18');
     });
 
     it('Note exposes free text + fill', () => {

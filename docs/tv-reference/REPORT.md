@@ -1,6 +1,6 @@
 # TradingView Drawing Reference Report
 
-Status: **IN PROGRESS — tools 1–6 are PARTIAL; continuing with tool 7 (Price label)**.
+Status: **IN PROGRESS — tools 1–7 are PARTIAL; continuing with tool 8 (Anchored volume profile)**.
 
 ## Object Tree
 
@@ -8,7 +8,7 @@ The original recorded baseline contained five rows: `NAS100 · BlackBull Markets
 
 The earlier inspection showed six rows, including two `Rectangle` rows, so work stopped before starting Fib retracement. After the user cleared the Object Tree, TradingView was raised and the current list was verified as four rows: `NAS100 · BlackBull Markets, 5`, `AA-VP`, `SMT³`, and `indexlibraryy`. This is the fresh baseline for continuing.
 
-**Original baseline restored: No. Fresh four-row resume baseline verified after Long, Short, and Path cleanup: Yes.** Other annotations remain visible on the chart and were not touched. The Vela chart returned to its baseline (`MAIN CHART`, `BTCUSDT`, `Volume`) after the Short position and Path UI smoke tests.
+**Original baseline restored: No. Fresh four-row TradingView resume baseline verified after Price Label cleanup: Yes.** Other annotations remain visible on the chart and were not touched. The Vela chart returned to its baseline (`MAIN CHART`, `BTCUSDT`, `Volume`) after the Price Label smoke test.
 
 ## Tool status
 
@@ -20,7 +20,8 @@ The earlier inspection showed six rows, including two `Rectangle` rows, so work 
 | 4 | Long position | PARTIAL | `feat(drawing): long position match TradingView behavior` | One-click placement, default geometry, risk/account defaults, and four handles updated with targeted tests. Vela visual smoke test and several TradingView interactions remain unverified; see `long-position/behavior.md`. |
 | 5 | Short position | PARTIAL | `feat(drawing): short position match TradingView behavior` | Added a distinct `shortposition` key backed by `PositionTool`; one-click geometry places target below and stop above entry. Targeted tests pass (81 drawing tests). TradingView More, Reverse, and Text color were observed; Vela one-click smoke test passed, but edge parity and several TradingView states remain unverified; see `short-position/behavior.md`. |
 | 6 | Path | PARTIAL | `feat(drawing): path match TradingView behavior` | Added endpoint arrow settings and painter behavior; geometry, hit-test, serialization, painter, and placement tests added. Vela UI smoke confirmed Path placement, selected toolbar with 2 px width, terminal arrow, and cleanup. TradingView marker menus, UI parity, interactions, and several settings remain unverified; see `path/behavior.md`. |
-| 7–14 | Price label, Anchored volume profile, Fixed range volume profile, Brush, Horizontal line, Vertical line, Text, Gann box | TODO | Not started | Resume with Price label. |
+| 7 | Price label | PARTIAL | `4bf67c2` — `feat(drawing): price label match TradingView behavior` | Added the 8–40 px size ladder and corrected tag hit bounds; 34 targeted tests and typecheck pass. Vela smoke selected 18 px and restored its baseline. Drawing menu, interval, coordinate, and drag parity remain incomplete; see `price-label/behavior.md`. |
+| 8–14 | Anchored volume profile, Fixed range volume profile, Brush, Horizontal line, Vertical line, Text, Gann box | TODO | Not started | Resume with Anchored volume profile. |
 
 ## Files and verification
 
@@ -34,11 +35,14 @@ The earlier inspection showed six rows, including two `Rectangle` rows, so work 
 - Short position tests: `test/drawings-interaction.test.ts` and `test/drawings-measure.test.ts`.
 - Path implementation: `src/core/drawings/types/Path.ts`, `src/core/drawings/registry.ts`, and `src/renderers/native/drawings/DrawingPainter.ts`; shared geometry/input remain in `PathDrawing.ts` and `DrawingInteraction.ts`.
 - Path tests: `test/drawings-path.test.ts`, `test/drawings-interaction.test.ts`, and `test/drawings-painter.test.ts`.
-- Per-tool notes and status: `docs/tv-reference/long-position/behavior.md`, `docs/tv-reference/short-position/behavior.md`, `docs/tv-reference/vela-architecture.md`, and `docs/tv-reference/progress.json`.
+- Price Label implementation: `src/core/model/drawings.ts`, `src/core/drawings/style.ts`, `src/core/drawings/types/PriceLabel.ts`, `src/core/drawings/types/PinnedLabel.ts`, `src/renderers/shared/drawing-geometry.ts`, `src/renderers/native/drawings/DrawingSettingsPopup.ts`, and `src/renderers/native/drawings/DrawingSettingsPanel.ts`.
+- Price Label tests: `test/drawings-annotations.test.ts` and `test/drawings-painter.test.ts`.
+- Per-tool notes and status: `docs/tv-reference/price-label/behavior.md`, `docs/tv-reference/long-position/behavior.md`, `docs/tv-reference/short-position/behavior.md`, `docs/tv-reference/vela-architecture.md`, and `docs/tv-reference/progress.json`.
 - Verification: `npm run typecheck`, `npm run i18n:check`, `npm run build`, and CSS lint passed. `npm run test -- --maxWorkers=4` passed 2,837 tests. Source ESLint passed.
 - The unscoped `npm run lint` command reports two parsing errors from generated `.js` artifacts in `src-tauri/target`; those are build outputs, not source files.
 - Long position: `npm run typecheck` passed; `npm run test -- --run test/drawings-measure.test.ts test/drawings-interaction.test.ts` passed 79 tests.
 - Short position continuation: typecheck, i18n check, and build passed; the same targeted drawing files passed 81 tests. Vela UI created and selected a Short Position from Measurements; the test was individually removed and Object Tree returned to MAIN CHART, BTCUSDT, Volume.
+- Price Label continuation: `npm run typecheck` passed; `npm test -- test/drawings-annotations.test.ts test/drawings-painter.test.ts` passed 34 tests. Vela UI showed sizes 8–40, selected 18 on the test drawing, then returned to MAIN CHART, BTCUSDT, Volume.
 - TradingView and Vela screenshots were captured during UI checks but were not persisted as files in this repository.
 
 ## UNVERIFIED and Known gaps
@@ -49,8 +53,9 @@ The earlier inspection showed six rows, including two `Rectangle` rows, so work 
 - Long position remains PARTIAL: Vela UI placement was not visually verified, and settings/menu/drag details remain incomplete.
 - Short position remains PARTIAL: only one-click Vela placement/selection was smoke-tested; the near-edge labels/handles crowded the price scale, and the same edge was not tested in TradingView. Remaining toolbar, settings, dragging, modifiers, and timeframe behaviors remain incomplete.
 - Path remains PARTIAL: exact endpoint selector options, right-click menu, handle/body interaction, modifiers, magnet, zoom/pan, edge placement, and timeframe visibility remain unverified. DPI/scale was not revalidated for the TradingView continuation capture; Vela's 1435×900 capture also has unknown DPI/scale. Screenshots were not persisted.
-- Tools 7–14 have not been inspected or implemented yet.
+- Price Label remains PARTIAL: drag/handle behavior, modifiers, magnet, exact settings ranges, crosshair, right-click, and most toolbar actions remain unverified. Vela's interval/coordinate controls and More menu do not fully match TradingView. Its test was placed at the right plot edge where the tag body clipped; matching TradingView edge behavior remains unverified.
+- Tools 8–14 have not been inspected or implemented yet.
 
 ## Resume point
 
-Continue with Price label using the verified four-row TradingView baseline. Leave all visible pre-existing chart annotations untouched, and compare the Object Tree with this baseline after each test.
+Continue with Anchored volume profile using the verified four-row TradingView baseline. Leave all visible pre-existing chart annotations untouched, and compare the Object Tree with this baseline after each test.

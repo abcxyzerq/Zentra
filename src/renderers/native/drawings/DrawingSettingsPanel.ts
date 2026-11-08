@@ -745,7 +745,12 @@ export class DrawingSettingsPanel {
         const type = b.live().type;
         const words = (): string => b.live().text?.value?.trim() ?? '';
         const summary = (): string => {
-            if (!has('text.value')) return this.t(sizeLabel(b.live().text?.size));
+            if (!has('text.value')) {
+                const sizes = b.live().schema().fields.find((f) => f.path === 'text.size')?.options ?? TEXT_SIZE_OPTIONS;
+                const size = b.live().text?.size ?? 'normal';
+                const value = size === 'normal' && sizes.some((o) => o.value === '14') ? '14' : size;
+                return this.t(sizes.find((o) => o.value === value)?.label ?? value);
+            }
             const w = words();
             return w ? `“${w.split('\n')[0]}”` : this.t(TEXT.none);
         };
@@ -802,15 +807,20 @@ export class DrawingSettingsPanel {
         const out: HTMLElement[] = [];
         if (has('text.color')) out.push(this.swatch(b, this.t(TEXT.textColor), () => b.live().text?.color || this.theme.textColor, 'text.color'));
         if (has('text.size')) {
+            const sizes = b.live().schema().fields.find((f) => f.path === 'text.size')?.options ?? TEXT_SIZE_OPTIONS;
+            const sizeValue = (): string => {
+                const size = b.live().text?.size ?? 'normal';
+                return size === 'normal' && sizes.some((o) => o.value === '14') ? '14' : size;
+            };
             const sel = buildFieldControl({
                 kind: 'select',
-                options: TEXT_SIZE_OPTIONS.map((o) => ({ value: o.value, label: this.t(o.label) })),
-                value: b.live().text?.size ?? 'normal',
+                options: sizes.map((o) => ({ value: o.value, label: this.t(o.label) })),
+                value: sizeValue(),
                 fill: false,
                 theme: this.theme,
                 onChange: (v) => b.edit({ 'text.size': v }),
             });
-            b.watch(() => sel.setValue?.(b.live().text?.size ?? 'normal'));
+            b.watch(() => sel.setValue?.(sizeValue()));
             out.push(sel.el);
         }
         const flags: HTMLElement[] = [];
@@ -1314,7 +1324,7 @@ function menuText(text: string): HTMLElement {
 }
 
 function sizeLabel(size: string | undefined): MessageLike {
-    return TEXT_SIZE_OPTIONS.find((o) => o.value === (size ?? 'normal'))?.label ?? TEXT.normal;
+    return TEXT_SIZE_OPTIONS.find((o) => o.value === (size ?? 'normal'))?.label ?? size ?? TEXT.normal;
 }
 
 /** Read a dotted settings path off a drawing (the read side of `applySettings`). */

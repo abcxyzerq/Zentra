@@ -13,6 +13,7 @@ export type DrawingXLoc = 'bar_index' | 'bar_time';
 export type DrawingExtend = 'none' | 'left' | 'right' | 'both';
 
 export type BoxTextSize = 'auto' | 'tiny' | 'small' | 'normal' | 'large' | 'huge';
+export type DrawingTextSize = BoxTextSize | '8' | '10' | '11' | '12' | '14' | '16' | '18' | '20' | '22' | '24' | '28' | '32' | '40';
 export type BoxHAlign = 'left' | 'center' | 'right';
 export type BoxVAlign = 'top' | 'center' | 'bottom';
 export type BoxFontFamily = 'default' | 'monospace';

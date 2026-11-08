@@ -144,6 +144,19 @@ describe('DrawingPainter path endpoints', () => {
     });
 });
 
+describe('DrawingPainter Price Label', () => {
+    it('renders numeric TradingView text sizes through the shared painter', () => {
+        const d = createDrawing('pricelabel', {
+            paneId: 'price',
+            anchors: [{ time: 10, price: 50 }],
+            text: { value: '', size: '18', hAlign: 'left', vAlign: 'center' },
+        })!;
+        const { ctx } = recordingCtx();
+        new DrawingPainter().paintAll(ctx, [d], fakeProjector(), theme);
+        expect((ctx as unknown as { font: string }).font).toContain('18px');
+    });
+});
+
 describe('sliceKeyFor — which interleave layer a drawing paints on', () => {
     // Boundaries: an indicator at -2, the candles at 0, a raised indicator at 5.
     const bounds = [-2, 0, 5];

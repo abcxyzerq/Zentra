@@ -462,7 +462,12 @@ export class DrawingSettingsPopup {
         if (paths.has('showPrice')) bar.appendChild(this.toggle(this.t(TEXT.showPrice), PRICE_DELTA_ICON, common((d) => flags(d).showPrice !== false), (v) => actions.patch({ showPrice: v })));
         if (paths.has('showDate')) bar.appendChild(this.toggle(this.t(TEXT.showDate), DATE_DELTA_ICON, common((d) => flags(d).showDate !== false), (v) => actions.patch({ showDate: v })));
         if (paths.has('text.color') && textOnBar) bar.appendChild(swatch(this.t(TEXT.textColor), TYPE_ICON, (d) => d.text?.color || t.textColor, 'text.color'));
-        if (paths.has('text.size') && textOnBar) bar.appendChild(this.dropdown(this.t(TEXT.textSize), TEXT_SIZE_OPTIONS.map((o) => o.value), common((d) => d.text?.size ?? 'normal'), (s) => labelSizeIcon(s), (v) => actions.patch({ 'text.size': v }), { label: (v) => this.sizeLabel(v) }));
+        const textSizeOptions = drawings.length === 1 ? drawing.schema().fields.find((f) => f.path === 'text.size')?.options ?? TEXT_SIZE_OPTIONS : TEXT_SIZE_OPTIONS;
+        const textSizeValue = (d: Drawing): string => {
+            const size = d.text?.size ?? 'normal';
+            return size === 'normal' && textSizeOptions.some((o) => o.value === '14') ? '14' : size;
+        };
+        if (paths.has('text.size') && textOnBar) bar.appendChild(this.dropdown(this.t(TEXT.textSize), textSizeOptions.map((o) => o.value), common(textSizeValue), (s) => labelSizeIcon(s), (v) => actions.patch({ 'text.size': v }), { label: (v) => this.sizeLabel(v) }));
         // Bold/italic live under the text field; a computed label has no field (nor does a
         // multi-selection), so they go on the bar.
         const textField = !multi && paths.has('text.value');
