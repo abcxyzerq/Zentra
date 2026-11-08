@@ -200,7 +200,7 @@ registerDrawingType({
     group: 'lines',
     label: msg('drawing.hline.label', 'Horizontal Line'),
     icon: HLINE_ICON,
-    defaultStyle: { lineColor: DEFAULT_DRAWING_COLOR, lineWidth: 2, lineStyle: 'dashed' },
+    defaultStyle: { lineColor: DEFAULT_DRAWING_COLOR, lineWidth: 1, lineStyle: 'solid' },
     create: (init) => new HorizontalLine(init),
 });
 

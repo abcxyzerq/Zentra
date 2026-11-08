@@ -1,12 +1,19 @@
-import { Drawing, type AnchorSlot } from '../Drawing';
+import { Drawing, type AnchorSlot, type SerializedDrawing } from '../Drawing';
 import type { Projector } from '../geometry';
 import type { SettingsSchema } from '../schema';
+import { msg } from '../../i18n/message';
 import { LINE_FIELDS, TEXT_FIELDS } from '../schema';
 import { handleAt } from '../hittest';
 
 /** A single-price horizontal line spanning the full plot width. */
 export class HorizontalLine extends Drawing {
     readonly type = 'hline' as const;
+    declare showPriceLabel: boolean;
+
+    constructor(init: Partial<SerializedDrawing> & { paneId: string }) {
+        super(init);
+        if (this.showPriceLabel === undefined) this.showPriceLabel = true;
+    }
 
     anchorSchema(): { min: number; max: number; slots: AnchorSlot[] } {
         // One anchor; only its price (y) matters — its time pins the drag handle.
@@ -50,6 +57,21 @@ export class HorizontalLine extends Drawing {
     }
 
     schema(): SettingsSchema {
-        return { fields: [...LINE_FIELDS, ...TEXT_FIELDS] };
+        return {
+            fields: [
+                ...LINE_FIELDS,
+                { path: 'showPriceLabel', label: msg('drawing.bar.showPrice', 'Show price'), kind: 'boolean', group: 'line' },
+                ...TEXT_FIELDS,
+            ],
+        };
+    }
+
+    protected override writeProps(): Record<string, unknown> {
+        return { ...super.writeProps(), showPriceLabel: this.showPriceLabel };
+    }
+
+    protected override readProps(props: Record<string, unknown>): void {
+        super.readProps(props);
+        if (typeof props.showPriceLabel === 'boolean') this.showPriceLabel = props.showPriceLabel;
     }
 }

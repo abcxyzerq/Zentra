@@ -25,6 +25,7 @@ function recordingCtx() {
     let start: [number, number] | null = null;
     const segments: Array<[number, number, number, number]> = [];
     const rects: Array<[number, number, number, number]> = [];
+    const texts: Array<[string, number, number]> = [];
     const ctx = {
         globalAlpha: 1,
         setTransform() {},
@@ -50,17 +51,32 @@ function recordingCtx() {
         restore() {},
         translate() {},
         rotate() {},
-        fillText() {},
+        fillText(text: string, x: number, y: number) { texts.push([text, x, y]); },
         strokeText() {},
         measureText: () => ({ width: 0 }),
         lineCap: 'butt',
         lineJoin: 'miter',
     };
-    return { ctx: ctx as unknown as CanvasRenderingContext2D, arcs: () => arcs, lines: () => lines, strokes: () => strokes, segments: () => segments, rects: () => rects };
+    return { ctx: ctx as unknown as CanvasRenderingContext2D, arcs: () => arcs, lines: () => lines, strokes: () => strokes, segments: () => segments, rects: () => rects, texts: () => texts };
 }
 
 const theme = { textColor: '#fff', fontFamily: 'sans-serif' } as unknown as VelaTheme;
 const hline = (id: string, price: number) => createDrawing('hline', { id, paneId: 'price', anchors: [{ time: 10, price }] })!;
+
+describe('DrawingPainter horizontal-line price label', () => {
+    it('paints the price tag by default and hides it when disabled', () => {
+        const d = hline('h', 30);
+        const visible = recordingCtx();
+        new DrawingPainter().paintAll(visible.ctx, [d], fakeProjector(), theme);
+        expect(visible.texts()).toHaveLength(1);
+        expect(visible.rects().some(([, top, , height]) => top === 61 && height === 18)).toBe(true);
+
+        d.applySettings({ showPriceLabel: false });
+        const hidden = recordingCtx();
+        new DrawingPainter().paintAll(hidden.ctx, [d], fakeProjector(), theme);
+        expect(hidden.texts()).toHaveLength(0);
+    });
+});
 
 describe('DrawingPainter.paintAll handle highlighting', () => {
     it('paints handles for every selected id', () => {

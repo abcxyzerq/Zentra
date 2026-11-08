@@ -80,6 +80,16 @@ describe('drawings/HorizontalLine', () => {
     const proj = fakeProjector();
     const make = () => createDrawing('hline', { paneId: 'price', anchors: [{ time: 10, price: 30 }] })!;
 
+    it('defaults to a 1px solid line with a visible price label, and persists the label setting', () => {
+        const d = make();
+        expect(d.style).toMatchObject({ lineWidth: 1, lineStyle: 'solid' });
+        expect(d.serialize().props).toEqual({ showPriceLabel: true });
+        expect(d.schema().fields.map((field) => field.path)).toContain('showPriceLabel');
+
+        d.applySettings({ showPriceLabel: false });
+        expect(deserializeDrawing(d.serialize())?.serialize().props).toEqual({ showPriceLabel: false });
+    });
+
     it('spans the full width (x is ignored)', () => {
         const d = make();
         expect(d.hitTest(0, 70, proj, 5)).toBe(true);

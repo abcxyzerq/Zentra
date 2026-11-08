@@ -64,7 +64,8 @@
     "verifiedAfterRaisingTradingView": true,
     "verifiedAfterPriceLabelCleanup": true,
     "verifiedAfterBrushCleanup": true,
-    "note": "Fresh continuation baseline verified after Price Label cleanup, FRVP cleanup, and individually removing both Brush tests. Object Tree returned to these four rows; existing chart annotations remain visible, have no Object Tree rows, and were left untouched."
+    "verifiedAfterHorizontalLineCleanup": true,
+    "note": "Fresh continuation baseline verified after individually removing Price Label, FRVP, both Brush tests, and Horizontal line. Object Tree returned to these four rows; existing chart annotations remain visible, have no Object Tree rows, and were left untouched."
   },
   "tools": [
     {
@@ -244,8 +245,21 @@
       "shortcut": "Not shown in tooltip",
       "velaTool": "hline",
       "velaFile": "src/core/drawings/types/HorizontalLine.ts",
-      "status": "TODO",
-      "knownGaps": []
+      "status": "PARTIAL",
+      "knownGaps": [
+        "Vela paints the optional price tag inside the plot; TradingView places it in the price-scale gutter.",
+        "Modifiers, snap, crosshair, hover/drag states, pan/zoom, future-space placement, timeframe visibility, many settings and menu actions, and exact pixel dimensions remain unverified.",
+        "Capture DPI/scale was not revalidated and screenshots were not persisted."
+      ],
+      "implementationFiles": [
+        "src/core/drawings/types/HorizontalLine.ts",
+        "src/core/drawings/registry.ts",
+        "src/renderers/native/drawings/DrawingPainter.ts",
+        "test/drawings-model.test.ts",
+        "test/drawings-painter.test.ts"
+      ],
+      "tradingViewCleanup": "Individually removed the Horizontal line test. Rechecked the four-row resume baseline: NAS100 · BlackBull Markets, 5; AA-VP; SMT³; indexlibraryy.",
+      "verification": "Targeted model, painter, and interaction tests passed: 118 tests. Typecheck and targeted source ESLint passed. Vela UI smoke passed and its test object was removed."
     },
     {
       "order": 12,

@@ -1,5 +1,5 @@
 import type { Drawing, Projector, DrawingStyle } from '../../../core/drawings';
-import { Box, SegmentDrawing, TrendLine, FibRatios, RadialFib, FibSpiral, GannSquare, GANN_SQUARE_ARCS, DedekindTessellation, MachFigure, MeasureBox, PositionTool, PatternDrawing, CalloutBase, Callout, Comment, PriceNote, Signpost, Note, PriceLabel, ArrowMark, GlyphStamp, RegressionChannel, AnchoredVwap, FixedRangeVolumeProfile, Magnifier, PriceActionZone, Liquidity, magnifierTimeframeLabel, lineSegmentIntersection, effectiveFillColor, VALID_FILL, INVALID_FILL, DEFAULT_DRAWING_COLOR } from '../../../core/drawings';
+import { Box, HorizontalLine, SegmentDrawing, TrendLine, FibRatios, RadialFib, FibSpiral, GannSquare, GANN_SQUARE_ARCS, DedekindTessellation, MachFigure, MeasureBox, PositionTool, PatternDrawing, CalloutBase, Callout, Comment, PriceNote, Signpost, Note, PriceLabel, ArrowMark, GlyphStamp, RegressionChannel, AnchoredVwap, FixedRangeVolumeProfile, Magnifier, PriceActionZone, Liquidity, magnifierTimeframeLabel, lineSegmentIntersection, effectiveFillColor, VALID_FILL, INVALID_FILL, DEFAULT_DRAWING_COLOR } from '../../../core/drawings';
 import type { VelaTheme } from '../../../core/options';
 import { contrastColor, dashPattern, extendEndpoints, namedFontSize, labelLineHeight, TEXT_FRAME_INSET, TEXT_FRAME_RISE, uprightLineAngle } from '../../shared/drawing-geometry';
 import { BEARISH, BULLISH, NEUTRAL, SLATE, SLATE_DEEP } from '../../../core/palette';
@@ -363,6 +363,8 @@ export class DrawingPainter {
                     ctx.moveTo(0, pts[0]![1]);
                     ctx.lineTo(proj.width, pts[0]![1]);
                 });
+                const line = d as HorizontalLine;
+                if (line.showPriceLabel) this.paintHorizontalLinePriceLabel(ctx, line, pts[0]![1], proj, theme);
                 break;
             }
             case 'trendline':
@@ -1552,6 +1554,26 @@ export class DrawingPainter {
         ctx.textBaseline = 'middle';
         ctx.textAlign = 'left';
         ctx.fillText(priceStr, ax + ptr + padX, ay + 0.5);
+    }
+
+    /** Paint a horizontal line's optional price tag at the plot's right edge. */
+    private paintHorizontalLinePriceLabel(ctx: CanvasRenderingContext2D, d: HorizontalLine, y: number, proj: Projector, theme: VelaTheme): void {
+        const price = d.anchors[0]?.price;
+        if (price == null) return;
+        const label = this.priceTag(price);
+        const padX = 5;
+        const height = 18;
+        ctx.save();
+        ctx.font = `11px ${theme.fontFamily}`;
+        const width = ctx.measureText(label).width + padX * 2;
+        const x = Math.max(0, proj.width - width);
+        ctx.fillStyle = d.style.lineColor || theme.textColor;
+        ctx.fillRect(x, y - height / 2, width, height);
+        ctx.fillStyle = contrastColor(d.style.lineColor || theme.background);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, x + padX, y);
+        ctx.restore();
     }
 
     /** Paint a pattern: optional tinted body triangles, the labelled polyline, an extended
