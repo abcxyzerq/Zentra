@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "updated": "2026-11-08",
+  "app": {
+    "name": "TradingView Desktop",
+    "version": "3.5.0.8375",
+    "symbol": "BLACKBULL:NAS100",
+    "interval": "5m"
+  },
+  "screen": {
+    "capturePixels": "1440x900",
+    "windowDpi": 192,
+    "scale": "200%",
+    "screenshotToLogicalPx": 0.5
+  },
+  "baseline": {
+    "objectTreeRows": [
+      "NAS100 · BlackBull Markets, 5",
+      "AA-VP",
+      "SMT³",
+      "indexlibraryy",
+      "Rectangle"
+    ],
+    "rowCount": 5,
+    "indicators": [
+      "AA-VP",
+      "SMT³",
+      "indexlibraryy"
+    ],
+    "drawings": [
+      "Rectangle"
+    ],
+    "drawingCount": 1,
+    "verifiedByScrolling": true,
+    "screenshotStoredInRepo": false,
+    "note": "Chart shows additional lines, shaded boxes, and labels whose ownership is unverified; leave untouched."
+  },
+  "tools": [
+    {
+      "order": 1,
+      "hint": "Trendline candidate",
+      "verifiedName": "Trendline",
+      "shortcut": "Not shown in tooltip",
+      "velaTool": "trendline",
+      "velaFile": "src/core/drawings/types/TrendLine.ts",
+      "status": "PARTIAL",
+      "knownGaps": [
+        "Stats, middle point, price labels, and interval visibility parity are missing.",
+        "Drawing-specific context menu and floating-toolbar parity are incomplete.",
+        "Snap, keyboard modifiers, pan, timeframe visibility, exact handle size, and edge cases remain unverified.",
+        "TradingView screenshot bytes could not be persisted to this repository."
+      ]
+    },
+    {
+      "order": 2,
+      "hint": "Rectangle candidate",
+      "verifiedName": "Rectangle",
+      "shortcut": "Not shown in tooltip",
+      "velaTool": "box",
+      "velaFile": "src/core/drawings/types/Box.ts",
+      "status": "TODO",
+      "knownGaps": []
+    },
+    {
+      "order": 3,
+      "hint": "Fib retracement candidate",
+      "verifiedName": "Fib retracement",
+      "shortcut": "Not shown in tooltip",
+      "velaTool": "fibretracement",
+      "velaFile": "src/core/drawings/types/FibRetracement.ts",
+      "status": "TODO",
+      "knownGaps": []
+    },
+    {
+      "order": 4,
+      "hint": "Long position candidate",
+      "verifiedName": "Long position",
+      "shortcut": "Not shown in tooltip",
+      "velaTool": "position",
+      "velaFile": "src/core/drawings/types/PositionTool.ts",
+      "status": "TODO",
+      "knownGaps": []
+    },
+    {
+      "order": 5,
+      "hint": "Short position candidate",
+      "verifiedName": "Short position",
+      "shortcut": "Not shown in tooltip",
+      "velaTool": "position",
+      "velaFile": "src/core/drawings/types/PositionTool.ts",
+      "status": "TODO",
+      "knownGaps": []
+    },
+    {
+      "order": 6,
+      "hint": "Path candidate",
+      "verifiedName": "Path",
+      "shortcut": "Not shown in tooltip",
+      "velaTool": "path",
+      "velaFile": "src/core/drawings/types/Path.ts",
+      "status": "TODO",
+      "knownGaps": []
+    },
+    {
+      "order": 7,
+      "hint": "Price label candidate",
+      "verifiedName": "Price label",
+      "shortcut": "Not shown in tooltip",
+      "velaTool": "pricelabel",
+      "velaFile": "src/core/drawings/types/PriceLabel.ts",
+      "status": "TODO",
+      "knownGaps": []
+    },
+    {
+      "order": 8,
+      "hint": "Anchored volume profile candidate",
+      "verifiedName": "Anchored volume profile",
+      "shortcut": "Not shown in tooltip",
+      "velaTool": "No dedicated equivalent found",
+      "velaFile": "Initial search of src/core/drawings/types",
+      "status": "TODO",
+      "knownGaps": [
+        "AnchoredVwap exists, but it is not an anchored volume profile."
+      ]
+    },
+    {
+      "order": 9,
+      "hint": "Fixed range volume profile candidate",
+      "verifiedName": "Fixed range volume profile",
+      "shortcut": "Not shown in tooltip",
+      "velaTool": "fixedrangevp",
+      "velaFile": "src/core/drawings/types/FixedRangeVolumeProfile.ts",
+      "status": "TODO",
+      "knownGaps": []
+    },
+    {
+      "order": 10,
+      "hint": "Brush candidate",
+      "verifiedName": "Brush",
+      "shortcut": "Not shown in tooltip",
+      "velaTool": "freehand",
+      "velaFile": "src/core/drawings/types/Freehand.ts",
+      "status": "TODO",
+      "knownGaps": []
+    },
+    {
+      "order": 11,
+      "hint": "Horizontal line candidate",
+      "verifiedName": "Horizontal line",
+      "shortcut": "Not shown in tooltip",
+      "velaTool": "hline",
+      "velaFile": "src/core/drawings/types/HorizontalLine.ts",
+      "status": "TODO",
+      "knownGaps": []
+    },
+    {
+      "order": 12,
+      "hint": "Vertical line candidate",
+      "verifiedName": "Vertical line",
+      "shortcut": "Not shown in tooltip",
+      "velaTool": "vline",
+      "velaFile": "src/core/drawings/types/VerticalLine.ts",
+      "status": "TODO",
+      "knownGaps": []
+    },
+    {
+      "order": 13,
+      "hint": "Text candidate",
+      "verifiedName": "Text",
+      "shortcut": "Not shown in tooltip",
+      "velaTool": "text",
+      "velaFile": "src/core/drawings/types/TextLabel.ts",
+      "status": "TODO",
+      "knownGaps": []
+    },
+    {
+      "order": 14,
+      "hint": "Gann box candidate",
+      "verifiedName": "Gann box",
+      "shortcut": "Not shown in tooltip",
+      "velaTool": "gannbox",
+      "velaFile": "src/core/drawings/types/GannBox.ts",
+      "status": "TODO",
+      "knownGaps": []
+    }
+  ]
+}

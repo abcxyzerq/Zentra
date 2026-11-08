@@ -190,7 +190,7 @@ registerDrawingType({
     group: 'lines',
     label: msg('drawing.trendline.label', 'Trend Line'),
     icon: LINE_ICON,
-    defaultStyle: { lineColor: DEFAULT_DRAWING_COLOR, lineWidth: 2, lineStyle: 'solid' },
+    defaultStyle: { lineColor: DEFAULT_DRAWING_COLOR, lineWidth: 1, lineStyle: 'solid' },
     create: (init) => new TrendLine(init),
 });
 

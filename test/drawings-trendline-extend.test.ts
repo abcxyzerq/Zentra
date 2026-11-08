@@ -46,6 +46,11 @@ function paintedSpan(d: TrendLine): [number, number] {
 }
 
 describe('extending a trend line', () => {
+    it('starts at the TradingView default width of 1px', () => {
+        const d = createDrawing('trendline', { paneId: 'price' })!;
+        expect(d.style.lineWidth).toBe(1);
+    });
+
     it('a plain trend line stops at its points', () => {
         const d = line();
         expect(d.hitTest(150, 50, proj, 3)).toBe(false);
