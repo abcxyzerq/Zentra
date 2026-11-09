@@ -11,6 +11,7 @@ import type { Translator } from '../i18n/types';
 import { DrawingStore } from './DrawingStore';
 import { DrawingHistory } from './DrawingHistory';
 import { createDrawing, deserializeDrawing } from './registry';
+import { PositionTool } from './types/PositionTool';
 import type { Drawing, DrawingTypeKey, SerializedDrawing } from './Drawing';
 import type { SnapMode } from './geometry';
 import { clonePlain, type DrawingsDocument } from './document';
@@ -690,6 +691,13 @@ export class DrawingController {
             case 'duplicate':
                 this.duplicate(i.ids);
                 break;
+            case 'position-action': {
+                const d = this.store.get(i.id);
+                if (!(d instanceof PositionTool)) break;
+                if (i.action === 'limit-order') this.events.emit('drawing:position-order', d.orderRequest());
+                else this.events.emit('drawing:position-alert', d.alertRequest());
+                break;
+            }
             case 'clone':
                 if (this.enabled && i.docs.length) this.insertClones(i.docs);
                 break;

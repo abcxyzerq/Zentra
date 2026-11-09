@@ -352,7 +352,8 @@ whether it falls in that pattern's ideal Fibonacci band.
 | Tool | Type key | What it does |
 |---|---|---|
 | Date & Price Range | `datepricerange` | A box reporting the time span + price/% change it covers. |
-| Long/Short Position | `position` | An entry/stop/target box: click the entry, then drag in the profit direction (up for a long, down for a short). Shows risk:reward, percentages, the amount lost at the stop, and position size from your risk % and account balance (size is editable and back-solves the risk %). The settings panel has a long/short switch (mirrors the levels across the entry), exact level values in price or points, and per-label display toggles; zone colors and label styling sit on the quick bar. |
+| Long Position | `position` | A profit zone above the entry and a loss zone below it, placed with one click. Select it to get four handles — take profit and stop loss (drag vertically, snapped to the tick and kept one tick from the entry), move, and width — plus take-profit, stop-loss and R:R labels. The settings panel sets the exact levels, the label unit (price, ticks or percent) and label visibility; zone fills and label ink sit on the quick bar. A solid zone and a dashed line replay the trade over the bars between the left and right edges (from the bar that fills the entry to the bar that hits TP or SL — SL wins a bar that touches both — or to the last bar); it is computed, never saved, and its colors and opacity are in the settings. |
+| Short Position | `shortposition` | The mirror image: the profit zone sits below the entry and the loss zone above it. Same handles, labels and settings. |
 | Magnifier | `magnifier` | A press-drag-release rectangle whose interior shows the same market at a **lower timeframe**, rendered in the chart's own price style *and colors* (candles, bars, line, area, Heikin Ashi; custom chart types fall back to candles) at true time/price positions. The timeframe chip on the rectangle's bottom-left corner is a dropdown — click it to switch — and the same pick leads the quick bar, beside the up/down color overrides and the border style; **Auto** subdivides the chart's timeframe, and both pickers offer only timeframes below the chart's own. The finer bars load in the background and follow live data; when the chart is already at the finest timeframe, or the area needs more bars than the tool will fetch, a notice inside the rectangle says so. Needs a market with a ranged data source (offline `data` arrays have nothing to fetch). |
 
 ---
@@ -429,8 +430,20 @@ chart.drawings.setFavorites(['ray', 'box']);    // replace the whole set (unknow
 chart.on('drawing:favorites', ({ favorites }) => { /* the set changed (star click or code) */ });
 ```
 
-The shell persists the set with its other state when `persist` is enabled, and restores it on
+The favorites bar floating over the chart lists the starred tools; drag its grip to move it. The shell persists the set with its other state when `persist` is enabled, and restores it on
 the next load.
+
+## Position orders and alerts
+
+A Long or Short Position's toolbar has a **Templates** menu (saved and built-in styles), a
+**Create limit order** button and a **Create alert** button. The chart sends no orders itself: the
+two buttons raise events, and the host decides what to do (the desktop app opens its order ticket on
+the position's levels, which still asks for a confirming click, and sets a price alert at the entry).
+
+```js
+chart.on('drawing:position-order', ({ id, side, entry, tp, sl, x1, x2 }) => { /* side: 'buy' | 'sell' */ });
+chart.on('drawing:position-alert', ({ id, side, price, time }) => { /* an alert at the entry */ });
+```
 
 ## Persistence, undo & clipboard
 

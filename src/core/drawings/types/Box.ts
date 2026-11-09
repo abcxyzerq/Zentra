@@ -14,8 +14,6 @@ import { distToSegment, handleAt, pointInBox } from '../hittest';
 export class Box extends Drawing {
     readonly type = 'box' as const;
     midline = true;
-    extendLeft = false;
-    extendRight = false;
 
     constructor(init: Partial<SerializedDrawing> & { paneId: string }) {
         const props = init.props;
@@ -45,9 +43,9 @@ export class Box extends Drawing {
         const r = this.rect(proj);
         if (!r) return null;
         return {
-            x1: this.extendLeft ? 0 : Math.min(r.x1, r.x2),
+            x1: this.style.extendLeft ? 0 : Math.min(r.x1, r.x2),
             y1: r.y1,
-            x2: this.extendRight ? proj.width : Math.max(r.x1, r.x2),
+            x2: this.style.extendRight ? proj.width : Math.max(r.x1, r.x2),
             y2: r.y2,
         };
     }
@@ -115,7 +113,7 @@ export class Box extends Drawing {
     }
 
     override timeExtent(): { min: number; max: number } | null {
-        return this.extendLeft || this.extendRight ? null : super.timeExtent();
+        return this.style.extendLeft || this.style.extendRight ? null : super.timeExtent();
     }
 
     priceRange(): { min: number; max: number } | null {
@@ -129,22 +127,20 @@ export class Box extends Drawing {
         return {
             fields: [
                 ...BORDER_FIELDS,
+                { path: 'style.extendLeft', label: msg('drawing.settings.extendLeft', 'Extend left'), kind: 'boolean', group: 'line' },
+                { path: 'style.extendRight', label: msg('drawing.settings.extendRight', 'Extend right'), kind: 'boolean', group: 'line' },
                 { path: 'midline', label: msg('drawing.box.midline', 'Middle line'), kind: 'boolean', group: 'line' },
                 { path: 'style.fillColor', label: msg('drawing.box.fillColor', 'Fill color'), kind: 'color', group: 'fill' },
-                { path: 'extendLeft', label: msg('drawing.settings.extendLeft', 'Extend left'), kind: 'boolean', group: 'behavior' },
-                { path: 'extendRight', label: msg('drawing.settings.extendRight', 'Extend right'), kind: 'boolean', group: 'behavior' },
                 ...TEXT_FIELDS,
             ],
         };
     }
 
     protected override writeProps(): Record<string, unknown> {
-        return { midline: this.midline, extendLeft: this.extendLeft, extendRight: this.extendRight };
+        return { midline: this.midline };
     }
 
     protected override readProps(props: Record<string, unknown>): void {
         this.midline = typeof props.midline === 'boolean' ? props.midline : true;
-        this.extendLeft = props.extendLeft === true;
-        this.extendRight = props.extendRight === true;
     }
 }

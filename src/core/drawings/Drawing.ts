@@ -174,8 +174,8 @@ export abstract class Drawing {
 
     /**
      * How the tool is placed: `'click'` (click each anchor; a variable-count tool —
-     * `max > min` — keeps adding until a finish gesture), `'drag'` (press at the first
-     * corner, drag, release at the second — the press-drag-release idiom for boxes/ranges/positions),
+     * `max > min` — keeps adding until a finish gesture), `'drag'` (two corners placed either by
+     * press-drag-release or by click, move, click — a press that does not travel is a click),
      * or `'freehand'` (press, drag to capture a path, release). Drives the state machine.
      */
     placementMode(): 'click' | 'drag' | 'freehand' {
@@ -197,12 +197,17 @@ export abstract class Drawing {
      * frees; a type with more handles than anchors (a box's edge midpoints) maps each extra handle
      * onto the anchor coordinates it edits.
      */
-    dragHandle(index: number, pt: DrawingPoint): void {
+    dragHandle(index: number, pt: DrawingPoint, _proj?: Projector): void {
         const a = this.anchors[index];
         if (!a) return;
         const free = this.anchorSchema().slots[index]?.free ?? 'both';
         if (free === 'both' || free === 'x') a.time = pt.time;
         if (free === 'both' || free === 'y') a.price = pt.price;
+    }
+
+    /** The pointer cursor while hovering handle `index` (e.g. `ns-resize`), or null for the default. */
+    handleCursor(_index: number): string | null {
+        return null;
     }
 
     /**

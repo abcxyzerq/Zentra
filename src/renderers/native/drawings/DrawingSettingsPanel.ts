@@ -135,12 +135,12 @@ export interface DrawingPanelEnv {
 const LINE_LABEL_TYPES = new Set(['trendline', 'ray', 'extendedline', 'infoline', 'trendangle']);
 /** Tools whose points are not worth listing: a free-hand stroke, a line with no price, or a
  *  position (its own section edits entry, stop and target). */
-const NO_POINTS = new Set(['freehand', 'highlighter', 'vline', 'position']);
+const NO_POINTS = new Set(['freehand', 'highlighter', 'vline', 'position', 'shortposition']);
 const MAX_POINTS = 8;
 /** The least height (px) the panel takes beside the toolbar; with less it sits over it. */
 const MIN_ROOM = 200;
 /** Paths the rich sections own, kept out of the generic rows. */
-const POSITION_PATHS = new Set(['riskPercent', 'accountBalance', 'quantity', 'direction', 'entryPrice', 'stopPrice', 'targetPrice', 'showText', 'showHeader', 'showLossSize', 'showTargetLabel', 'showStopLabel', 'showPrices']);
+const POSITION_PATHS = new Set(['entryPrice', 'stopPrice', 'targetPrice', 'offsetUnit', 'showText']);
 const LEVEL_PATHS = new Set(['showRatios']);
 
 /** "Show on" shortcuts, as timeframe bands. */

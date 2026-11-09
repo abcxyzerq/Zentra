@@ -4,7 +4,7 @@ import type { MessageLike, Translator } from '../i18n/types';
 import { Drawing, type DrawingTypeKey, type SerializedDrawing } from './Drawing';
 import type { DrawingStyle } from './style';
 import { DEFAULT_DRAWING_COLOR } from './style';
-import { svg24 } from '../icons';
+import { LINE_ICON, HLINE_ICON, VLINE_ICON, RAY_ICON, HRAY_ICON, EXTLINE_ICON, CROSSLINE_ICON, INFOLINE_ICON, TRENDANGLE_ICON, PARALLEL_ICON, DISJOINT_ICON, FLATTOP_ICON, REGRESSION_ICON, PITCHFORK_ICON, SCHIFF_ICON, MODSCHIFF_ICON, INSIDE_ICON, BOX_ICON, TEXT_ICON, CALLOUT_ICON, NOTE_ICON, PRICE_NOTE_ICON, COMMENT_ICON, PRICE_LABEL_ICON, SIGNPOST_ICON, ARROW_ICON, ELLIPSE_ICON, TRIANGLE_ICON, POLYLINE_ICON, FREEHAND_ICON, HIGHLIGHTER_ICON, CIRCLE_ICON, ROTRECT_ICON, PATH_ICON, ARC_ICON, CURVE_ICON, ARROW_UP_ICON, ARROW_DOWN_ICON, FLAG_MARK_ICON, ICON_STAMP_ICON, FIB_RETRACE_ICON, FIB_EXTEND_ICON, FIB_TREND_ICON, FIB_FAN_ICON, FIB_TZ_ICON, FIB_CHANNEL_ICON, FIB_SPEEDFAN_ICON, FIB_TRENDTIME_ICON, FIB_CIRCLES_ICON, FIB_ARCS_ICON, FIB_WEDGE_ICON, FIB_SPIRAL_ICON, GANN_FAN_ICON, GANN_BOX_ICON, GANN_SQUARE_ICON, DEDEKIND_ICON, SONIC_ICON, SUPERSONIC_ICON, GOLDEN_SONIC_ICON, GOLDEN_SUPERSONIC_ICON, XABCD_ICON, ABCD_ICON, ELLIOTT_IMPULSE_ICON, ELLIOTT_CORRECTION_ICON, HEAD_SHOULDERS_ICON, HARMONIC_ICON, MEASURE_ICON, POSITION_ICON, SHORT_POSITION_ICON, MAGNIFIER_ICON, VWAP_ICON, AVP_ICON, FRVP_ICON, FVG_ICON, ORDER_BLOCK_ICON, LIQUIDITY_ICON } from './icons';
 import { ACCENT, BEARISH, BULLISH, INFO, MARKER, NEUTRAL, WARNING } from '../palette';
 import { TrendLine } from './types/TrendLine';
 import { HorizontalLine } from './types/HorizontalLine';
@@ -77,7 +77,7 @@ import { Crab } from './types/Crab';
 import { Shark } from './types/Shark';
 import { Cypher } from './types/Cypher';
 import { DatePriceRange } from './types/DatePriceRange';
-import { PositionTool, ShortPositionTool } from './types/PositionTool';
+import { LongPosition, ShortPosition } from './types/PositionTool';
 import { Magnifier } from './types/Magnifier';
 import { FairValueGap } from './types/FairValueGap';
 import { OrderBlock } from './types/OrderBlock';
@@ -183,8 +183,6 @@ export function deserializeDrawing(doc: SerializedDrawing): Drawing | null {
 }
 
 // ── built-in lean-core types ──
-const LINE_ICON = svg24('<line x1="4" y1="19" x2="20" y2="5"/>');
-const HLINE_ICON = svg24('<line x1="3" y1="12" x2="21" y2="12"/>');
 
 registerDrawingType({
     type: 'trendline',
@@ -204,9 +202,6 @@ registerDrawingType({
     create: (init) => new HorizontalLine(init),
 });
 
-const RAY_ICON = svg24('<line x1="3" y1="20" x2="21" y2="6"/><circle cx="3" cy="20" r="1.6" fill="currentColor"/>');
-const BOX_ICON = svg24('<rect x="4" y="6" width="16" height="12" rx="1"/>');
-const TEXT_ICON = svg24('<path d="M5 6h14M12 6v13"/>');
 
 registerDrawingType({
     type: 'ray',
@@ -217,17 +212,6 @@ registerDrawingType({
     create: (init) => new Ray(init),
 });
 
-const EXTLINE_ICON =
-    svg24('<path d="M5 19 19 5"/><path d="M5 19 8.5 19M5 19 5 15.5"/><path d="M19 5 15.5 5M19 5 19 8.5"/>');
-const VLINE_ICON = svg24('<line x1="12" y1="3" x2="12" y2="21"/>');
-const HRAY_ICON =
-    svg24('<line x1="5" y1="12" x2="21" y2="12"/><circle cx="5" cy="12" r="1.6" fill="currentColor"/>');
-const CROSSLINE_ICON =
-    svg24('<line x1="3" y1="12" x2="21" y2="12"/><line x1="12" y1="3" x2="12" y2="21"/>');
-const INFOLINE_ICON =
-    svg24('<path d="M4 20 20 4"/><rect x="9" y="9" width="9" height="6" rx="1"/>');
-const TRENDANGLE_ICON =
-    svg24('<path d="M4 20 20 6"/><path d="M4 20 15 20"/><path d="M11 20a7 7 0 0 0-2-4.9"/>');
 
 registerDrawingType({
     type: 'extendedline',
@@ -301,8 +285,6 @@ registerDrawingType({
     create: (init) => new TextLabel(init),
 });
 
-const CALLOUT_ICON =
-    svg24('<path d="M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6l-5 5v-5H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/>');
 
 registerDrawingType({
     type: 'callout',
@@ -313,11 +295,6 @@ registerDrawingType({
     create: (init) => new Callout(init),
 });
 
-const NOTE_ICON = svg24('<path d="M5 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-7l-4 4v-4H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/><path d="M8 8.5h8M8 12h5"/>');
-const PRICE_NOTE_ICON = svg24('<rect x="10" y="4.5" width="11" height="8" rx="1.5"/><path d="M10 8.5 4 16"/><circle cx="3.5" cy="16.5" r="1.6" fill="currentColor" stroke="none"/>');
-const COMMENT_ICON = svg24('<path d="M5 4.5h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-7l-4 4v-4H5a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2Z"/>');
-const PRICE_LABEL_ICON = svg24('<path d="M3 12 7 8h12a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7Z"/><path d="M10.5 12.5h6" stroke-width="1.4"/>');
-const SIGNPOST_ICON = svg24('<path d="M12 11.5V21"/><rect x="5" y="4" width="14" height="7" rx="1"/><path d="M9 7.5h6"/>');
 
 registerDrawingType({
     type: 'note',
@@ -365,12 +342,6 @@ registerDrawingType({
 });
 
 // ── lines & channels ──
-const PARALLEL_ICON =
-    svg24('<line x1="3" y1="16" x2="21" y2="8"/><line x1="3" y1="21" x2="21" y2="13"/>');
-const DISJOINT_ICON =
-    svg24('<line x1="3" y1="7" x2="21" y2="10"/><line x1="3" y1="18" x2="21" y2="14"/>');
-const PITCHFORK_ICON =
-    svg24('<circle cx="4" cy="12" r="1.6" fill="currentColor"/><line x1="4" y1="12" x2="10" y2="12"/><line x1="10" y1="6" x2="10" y2="18"/><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/>');
 
 registerDrawingType({
     type: 'parallelchannel',
@@ -390,8 +361,6 @@ registerDrawingType({
     create: (init) => new DisjointChannel(init),
 });
 
-const FLATTOP_ICON =
-    svg24('<line x1="3" y1="7" x2="21" y2="7"/><line x1="3" y1="18" x2="21" y2="11"/>');
 
 registerDrawingType({
     type: 'flattopbottom',
@@ -402,8 +371,6 @@ registerDrawingType({
     create: (init) => new FlatTopBottom(init),
 });
 
-const REGRESSION_ICON =
-    svg24('<line x1="3" y1="8" x2="21" y2="4"/><line x1="3" y1="16" x2="21" y2="12"/><line x1="3" y1="12" x2="21" y2="8" stroke-dasharray="3 3"/>');
 
 registerDrawingType({
     type: 'regressionchannel',
@@ -423,12 +390,6 @@ registerDrawingType({
     create: (init) => new Pitchfork(init),
 });
 
-const SCHIFF_ICON =
-    svg24('<circle cx="4" cy="8" r="1.6" fill="currentColor"/><line x1="4" y1="8" x2="10" y2="12"/><line x1="10" y1="6" x2="10" y2="18"/><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/>');
-const MODSCHIFF_ICON =
-    svg24('<circle cx="6" cy="9" r="1.6" fill="currentColor"/><line x1="6" y1="9" x2="10" y2="12"/><line x1="10" y1="6" x2="10" y2="18"/><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/>');
-const INSIDE_ICON =
-    svg24('<line x1="4" y1="12" x2="10" y2="12"/><line x1="10" y1="8" x2="10" y2="16"/><line x1="10" y1="8" x2="21" y2="8"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="16" x2="21" y2="16"/>');
 
 registerDrawingType({
     type: 'schiffpitchfork',
@@ -458,11 +419,6 @@ registerDrawingType({
 });
 
 // ── shapes & annotations ──
-const ARROW_ICON =
-    svg24('<path d="M7 7h10v10"/><path d="M7 17 17 7"/>');
-const ELLIPSE_ICON = svg24('<ellipse cx="12" cy="12" rx="9" ry="6"/>');
-const TRIANGLE_ICON =
-    svg24('<path d="M12 4 20 19 4 19Z"/>');
 
 registerDrawingType({
     type: 'arrow',
@@ -491,12 +447,6 @@ registerDrawingType({
     create: (init) => new Triangle(init),
 });
 
-const POLYLINE_ICON =
-    svg24('<polyline points="3 17 9 10 13 14 21 5"/>');
-const FREEHAND_ICON =
-    svg24('<path d="M9.5 12 17 4.5a2.12 2.12 0 0 1 3 3L12.5 15"/><path d="M7 14a3 3 0 0 0-3 3c0 1.3-1.2 1.5-1.5 2 .8.9 2 1.5 3.5 1.5a3.5 3.5 0 0 0 3.5-3.5 3 3 0 0 0-2.5-3Z"/>');
-const HIGHLIGHTER_ICON =
-    svg24('<path d="M9 11 15 5l4 4-6 6H9Z"/><path d="M9 15l-2 2"/><path d="M4 21h6"/>');
 
 registerDrawingType({
     type: 'polyline',
@@ -526,17 +476,6 @@ registerDrawingType({
     create: (init) => new Highlighter(init),
 });
 
-const CIRCLE_ICON = svg24('<circle cx="12" cy="12" r="8"/>');
-const ROTRECT_ICON = svg24('<path d="M5 14 9.5 5 19 10 14.5 19 Z"/>');
-const PATH_ICON =
-    svg24('<path d="M4 19 9 11 13 14 17 8 20 4"/><path d="M17.2 5.5 20 4 19.4 7.1"/>');
-const ARC_ICON =
-    svg24('<path d="M4 17a8 8 0 0 1 16 0"/><path d="M4 17 20 17"/>');
-const CURVE_ICON = svg24('<path d="M4 18Q12 1 20 14"/>');
-const ARROW_UP_ICON =
-    svg24('<path d="M12 5 12 19"/><path d="M6 11 12 5 18 11"/>');
-const ARROW_DOWN_ICON =
-    svg24('<path d="M12 5 12 19"/><path d="M6 13 12 19 18 13"/>');
 
 registerDrawingType({
     type: 'circle',
@@ -602,10 +541,6 @@ registerDrawingType({
 });
 
 // ── stamps (single-click glyph markers) ──
-const FLAG_MARK_ICON =
-    svg24('<path d="M6 21V4"/><path d="M6 5h11l-2.5 3.5L17 12H6" fill="currentColor" stroke="none"/>');
-const ICON_STAMP_ICON =
-    svg24('<path d="m12 3 2.6 5.8 6.4.6-4.8 4.2 1.4 6.2L12 16.9 6.4 19.8 7.8 13.6 3 9.4l6.4-.6Z"/>');
 
 registerDrawingType({
     type: 'flagmark',
@@ -626,11 +561,7 @@ registerDrawingType({
 });
 
 // ── fibonacci ──
-const FIB_RETRACE_ICON =
-    svg24('<line x1="3" y1="5" x2="21" y2="5"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="3" y1="14" x2="21" y2="14"/><line x1="3" y1="19" x2="21" y2="19"/>');
 
-const FIB_EXTEND_ICON =
-    svg24('<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="11" x2="21" y2="11"/><line x1="3" y1="15" x2="14" y2="15"/><line x1="3" y1="20" x2="14" y2="20"/>');
 
 registerDrawingType({
     type: 'fibretracement',
@@ -650,8 +581,6 @@ registerDrawingType({
     create: (init) => new FibExtension(init),
 });
 
-const FIB_TREND_ICON =
-    svg24('<path d="M3 20 10 9l4 5"/><path d="M14 14h7M14 9h7M14 4h7"/>');
 
 registerDrawingType({
     type: 'fibextensiontrend',
@@ -662,10 +591,6 @@ registerDrawingType({
     create: (init) => new FibExtensionTrend(init),
 });
 
-const FIB_FAN_ICON =
-    svg24('<path d="M4 20 20 5M4 20 21 11M4 20 21 17M4 20 20 20"/>');
-const FIB_TZ_ICON =
-    svg24('<path d="M3 5v14M6 5v14M11 5v14M19 5v14"/>');
 
 registerDrawingType({
     type: 'fibfan',
@@ -685,12 +610,6 @@ registerDrawingType({
     create: (init) => new FibTimeZones(init),
 });
 
-const FIB_CHANNEL_ICON =
-    svg24('<path d="M3 18 18 9M5 21 20 12M6 13 21 4"/>');
-const FIB_SPEEDFAN_ICON =
-    svg24('<path d="M4 4 20 20M4 4 20 12M4 4 12 20M4 4 20 4M4 4 4 20"/>');
-const FIB_TRENDTIME_ICON =
-    svg24('<path d="M3 19 9 8M9 8 12 5v14M14 5v14M18 5v14M21 5v14"/>');
 
 registerDrawingType({
     type: 'fibchannel',
@@ -719,14 +638,6 @@ registerDrawingType({
     create: (init) => new TrendFibTime(init),
 });
 
-const FIB_CIRCLES_ICON =
-    svg24('<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="10"/>');
-const FIB_ARCS_ICON =
-    svg24('<path d="M8 20a4 4 0 0 1 8 0"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/><circle cx="12" cy="20" r="1.4" fill="currentColor" stroke="none"/>');
-const FIB_WEDGE_ICON =
-    svg24('<path d="M4 20 20 16M4 20 14 4"/><path d="M11.8 18.1A8 8 0 0 0 8.2 13.2"/><path d="M16.6 16.9A13 13 0 0 0 10.9 9"/>');
-const FIB_SPIRAL_ICON =
-    svg24('<path d="M13 12a2 2 0 1 1-2-2 4 4 0 0 1 4 4 6 6 0 0 1-9 5.2 9 9 0 0 1 .5-15"/>');
 
 registerDrawingType({
     type: 'fibcircles',
@@ -765,10 +676,6 @@ registerDrawingType({
 });
 
 // ── gann ──
-const GANN_FAN_ICON =
-    svg24('<path d="M4 20 20 20M4 20 20 13M4 20 20 6M4 20 15 4M4 20 9 4M4 20 4 4"/>');
-const GANN_BOX_ICON =
-    svg24('<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 12h16M12 4v16M4 4 20 20" opacity="0.6"/>');
 
 registerDrawingType({
     type: 'gannfan',
@@ -788,8 +695,6 @@ registerDrawingType({
     create: (init) => new GannBox(init),
 });
 
-const GANN_SQUARE_ICON =
-    svg24('<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 20 20 4M4 20 20 12M4 20 12 4" opacity="0.7"/><path d="M4 20a16 16 0 0 1 16-16" opacity="0.5"/>');
 
 registerDrawingType({
     type: 'gannsquare',
@@ -800,11 +705,6 @@ registerDrawingType({
     create: (init) => new GannSquare(init),
 });
 
-const DEDEKIND_ICON = svg24(
-    '<path d="M2 20h20"/><path d="M4 20a8 8 0 0 1 16 0" opacity="0.9"/>' +
-        '<path d="M6 20a4 4 0 0 1 8 0" opacity="0.75"/><path d="M10 20a2 2 0 0 1 4 0" opacity="0.6"/>' +
-        '<path d="M8 20v-6M12 20v-9M16 20v-6" opacity="0.45"/>',
-);
 
 registerDrawingType({
     type: 'dedekind',
@@ -815,15 +715,7 @@ registerDrawingType({
     create: (init) => new DedekindTessellation(init),
 });
 
-const SONIC_ICON = svg24(
-    '<circle cx="16" cy="12" r="5" opacity="0.55"/><circle cx="13" cy="12" r="3.5" opacity="0.75"/><circle cx="10.5" cy="12" r="2"/>' +
-        '<path d="M8 4v16"/>',
-);
 
-const SUPERSONIC_ICON = svg24(
-    '<circle cx="17" cy="12" r="4.5" opacity="0.45"/><circle cx="13" cy="12" r="3" opacity="0.7"/><circle cx="10" cy="12" r="1.6"/>' +
-        '<path d="M6 12 16 5M6 12 16 19"/>',
-);
 
 registerDrawingType({
     type: 'sonic',
@@ -843,15 +735,7 @@ registerDrawingType({
     create: (init) => new Supersonic(init),
 });
 
-const GOLDEN_SONIC_ICON = svg24(
-    '<circle cx="16" cy="12" r="5" opacity="0.4"/><circle cx="13" cy="12" r="3.2" opacity="0.65"/><circle cx="10.8" cy="12" r="1.8"/>' +
-        '<path d="M8 4v16"/><path d="M15 8.5h2M12.5 10h2" opacity="0.5"/>',
-);
 
-const GOLDEN_SUPERSONIC_ICON = svg24(
-    '<circle cx="17" cy="12" r="4.5" opacity="0.4"/><circle cx="12.5" cy="12" r="2.8" opacity="0.65"/><circle cx="9.8" cy="12" r="1.4"/>' +
-        '<path d="M6 12 16 5M6 12 16 19"/>',
-);
 
 registerDrawingType({
     type: 'goldensonic',
@@ -872,11 +756,6 @@ registerDrawingType({
 });
 
 // ── patterns ──
-const XABCD_ICON = svg24('<path d="M3 18 7 8 11 14 15 6 20 16"/>');
-const ABCD_ICON = svg24('<path d="M4 17 9 7 14 15 20 5"/>');
-const ELLIOTT_IMPULSE_ICON = svg24('<path d="M3 19 8 9 12 13 17 5 21 9"/>');
-const ELLIOTT_CORRECTION_ICON = svg24('<path d="M4 7 11 16 20 9"/>');
-const HEAD_SHOULDERS_ICON = svg24('<path d="M3 18 6 12 9 16 12 5 15 16 18 12 21 18"/>');
 
 registerDrawingType({
     type: 'xabcd',
@@ -924,7 +803,6 @@ registerDrawingType({
 });
 
 // Named harmonics (XABCD with validated Fibonacci bands) — share an XABCD-shaped icon; the label names them.
-const HARMONIC_ICON = svg24('<path d="M3 17 7 6 12 14 17 5 21 16"/><path d="M3 17 21 16" opacity="0.45"/>');
 const harmonic = { group: 'patterns' as const, icon: HARMONIC_ICON, defaultStyle: { lineColor: DEFAULT_DRAWING_COLOR, lineWidth: 1, lineStyle: 'solid' as const } };
 
 registerDrawingType({ type: 'gartley', label: msg('drawing.gartley.label', 'Gartley'), ...harmonic, create: (init) => new Gartley(init) });
@@ -935,8 +813,6 @@ registerDrawingType({ type: 'shark', label: msg('drawing.shark.label', 'Shark'),
 registerDrawingType({ type: 'cypher', label: msg('drawing.cypher.label', 'Cypher'), ...harmonic, create: (init) => new Cypher(init) });
 
 // ── measurement ──
-const MEASURE_ICON =
-    svg24('<rect x="4" y="6" width="16" height="12" rx="1"/><path d="M4 18 20 6" opacity="0.5"/>');
 
 registerDrawingType({
     type: 'datepricerange',
@@ -949,22 +825,14 @@ registerDrawingType({
 
 // ── positions ──
 // Shaded target zone above the entry edge, hollow stop zone below it.
-const POSITION_ICON = svg24(
-    '<rect x="4.5" y="4.5" width="15" height="7.5" rx="1" fill="currentColor" fill-opacity="0.25"/>' +
-        '<rect x="4.5" y="12" width="15" height="7.5" rx="1"/>',
-);
-const SHORT_POSITION_ICON = svg24(
-    '<rect x="4.5" y="4.5" width="15" height="7.5" rx="1"/>' +
-        '<rect x="4.5" y="12" width="15" height="7.5" rx="1" fill="currentColor" fill-opacity="0.25"/>',
-);
 
 registerDrawingType({
     type: 'position',
     group: 'measure',
-    label: msg('drawing.position.label', 'Long/Short Position'),
+    label: msg('drawing.position.longLabel', 'Long Position'),
     icon: POSITION_ICON,
     defaultStyle: { lineColor: DEFAULT_DRAWING_COLOR, lineWidth: 1, lineStyle: 'solid' },
-    create: (init) => new PositionTool(init),
+    create: (init) => new LongPosition(init),
 });
 
 registerDrawingType({
@@ -973,13 +841,10 @@ registerDrawingType({
     label: msg('drawing.position.shortLabel', 'Short Position'),
     icon: SHORT_POSITION_ICON,
     defaultStyle: { lineColor: DEFAULT_DRAWING_COLOR, lineWidth: 1, lineStyle: 'solid' },
-    create: (init) => new ShortPositionTool(init),
+    create: (init) => new ShortPosition(init),
 });
 
 // ── magnifier (lower-timeframe inset) ──
-const MAGNIFIER_ICON = svg24(
-    '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.3 15.3 5.2 5.2"/><path d="M8 12.5v-3M10.5 13.5v-5.5M13 12v-2"/>',
-);
 
 registerDrawingType({
     type: 'magnifier',
@@ -995,8 +860,6 @@ registerDrawingType({
 });
 
 // ── anchored VWAP ──
-const VWAP_ICON =
-    svg24('<line x1="5" y1="3" x2="5" y2="21"/><path d="M5 16c4 0 5-9 8-9s3 5 8 3"/>');
 
 registerDrawingType({
     type: 'anchoredvwap',
@@ -1008,7 +871,6 @@ registerDrawingType({
 });
 
 // ── fixed-range volume profile ──
-const AVP_ICON = svg24('<path d="M20 3v18"/><path d="M4 6h9M4 10h13M4 14h7M4 18h11"/>');
 
 registerDrawingType({
     type: 'anchoredvolumeprofile',
@@ -1019,8 +881,6 @@ registerDrawingType({
     create: (init) => new AnchoredVolumeProfile(init),
 });
 
-const FRVP_ICON =
-    svg24('<path d="M4 4v16"/><path d="M4 8h10"/><path d="M4 12h14"/><path d="M4 16h8"/><path d="M4 20h12"/>');
 
 registerDrawingType({
     type: 'fixedrangevp',
@@ -1032,9 +892,6 @@ registerDrawingType({
 });
 
 // ── price action ──
-const FVG_ICON = svg24('<path d="M6 15v6M12 3v18M18 2v6"/><rect x="3.5" y="9.5" width="17" height="5" rx="1" fill="currentColor" fill-opacity="0.28" stroke-width="1.4"/>');
-const ORDER_BLOCK_ICON = svg24('<rect x="4" y="7.5" width="5" height="8" rx="1"/><path d="M6.5 4v3.5M6.5 15.5V19"/><rect x="9" y="7.5" width="11.5" height="8" rx="1" fill="currentColor" fill-opacity="0.22" stroke-width="1.4"/>');
-const LIQUIDITY_ICON = svg24('<path d="M3 8h12" stroke-dasharray="2.5 2.5"/><path d="m16.5 4.5 4 4m0-4-4 4"/><path d="M3.5 20 8 13.5l4 3.5 5-8"/>');
 
 registerDrawingType({
     type: 'fairvaluegap',

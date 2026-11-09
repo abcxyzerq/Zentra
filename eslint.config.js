@@ -10,6 +10,8 @@ import tseslint from 'typescript-eslint';
  *    no new import of it is allowed anywhere — it is being replaced by Vela's own types.
  */
 export default tseslint.config(
+    // Desktop build output (Tauri codegen writes compressed assets with a .js extension).
+    { ignores: ['src-tauri/target/**', 'src-tauri/target-updated/**', 'src-tauri/gen/**', 'desktop/dist/**'] },
     {
         files: ['src/**/*.ts', 'packages/*/src/**/*.ts'],
         languageOptions: {

@@ -7,11 +7,27 @@ All notable changes to Vela, newest first.
 ### Added
 
 - **Fixed-range volume profile defaults.** New profiles use a 30% histogram width, matching the default placement and width seen on the chart.
-- **Rectangle drawing behavior.** Create rectangles with one drag, show the default dashed middle line, and extend the drawing to either chart edge.
+- **Desktop workspace.** Run the Vela workspace as a desktop application that charts your MetaTrader 5 terminal, with locally saved chart settings and drawings.
+- **MetaTrader 5 data.** Chart every symbol your MetaTrader 5 broker lists, with the terminal's own history and live bars as ticks arrive. Attach the VelaBridge Expert Advisor that ships with the desktop app to any chart in the terminal, allow `127.0.0.1` in the terminal's WebRequest list, and register `Mt5Provider` from `@luxalgo/vela/providers/mt5`. Bar times are converted from the broker's server time to UTC, including brokers that follow US daylight saving; daily and longer bars keep the broker's calendar date. Timeframes the terminal does not offer, such as 45 minutes, are built from a shorter one. The Expert Advisor never trades on its own.
+- **The order ticket on the chart.** With the Trade panel open, the ticket is drawn as lines with tags: Buy or Sell sends it (press twice to confirm), drag the TP and SL chips to set a take profit and a stop loss, swap Limit and Stop, and close it with ×. Stop-loss and take-profit tags show the estimated loss or profit instead of a price, on the ticket and on your open orders. A position's **Create limit order** opens the ticket on its levels.
+- **Trading from Vela Desktop.** Place market, limit and stop orders on the active chart's symbol from the new **Trade** panel, and close positions or cancel pending orders from its lists. Size an order by a percent of your balance, by a money amount at risk, or by a fixed volume; the panel shows the resulting volume, the money at risk and the reward-to-risk ratio before you send. Selecting a Long or Short Position drawing fills in its entry, stop and target. Open positions and pending orders appear on the chart as price lines with tags: drag a pending order's tag to move its price (its stop and target move along), drag a stop loss or take profit to move it, drag the dashed TP or SL chip to add a missing one, and use a tag's × to close, cancel or remove. Every order, close, cancel and removal asks for a confirming second click. Developers can place orders the same way with `Mt5Trading` and size them with `positionSize`, both from `@luxalgo/vela/providers/mt5`.
+- **Rectangle drawing behavior.** Create rectangles with a click, a move and a second click, or with one drag; show the default dashed middle line, and extend the drawing to either chart edge.
 
 ### Changed
 
+- **The favorites bar moves.** Drag its grip to put the bar of starred drawing tools wherever you like.
+- **Vela Desktop reopens the chart as you left it.** The layout, symbol, timeframe, indicators, drawings and settings are saved to a file in the app's data folder, so they come back after any restart.
+- **Long Position and Short Position are two separate tools.** Each draws a profit zone and a loss zone around a one-click entry line and keeps its own side: the take profit never crosses the entry, and dragging it or the stop loss snaps to the symbol's tick size. A new position is sized to the chart. Hover it to see its resize handles, and select it for the handles (move, take profit, stop loss, width) plus the take-profit, stop-loss and R:R labels; the labels can show price, ticks or percent. A solid zone and a dashed line show how the trade would have gone over the bars inside the position: from the bar that fills the entry to the bar that hits the take profit or the stop loss (the stop wins when one bar touches both), or to the last bar when neither is hit. The toolbar adds a style templates menu, **Create limit order** and **Create alert**; Vela Desktop opens its order ticket on the position's levels (the order is sent only after you confirm it) and rings a price alert when the price crosses the entry. Account-size, risk % and direction settings are gone. _(Breaking: saved positions keep their levels but lose those settings.)_
+- **MetaTrader 5 replaces the crypto providers.** The Binance, Coinbase and Hyperliquid providers are no longer included. _(Breaking: `@luxalgo/vela/providers/binance`, `/coinbase` and `/hyperliquid` and the matching browser-build globals are gone. Register `Mt5Provider` from `@luxalgo/vela/providers/mt5`, or supply your own provider.)_
+- **Thinner candle wicks.** Wicks are a crisp one-pixel line at every zoom, instead of a heavier stroke when bars are wide.
+- **Gentler wheel zoom.** Each mouse-wheel step changes the zoom half as much as before.
+- **Status line precision.** The open, high, low, close and change values follow the symbol's tick size when its provider reports one, so a five-digit currency pair reads `1.11370` instead of `1.11`.
 - **Text drawing sizes.** Text labels use 22 px by default and offer the chart's available sizes from 8 to 40 px.
+
+### Fixed
+
+- **A drawing no longer takes the price scale's drag.** A position (or any drawing) that runs under the price axis could be grabbed from the axis, so the chart could not be scaled there.
+- **Drawings keep their shape when dragged across a market gap.** Moving a drawing over a weekend or holiday gap in the bars no longer stretches or squeezes it.
 
 ## [0.10.2]
 

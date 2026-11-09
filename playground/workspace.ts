@@ -8,7 +8,7 @@
 // `npm i @luxalgo/vela-pinets pinets` and `engines: { pine: () => new PineWorkerEngine() }`.
 import type { Vela } from "../src";
 import { VelaWorkspace } from "../src/workspace";
-import { BinanceProvider } from "../src/data/providers/binance";
+import { Mt5Provider } from "../src/data/providers/mt5";
 import { DemoEngine } from "./demo-engine";
 import { playgroundStorage } from "./persistence";
 import { addSampleMarks } from "./marks";
@@ -19,15 +19,15 @@ const ws = new VelaWorkspace("#workspace", {
   // `cells` overrides per cell. A cell's NAME is its durable identity (persistence,
   // sync groups, ws.cell(name)) — DECLARATION ORDER fills the layout's slots, and
   // any entry is optional (an undeclared slot boots on the defaults above).
-  symbol: "BTCUSDT", // bare = first declared provider; 'coinbase:BTC-USD' pins a venue
+  symbol: "EURUSD", // bare = first declared provider; 'mt5:EURUSD' pins the venue
   timeframe: "60",
   cells: {
-    btc: { symbol: "BTCUSDT", timeframe: "60" },
-    eth: { symbol: "ETHUSDT", timeframe: "15" },
-    sol: { symbol: "SOLUSDT", timeframe: "240" },
-    bnb: { symbol: "BNBUSDT", timeframe: "D" },
+    eurusd: { symbol: "EURUSD", timeframe: "60" },
+    gbpusd: { symbol: "GBPUSD", timeframe: "15" },
+    xauusd: { symbol: "XAUUSD", timeframe: "240" },
+    usdjpy: { symbol: "USDJPY", timeframe: "D" },
   },
-  providers: { binance: () => new BinanceProvider() },
+  providers: { mt5: () => new Mt5Provider() }, // a terminal running the VelaBridge EA + Vela Desktop's bridge
   engines: { demo: () => new DemoEngine() }, // ONE instance per cell (a worker engine would get a thread each)
   defaultLanguage: "demo", // scripts added without a `language` run on the engine above
   // No script manifest: the indicators dialog lists the built-in catalog only.
@@ -141,8 +141,8 @@ ws.on("cell:created", ({ id }) => {
 // setTimeout(() => {
 //     const doc = ws.getState();
 //     doc.layout = '2h'; // switch the grid…
-//     const btc = doc.charts.find((c) => c.id === 'btc');
-//     if (btc) btc.symbol = 'DOGEUSDT'; // …retarget the btc cell…
+//     const eurusd = doc.charts.find((c) => c.id === 'eurusd');
+//     if (eurusd) eurusd.symbol = 'EURJPY'; // …retarget the eurusd cell…
 //     doc.sync = { viewport: true }; // …and link every cell's viewport
 //     ws.applyState(doc);
 //     offState();

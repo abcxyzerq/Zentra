@@ -28,6 +28,9 @@ const HANDLE_RADIUS = 4.5; // px radius of the round drag handles
 const HANDLE_BORDER = DEFAULT_DRAWING_COLOR;
 const HANDLE_FILL = withAlpha(NEUTRAL, 0.55);
 const GHOST_ALPHA = 0.7;
+const POSITION_ENTRY_WIDTH = 2;
+const ACTIVE_ZONE_OPACITY = 0.55;
+const POSITION_HANDLE_SIZE = 11;
 /** Info badges (regression R², measure deltas) float over CHART CONTENT of any color, so
  *  they keep a fixed dark plate instead of a themed surface. */
 const BADGE_FILL = SLATE_DEEP;
@@ -61,6 +64,13 @@ export function handleIdsFor(targets: PaintTargets): ReadonlySet<string> {
     if (targets.dragged) ids.add(targets.dragged);
     if (targets.hovered) ids.add(targets.hovered);
     if (targets.mutedLabel) ids.delete(targets.mutedLabel);
+    return ids;
+}
+
+/** The ids whose position LABELS show: selected or being dragged, never merely hovered (hovering shows the handles alone). */
+export function positionOverlayIdsFor(targets: PaintTargets): ReadonlySet<string> {
+    const ids = new Set(targets.selected);
+    if (targets.dragged) ids.add(targets.dragged);
     return ids;
 }
 
@@ -115,16 +125,27 @@ export class DrawingPainter {
             this.paintClipped(ctx, d, proj, () => this.paintOne(ctx, d, proj, theme));
         }
         this.targets = {};
-        this.paintHighlights(ctx, drawings, proj, handleIdsFor(targets));
+        this.paintHighlights(ctx, drawings, proj, theme, handleIdsFor(targets), positionOverlayIdsFor(targets));
     }
 
     /** Selection handles alone, for drawings whose body was painted elsewhere: the ones sent
      *  behind the series paint on the layer under the data, and handles left down there would be
      *  buried under the candles — you could not see what you had grabbed. */
-    paintHighlights(ctx: CanvasRenderingContext2D, drawings: readonly Drawing[], proj: Projector, highlightIds: ReadonlySet<string>): void {
-        if (highlightIds.size === 0) return;
+    paintHighlights(
+        ctx: CanvasRenderingContext2D,
+        drawings: readonly Drawing[],
+        proj: Projector,
+        theme: VelaTheme,
+        highlightIds: ReadonlySet<string>,
+        positionIds: ReadonlySet<string> = highlightIds,
+    ): void {
         for (const d of drawings) {
-            if (d.visible && highlightIds.has(d.id)) {
+            if (!d.visible) continue;
+            // A position wears its own handles + labels, and only once it is selected (not on hover).
+            if (d instanceof PositionTool) {
+                const labels = positionIds.has(d.id);
+                if (labels || highlightIds.has(d.id)) this.paintClipped(ctx, d, proj, () => this.paintPositionOverlay(ctx, d, proj, theme, labels));
+            } else if (highlightIds.has(d.id)) {
                 this.paintClipped(ctx, d, proj, () => this.paintHandles(ctx, d.handlePoints(proj)));
             }
         }
@@ -849,48 +870,122 @@ export class DrawingPainter {
         ctx.textBaseline = 'alphabetic';
     }
 
-    /** Paint a position tool: a reward zone (entry↔target) + risk zone (entry↔stop) in the
-     *  tool's own zone colors, the three level lines, and the direction / R:R / % / loss+size
-     *  labels (styled by `text`, hidden wholesale by showText). */
+    /** Paint a position: the profit and loss zones (flat, translucent, no border) stacked on the
+     *  entry line. The handles and the three labels belong to the selected state and come from
+     *  {@link paintPositionOverlay}. */
     private paintPosition(ctx: CanvasRenderingContext2D, d: PositionTool, proj: Projector, theme: VelaTheme): void {
         const L = d.layout(proj);
         if (!L) return;
-        const { x1, x2, ey, sy, ty } = L;
-        const w = x2 - x1;
-        const zone = (yA: number, yB: number, color: string): void => {
+        const x = Math.min(L.x1, L.x2);
+        const w = Math.abs(L.x2 - L.x1);
+        const zone = (yA: number, yB: number, fill: string): void => {
             ctx.save();
-            ctx.globalAlpha = 0.13 * ctx.globalAlpha;
-            ctx.fillStyle = color;
-            ctx.fillRect(x1, Math.min(yA, yB), w, Math.abs(yB - yA));
+            ctx.fillStyle = fill;
+            ctx.fillRect(x, Math.min(yA, yB), w, Math.abs(yB - yA));
             ctx.restore();
         };
-        zone(ey, ty, d.profitColor); // reward
-        zone(ey, sy, d.lossColor); // risk
-        const line = (y: number, color: string): void =>
-            this.stroke(ctx, { ...d.style, lineColor: color }, () => {
-                ctx.moveTo(x1, y);
-                ctx.lineTo(x2, y);
-            });
-        line(ty, d.profitColor);
-        line(sy, d.lossColor);
-        line(ey, d.style.lineColor); // entry — accent
-        if (!d.showText) return;
-        const fs = namedFontSize(d.text?.size ?? 'normal');
-        ctx.fillStyle = d.text?.color ?? theme.textColor;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = `${fs}px ${theme.fontFamily}`;
-        const cx = x1 + w / 2;
-        // Header + loss/size stack above the box (whichever is shown alone takes the bottom
-        // slot); target/stop % stay centered in their zones.
-        const topY = Math.min(ey, sy, ty) - 9;
-        if (d.showHeader) ctx.fillText(d.headerLabel(this.i18n), cx, d.showLossSize ? topY - Math.round(fs * 1.15) : topY);
-        ctx.font = `${Math.max(10, fs - 1)}px ${theme.fontFamily}`;
-        if (d.showLossSize) ctx.fillText(d.lossSizeLabel(this.i18n), cx, topY);
-        if (d.showTargetLabel) ctx.fillText(d.targetLabel(this.i18n), cx, (ey + ty) / 2);
-        if (d.showStopLabel) ctx.fillText(d.stopLabel(this.i18n), cx, (ey + sy) / 2);
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
+        zone(L.ey, L.ty, d.profitColor);
+        zone(L.ey, L.sy, d.lossColor);
+        // The simulated trade: a solid zone from the fill bar to the exit bar, and a dashed line along the
+        // same path. Both sit under the entry line and over the faint zones.
+        const sim = d.simulate(proj);
+        let dashed: (() => void) | null = null;
+        const simEnd = sim ? { x1: proj.xOf(sim.entryTime), x2: proj.xOf(sim.exitTime), y2: proj.yOf(sim.exitPrice, d.paneId) } : null;
+        if (sim && simEnd && simEnd.y2 != null) {
+            const s = d.style;
+            // The traversed part is the zone's own color, deepened — so a recolored zone stays one color.
+            const fill = sim.win
+                ? withAlpha(s.activeProfitFill ?? toHex6(d.profitColor), s.activeProfitOpacity ?? ACTIVE_ZONE_OPACITY)
+                : withAlpha(s.activeLossFill ?? toHex6(d.lossColor), s.activeLossOpacity ?? ACTIVE_ZONE_OPACITY);
+            const zx = Math.min(simEnd.x1, simEnd.x2);
+            const zw = Math.abs(simEnd.x2 - simEnd.x1);
+            const zh = Math.abs(simEnd.y2 - L.ey);
+            if (zw > 0 && zh > 0) {
+                ctx.save();
+                ctx.fillStyle = fill;
+                ctx.fillRect(zx, Math.min(L.ey, simEnd.y2), zw, zh);
+                ctx.restore();
+                dashed = () => {
+                    ctx.save();
+                    ctx.strokeStyle = theme.textColor;
+                    ctx.lineWidth = 1;
+                    ctx.setLineDash([4, 3]);
+                    ctx.beginPath();
+                    ctx.moveTo(simEnd.x1, L.ey);
+                    ctx.lineTo(simEnd.x2, simEnd.y2!);
+                    ctx.stroke();
+                    ctx.restore();
+                };
+            }
+        }
+        ctx.save();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = theme.textColor;
+        ctx.lineWidth = POSITION_ENTRY_WIDTH;
+        ctx.beginPath();
+        ctx.moveTo(x, L.ey);
+        ctx.lineTo(x + w, L.ey);
+        ctx.stroke();
+        ctx.restore();
+        dashed?.(); // the simulated path rides over the entry line
+    }
+
+    /** What a selected position adds: four handles (TP and SL squares and the move circle on the
+     *  left edge, the width square on the right) and the TP, SL and R:R pills. */
+    paintPositionOverlay(ctx: CanvasRenderingContext2D, d: PositionTool, proj: Projector, theme: VelaTheme, withLabels = true): void {
+        const L = d.layout(proj);
+        if (!L) return;
+        const [move, stop, target, width] = d.handlePoints(proj);
+        ctx.save();
+        ctx.setLineDash([]);
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = HANDLE_BORDER;
+        const square = (pt: readonly [number, number]): void => {
+            roundRect(ctx, pt[0] - POSITION_HANDLE_SIZE / 2, pt[1] - POSITION_HANDLE_SIZE / 2, POSITION_HANDLE_SIZE, POSITION_HANDLE_SIZE, 2.5);
+            ctx.stroke();
+        };
+        square(stop!);
+        square(target!);
+        square(width!);
+        ctx.beginPath();
+        ctx.arc(move![0], move![1], POSITION_HANDLE_SIZE / 2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        if (!withLabels || !d.showText) return;
+
+        const fs = Math.max(10, namedFontSize(d.text?.size ?? 'normal') - 1);
+        const textColor = d.text?.color ?? '#ffffff';
+        const cx = (L.x1 + L.x2) / 2;
+        const h = Math.round(fs * 1.7);
+        const top = 1;
+        const bottom = proj.height - 1;
+        const pill = (text: string, yCenter: number, base: string, outline: boolean): void => {
+            ctx.save();
+            ctx.font = `bold ${fs}px ${theme.fontFamily}`;
+            const pw = Math.ceil(ctx.measureText(text).width) + 16;
+            const y = Math.min(Math.max(yCenter - h / 2, top), bottom - h);
+            const px = Math.min(Math.max(cx - pw / 2, 0), Math.max(0, proj.width - pw));
+            roundRect(ctx, px, y, pw, h, 4);
+            ctx.fillStyle = opaque(base);
+            ctx.fill();
+            if (outline) {
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = '#ffffff';
+                ctx.stroke();
+            }
+            ctx.fillStyle = textColor;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, px + pw / 2, y + h / 2 + 0.5);
+            ctx.restore();
+        };
+        const gap = 5;
+        // A label sits just outside its own edge: away from the entry.
+        const targetY = L.ty < L.ey ? L.ty - gap - h / 2 : L.ty + gap + h / 2;
+        const stopY = L.sy < L.ey ? L.sy - gap - h / 2 : L.sy + gap + h / 2;
+        pill(d.targetLabel(this.i18n), targetY, d.profitColor, false);
+        pill(d.stopLabel(this.i18n), stopY, d.lossColor, false);
+        pill(d.ratioLabel(this.i18n), L.ey, d.profitColor, true);
     }
 
     /** Paint a linear-regression channel: the two shaded bands (mid→upper, mid→lower), the three
@@ -1927,6 +2022,12 @@ export class DrawingPainter {
             ctx.stroke();
         }
     }
+}
+
+/** A fill color without its alpha: the label pills stay solid however faint the zone is. */
+function opaque(color: string): string {
+    const c = color.trim();
+    return /^#[0-9a-f]{8}$/i.test(c) ? c.slice(0, 7) : c;
 }
 
 /** True when a color is fully transparent (8-digit hex `…00` or an `rgba(…,0)`) — so we can

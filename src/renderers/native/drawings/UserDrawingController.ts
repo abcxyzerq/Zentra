@@ -23,7 +23,7 @@ import type { Unsubscribe } from '../../../core/util/types';
 import { contrastColor, namedFontSize, labelLineHeight, TEXT_FRAME_INSET, TEXT_FRAME_RISE } from '../../shared/drawing-geometry';
 import { withAlpha } from '../core/chartConfig';
 import { blendOver, splitColor } from '@luxalgo/vela-ui/color-picker';
-import { DrawingPainter, handleIdsFor, type PaintTargets } from './DrawingPainter';
+import { DrawingPainter, handleIdsFor, positionOverlayIdsFor, type PaintTargets } from './DrawingPainter';
 import { DrawingInteraction } from './DrawingInteraction';
 import { DrawingSettingsPopup, type PopupAnchor } from './DrawingSettingsPopup';
 import { DrawingToolbar, TOOLBAR_WIDTH, TOOLBAR_COLLAPSED_WIDTH } from './DrawingToolbar';
@@ -1056,7 +1056,7 @@ export class UserDrawingController implements IDrawingsRendererPort {
         const onTop = (d: Drawing) => !this.isInterleaved(d) || this.lifted.has(d.id);
         const shown = this.onScreen();
         this.painter.paintAll(ctx, shown.filter(onTop), proj, this.deps.theme(), targets);
-        this.painter.paintHighlights(ctx, shown.filter((d) => !onTop(d)), proj, handleIdsFor(targets));
+        this.painter.paintHighlights(ctx, shown.filter((d) => !onTop(d)), proj, this.deps.theme(), handleIdsFor(targets), positionOverlayIdsFor(targets));
         // A Ctrl-drag moves COPIES that are not in the store yet: paint them here, in full and with
         // handles, so they read as the real drawings they are about to become.
         const clones = this.interaction.dragClones();
@@ -1214,6 +1214,7 @@ export class UserDrawingController implements IDrawingsRendererPort {
                 this.emit({ kind: 'edit', doc: d.serialize() });
             },
             reorder: (to) => this.emit({ kind: 'reorder', id, to }),
+            positionAction: (action) => this.emit({ kind: 'position-action', action, id }),
             duplicate: () => {
                 // The copy lands on its source and becomes the selection (same as Ctrl/Cmd+D) —
                 // ready to drag away; the source's popup would otherwise outlive its selection.

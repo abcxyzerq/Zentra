@@ -26,10 +26,11 @@ describe('native candle LOD tiers', () => {
 });
 
 describe('candle wick width', () => {
-    it('uses the full crisp width when bars are wide', () => {
-        expect(wickWidth(20)).toBe(CANDLE_WICK_W);
+    it('draws a 1px hairline wick when bars are wide', () => {
+        expect(CANDLE_WICK_W).toBe(1);
+        expect(wickWidth(20)).toBe(1);
         expect(wickWidth(8)).toBe(CANDLE_WICK_W);
-        expect(wickWidth(5)).toBe(CANDLE_WICK_W); // halfBody = floor(3.5)/2 = 1.5 = cap
+        expect(wickWidth(5)).toBe(CANDLE_WICK_W); // halfBody = floor(3.5)/2 = 1.5, over the cap
     });
 
     it('tapers to a 1px hair when zoomed out so the wick never reads as a body', () => {

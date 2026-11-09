@@ -73,8 +73,8 @@ describe('color picker opacity slider', () => {
         const emitted: string[] = [];
         const root = buildColorPicker('#089981', theme, (v) => emitted.push(v), commit ? { commit } : {});
         document.body.append(root);
-        // root → [grid, recentRow, opacity label, opacity row]; opacity row → [track, "%" box].
-        const opRow = root.children[3] as HTMLElement;
+        // opacity row → [track, "%" box].
+        const opRow = root.children[4] as HTMLElement;
         const track = opRow.children[0] as HTMLElement;
         track.getBoundingClientRect = () => ({ left: 100, width: 200, top: 0, height: 13, right: 300, bottom: 13, x: 100, y: 0, toJSON: () => ({}) });
         return { track, knob: track.children[0] as HTMLElement, pct: opRow.children[1] as HTMLInputElement, emitted };
@@ -202,6 +202,22 @@ describe('color picker opacity slider', () => {
         up('pointercancel', 200);
         await settle();
         expect(emitted).toEqual([combineColor('#089981', 0.5)]);
+    });
+});
+
+describe('hex input', () => {
+    it('commits valid hex including alpha and restores invalid values', () => {
+        const emitted: string[] = [];
+        const root = buildColorPicker('#089981', theme, (v) => emitted.push(v));
+        document.body.append(root);
+        const input = root.querySelector<HTMLInputElement>('[aria-label="Hex color"]')!;
+        input.value = '#12345680';
+        input.dispatchEvent(new Event('change'));
+        expect(emitted[emitted.length - 1]).toBe('#12345680');
+        input.value = 'wrong';
+        input.dispatchEvent(new Event('change'));
+        expect(input.value).toBe('#12345680');
+        expect(emitted).toHaveLength(1);
     });
 });
 

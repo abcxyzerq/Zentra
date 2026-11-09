@@ -143,6 +143,7 @@ export const colorPickerDef = defineComponent({
 const TEXT = {
     opacity: msg('ui.colorPicker.opacity', 'Opacity'),
     opacityPercent: msg('ui.colorPicker.opacityPercent', 'Opacity (%)'),
+    hex: msg('ui.colorPicker.hex', 'Hex color'),
 };
 
 const PALETTE = buildPalette();
@@ -305,6 +306,29 @@ export function buildColorPicker(color: string, theme: ChartTheme, onChange: (v:
     };
 
     const opLabel = document.createElement('div');
+    const hexInput = document.createElement('input');
+    hexInput.type = 'text';
+    hexInput.setAttribute('aria-label', textOf(i18n, TEXT.hex));
+    hexInput.spellcheck = false;
+    hexInput.style.cssText = `width:100%;box-sizing:border-box;font:var(--vela-font-size-md) ${theme.fontFamily};color:var(--vela-fg);background:transparent;border:1px solid var(--vela-border);border-radius:5px;padding:4px 8px;`;
+    const paintHex = (): void => { hexInput.value = combineColor(curHex, curAlpha); };
+    const commitHex = (): void => {
+        const value = hexInput.value.trim();
+        if (/^#(?:[\da-f]{3}|[\da-f]{6}|[\da-f]{8})$/i.test(value)) {
+            const parsed = splitColor(value);
+            curAlpha = parsed.alpha;
+            zagSlider.connect(slider.service, normalizeProps).setValue([curAlpha]);
+            pickHex(parsed.hex6, true);
+        }
+        paintHex();
+    };
+    hexInput.addEventListener('change', commitHex);
+    hexInput.addEventListener('blur', paintHex);
+    hexInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') return;
+        e.stopPropagation();
+        if (e.key === 'Enter') { e.preventDefault(); commitHex(); hexInput.blur(); }
+    });
     opLabel.textContent = textOf(i18n, TEXT.opacity);
     opLabel.style.cssText = `font:11px ${theme.fontFamily};color:var(--vela-fg-muted);`;
     const opRow = document.createElement('div');
@@ -328,6 +352,7 @@ export function buildColorPicker(color: string, theme: ChartTheme, onChange: (v:
         track.style.background = `linear-gradient(to right, ${curHex}00, ${curHex}ff), ${CHECKER}`;
         knob.style.left = `${curAlpha * 100}%`;
         pctBox.value = `${Math.round(curAlpha * 100)}%`;
+        paintHex();
     };
     // A typed value is one discrete edit, so it commits once under either `commit` policy.
     // Unparseable input snaps back to the current opacity.
@@ -439,7 +464,7 @@ export function buildColorPicker(color: string, theme: ChartTheme, onChange: (v:
     renderRecents();
     paintSelection();
     paintOpacity();
-    root.append(grid, recentRow, opLabel, opRow);
+    root.append(grid, recentRow, hexInput, opLabel, opRow);
     return root;
 }
 

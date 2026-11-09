@@ -7,6 +7,7 @@ import type { LocaleChangedEvent } from "../i18n/types";
 import type { SnapMode } from "../drawings/geometry";
 import type { DrawingMode } from "../drawings/port";
 import type { MarkClickEvent } from "../marks/types";
+import type { PositionAlertRequest, PositionOrderRequest } from "../drawings/types/PositionTool";
 import type { ReplayEndReason } from "../ReplayControl";
 
 /** Chart-level events emitted on `chart.on(...)`. */
@@ -94,6 +95,11 @@ export interface VelaEventMap extends Record<string, unknown> {
   /** Selection changed. `ids` is every selected drawing in selection order; `id` is the
    *  primary (`ids[0]`, the one a settings popup edits), null when nothing is selected. */
   "drawing:selected": { id: string | null; ids: string[] };
+  /** The user pressed "Create limit order" on a Long or Short Position's toolbar. Nothing is sent: the
+   *  host opens its own order ticket (and asks the user to confirm) from this plan. */
+  "drawing:position-order": PositionOrderRequest;
+  /** The user pressed "Create alert" on a position's toolbar — a price alert at its entry. */
+  "drawing:position-alert": PositionAlertRequest;
   /** The favorite-tool set changed (star toggles or a bulk restore). */
   "drawing:favorites": { favorites: string[] };
   /** A tool's remembered settings changed — the ones its next drawing starts from (the last

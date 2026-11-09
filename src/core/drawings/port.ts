@@ -34,6 +34,8 @@ export type DrawingIntent =
     | { kind: 'delete'; ids: string[] }
     | { kind: 'reorder'; id: string; to: 'front' | 'back' }
     | { kind: 'settings'; id: string }
+    /** A position's toolbar asked for a limit order or a price alert at its levels. */
+    | { kind: 'position-action'; action: 'limit-order' | 'alert'; id: string }
     | { kind: 'tool-finished'; type: DrawingTypeKey }
     | { kind: 'favorite'; type: DrawingTypeKey; on: boolean } // flyout star toggled
     /** The settings panel saved the drawing's look as a named style for its tool. */

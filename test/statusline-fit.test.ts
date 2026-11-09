@@ -65,6 +65,19 @@ describe('Statusline fit', () => {
         line.destroy();
     });
 
+    it('formats values with the symbol tick size once it is known', () => {
+        const { line, hover, measures, close } = make();
+        hover({ open: 1.11422, high: 1.11436, low: 1.11368, close: 1.1137 });
+        expect(close()).toBe('1.11'); // no tick size yet: decimals follow the magnitude
+        const before = measures();
+        line.setMintick(0.00001);
+        expect(close()).toBe('1.11370');
+        expect(measures()).toBeGreaterThan(before); // more digits, so the ladder re-fits
+        line.setMintick(undefined);
+        expect(close()).toBe('1.11');
+        line.destroy();
+    });
+
     it('re-fits when the change flips sign', () => {
         const { line, hover, measures } = make();
         hover({ open: 100, high: 101, low: 99, close: 100.5 });

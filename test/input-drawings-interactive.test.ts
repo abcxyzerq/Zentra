@@ -161,3 +161,19 @@ describe('NativeRenderer drawingsInteractive feature', () => {
         expect(JSON.stringify(r.getConfig())).toBe(before);
     });
 });
+
+describe('InputController: the axis strips keep their drags', () => {
+    it('a press on the price axis scales the price even when a drawing runs under it', () => {
+        const h = harness(); // every press would be claimed by the drawings...
+        h.fire('pointerdown', { clientX: 810, clientY: 100 }); // ...but x=810 is past the 800px plot: the price strip
+        expect(h.deps.drawingsClaim).not.toHaveBeenCalled();
+        expect(h.deps.drawingsPointerDown).not.toHaveBeenCalled();
+        expect(h.deps.beginPriceScale).toHaveBeenCalled();
+    });
+
+    it('the pointer cursor over a drawing is for the plot only', () => {
+        const h = harness();
+        h.fire('pointermove', { clientX: 810, clientY: 100 });
+        expect(h.deps.drawingsCursor).not.toHaveBeenCalled();
+    });
+});

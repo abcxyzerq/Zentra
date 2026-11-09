@@ -52,6 +52,7 @@ import { DrawingPill } from '../widget/drawing-pill';
 import { priceStyleIds } from '../renderers/native/core/chartConfig';
 import { resolveIndicators, type IndicatorManifest, type ResolvedIndicator } from '../widget/indicators';
 import { DrawingToolbar } from '../renderers/native/drawings/DrawingToolbar';
+import { FavoritesBar } from '../widget/favorites-bar';
 import { applyAttributionMarkTheme, createAttributionMark, createCustomMark, relabelAttributionMark } from '../renderers/native/chrome/AttributionMark';
 import { rendererDefaults } from '../core/renderer-defaults';
 import { buildToolbar, type DrawingTypeKey, type SerializedDrawing, type SnapMode, type ToolbarDefinition } from '../core/drawings';
@@ -407,6 +408,7 @@ export class VelaWorkspace {
     private readonly toastHost: Toast;
     private readonly glider = new Glider(() => (this.activeId ? (this.cellsById.get(this.activeId)?.chart ?? null) : null));
     private readonly drawToolbar: DrawingToolbar | null;
+    private readonly favBar: FavoritesBar | null;
     /** The GLOBAL armed tool/magnet/stay (workspace policy) — re-applied to whichever cell
      *  takes the focus; only the ACTIVE cell ever holds a non-null tool. Measure/eraser
      *  stay transient and per-cell: they exit when the focus leaves. */
@@ -824,6 +826,18 @@ export class VelaWorkspace {
                   },
               )
             : null;
+        this.favBar = this.drawToolbar
+            ? new FavoritesBar(
+                  this.gridEl,
+                  (type) => {
+                      this.active.chart.drawings.setTool(type);
+                      this.refocusActive();
+                  },
+                  () => this.localeState,
+              )
+            : null;
+        this.favBar?.setDefinition(this.toolbarDef);
+        this.favBar?.setFavorites(this.favs as never[]);
         this.drawToolbar?.setDefinition(this.toolbarDef);
         this.drawToolbar?.setVisible(true);
         // Sync settings applied before the bar existed (boot/persisted) — reflect now.
@@ -1094,6 +1108,7 @@ export class VelaWorkspace {
         this.sidebar?.relocalize();
         this.toolbarDef = buildToolbar(this.opts.drawings, this.localeState).definition;
         this.drawToolbar?.setDefinition(this.toolbarDef);
+        this.favBar?.setDefinition(this.toolbarDef);
         this.drawToolbar?.relabel();
         this.drawToolbar?.setShortcuts(toolShortcutHints(this.keymap, this.localeState));
         this.drawingPill?.relocalize();
@@ -1291,6 +1306,7 @@ export class VelaWorkspace {
         const st = sanitizeState(state);
         if (!st) return;
         if (st.favorites) this.favs = [...st.favorites]; // newborn cells inherit below (buildCells)
+        this.favBar?.setFavorites(this.favs as never[]);
         if (st.drawingTools) this.adoptDrawingTools(st.drawingTools); // ditto; the active cell takes the magnet/stay mirrors
         if (st.timeframeFavorites) {
             this.tfFavs = [...st.timeframeFavorites];
@@ -1610,6 +1626,7 @@ export class VelaWorkspace {
         this.root.removeEventListener('keydown', this.onRootKeydown);
         this.keymap.destroy();
         this.drawToolbar?.destroy();
+        this.favBar?.destroy();
         this.topbar.destroy();
         this.bottombar?.destroy();
         this.mobileBar?.destroy();
@@ -1671,12 +1688,14 @@ export class VelaWorkspace {
         if (d.getStayMode() !== this.globalStay) d.setStayMode(this.globalStay);
         if (this.drawToolbar) {
             this.drawToolbar.setActiveTool(this.globalTool);
+            this.favBar?.setActiveTool(this.globalTool);
             this.drawToolbar.setMagnetMode(this.globalSnap);
             this.drawToolbar.setStayMode(this.globalStay);
             const mode = d.getMode();
             this.drawToolbar.setMeasureActive(mode === 'measure');
             this.drawToolbar.setEraserActive(mode === 'eraser');
             this.drawToolbar.setFavorites(d.favorites());
+            this.favBar?.setFavorites(d.favorites());
         }
     }
 
@@ -2025,6 +2044,7 @@ export class VelaWorkspace {
                 if (other !== cell) other.chart.drawings.setFavorites(favorites as never[]);
             }
             this.drawToolbar?.setFavorites(favorites as never[]);
+            this.favBar?.setFavorites(favorites as never[]);
             this.markStateDirty();
         });
         // The tools' remembered settings are a WORKSPACE preference too: styling a drawing in
@@ -2072,6 +2092,7 @@ export class VelaWorkspace {
             if (cell.id !== this.activeId) return;
             this.globalTool = type;
             this.drawToolbar?.setActiveTool(type);
+            this.favBar?.setActiveTool(type);
         });
         chart.on('drawing:snap', ({ mode }) => {
             if (cell.id !== this.activeId) return;

@@ -33,6 +33,8 @@ export function createProjector(
     barsInRange?: (from: number, to: number) => ReadonlyArray<ProjectorBar>,
     seriesInRange?: (timeframe: string, from: number, to: number) => DrawingSeriesState,
     timeZone = 'UTC',
+    tickSize?: number,
+    barsSignature?: () => string,
 ): Projector {
     return {
         xOf: (time: number): number => coords.timeToX(time),
@@ -57,6 +59,8 @@ export function createProjector(
         seriesInRange,
         timeZone,
         barIntervalMs: coords.barInterval,
+        tickSize,
+        barsSignature,
         width: coords.width,
         height: coords.height,
     };

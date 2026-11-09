@@ -6,3 +6,6 @@ packages/vela-ui/registry/
 *.log
 .env.local
 .DS_Store
+
+release/
+src-tauri/target/

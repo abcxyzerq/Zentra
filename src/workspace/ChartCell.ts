@@ -720,6 +720,7 @@ export class ChartCell {
             // `chart.setMarket` directly projects it only at `market:changed`, and the
             // overlays below (shading, settings) read the cell state. That pass follows.
             if (this.state.symbol !== symbol) return;
+            this.statusline?.setMintick(typeof si?.mintick === 'number' ? si.mintick : undefined);
             const available = typeof si?.session === 'string' && si.session !== '' && si.session !== '24x7';
             const overnight = parseSessionSpec(si)?.overnight === true;
             const zone = typeof si?.timezone === 'string' && si.timezone !== '' ? si.timezone : undefined;

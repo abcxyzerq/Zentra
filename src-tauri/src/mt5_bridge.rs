@@ -1,0 +1,364 @@
+//! Relay between the VelaBridge Expert Advisor and the charts in the webview.
+//!
+//! MQL5 sockets can only connect out, and a webview cannot open raw TCP, so this
+//! process listens on both sides: the terminal connects over TCP (newline-delimited
+//! JSON) and charts connect over WebSocket. Request ids are rewritten so several
+//! chart connections can share one terminal, and live subscriptions are reference
+//! counted so the terminal streams each symbol/timeframe pair once.
+
+use std::collections::{HashMap, HashSet};
+use std::net::SocketAddr;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use futures_util::{SinkExt, StreamExt};
+use serde_json::{json, Value};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
+use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
+use tokio_tungstenite::tungstenite::http::StatusCode;
+use tokio_tungstenite::tungstenite::Message;
+
+pub const DEFAULT_TERMINAL_PORT: u16 = 18765;
+pub const DEFAULT_CHART_PORT: u16 = 18766;
+
+/// The EA pings every 5 s while idle, but the terminal blocks it while it builds a
+/// timeframe's history for the first time (tens of seconds for weekly bars). A closed
+/// terminal drops the socket at once; this only catches one that hangs.
+const TERMINAL_IDLE: Duration = Duration::from_secs(120);
+/// Operations a chart may forward to the terminal. Everything else is dropped.
+const FORWARDED_OPS: [&str; 8] = ["bars", "symbols", "info", "snapshot", "order", "close", "cancel", "modify"];
+
+pub struct Config {
+    pub terminal_addr: SocketAddr,
+    pub chart_addr: SocketAddr,
+}
+
+impl Config {
+    pub fn from_env() -> Self {
+        let port = |var: &str, default: u16| {
+            std::env::var(var).ok().and_then(|v| v.parse().ok()).unwrap_or(default)
+        };
+        Config {
+            terminal_addr: SocketAddr::from(([127, 0, 0, 1], port("VELA_MT5_TERMINAL_PORT", DEFAULT_TERMINAL_PORT))),
+            chart_addr: SocketAddr::from(([127, 0, 0, 1], port("VELA_MT5_CHART_PORT", DEFAULT_CHART_PORT))),
+        }
+    }
+}
+
+type SubKey = (String, String);
+
+struct Terminal {
+    conn: u64,
+    tx: UnboundedSender<String>,
+    hello: Value,
+}
+
+#[derive(Default)]
+struct State {
+    terminal: Option<Terminal>,
+    clients: HashMap<u64, UnboundedSender<Message>>,
+    /// Relay request id → (client, the client's own id).
+    pending: HashMap<u64, (u64, Value)>,
+    subs: HashMap<SubKey, HashSet<u64>>,
+    /// The newest bar line per stream, so a later subscriber starts with the forming bar
+    /// instead of waiting for the next tick (quiet markets may not tick for days).
+    last_bar: HashMap<SubKey, String>,
+    next_id: u64,
+}
+
+type Shared = Arc<Mutex<State>>;
+
+impl State {
+    fn next(&mut self) -> u64 {
+        self.next_id += 1;
+        self.next_id
+    }
+
+    fn status(&self) -> String {
+        match &self.terminal {
+            Some(t) => json!({ "ev": "status", "terminal": true, "hello": t.hello }).to_string(),
+            None => json!({ "ev": "status", "terminal": false }).to_string(),
+        }
+    }
+
+    fn broadcast_status(&self) {
+        let status = self.status();
+        for tx in self.clients.values() {
+            let _ = tx.send(Message::text(status.clone()));
+        }
+    }
+
+    fn send_client(&self, client: u64, text: String) {
+        if let Some(tx) = self.clients.get(&client) {
+            let _ = tx.send(Message::text(text));
+        }
+    }
+
+    fn send_terminal(&self, line: String) {
+        if let Some(t) = &self.terminal {
+            let _ = t.tx.send(line);
+        }
+    }
+
+    fn fail_pending(&mut self) {
+        for (_, (client, id)) in self.pending.drain() {
+            if let Some(tx) = self.clients.get(&client) {
+                let reply = json!({ "id": id, "ok": false, "error": "terminal-offline", "message": "MetaTrader 5 disconnected" });
+                let _ = tx.send(Message::text(reply.to_string()));
+            }
+        }
+    }
+}
+
+pub async fn run(config: Config) {
+    let terminal = match TcpListener::bind(config.terminal_addr).await {
+        Ok(l) => l,
+        Err(e) => return eprintln!("MT5 bridge: cannot listen on {}: {e}", config.terminal_addr),
+    };
+    let charts = match TcpListener::bind(config.chart_addr).await {
+        Ok(l) => l,
+        Err(e) => return eprintln!("MT5 bridge: cannot listen on {}: {e}", config.chart_addr),
+    };
+    eprintln!("MT5 bridge: terminal on {}, charts on ws://{}", config.terminal_addr, config.chart_addr);
+    let state: Shared = Arc::default();
+    let s = state.clone();
+    tokio::spawn(async move {
+        loop {
+            if let Ok((stream, _)) = terminal.accept().await {
+                tokio::spawn(serve_terminal(s.clone(), stream));
+            }
+        }
+    });
+    loop {
+        if let Ok((stream, _)) = charts.accept().await {
+            tokio::spawn(serve_client(state.clone(), stream));
+        }
+    }
+}
+
+async fn serve_terminal(state: Shared, stream: TcpStream) {
+    let _ = stream.set_nodelay(true);
+    let (read, mut write) = stream.into_split();
+    let mut lines = BufReader::new(read).lines();
+    // The first line must be the EA's hello; anything else is not a bridge.
+    let hello = match tokio::time::timeout(Duration::from_secs(5), lines.next_line()).await {
+        Ok(Ok(Some(line))) => match serde_json::from_str::<Value>(&line) {
+            Ok(v) if v["ev"] == "hello" => v,
+            _ => return,
+        },
+        _ => return,
+    };
+    let (tx, mut rx) = unbounded_channel::<String>();
+    let conn = {
+        let mut st = state.lock().unwrap();
+        let conn = st.next();
+        // A newer terminal replaces the older one; requests sent there will never return.
+        st.fail_pending();
+        for (symbol, tf) in st.subs.keys() {
+            let _ = tx.send(json!({ "op": "subscribe", "symbol": symbol, "tf": tf }).to_string());
+        }
+        st.terminal = Some(Terminal { conn, tx, hello });
+        st.broadcast_status();
+        conn
+    };
+    let writer = tokio::spawn(async move {
+        while let Some(mut line) = rx.recv().await {
+            line.push('\n');
+            if write.write_all(line.as_bytes()).await.is_err() {
+                break;
+            }
+        }
+    });
+    while let Ok(Ok(Some(line))) = tokio::time::timeout(TERMINAL_IDLE, lines.next_line()).await {
+        if !on_terminal_line(&state, conn, &line) {
+            break;
+        }
+    }
+    writer.abort();
+    let mut st = state.lock().unwrap();
+    if st.terminal.as_ref().map(|t| t.conn) == Some(conn) {
+        st.terminal = None;
+        st.fail_pending();
+        st.broadcast_status();
+    }
+}
+
+/// Routes one line from the terminal. Returns false once this connection was replaced.
+fn on_terminal_line(state: &Shared, conn: u64, line: &str) -> bool {
+    let Ok(mut msg) = serde_json::from_str::<Value>(line) else { return true };
+    let mut st = state.lock().unwrap();
+    if st.terminal.as_ref().map(|t| t.conn) != Some(conn) {
+        return false;
+    }
+    match msg.get("ev").and_then(Value::as_str) {
+        Some("bar") => {
+            let key = (field(&msg, "symbol"), field(&msg, "tf"));
+            let Some(subscribers) = st.subs.get(&key) else { return true };
+            for client in subscribers {
+                st.send_client(*client, line.to_owned());
+            }
+            st.last_bar.insert(key, line.to_owned());
+        }
+        Some("hello") => {
+            if let Some(t) = st.terminal.as_mut() {
+                t.hello = msg;
+            }
+            st.broadcast_status();
+        }
+        Some(_) => {}
+        None => {
+            let Some(id) = msg.get("id").and_then(Value::as_u64) else { return true };
+            if let Some((client, original)) = st.pending.remove(&id) {
+                msg["id"] = original;
+                st.send_client(client, msg.to_string());
+            }
+        }
+    }
+    true
+}
+
+async fn serve_client(state: Shared, stream: TcpStream) {
+    let _ = stream.set_nodelay(true);
+    let Ok(ws) = tokio_tungstenite::accept_hdr_async(stream, check_origin).await else { return };
+    let (mut sink, mut source) = ws.split();
+    let (tx, mut rx) = unbounded_channel::<Message>();
+    let client = {
+        let mut st = state.lock().unwrap();
+        let client = st.next();
+        let _ = tx.send(Message::text(st.status()));
+        st.clients.insert(client, tx);
+        client
+    };
+    let writer = tokio::spawn(async move {
+        while let Some(msg) = rx.recv().await {
+            if sink.send(msg).await.is_err() {
+                break;
+            }
+        }
+    });
+    while let Some(Ok(msg)) = source.next().await {
+        match msg {
+            Message::Text(text) => on_client_message(&state, client, text.as_str()),
+            Message::Close(_) => break,
+            _ => {}
+        }
+    }
+    writer.abort();
+    let mut st = state.lock().unwrap();
+    st.clients.remove(&client);
+    st.pending.retain(|_, (c, _)| *c != client);
+    let mut emptied = Vec::new();
+    for (key, set) in st.subs.iter_mut() {
+        if set.remove(&client) && set.is_empty() {
+            emptied.push(key.clone());
+        }
+    }
+    for (symbol, tf) in emptied {
+        st.subs.remove(&(symbol.clone(), tf.clone()));
+        st.last_bar.remove(&(symbol.clone(), tf.clone()));
+        st.send_terminal(json!({ "op": "unsubscribe", "symbol": symbol, "tf": tf }).to_string());
+    }
+}
+
+fn on_client_message(state: &Shared, client: u64, text: &str) {
+    let Ok(Value::Object(mut msg)) = serde_json::from_str::<Value>(text) else { return };
+    let op = msg.get("op").and_then(Value::as_str).unwrap_or_default().to_owned();
+    let mut st = state.lock().unwrap();
+    match op.as_str() {
+        "subscribe" | "unsubscribe" => {
+            let (symbol, tf) = (str_field(&msg, "symbol"), str_field(&msg, "tf"));
+            if symbol.is_empty() || tf.is_empty() {
+                return;
+            }
+            let key = (symbol.clone(), tf.clone());
+            let forward = if op == "subscribe" {
+                let set = st.subs.entry(key.clone()).or_default();
+                let first = set.insert(client) && set.len() == 1;
+                if let Some(line) = st.last_bar.get(&key).filter(|_| !first) {
+                    st.send_client(client, line.clone());
+                }
+                first
+            } else {
+                let emptied = st.subs.get_mut(&key).is_some_and(|set| set.remove(&client) && set.is_empty());
+                if emptied {
+                    st.subs.remove(&key);
+                    st.last_bar.remove(&key);
+                }
+                emptied
+            };
+            if forward {
+                st.send_terminal(json!({ "op": op, "symbol": symbol, "tf": tf }).to_string());
+            }
+        }
+        "status" => st.send_client(client, st.status()),
+        _ if FORWARDED_OPS.contains(&op.as_str()) => {
+            let Some(original) = msg.get("id").cloned() else { return };
+            if st.terminal.is_none() {
+                let reply = json!({ "id": original, "ok": false, "error": "terminal-offline", "message": "MetaTrader 5 is not connected" });
+                st.send_client(client, reply.to_string());
+                return;
+            }
+            let id = st.next();
+            st.pending.insert(id, (client, original));
+            msg.insert("id".into(), json!(id));
+            st.send_terminal(Value::Object(msg).to_string());
+        }
+        _ => {}
+    }
+}
+
+fn field(msg: &Value, key: &str) -> String {
+    msg.get(key).and_then(Value::as_str).unwrap_or_default().to_owned()
+}
+
+fn str_field(msg: &serde_json::Map<String, Value>, key: &str) -> String {
+    msg.get(key).and_then(Value::as_str).unwrap_or_default().to_owned()
+}
+
+/// Only local pages may read the terminal's data; any website could otherwise
+/// connect to this port from the user's browser.
+fn check_origin(req: &Request, res: Response) -> Result<Response, ErrorResponse> {
+    match req.headers().get("origin").and_then(|v| v.to_str().ok()) {
+        Some(origin) if !origin_allowed(origin) => {
+            let mut err = ErrorResponse::new(Some("origin not allowed".into()));
+            *err.status_mut() = StatusCode::FORBIDDEN;
+            Err(err)
+        }
+        _ => Ok(res),
+    }
+}
+
+fn origin_allowed(origin: &str) -> bool {
+    let Some((scheme, rest)) = origin.split_once("://") else { return false };
+    let host = if rest.starts_with('[') {
+        rest.split_inclusive(']').next().unwrap_or_default()
+    } else {
+        rest.split([':', '/']).next().unwrap_or_default()
+    };
+    match scheme {
+        "tauri" => true,
+        "http" | "https" => matches!(host, "localhost" | "127.0.0.1" | "[::1]") || host.ends_with(".localhost"),
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::origin_allowed;
+
+    #[test]
+    fn allows_local_and_app_origins() {
+        for origin in ["http://localhost:5191", "http://127.0.0.1:5190", "http://[::1]:5191", "tauri://localhost", "http://tauri.localhost", "https://tauri.localhost"] {
+            assert!(origin_allowed(origin), "{origin}");
+        }
+    }
+
+    #[test]
+    fn rejects_remote_origins() {
+        for origin in ["https://example.com", "http://localhost.example.com", "http://127.0.0.1.example.com", "null", "file://"] {
+            assert!(!origin_allowed(origin), "{origin}");
+        }
+    }
+}

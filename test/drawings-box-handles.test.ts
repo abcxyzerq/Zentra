@@ -94,24 +94,25 @@ describe('rectangle settings', () => {
         const fresh = createDrawing('box', { paneId: 'price' }) as Box;
         expect(fresh.midline).toBe(true);
         expect(fresh.style.lineWidth).toBe(2);
-        expect(fresh.extendLeft).toBe(false);
-        expect(fresh.extendRight).toBe(false);
+        expect(fresh.style.extendLeft).toBeFalsy();
+        expect(fresh.style.extendRight).toBeFalsy();
 
         const saved = createDrawing('box', {
             paneId: 'price',
             anchors: [{ time: 10, price: 10 }, { time: 50, price: 50 }],
-            props: { midline: false, extendLeft: true, extendRight: true },
+            props: { midline: false },
         })!;
+        saved.style = { ...saved.style, extendLeft: true, extendRight: true };
         const restored = createDrawing('box', saved.serialize()) as Box;
-        expect([restored.midline, restored.extendLeft, restored.extendRight]).toEqual([false, true, true]);
+        expect([restored.midline, restored.style.extendLeft, restored.style.extendRight]).toEqual([false, true, true]);
     });
 
     it('extends the visible bounds without moving the anchor handles', () => {
         const d = createDrawing('box', {
             paneId: 'price',
             anchors: [{ time: 10, price: 10 }, { time: 50, price: 50 }],
-            props: { extendLeft: true, extendRight: false },
         }) as Box;
+        d.style = { ...d.style, extendLeft: true, extendRight: false };
         expect(d.bounds(fakeProjector())).toEqual({ x: 0, y: 50, w: 50, h: 40 });
         expect(d.handlePoints(fakeProjector())[0]).toEqual([10, 90]);
         expect(d.timeExtent()).toBeNull();

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Vela Desktop",
+  "version": "0.1.0",
+  "identifier": "com.vela.desktop",
+  "build": {
+    "beforeBuildCommand": "npm run desktop:web:build",
+    "beforeDevCommand": "npm run desktop:web:dev",
+    "devUrl": "http://localhost:5191",
+    "frontendDist": "../desktop/dist"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{ "title": "Vela", "width": 1440, "height": 900, "minWidth": 640, "minHeight": 480 }]
+  },
+  "bundle": { "active": true, "targets": "all", "icon": ["icons/icon.ico", "icons/icon.png"] }
+}

@@ -1,0 +1,16 @@
+[package]
+name = "vela-desktop"
+version = "0.1.0"
+description = "Vela desktop workspace"
+authors = ["Vela contributors"]
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+futures-util = "0.3.34"
+serde_json = "1.0.154"
+tauri = { version = "2", features = [] }
+tokio = { version = "1.54.1", features = ["net", "io-util", "sync", "time", "macros", "rt"] }
+tokio-tungstenite = "0.30.0"

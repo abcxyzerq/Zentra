@@ -41,20 +41,10 @@
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },
-    "./providers/binance": {
-      "types": "./dist/providers/binance.d.ts",
-      "import": "./dist/providers/binance.js",
-      "require": "./dist/providers/binance.cjs"
-    },
-    "./providers/hyperliquid": {
-      "types": "./dist/providers/hyperliquid.d.ts",
-      "import": "./dist/providers/hyperliquid.js",
-      "require": "./dist/providers/hyperliquid.cjs"
-    },
-    "./providers/coinbase": {
-      "types": "./dist/providers/coinbase.d.ts",
-      "import": "./dist/providers/coinbase.js",
-      "require": "./dist/providers/coinbase.cjs"
+    "./providers/mt5": {
+      "types": "./dist/providers/mt5.d.ts",
+      "import": "./dist/providers/mt5.js",
+      "require": "./dist/providers/mt5.cjs"
     },
     "./plugin": {
       "types": "./dist/plugin.d.ts",
@@ -106,9 +96,14 @@
     "i18n:extract": "node scripts/i18n-extract.mjs",
     "i18n:check": "node scripts/i18n-extract.mjs --check",
     "lint:css": "node scripts/lint-css.mjs",
-    "new-component": "node packages/vela-ui/scripts/new-component.mjs"
+    "new-component": "node packages/vela-ui/scripts/new-component.mjs",
+    "desktop:web:dev": "vite --config desktop/vite.config.js --port 5191 --strictPort",
+    "desktop:web:build": "vite build --config desktop/vite.config.js",
+    "desktop": "tauri dev",
+    "desktop:package": "tauri build"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.12.4",
     "eslint": "^9.0.0",
     "jsdom": "^29.1.1",
     "lightningcss": "^1.33.0",

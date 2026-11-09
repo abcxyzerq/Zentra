@@ -14,6 +14,7 @@ import {
     MACH_NUMBER_OPTIONS,
     MachFigure,
     PositionTool,
+    builtinToolTemplates,
     Magnifier,
     magnifierTimeframeLabel,
     magnifierTimeframesBelow,
@@ -33,6 +34,11 @@ import { t } from '@luxalgo/vela-ui/t';
 
 
 const TEXT = {
+    templates: msg('drawing.bar.templates', 'Templates'),
+    saveStyle: msg('drawing.bar.saveStyle', 'Save current style'),
+    savedStyleName: msg('drawing.bar.savedStyleName', 'Style {n}'),
+    limitOrder: msg('drawing.bar.limitOrder', 'Create limit order'),
+    createAlert: msg('drawing.bar.createAlert', 'Create alert'),
     icon: msg('drawing.bar.icon', 'Icon'),
     iconSize: msg('drawing.bar.iconSize', 'Icon size'),
     lowerTimeframe: msg('drawing.bar.lowerTimeframe', 'Lower timeframe'),
@@ -112,6 +118,8 @@ export interface SettingsActions {
     applyToolSettings?(settings: DrawingToolDefaults): void;
     /** Show a style on the drawing without committing it; `null` puts the drawing back. */
     preview?(settings: DrawingToolDefaults | null): void;
+    /** A position's toolbar asked for a limit order or a price alert (the host decides what happens). */
+    positionAction?(action: 'limit-order' | 'alert'): void;
 }
 
 /** The value of a control whose drawings disagree — the bar shows it as "mixed" and the first
@@ -389,11 +397,15 @@ export class DrawingSettingsPopup {
         // Fixed-range VP: all settings live in the settings panel (nothing inline on the quick bar).
         // Position tool: zone colors sit on the bar; risk/reward numbers + display toggles live
         // in the gear panel (they drive the loss/size labels).
-        const isPosition = paths.has('riskPercent') && every((d) => d instanceof PositionTool);
+        const isPosition = paths.has('profitColor') && every((d) => d instanceof PositionTool);
         if (isPosition) {
             const pos = (d: Drawing): PositionTool => d as PositionTool;
+            if (!multi) bar.appendChild(this.templatesButton(drawing, actions));
+            // Label ink first, then the two zone fills — the order the quick bar reads in.
+            bar.appendChild(swatch(this.t(TEXT.textColor), TYPE_ICON, (d) => d.text?.color || '#ffffff', 'text.color'));
             bar.appendChild(swatch(this.t(TEXT.profitZone), BUCKET_ICON, (d) => pos(d).profitColor, 'profitColor'));
             bar.appendChild(swatch(this.t(TEXT.lossZone), BUCKET_ICON, (d) => pos(d).lossColor, 'lossColor'));
+            if (!multi && actions.positionAction) bar.appendChild(this.iconBtn(this.t(TEXT.limitOrder), ORDER_ICON, () => actions.positionAction!('limit-order')));
         }
         // Regression channel: per-line color + style, the two area fills, and the R² toggle.
         const regOf = (d: Drawing): RegressionStyle | undefined => (d as unknown as { reg?: RegressionStyle }).reg;
@@ -461,13 +473,9 @@ export class DrawingSettingsPopup {
         const flags = (d: Drawing): { showPrice?: boolean; showDate?: boolean } => d as unknown as { showPrice?: boolean; showDate?: boolean };
         if (paths.has('showPrice')) bar.appendChild(this.toggle(this.t(TEXT.showPrice), PRICE_DELTA_ICON, common((d) => flags(d).showPrice !== false), (v) => actions.patch({ showPrice: v })));
         if (paths.has('showDate')) bar.appendChild(this.toggle(this.t(TEXT.showDate), DATE_DELTA_ICON, common((d) => flags(d).showDate !== false), (v) => actions.patch({ showDate: v })));
-        if (paths.has('text.color') && textOnBar) bar.appendChild(swatch(this.t(TEXT.textColor), TYPE_ICON, (d) => d.text?.color || t.textColor, 'text.color'));
-        const textSizeOptions = drawings.length === 1 ? drawing.schema().fields.find((f) => f.path === 'text.size')?.options ?? TEXT_SIZE_OPTIONS : TEXT_SIZE_OPTIONS;
-        const textSizeValue = (d: Drawing): string => {
-            const size = d.text?.size ?? 'normal';
-            return size === 'normal' && textSizeOptions.some((o) => o.value === '14') ? '14' : size;
-        };
-        if (paths.has('text.size') && textOnBar) bar.appendChild(this.dropdown(this.t(TEXT.textSize), textSizeOptions.map((o) => o.value), common(textSizeValue), (s) => labelSizeIcon(s), (v) => actions.patch({ 'text.size': v }), { label: (v) => this.sizeLabel(v) }));
+        if (paths.has('text.color') && textOnBar && !isPosition) bar.appendChild(swatch(this.t(TEXT.textColor), TYPE_ICON, (d) => d.text?.color || t.textColor, 'text.color'));
+        const textSizeOptions = drawings.length === 1 ? textSizeChoices(drawing) : TEXT_SIZE_OPTIONS;
+        if (paths.has('text.size') && textOnBar) bar.appendChild(this.dropdown(this.t(TEXT.textSize), textSizeOptions.map((o) => o.value), common((d) => currentTextSize(d, textSizeOptions)), (s) => labelSizeIcon(s), (v) => actions.patch({ 'text.size': v }), { label: (v) => this.sizeLabel(v) }));
         // Bold/italic live under the text field; a computed label has no field (nor does a
         // multi-selection), so they go on the bar.
         const textField = !multi && paths.has('text.value');
@@ -487,6 +495,7 @@ export class DrawingSettingsPopup {
         // points, levels, sizing) — it stays off a multi-selection.
         bar.appendChild(this.divider());
         if (!multi) bar.appendChild(this.iconBtn(this.t(TEXT.settings), GEAR_ICON, () => this.openPanel()));
+        if (isPosition && !multi && actions.positionAction) bar.appendChild(this.iconBtn(this.t(TEXT.createAlert), ALERT_ICON, () => actions.positionAction!('alert')));
         bar.appendChild(this.toggle(this.t(TEXT.lock), LOCK_ICON, common((d) => d.locked), (v) => actions.setLocked(v), UNLOCK_ICON));
         const del = this.iconBtn(this.t(TEXT.delete), TRASH_ICON, () => actions.remove());
         del.style.color = 'var(--vela-danger)';
@@ -598,9 +607,10 @@ export class DrawingSettingsPopup {
         tools.style.cssText = `display:flex;align-items:center;justify-content:flex-start;gap:0;transform:scale(0.8);transform-origin:left center;`;
         if (withColorAndSize) {
             // text color defaults to the ACTUAL rendered color (theme text color when unset)
+            const sizes = textSizeChoices(actions.resolve() ?? drawing);
             tools.append(
                 this.colorButton(this.t(TEXT.textColor), TYPE_ICON, text?.color || this.theme.textColor, (v) => actions.patch({ 'text.color': v }), 14),
-                this.dropdown(this.t(TEXT.textSize), TEXT_SIZE_OPTIONS.map((o) => o.value), text?.size ?? 'normal', (s) => sizeIcon(s), (v) => actions.patch({ 'text.size': v }), { label: (v) => this.sizeLabel(v) }),
+                this.dropdown(this.t(TEXT.textSize), sizes.map((o) => o.value), currentTextSize(actions.resolve() ?? drawing, sizes), (s) => sizeIcon(s), (v) => actions.patch({ 'text.size': v }), { label: (v) => this.sizeLabel(v) }),
             );
         }
         tools.append(
@@ -714,6 +724,31 @@ export class DrawingSettingsPopup {
             window.addEventListener('pointermove', move);
             window.addEventListener('pointerup', up);
             window.addEventListener('pointercancel', up);
+        });
+        return b;
+    }
+
+    /** The saved and built-in styles of the drawing's tool: apply one, save the current look, or reset. */
+    private templatesButton(drawing: Drawing, actions: SettingsActions): HTMLButtonElement {
+        const b = this.base(this.t(TEXT.templates));
+        b.innerHTML = sized(TEMPLATE_ICON);
+        b.addEventListener('pointerdown', (e) => e.stopPropagation());
+        b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (this.menuOwner === b) {
+                this.closeMenu();
+                return;
+            }
+            const saved = actions.templates?.() ?? [];
+            const apply = (tpl: DrawingToolTemplate): { icon: string; label: string; onClick: () => void } => ({
+                icon: '',
+                label: tpl.label ? this.t(tpl.label) : tpl.name,
+                onClick: () => actions.applyToolSettings?.(tpl.settings),
+            });
+            const rows = [...builtinToolTemplates(drawing.type), ...saved].map(apply);
+            if (actions.saveTemplate) rows.push({ icon: '', label: this.t(TEXT.saveStyle), onClick: () => actions.saveTemplate!(this.t(TEXT.savedStyleName, { n: saved.length + 1 })) });
+            rows.push({ icon: RESET_ICON, label: this.t(TEXT.resetSettings), onClick: () => actions.resetSettings() });
+            this.openActionMenu(b, rows);
         });
         return b;
     }
@@ -1165,6 +1200,12 @@ const KEBAB_ICON = icon('kebab');
 const CLONE_ICON = icon('clone');
 const RESET_ICON = icon('reset');
 const GEAR_ICON = icon('gear');
+/** Three squares and a plus — the style templates. */
+const TEMPLATE_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="4.5" height="4.5" rx=".8"/><rect x="9.5" y="2" width="4.5" height="4.5" rx=".8"/><rect x="2" y="9.5" width="4.5" height="4.5" rx=".8"/><path d="M11.75 9.5v4.5M9.5 11.75H14"/></svg>';
+/** A chart line with a plus — a new order. */
+const ORDER_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13V3M2 13h12M4.5 10l2.5-3 2 2 3-4"/><path d="M12.5 11v3M11 12.5h3"/></svg>';
+/** An alarm clock with a plus — a new price alert. */
+const ALERT_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8.5" r="4.8"/><path d="M8 6v2.6l1.6 1M2.5 3.2 4.3 2M13.5 3.2 11.7 2"/><path d="M8 4.2"/></svg>';
 const CHEVRON_ICON = icon('chevron-down');
 const R2_ICON = icon('r-squared');
 const BANDS_ICON = icon('bands');
@@ -1205,25 +1246,45 @@ function glyphIcon(glyph: string | number): string {
 
 /** A dot that grows with the chosen stamp size — the icon-size dropdown glyph. */
 function stampSizeIcon(size: string | number): string {
-    return textGlyph('●', (SIZE_PX[String(size)] ?? 13) + 4);
+    return textGlyph('●', sizePx(size) + 4);
 }
 
-/** A letter glyph (S/M/L/H) for the text-size dropdown glyph. */
+/** A letter glyph (S/M/L/H) for a named size, or the number itself for a point size. */
 function sizeIcon(size: string | number): string {
-    return textGlyph(String(size).charAt(0).toUpperCase(), 15);
+    const s = String(size);
+    return /^\d+$/.test(s) ? textGlyph(s, 12, 16.5, 'font-weight="600"') : textGlyph(s.charAt(0).toUpperCase(), 15);
 }
 
 /** The font px each named size renders the icon glyph at — so the button visibly grows. */
 const SIZE_PX: Record<string, number> = { small: 10, normal: 13, large: 16, huge: 20 };
 
+/** Icon-glyph px for a size: a named one from {@link SIZE_PX}, a point size (8–40) scaled onto the same 10–20 span. */
+function sizePx(size: string | number): number {
+    const named = SIZE_PX[String(size)];
+    if (named != null) return named;
+    const pt = Number(size);
+    return Number.isFinite(pt) && pt > 0 ? 10 + Math.min(Math.max((pt - 8) / 32, 0), 1) * 10 : 13;
+}
+
+/** The text sizes a drawing offers: its own point-size ladder when its schema declares one, else the named sizes. */
+function textSizeChoices(d: Drawing): ReadonlyArray<{ value: string; label: MessageLike }> {
+    return d.schema().fields.find((f) => f.path === 'text.size')?.options ?? TEXT_SIZE_OPTIONS;
+}
+
+/** The size to show as current: a drawing still on the default `normal` reads as 14 on a point-size ladder. */
+function currentTextSize(d: Drawing, choices: ReadonlyArray<{ value: string }>): string {
+    const size = d.text?.size ?? 'normal';
+    return size === 'normal' && choices.some((o) => o.value === '14') ? '14' : size;
+}
+
 /** A "12" glyph that grows with the chosen size — the fib level-numbers size dropdown glyph. */
 function numbersSizeIcon(size: string | number): string {
-    return textGlyph('12', (SIZE_PX[String(size)] ?? 13) - 1, 16.5, 'font-weight="600"');
+    return textGlyph('12', sizePx(size) - 1, 16.5, 'font-weight="600"');
 }
 
 /** A "T" glyph that grows with the chosen size — the fib level-labels size dropdown glyph. */
 function labelSizeIcon(size: string | number): string {
-    return textGlyph('T', (SIZE_PX[String(size)] ?? 13) + 2);
+    return textGlyph('T', sizePx(size) + 2);
 }
 
 function capitalize(s: string): string {

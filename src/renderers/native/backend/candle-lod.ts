@@ -15,16 +15,16 @@ export type CandleTier = 'full' | 'wick' | 'aggregate';
 
 /** Below this spacing a candle has no body (wick-only). */
 export const CANDLE_BODY_MIN_SPACING = 3;
-/** Wick line width in CSS px at wide zoom — rounded to whole device pixels per frame so it stays crisp. */
-export const CANDLE_WICK_W = 1.5;
+/** Wick line width in CSS px — a hairline: one device pixel per CSS pixel, rounded per frame so it stays crisp. */
+export const CANDLE_WICK_W = 1;
 /** Below this spacing bars are bucketed per pixel column (aggregated). */
 export const CANDLE_AGG_MAX_SPACING = 1;
 
 /**
  * Wick line width (CSS px) for a given bar spacing. The body is `~spacing·0.7` wide
  * (`half = floor(spacing·0.7)/2`), so a fixed wick reads as a solid body once bars get tight.
- * Cap the wick at the body's half-width and floor it at 1px: a crisp ~1.5px stick at wide zoom
- * that tapers to a 1px hair when zoomed out, never growing as wide as the candle body.
+ * Cap the wick at the body's half-width and floor it at 1px: a crisp 1px hairline at every
+ * zoom, never as wide as the candle body.
  * Shared by both backends so canvas2d and WebGL2 thin the wick at the same thresholds.
  */
 export function wickWidth(spacing: number): number {

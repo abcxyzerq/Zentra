@@ -19,6 +19,7 @@ import { timeframeLabel } from './timeframe';
 import { tickerIconEl } from './symbol-icon';
 import { parseSymbol } from '../data/ProviderRegistry';
 import { LEGEND_AT_TOP_ATTR } from '../renderers/shared/InputsUI';
+import { tickDecimals } from '../renderers/native/chrome/ticks';
 import { css } from '@luxalgo/vela-ui/css';
 import { t } from '@luxalgo/vela-ui/t';
 
@@ -311,6 +312,8 @@ export class Statusline {
     private chartHidden = false;
     private lastBar: BarLike | null = null;
     private hoverBar: BarLike | null = null;
+    /** Decimals from the symbol's tick size; null = derive them from the price's magnitude. */
+    private priceDecimals: number | null = null;
     private unsubs: Array<() => void> = [];
     /** Up/down ink for the OHLC + change values — the ACTIVE price style's configured
      *  colors (candle bodies, bar ticks, the line color, …); null falls back to the theme
@@ -438,6 +441,14 @@ export class Statusline {
      * outright rather than clipped mid-glyph, least important first: the values, the
      * venue/timeframe meta, then the market badge; the logo + ticker always stay.
      */
+    /** Format the values with the symbol's tick size (`undefined` = by price magnitude). */
+    setMintick(mintick: number | undefined): void {
+        const next = mintick != null && mintick > 0 ? tickDecimals(mintick) : null;
+        if (next === this.priceDecimals) return;
+        this.priceDecimals = next;
+        this.render();
+    }
+
     setFitMode(on: boolean): void {
         if (on === this.fitMode) return;
         this.fitMode = on;
@@ -701,7 +712,7 @@ export class Statusline {
     private widthKey(): string {
         const bar = this.hoverBar ?? this.lastBar;
         if (!bar) return this.readout;
-        const dp = decimalsFor(bar.close);
+        const dp = this.priceDecimals ?? decimalsFor(bar.close);
         const diff = bar.close - bar.open;
         const text = [bar.open, bar.high, bar.low, bar.close, diff].map((v) => v.toFixed(dp));
         text.push(((diff / bar.open) * 100).toFixed(2));
@@ -716,7 +727,7 @@ export class Statusline {
             this.changeEl.textContent = '';
             return;
         }
-        const dp = decimalsFor(bar.close);
+        const dp = this.priceDecimals ?? decimalsFor(bar.close);
         const doc = this.el.ownerDocument;
         const up = this.isUp ? this.isUp(bar) : bar.close >= bar.open;
         // ONE ink for the whole readout — OHLC values and the change share it, so the

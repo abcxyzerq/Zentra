@@ -15,7 +15,7 @@
 //
 // …which is exactly what the addon's own playground does (repos/Vela-pinets, port 5192).
 import { VelaWorkspace } from '../src/workspace';
-import { BinanceProvider } from '../src/data/providers/binance';
+import { Mt5Provider } from '../src/data/providers/mt5';
 import { addSampleMarks } from './marks';
 import { DemoEngine, DEMO_SCRIPTS } from './demo-engine';
 import { playgroundStorage } from './persistence';
@@ -28,14 +28,14 @@ const storage = playgroundStorage();
 
 const ws = new VelaWorkspace('#chart', {
     layout: false, // SINGLE-CHART mode: one cell, no layout picker, no sync switches
-    symbol: 'BTCUSDT', // bare = first declared provider (binance); 'coinbase:BTC-USD' pins a venue
+    symbol: 'EURUSD', // bare = first declared provider; 'mt5:EURUSD' pins the venue
     timeframe: '60',
     live: true,
     theme: 'dark',
     autofocus: true, // the chart IS the page — shortcuts work from the first keystroke
     persist: 'vela-widget', // → 'vela-play:vela-widget' in devtools (the page's historical key)
     storage,
-    providers: { binance: () => new BinanceProvider() },
+    providers: { mt5: () => new Mt5Provider() }, // a terminal running the VelaBridge EA + Vela Desktop's bridge
     engines: { demo: () => new DemoEngine() }, // swap for `pine: () => new PineWorkerEngine()` (see the header)
     defaultLanguage: 'demo', // scripts added without a `language` run on the engine above
     // No script manifest: the indicators dialog lists the built-in catalog only. Scripts

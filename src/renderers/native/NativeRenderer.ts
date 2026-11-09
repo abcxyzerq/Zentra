@@ -3641,6 +3641,13 @@ export class NativeRenderer implements IChartRenderer {
                 ? (tf, from, to) => this.userDrawings!.seriesGateway!.seriesInRange(tf, from, to)
                 : undefined,
             this.scene.timezone,
+            this.scene.priceMintick,
+            () => {
+                const n = this.bars.length;
+                const first = this.bars[0];
+                const last = this.bars[n - 1];
+                return last && first ? `${n}:${first.time}:${last.time}:${last.high}:${last.low}:${last.close}` : '0';
+            },
         );
     }
 

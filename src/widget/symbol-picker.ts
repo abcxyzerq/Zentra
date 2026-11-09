@@ -207,9 +207,6 @@ const CSS = css`@layer vela.chrome {
     letter-spacing: 0.06em;
     text-transform: uppercase;
 }
-/* Provider brand marks — fixed by the venue, deliberately outside the theme palette. */
-.vela-sp-badge[data-p='binance'] { color: #f0b90b; } /* palette-exempt: venue brand mark */
-.vela-sp-badge[data-p='hyperliquid'] { color: #50d2c1; } /* palette-exempt: venue brand mark */
 .vela-sp-empty { padding: ${t.space[3]}; color: ${t.fg.muted}; text-align: center; }
 /* Grouped listings (futures roots): the chevron unfolds members inline, indented. */
 .vela-sp-expander {

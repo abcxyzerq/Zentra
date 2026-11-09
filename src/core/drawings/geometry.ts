@@ -82,6 +82,11 @@ export interface Projector {
     /** Chart time zone and bar cadence for time-axis labels attached to drawings. */
     readonly timeZone?: string;
     readonly barIntervalMs?: number;
+    /** The symbol's price step, when known — drawings that snap to price ticks read it. */
+    readonly tickSize?: number;
+    /** Changes whenever the bars behind {@link barsInRange} do (a new bar, a live tick, another timeframe), so a
+     *  drawing that computes from the bars can cache its result. Absent: nothing is cached. */
+    barsSignature?(): string;
     /** Plot width in media px (excludes the right price-axis strip). */
     readonly width: number;
     /** Plot height in media px (excludes the bottom time-axis strip). */

@@ -403,8 +403,8 @@ export class Vela {
 
     /**
      * The chart's data control surface. Register market-data providers and query the
-     * registry: `chart.data.registerProvider('binance', new BinanceProvider())`,
-     * `chart.data.resolve('BTCUSDT')`, `chart.data.symbols('binance')`, and
+     * registry: `chart.data.registerProvider('mt5', new Mt5Provider())`,
+     * `chart.data.resolve('EURUSD')`, `chart.data.symbols('mt5')`, and
      * `chart.data.ready()` (provider indexes settled). No provider is bundled —
      * registering the one that resolves the chart symbol fires the parked initial load
      * (await it with `chart.ready()`).

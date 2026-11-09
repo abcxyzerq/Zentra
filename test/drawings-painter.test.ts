@@ -132,7 +132,7 @@ describe('DrawingPainter.paintAll handle highlighting', () => {
     it('paintHighlights draws handles alone, for the highlighted ones only', () => {
         const drawings = [hline('a', 30), hline('b', 50)];
         const { ctx, arcs, lines } = recordingCtx();
-        new DrawingPainter().paintHighlights(ctx, drawings, fakeProjector(), new Set(['b']));
+        new DrawingPainter().paintHighlights(ctx, drawings, fakeProjector(), theme, new Set(['b']));
         expect(arcs()).toBe(1); // b's handle …
         expect(lines()).toBe(0); // … and neither body
     });
@@ -153,8 +153,9 @@ describe('DrawingPainter rectangles', () => {
         const d = createDrawing('box', {
             id: 'box', paneId: 'price',
             anchors: [{ time: 10, price: 10 }, { time: 50, price: 50 }],
-            props: { extendLeft: true, midline: false },
+            props: { midline: false },
         })!;
+        d.style = { ...d.style, extendLeft: true };
         const { ctx, segments, rects } = recordingCtx();
         new DrawingPainter().paintAll(ctx, [d], fakeProjector(), theme);
         expect(segments()).toHaveLength(0);
@@ -492,5 +493,58 @@ describe('DrawingPainter ArrowMark label layout', () => {
         }
 
         expect(calls()[1]!.y).toBeGreaterThan(calls()[0]!.y);
+    });
+});
+
+describe('DrawingPainter positions', () => {
+    const position = (type: 'position' | 'shortposition') =>
+        createDrawing(type, {
+            id: 'p',
+            paneId: 'price',
+            anchors: type === 'position'
+                ? [{ time: 10, price: 50 }, { time: 60, price: 40 }, { time: 60, price: 70 }]
+                : [{ time: 10, price: 50 }, { time: 60, price: 60 }, { time: 60, price: 30 }],
+            props: { tick: 0.5 },
+        })!;
+
+    it('unselected: two flat zones and the entry line — no handles, no labels', () => {
+        const { ctx, rects, texts, arcs, segments } = recordingCtx();
+        new DrawingPainter().paintAll(ctx, [position('position')], fakeProjector(), theme);
+        expect(rects()).toContainEqual([10, 30, 50, 20]); // profit zone: entry (y 50) up to the target (y 30)
+        expect(rects()).toContainEqual([10, 50, 50, 10]); // loss zone: entry down to the stop (y 60)
+        expect(segments()).toContainEqual([10, 50, 60, 50]); // the entry line
+        expect(texts()).toHaveLength(0);
+        expect(arcs()).toBe(0);
+    });
+
+    it('a Short stacks the same zones the other way round', () => {
+        const { ctx, rects } = recordingCtx();
+        new DrawingPainter().paintAll(ctx, [position('shortposition')], fakeProjector(), theme);
+        expect(rects()).toContainEqual([10, 50, 50, 20]); // profit zone below the entry (target 30 → y 70)
+        expect(rects()).toContainEqual([10, 40, 50, 10]); // loss zone above it
+    });
+
+    it('selected: the move circle, three squares, and the TP, SL and R:R labels', () => {
+        const { ctx, texts, arcs } = recordingCtx();
+        new DrawingPainter().paintAll(ctx, [position('position')], fakeProjector(), theme, { selected: new Set(['p']) });
+        expect(arcs()).toBeGreaterThanOrEqual(1);
+        expect(texts().map((t) => t[0])).toEqual(['20.0', '10.0', '2.00']);
+        const [tp, sl, rr] = texts();
+        expect(tp![2]).toBeLessThan(30); // TP label above its edge (y 30) for a Long
+        expect(sl![2]).toBeGreaterThan(60); // SL label below its edge
+        expect(Math.abs(rr![2] - 50)).toBeLessThan(1); // R:R rides the entry line
+    });
+
+    it('hovering shows the handles but not the labels, and a hidden-labels position paints no pills', () => {
+        const hovered = recordingCtx();
+        new DrawingPainter().paintAll(hovered.ctx, [position('position')], fakeProjector(), theme, { hovered: 'p' });
+        expect(hovered.texts()).toHaveLength(0);
+        expect(hovered.arcs()).toBeGreaterThanOrEqual(1); // the move circle: the resize ends appear on hover
+        const d = position('position');
+        d.applySettings({ showText: false });
+        const quiet = recordingCtx();
+        new DrawingPainter().paintAll(quiet.ctx, [d], fakeProjector(), theme, { selected: new Set(['p']) });
+        expect(quiet.texts()).toHaveLength(0);
+        expect(quiet.arcs()).toBeGreaterThanOrEqual(1);
     });
 });

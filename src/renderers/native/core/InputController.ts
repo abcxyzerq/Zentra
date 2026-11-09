@@ -106,8 +106,8 @@ const DOUBLE_TAP_SLOP = 30;
 // the zoom takes a deliberate, sizeable drag (~2× over ~170px) rather than a twitch.
 const TIME_SCALE_K = 0.004;
 // Wheel-zoom sensitivity: barSpacing scales by e^(-deltaY·k) per notch. A typical
-// mouse-wheel notch (deltaY ≈ 100) is a clearly visible step.
-const WHEEL_ZOOM_K = 0.004;
+// mouse-wheel notch (deltaY ≈ 100) changes the spacing by about 22%.
+const WHEEL_ZOOM_K = 0.002;
 // Wheel-over-the-price-axis rescale: each notch acts as a small axis DRAG — deltaY is
 // mapped to drag pixels at this ratio, so a notch (deltaY ≈ 100) reads as a ~25px pull
 // (span ×~1.10). Deliberately slower than the time wheel-zoom: the scale is a fine
@@ -408,7 +408,9 @@ export class InputController {
         this.lastPressDrawing = false;
         // The drawings layer gets first refusal: when a tool is armed or the press is
         // over a drawing/handle it claims the WHOLE gesture (no pan/fling), atomically.
-        if (this.drawings && this.deps.drawingsClaim?.(x, y)) {
+        // Only the plot: a drawing that runs under an axis strip (a position's right edge, a ray) must not
+        // take the press from the price / time scale.
+        if (this.drawings && this.regionAt(x, y) === 'data' && this.deps.drawingsClaim?.(x, y)) {
             this.region = 'drawing';
             this.lastPressDrawing = true;
             this.deps.drawingsPointerDown?.(x, y, this.snapMode(e), e.shiftKey, e.ctrlKey || e.metaKey);
@@ -587,8 +589,8 @@ export class InputController {
         } else if (this.el) {
             // Cursor affordance: a drawing under the cursor wins (pointer), else the
             // draggable axis-strip cursors.
-            const drawCursor = this.deps.drawingsCursor?.(x, y);
             const r = this.regionAt(x, y);
+            const drawCursor = r === 'data' ? this.deps.drawingsCursor?.(x, y) : null;
             this.el.style.cursor = drawCursor ?? (r === 'price' ? 'ns-resize' : r === 'time' ? 'ew-resize' : r === 'separator' ? 'row-resize' : '');
             // Forward hover moves so the drawings layer can advance a placing ghost
             // (placing is click-based, so the cursor follow happens with no button down).

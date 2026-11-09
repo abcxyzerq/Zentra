@@ -57,7 +57,15 @@ export interface PxRect {
 
 type State =
     | { kind: 'idle' }
-    | { kind: 'placing'; draft: Drawing; need: number; cursor: DrawingPoint | null }
+    | {
+          kind: 'placing';
+          draft: Drawing;
+          need: number;
+          cursor: DrawingPoint | null;
+          /** Pixel of the press that set the first anchor of a `drag`-mode tool, until its release
+           *  decides: moved past the slop → press-drag-release; not → click-move-click. */
+          press: { x: number; y: number } | null;
+      }
     | {
           kind: 'pressed';
           id: string;
@@ -181,7 +189,10 @@ export class DrawingInteraction {
     /** A cursor hint for hovering (pointer over a drawing/handle), or null off any drawing. */
     cursorAt(x: number, y: number): string | null {
         if (this.deps.activeTool() != null) return null; // armed → keep the crosshair
-        return this.hitAt(x, y) ? 'pointer' : null;
+        const hit = this.hitAt(x, y);
+        if (!hit) return null;
+        const handle = hit.hitHandle(x, y, this.deps.projector(), HIT_TOLERANCE);
+        return (handle >= 0 ? hit.handleCursor(handle) : null) ?? 'pointer';
     }
 
     isPlacing(): boolean {
@@ -236,7 +247,7 @@ export class DrawingInteraction {
     down(x: number, y: number, mode: SnapMode = 'off', shift = false, mod = false): void {
         const proj = this.deps.projector();
         if (this.state.kind === 'placing') {
-            if (this.state.draft.placementMode() !== 'click') return; // drag/freehand finalize on release, not extra clicks
+            if (this.state.draft.placementMode() === 'freehand') return; // a stroke finalizes on release, not on extra clicks
             const pivot = shift ? this.placingPivot(this.state.draft) : null;
             const point = pivot
                 ? this.resolveAngleSnapped(pivot, this.state.draft.paneId, x, y)
@@ -252,7 +263,7 @@ export class DrawingInteraction {
             const draft = createDrawing(tool, { paneId, anchors: [this.resolve(x, y, paneId, mode)] });
             if (!draft) return;
             applyToolDefaults(draft, this.deps.toolDefaults());
-            this.state = { kind: 'placing', draft, need: draft.anchorSchema().max, cursor: null };
+            this.state = { kind: 'placing', draft, need: draft.anchorSchema().max, cursor: null, press: draft.placementMode() === 'drag' ? { x, y } : null };
             // Fixed tools (max === min) finalize as soon as the count is met; variable/freehand wait for a gesture.
             if (draft.placementMode() === 'click' && draft.anchors.length >= this.state.need) this.finalize();
             else this.deps.changed();
@@ -314,9 +325,20 @@ export class DrawingInteraction {
                 return c ? [{ d: c, orig: cloneAnchors(c) }] : [];
             });
         }
+        const proj = this.deps.projector();
+        const dx = x - this.state.px;
         for (const t of this.state.clones ?? this.dragSources(d)) {
             const { dt, dp } = this.bodyDelta(t.d.paneId, x, y);
-            t.d.anchors = t.d.translateBody(dt, dp, t.orig); // a callout pins its tip + moves only the box
+            const moved = t.d.translateBody(dt, dp, t.orig); // a callout pins its tip + moves only the box
+            // Time is not linear in pixels (a weekend or holiday gap is one bar wide), so a constant time
+            // shift would stretch a drawing whose anchors straddle one. Move each anchor that travelled by
+            // the same PIXELS instead, and keep the price the drawing's own translation chose.
+            t.d.anchors = moved.map((a, i) => {
+                const o = t.orig[i];
+                if (!o || a.time === o.time) return a;
+                const py = proj.yOf(a.price, t.d.paneId);
+                return py == null ? a : { time: proj.pxToPoint(proj.xOf(o.time) + dx, py, t.d.paneId).time, price: a.price };
+            });
         }
     }
 
@@ -361,7 +383,7 @@ export class DrawingInteraction {
             // Shift on a two-point line re-locks the dragged endpoint's angle around the other one.
             const pivot = shift && ANGLE_SNAP_TYPES.has(d.type) && d.anchors.length === 2 ? d.anchors[1 - this.state.handle] : undefined;
             const point = pivot ? this.resolveAngleSnapped(pivot, d.paneId, x, y) : this.resolve(x, y, d.paneId, mode); // a handle snaps to the candle
-            d.dragHandle(this.state.handle, point);
+            d.dragHandle(this.state.handle, point, this.deps.projector());
             d.constrainHandleDrag(this.state.handle); // e.g. a position flips its reward/stop to stay opposed
         }
         this.deps.changed();
@@ -374,10 +396,14 @@ export class DrawingInteraction {
         if (this.state.kind === 'placing') {
             const mode = this.state.draft.placementMode();
             if (mode === 'drag') {
-                // press-drag-release: the release point is the second anchor (e.g. a box's far corner)
-                if (this.state.cursor) this.state.draft.anchors.push(this.state.cursor);
-                if (this.state.draft.anchors.length >= this.state.draft.anchorSchema().min) this.finalize();
-                else this.discardPlacing(); // a bare click with no drag → nothing to keep
+                const { press, cursor, draft } = this.state;
+                if (!press) return; // the release of the finishing click — `down` already placed the corner
+                this.state.press = null;
+                // A click (no travel) keeps the draft armed: the ghost follows the cursor and the next
+                // press places the far corner. A drag lands the far corner where the button is released.
+                if (!cursor || Math.hypot(x - press.x, y - press.y) <= DRAG_SLOP) return;
+                draft.anchors.push(cursor);
+                this.finalize();
             } else if (mode === 'freehand') {
                 if (this.state.draft.anchors.length >= this.state.draft.anchorSchema().min) this.finalize();
                 else this.discardPlacing();

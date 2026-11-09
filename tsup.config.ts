@@ -21,9 +21,7 @@ export default defineConfig([
             widget: 'src/widget/index.ts',
             workspace: 'src/workspace/index.ts',
 
-            'providers/binance': 'src/data/providers/binance/index.ts',
-            'providers/hyperliquid': 'src/data/providers/hyperliquid/index.ts',
-            'providers/coinbase': 'src/data/providers/coinbase/index.ts',
+            'providers/mt5': 'src/data/providers/mt5/index.ts',
             ...localeEntries,
         },
         format: ['esm', 'cjs'],

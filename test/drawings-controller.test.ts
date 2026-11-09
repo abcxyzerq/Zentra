@@ -743,3 +743,32 @@ describe('DrawingController — tool/mode seams (the external-toolbar surface)',
         expect(ctrl.getMode()).toBe(null);
     });
 });
+
+describe('position toolbar actions', () => {
+    it('"Create limit order" and "Create alert" go out as host events — nothing is sent from here', () => {
+        const { port, events, ctrl } = setup();
+        const orders: unknown[] = [];
+        const alerts: unknown[] = [];
+        events.on('drawing:position-order', (e) => orders.push(e));
+        events.on('drawing:position-alert', (e) => alerts.push(e));
+        const long = ctrl.add('position', { paneId: 'price', anchors: [{ time: 100, price: 50 }, { time: 200, price: 40 }, { time: 200, price: 70 }] })!;
+        const short = ctrl.add('shortposition', { paneId: 'price', anchors: [{ time: 100, price: 50 }, { time: 200, price: 60 }, { time: 200, price: 30 }] })!;
+        port.fire({ kind: 'position-action', action: 'limit-order', id: long.id });
+        port.fire({ kind: 'position-action', action: 'limit-order', id: short.id });
+        port.fire({ kind: 'position-action', action: 'alert', id: long.id });
+        expect(orders).toEqual([
+            { id: long.id, side: 'buy', entry: 50, tp: 70, sl: 40, x1: 100, x2: 200 },
+            { id: short.id, side: 'sell', entry: 50, tp: 30, sl: 60, x1: 100, x2: 200 },
+        ]);
+        expect(alerts).toEqual([{ id: long.id, side: 'buy', price: 50, time: 100 }]);
+    });
+
+    it('ignores the action for a drawing that is not a position', () => {
+        const { port, events, ctrl } = setup();
+        const seen: unknown[] = [];
+        events.on('drawing:position-order', (e) => seen.push(e));
+        const line = ctrl.add('hline', { paneId: 'price', anchors: [{ time: 1, price: 2 }] })!;
+        port.fire({ kind: 'position-action', action: 'limit-order', id: line.id });
+        expect(seen).toEqual([]);
+    });
+});

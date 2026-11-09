@@ -61,6 +61,10 @@ touching the rest.
 - **`@luxalgo/vela/providers/*`**: data providers (Binance, Coinbase, Hyperliquid),
   ready to register. Or supply your own bars and stay fully offline.
 
+## Desktop app
+
+To run or package the desktop workspace on Windows or Linux, see [Vela Desktop](desktop/README.md).
+
 ## Installing
 
 ```bash
@@ -235,3 +239,4 @@ No scripting engine ships with this package; the Pine Script® addon
 
 [license-img]: https://img.shields.io/badge/license-Apache--2.0-blue.svg
 [license-link]: LICENSE
+

@@ -21,6 +21,13 @@ export interface DrawingStyle {
     extendLeft?: boolean;
     /** Run the line past its second anchor to the chart edge (trend line). */
     extendRight?: boolean;
+    /** A position's simulated trade, when it ends in profit: the solid zone's fill color (default: the profit zone's)… */
+    activeProfitFill?: string;
+    /** …and its opacity 0..1 (default 0.5). */
+    activeProfitOpacity?: number;
+    /** The same for a trade that ends in a loss. */
+    activeLossFill?: string;
+    activeLossOpacity?: number;
 }
 
 /** A drawing's editable text/annotation block. */

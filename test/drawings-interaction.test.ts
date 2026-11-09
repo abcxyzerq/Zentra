@@ -85,6 +85,69 @@ describe('DrawingInteraction: placing', () => {
         expect(h.intents.some((i) => i.kind === 'tool-finished')).toBe(true);
     });
 
+    it('places a rectangle with click, move, click — no held button', () => {
+        const h = harness('box');
+        h.it.down(10, 90); // first corner
+        h.it.up(10, 90); // a plain click: the draft stays armed
+        expect(h.it.isPlacing()).toBe(true);
+        expect(h.intents.some((i) => i.kind === 'tool-finished')).toBe(false);
+        h.it.move(40, 60);
+        expect(h.it.ghost()?.anchors).toEqual([
+            { time: 10, price: 10 },
+            { time: 40, price: 40 },
+        ]);
+        h.it.down(40, 60); // second click finishes
+        h.it.up(40, 60);
+        expect(h.it.isPlacing()).toBe(false);
+        const create = h.intents.filter((i) => i.kind === 'create');
+        expect(create).toHaveLength(1);
+        expect(create[0]?.kind === 'create' && create[0].doc.anchors).toEqual([
+            { time: 10, price: 10 },
+            { time: 40, price: 40 },
+        ]);
+    });
+
+    it('a rectangle placed by click-click and by press-drag both snap both corners with the magnet', () => {
+        const clicks = harness('box');
+        clicks.it.down(13, 87, 'strong'); // → time 10, price 10 (rounded to 10s)
+        clicks.it.up(13, 87);
+        clicks.it.move(44, 56, 'strong');
+        clicks.it.down(44, 56, 'strong'); // → time 40, price 40
+        const a = clicks.intents.find((i) => i.kind === 'create');
+        expect(a?.kind === 'create' && a.doc.anchors).toEqual([
+            { time: 10, price: 10 },
+            { time: 40, price: 40 },
+        ]);
+
+        const drag = harness('box');
+        drag.it.down(13, 87, 'strong');
+        drag.it.move(44, 56, 'strong');
+        drag.it.up(44, 56);
+        const b = drag.intents.find((i) => i.kind === 'create');
+        expect(b?.kind === 'create' && b.doc.anchors).toEqual([
+            { time: 10, price: 10 },
+            { time: 40, price: 40 },
+        ]);
+    });
+
+    it('a click that jitters within the slop does not drop a degenerate rectangle', () => {
+        const h = harness('box');
+        h.it.down(10, 90);
+        h.it.move(11, 89); // hand tremor before release
+        h.it.up(11, 89);
+        expect(h.it.isPlacing()).toBe(true);
+        expect(h.intents.some((i) => i.kind === 'create')).toBe(false);
+    });
+
+    it('Escape cancels a click-armed rectangle', () => {
+        const h = harness('box');
+        h.it.down(10, 90);
+        h.it.up(10, 90);
+        expect(h.it.cancel()).toBe(true);
+        expect(h.it.isPlacing()).toBe(false);
+        expect(h.intents.some((i) => i.kind === 'create')).toBe(false);
+    });
+
     it('a 2-anchor trend line places over two clicks + a moving ghost', () => {
         const h = harness('trendline');
         h.it.down(10, 90); // p1 → price 10
@@ -465,7 +528,7 @@ describe('DrawingInteraction: measurement and position placement', () => {
         expect(create?.kind === 'create' && create.doc.anchors).toHaveLength(2);
     });
 
-    it('a long position is placed by one click with a default 1:1 box', () => {
+    it('a long position is placed by one click with a default 1:1 box, sized to the plot', () => {
         const h = harness('position');
         h.it.down(20, 60); // entry (price 40) → commit the default box
         const create = h.intents.find((i) => i.kind === 'create');
@@ -474,8 +537,8 @@ describe('DrawingInteraction: measurement and position placement', () => {
         if (create?.kind === 'create') {
             const [entry, stop, target] = create.doc.anchors;
             expect(entry!.time).toBe(20);
-            expect(stop!.time).toBe(70); // 50 logical pixel default width
-            expect(target!.time).toBe(70);
+            expect(stop!.time).toBe(100); // a fifth of the 200px plot is under the 80px floor: 80px wide, from x=20
+            expect(target!.time).toBe(100);
             expect(target!.price - entry!.price).toBe(entry!.price - stop!.price);
             expect(target!.price).toBeGreaterThan(entry!.price); // reward above → long
             expect(stop!.price).toBeLessThan(entry!.price); // stop opposite, below
@@ -837,5 +900,69 @@ describe('createProjector round-trips against the real CoordinateSystem', () => 
         const p = proj.pxToPoint(420, 150, 'price');
         expect(proj.xOf(p.time)).toBeCloseTo(420, 5);
         expect(proj.yOf(p.price, 'price')).toBeCloseTo(150, 5);
+    });
+});
+
+describe('DrawingInteraction: dragging across a gap in the bars', () => {
+    // Hourly bars with a weekend-sized hole after bar 4: bars 0-4, then bars 5-9 sit 60 hours later.
+    const HR = 3_600_000;
+    const times = [0, 1, 2, 3, 4].map((h) => h * HR).concat([5, 6, 7, 8, 9].map((h) => (h + 60) * HR));
+
+    function gapHarness(box: Drawing) {
+        const coords = new CoordinateSystem();
+        coords.setSize(1000, 400, 1);
+        coords.setBars(times);
+        coords.setViewport({ barSpacing: 40, rightOffset: 0 });
+        const projector = () => createProjector(coords, () => ({ scale: { min: 0, max: 100 }, bounds: { top: 0, height: 400 } }), () => 'price');
+        const intents: DrawingIntent[] = [];
+        const selected = new Set([box.id]);
+        const it = new DrawingInteraction({
+            projector,
+            activeTool: () => null,
+            drawings: () => [box],
+            hoveredId: () => null,
+            selectedIds: () => selected,
+            emit: (i) => intents.push(i),
+            changed: () => {},
+            openSettings: () => {},
+            snap: (p) => p,
+            toolDefaults: () => undefined,
+        });
+        return { it, projector };
+    }
+
+    it('a body drag keeps a drawing the same pixel size when its anchors straddle the gap', () => {
+        const box = createDrawing('box', { id: 'b', paneId: 'price', anchors: [{ time: 3 * HR, price: 20 }, { time: (6 + 60) * HR, price: 60 }] })!;
+        const { it, projector } = gapHarness(box);
+        const width = () => Math.abs(projector().xOf(box.anchors[1]!.time) - projector().xOf(box.anchors[0]!.time));
+        const before = width();
+        const y = projector().yOf(40, 'price')!;
+        const x = (projector().xOf(box.anchors[0]!.time) + projector().xOf(box.anchors[1]!.time)) / 2;
+        it.down(x, y);
+        for (const dx of [-30, -60, -90, -120, -150]) {
+            it.move(x + dx, y);
+            expect(width(), `after ${dx}px`).toBeCloseTo(before, 6);
+        }
+        it.up(x - 150, y);
+    });
+});
+
+describe('DrawingInteraction: position move handle across a gap', () => {
+    it('keeps the position its pixel width while its right edge sits across the gap', () => {
+        const HR = 3_600_000;
+        const coords = new CoordinateSystem();
+        coords.setSize(1000, 400, 1);
+        coords.setBars([0, 1, 2, 3, 4].map((h) => h * HR).concat([5, 6, 7, 8, 9].map((h) => (h + 60) * HR)));
+        coords.setViewport({ barSpacing: 40, rightOffset: 0 });
+        const proj = createProjector(coords, () => ({ scale: { min: 0, max: 100 }, bounds: { top: 0, height: 400 } }), () => 'price');
+        const d = createDrawing('position', {
+            paneId: 'price',
+            anchors: [{ time: 3 * HR, price: 50 }, { time: (6 + 60) * HR, price: 40 }, { time: (6 + 60) * HR, price: 70 }],
+        })!;
+        const width = () => proj.xOf(d.anchors[1]!.time) - proj.xOf(d.anchors[0]!.time);
+        const before = width();
+        const entryY = proj.yOf(50, 'price')!;
+        for (const dx of [-30, -80, -140]) d.dragHandle(0, proj.pxToPoint(proj.xOf(3 * HR) + dx, entryY, 'price'), proj);
+        expect(width()).toBeCloseTo(before, 6);
     });
 });

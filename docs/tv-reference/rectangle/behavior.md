@@ -5,7 +5,7 @@ Status: **PARTIAL**. GUI observations are from TradingView Desktop 3.5.0.8375 on
 ## Identity and placement
 
 - Tooltip name: **Rectangle**. The tooltip did not show a shortcut.
-- Two opposite-corner anchors; create with press → drag → release. The chart previews a rubber-band rectangle from the first corner to the cursor. The tool stays active after placement.
+- Two opposite-corner anchors. Both gestures place the rectangle: click, move, click (no button held), or press → drag → release. The chart previews a rubber-band rectangle from the first corner to the cursor. The tool stays active after placement.
 - The selected rectangle showed a center dashed line and a fill. The initial tool state, Escape behavior, placement in future space, all four drawing directions, and minimum-size behavior were not fully verified.
 - A sampled selected rectangle was about 70×50 capture px, or 35×25 logical px at the recorded scale. This is one observation, not a minimum size.
 
@@ -37,11 +37,11 @@ Every settings dialog was closed with **Cancel**.
 
 | Behavior | TradingView | Vela before this change | Difference / action |
 | --- | --- | --- | --- |
-| Placement | Press-drag-release; active tool remains armed | Box inherited click-per-anchor; a drag left a draft until a second click | Box now selects `drag` placement; an interaction test and app smoke test verify preview and release. |
+| Placement | Click-move-click or press-drag-release; active tool remains armed | Box inherited click-per-anchor; a drag left a draft until a second click | Box selects `drag` placement, which accepts both gestures: a press that travels past the slop finishes on release, a plain click keeps the draft armed until the next click. Interaction tests cover both gestures, with and without the magnet. |
 | Anchors and handles | Two corners; eight circular handles | Two time/price anchors; eight handles already existed | Geometry model reused; handle size/drag parity remains unverified. |
 | Middle line | Enabled by default; dashed in the observed drawing | Absent | Added a persisted `midline` setting and dashed painter segment. |
 | Line width | Floating toolbar showed 2 px | Registry default was 1 px | Box default changed to 2 px. |
-| Extend | Left/right extension choices in Style | Absent | Added persisted left/right flags and viewport bounds. Render effect is inferred; TradingView’s extension effect was not toggled. |
+| Extend | Left/right extension choices in Style | Absent | Added left/right extension stored in the shared style fields, so Style shows the same Extend selector as the line tools, with viewport bounds. Render effect is inferred; TradingView’s extension effect was not toggled. |
 | Settings, menus, and visibility | Four settings tabs and drawing menu described above | Partial generic drawing settings/actions | Exact floating-toolbar, settings, context-menu, and interval-visibility parity remains open. |
 
 Vela app smoke test after the placement fix: one drag created the selected rectangle and released it with a dashed midpoint, eight round handles, and the floating toolbar visible. Deleting that test object restored Object Tree to its baseline rows (`MAIN CHART`, `BTCUSDT`, `Volume`); the Object Tree panel was closed afterward.
