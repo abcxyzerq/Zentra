@@ -61,6 +61,17 @@ All notable changes to Vela, newest first.
 - **Trend line middle point, price labels and stats.** A trend line's settings can add a middle handle that moves the whole line, keep both end prices on the price scale even when the line is not selected, and show a stats box with any of the price range, percent change, bars range, date and time range, and angle. The box sits beside the right end, the left end or the middle, and shows while the line is selected unless you turn on Always show stats.
 - **A right-click menu for drawings.** Right-click a drawing to apply one of its templates, bring it to the front or send it to the back, clone or copy it, lock or unlock it, hide it, remove it or open its settings. A locked drawing cannot be removed from the menu until you unlock it. Right-clicking the chart away from any drawing opens the chart menu as before.
 
+- **Drawings can belong to the chart's symbol.** By default a chart keeps its drawings when
+  its symbol changes, so a line drawn on one instrument stays at the same prices on the
+  next. With `drawings: { clearOnSymbolChange: true }`, or
+  `chart.drawings.setClearOnSymbolChange(true)` on a live chart, switching to another symbol
+  removes every drawing as the switch starts. A timeframe or session change keeps them, and
+  a restored state keeps the drawings it carries. Vela stores nothing per symbol itself: the
+  drawing tools guide shows how an app keeps one document per symbol and puts it back. Two
+  additions serve that: `chart.drawings.clear()` removes every drawing as one undo step, and
+  the new `drawing:history` event tells you when an undo or a redo changed the drawings,
+  which no other drawing event did.
+
 ### Changed
 
 - **Zentra runs built-in indicators only.** Zentra no longer runs Pine scripts. The session script's killzones, higher-timeframe candles, session levels, CISD and opening gaps are built-in indicators now, and they follow every tick. _(Breaking: a Pine script you added to a Zentra chart no longer runs; use the built-in indicators instead.)_
