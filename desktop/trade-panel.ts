@@ -1,7 +1,9 @@
 import { registerIcon, registerSidePanel } from '../src/plugin';
 import type { Vela } from '../src/Vela';
+import { kindFor, mirrorExit, pendingSeed } from './ticket';
 import { orderTypeFor, positionSize, type Mt5OrderType, type Mt5Snapshot, type Mt5SymbolSpec, type SizingMode, type SizingResult } from '../src/data/providers/mt5';
-import { chartSymbol, type TradeFeed } from './trading';
+import { chartSymbol } from './trading';
+import type { TradeRouter } from './trade-route';
 import { ticket as ticketLines, type TicketEdit, type TicketView } from './ticket';
 
 /** How long an armed (first-clicked) button waits for its confirming click. */
@@ -20,19 +22,24 @@ const STYLE = `
 :where(.vela-trade) button { font:inherit; color:inherit; cursor:pointer; }
 .vela-trade button:focus-visible, .vt-input:focus-within { outline:none; box-shadow:0 0 0 2px var(--vela-focus); }
 .vt-acct { display:flex; align-items:center; gap:6px; color:var(--vela-fg-muted); white-space:nowrap; }
+.vt-acct > span:last-child, .vt-side b, .vt-spread, .vt-input input, .vt-stats b, .vt-item .vt-pl { font-family:var(--vd-mono, inherit); }
 .vt-badge { font-size:10px; font-weight:600; letter-spacing:.05em; padding:1px 5px; border-radius:var(--vela-radius-sm, 4px); background:var(--vela-active); color:var(--vela-fg-bright); }
 .vt-badge[data-mode=real] { background:color-mix(in srgb, var(--vela-danger) 22%, transparent); color:var(--vela-danger); }
 
 .vt-sides { position:relative; display:grid; grid-template-columns:1fr 1fr; gap:2px; }
-.vt-side { display:flex; flex-direction:column; gap:1px; padding:7px 10px; border:1px solid var(--vela-border); background:var(--vela-surface-elev); text-align:left; transition:background-color .12s, border-color .12s, transform .08s; }
+.vt-side { display:flex; flex-direction:column; gap:1px; padding:7px 10px; border:1px solid var(--vela-border); background:var(--vela-surface-elev); text-align:left; transition:background-color .12s, border-color .12s; }
 .vt-side[data-side=sell] { border-radius:var(--vela-radius-md, 6px) 0 0 var(--vela-radius-md, 6px); }
 .vt-side[data-side=buy] { border-radius:0 var(--vela-radius-md, 6px) var(--vela-radius-md, 6px) 0; align-items:flex-end; text-align:right; }
 .vt-side span { font-size:11px; color:var(--vela-fg-muted); }
 .vt-side b { font-size:15px; font-weight:600; }
 .vt-side[data-side=sell] b { color:var(--vela-down); }
 .vt-side[data-side=buy] b { color:var(--vela-up); }
+.vt-side b { padding:0 3px; margin:0 -3px; border-radius:2px; }
+.vt-side b[data-tick=up] { animation:vt-tick-up .7s ease-out; }
+.vt-side b[data-tick=down] { animation:vt-tick-down .7s ease-out; }
+@keyframes vt-tick-up { from { background:color-mix(in srgb, var(--vela-up) 38%, transparent); } }
+@keyframes vt-tick-down { from { background:color-mix(in srgb, var(--vela-down) 38%, transparent); } }
 .vt-side:hover { background:var(--vela-hover); }
-.vt-side:active { transform:scale(.985); }
 .vt-side[aria-pressed=true][data-side=sell] { background:color-mix(in srgb, var(--vela-down) 18%, var(--vela-surface-elev)); border-color:var(--vela-down); }
 .vt-side[aria-pressed=true][data-side=buy] { background:color-mix(in srgb, var(--vela-up) 18%, var(--vela-surface-elev)); border-color:var(--vela-up); }
 .vt-spread { position:absolute; left:50%; top:50%; translate:-50% -50%; padding:0 5px; font-size:10px; line-height:16px; border-radius:var(--vela-radius-sm, 4px); background:var(--vela-surface); border:1px solid var(--vela-border); color:var(--vela-fg-muted); pointer-events:none; }
@@ -40,7 +47,8 @@ const STYLE = `
 .vt-seg { display:flex; gap:2px; padding:2px; border-radius:var(--vela-radius-md, 6px); background:var(--vela-surface-sunken); }
 .vt-seg button { flex:1; padding:5px 0; border:0; border-radius:var(--vela-radius-sm, 4px); background:transparent; color:var(--vela-fg-muted); font-weight:500; transition:background-color .12s, color .12s; }
 .vt-seg button:hover { color:var(--vela-fg); }
-.vt-seg button[aria-selected=true] { background:var(--vela-surface-elev); color:var(--vela-fg-bright); box-shadow:0 1px 2px rgb(0 0 0 / .3); }
+.vt-seg button[aria-selected=true] { background:var(--vela-surface-elev); color:var(--vela-fg-bright); box-shadow:0 1px 2px rgb(0 0 0 / .3); animation:vt-seg-in .32s var(--vd-spring, ease-out); }
+@keyframes vt-seg-in { from { scale:.9; opacity:.5; } }
 
 .vt-field { display:flex; flex-direction:column; gap:5px; min-width:0; }
 .vt-field:where([hidden]) { display:none; }
@@ -60,10 +68,10 @@ const STYLE = `
 .vt-chips { display:flex; gap:4px; }
 .vt-chips button { flex:1; padding:3px 0; border:1px solid var(--vela-border); border-radius:var(--vela-radius-sm, 4px); background:transparent; color:var(--vela-fg-muted); font-size:11px; transition:border-color .12s, color .12s, background-color .12s; }
 .vt-chips button:hover { color:var(--vela-fg-bright); border-color:var(--vela-border-strong); }
-.vt-chips button[aria-pressed=true] { border-color:var(--vela-accent); color:var(--vela-fg-bright); background:color-mix(in srgb, var(--vela-accent) 15%, transparent); }
+.vt-chips button[aria-pressed=true] { border-color:var(--vela-accent); color:var(--vela-fg-bright); background:color-mix(in srgb, var(--vela-accent) 15%, transparent); animation:vt-seg-in .32s var(--vd-spring, ease-out); }
 
 .vt-switch { position:relative; flex:none; width:26px; height:14px; padding:0; border:0; border-radius:7px; background:var(--vela-border-strong); transition:background-color .15s; }
-.vt-switch::after { content:''; position:absolute; top:2px; left:2px; width:10px; height:10px; border-radius:50%; background:var(--vela-fg-bright); transition:transform .15s; }
+.vt-switch::after { content:''; position:absolute; top:2px; left:2px; width:10px; height:10px; border-radius:50%; background:var(--vela-fg-bright); transition:transform .32s var(--vd-spring, ease); }
 .vt-switch[aria-checked=true] { background:var(--vela-accent); }
 .vt-switch[aria-checked=true]::after { transform:translateX(12px); }
 .vt-exits { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
@@ -77,19 +85,19 @@ const STYLE = `
 .vt-msg:where(:not([hidden])) { display:flex; gap:6px; align-items:baseline; color:var(--vela-danger); font-size:11.5px; }
 .vt-msg::before { content:''; flex:none; width:6px; height:6px; border-radius:50%; background:currentColor; translate:0 -1px; }
 
-.vt-submit { position:relative; overflow:hidden; display:flex; flex-direction:column; align-items:center; gap:1px; min-height:46px; justify-content:center; padding:7px 12px; border:0; border-radius:var(--vela-radius-md, 6px); color:#fff; transition:filter .12s, transform .08s, background-color .15s; }
+.vt-submit { position:relative; overflow:hidden; display:flex; flex-direction:column; align-items:center; gap:1px; min-height:46px; justify-content:center; padding:7px 12px; border:0; border-radius:var(--vela-radius-md, 6px); color:#fff; transition:filter .12s, background-color .15s; }
 .vt-submit[data-side=buy] { background:var(--vela-up); }
 .vt-submit[data-side=sell] { background:var(--vela-down); }
 .vt-submit b { font-size:13.5px; font-weight:600; }
 .vt-submit small { font-size:11px; opacity:.85; }
 .vt-submit:hover:not(:disabled) { filter:brightness(1.08); }
-.vt-submit:active:not(:disabled) { transform:scale(.985); }
 .vt-submit:disabled { opacity:.38; cursor:not-allowed; }
 .vt-submit[data-state=armed] { animation:vt-pulse 1s ease-in-out infinite; }
 .vt-submit[data-state=done] { animation:vt-pop .35s ease-out; }
 .vt-submit[data-state=fail] { animation:vt-shake .4s ease-in-out; }
 .vt-drain { position:absolute; left:0; bottom:0; height:3px; width:100%; background:rgb(255 255 255 / .75); transform-origin:left; animation:vt-drain ${CONFIRM_MS}ms linear forwards; }
 .vt-spin { width:16px; height:16px; border:2px solid rgb(255 255 255 / .35); border-top-color:#fff; border-radius:50%; animation:vt-spin .7s linear infinite; }
+@keyframes vt-item-in { from { opacity:0; translate:0 6px; } }
 @keyframes vt-drain { to { transform:scaleX(0); } }
 @keyframes vt-pulse { 50% { filter:brightness(1.18); } }
 @keyframes vt-pop { 40% { transform:scale(1.03); } }
@@ -97,7 +105,7 @@ const STYLE = `
 @keyframes vt-spin { to { transform:rotate(360deg); } }
 
 .vt-list { display:flex; flex-direction:column; gap:6px; }
-.vt-item { display:grid; grid-template-columns:1fr auto auto; grid-template-areas:"t pl x" "s s x"; align-items:center; column-gap:8px; row-gap:2px; padding:7px 8px 7px 10px; border:1px solid var(--vela-border); border-radius:var(--vela-radius-md, 6px); background:var(--vela-surface-elev); }
+.vt-item { animation:vt-item-in .36s var(--vd-spring, ease-out) backwards; display:grid; grid-template-columns:1fr auto auto; grid-template-areas:"t pl x" "s s x"; align-items:center; column-gap:8px; row-gap:2px; padding:7px 8px 7px 10px; border:1px solid var(--vela-border); border-radius:var(--vela-radius-md, 6px); background:var(--vela-surface-elev); }
 .vt-item .vt-t { grid-area:t; display:flex; align-items:center; gap:6px; color:var(--vela-fg-bright); font-weight:600; }
 .vt-item .vt-s { grid-area:s; color:var(--vela-fg-muted); font-size:11px; }
 .vt-item .vt-pl { grid-area:pl; font-weight:600; }
@@ -120,6 +128,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
 
 const money = (v: number): string => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const priceOf = (v: number, digits: number): string => v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+/** Errors after which the terminal may or may not have acted on the request. */
+const UNSURE = new Set(['timeout', 'bridge-offline', 'terminal-offline']);
 const num = (input: HTMLInputElement): number => (input.value.trim() === '' ? 0 : Number(input.value));
 
 interface Ticket {
@@ -135,7 +145,7 @@ interface Ticket {
 export function readTicket(
     side: 'buy' | 'sell',
     kind: 'market' | 'limit' | 'stop',
-    values: { price: number; sl: number; tp: number; mode: SizingMode; size: number },
+    values: { price: number; sl: number; tp: number; mode: SizingMode; size: number; slOn?: boolean; tpOn?: boolean },
     snapshot: Mt5Snapshot | null,
     spec: Mt5SymbolSpec | undefined,
 ): Ticket {
@@ -153,6 +163,9 @@ export function readTicket(
         if (kind === 'limit' && below !== buy) return { ...ticket, error: `A ${side} limit must be ${buy ? 'below' : 'above'} the market (${fmt(market)}).` };
         if (kind === 'stop' && below === buy) return { ...ticket, error: `A ${side} stop must be ${buy ? 'above' : 'below'} the market (${fmt(market)}).` };
     }
+    // A switched-on exit left empty would otherwise go out as no exit at all.
+    if (values.slOn && !(values.sl > 0)) return { ...ticket, error: 'Enter the stop loss or switch it off.' };
+    if (values.tpOn && !(values.tp > 0)) return { ...ticket, error: 'Enter the take profit or switch it off.' };
     if (values.sl > 0 && (values.sl < entry) !== buy) return { ...ticket, error: `The stop loss must be ${buy ? 'below' : 'above'} the entry.` };
     if (values.tp > 0 && (values.tp > entry) !== buy) return { ...ticket, error: `The take profit must be ${buy ? 'above' : 'below'} the entry.` };
     const sizing = positionSize({ mode: values.mode, value: values.size, balance: snapshot.account.balance, entry, stop: values.sl, spec });
@@ -169,7 +182,7 @@ type Kind = 'market' | 'limit' | 'stop';
  * and the account's open positions and pending orders. Every order, close and cancel takes
  * a second, confirming click within {@link CONFIRM_MS}.
  */
-export function registerTradePanel(feed: TradeFeed): void {
+export function registerTradePanel(router: TradeRouter): void {
     registerIcon('desktop-trade', '<svg viewBox="0 0 16 16" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13V3M2.5 5.5 5 3l2.5 2.5M11 3v10M8.5 10.5 11 13l2.5-2.5"/></svg>');
     registerSidePanel({
         id: 'desktop.trade',
@@ -179,10 +192,14 @@ export function registerTradePanel(feed: TradeFeed): void {
         resizable: true,
         minWidth: 260,
         mount(ctx, body, header) {
+            // The tab's account: the terminal's, or the demo account while the tab replays.
+            const feed = router.routed(ctx.host);
             if (!document.getElementById('vela-trade-style')) document.head.append(el('style', { id: 'vela-trade-style', textContent: STYLE }));
             let chart: Vela | null = null;
             let symbol = '';
             let side: 'buy' | 'sell' = 'buy';
+            // The user picks Market or Pending; `kind` is the pending type the price asks for.
+            let pending = false;
             let kind: Kind = 'market';
             let mode: SizingMode = 'risk-percent';
             let list: 'positions' | 'orders' = 'positions';
@@ -206,8 +223,20 @@ export function registerTradePanel(feed: TradeFeed): void {
                 const price = el('b', { textContent: '—' });
                 const btn = el('button', { type: 'button', className: 'vt-side' }, el('span', { textContent: s === 'buy' ? 'Buy' : 'Sell' }), price);
                 btn.dataset.side = s;
-                btn.onclick = () => { side = s; edit(); };
+                btn.onclick = () => setSide(s);
                 return { btn, price };
+            };
+            /** Shows a quote; one that moved flashes toward the side it moved to. */
+            const quoted = new WeakMap<HTMLElement, number>();
+            const tick = (node: HTMLElement, value: number | undefined, digits = 0): void => {
+                const last = quoted.get(node);
+                node.textContent = value == null ? '—' : priceOf(value, digits);
+                if (value == null) return void quoted.delete(node);
+                quoted.set(node, value);
+                if (last == null || last === value) return;
+                node.removeAttribute('data-tick');
+                void node.offsetWidth; // restart the animation
+                node.dataset.tick = value > last ? 'up' : 'down';
             };
             const sell = tile('sell');
             const buy = tile('buy');
@@ -232,7 +261,33 @@ export function registerTradePanel(feed: TradeFeed): void {
                     },
                 };
             };
-            const kinds = segmented<Kind>([['market', 'Market'], ['limit', 'Limit'], ['stop', 'Stop']], (k) => { kind = k; edit(); });
+            const kinds = segmented<'market' | 'pending'>([['market', 'Market'], ['pending', 'Pending']], (k) => setPending(k === 'pending'));
+
+            /** A limit below the market and a stop above it are the same order to the user: a price to wait at. */
+            const resolveKind = (): void => {
+                const s = spec();
+                const p = num(price);
+                kind = !pending ? 'market' : s && p > 0 ? kindFor(side, p, s.bid, s.ask) : 'limit';
+            };
+            /** Change direction: the stop loss and take profit cross the entry with it, each at its distance. */
+            function setSide(next: 'buy' | 'sell'): void {
+                if (next === side) return;
+                const s = spec();
+                const from = ticket().entry;
+                side = next;
+                resolveKind();
+                const to = ticket().entry; // a market order enters at the other quote
+                if (s && from > 0 && to > 0) {
+                    for (const x of [sl, tp]) if (num(x.input) > 0) x.input.value = String(mirrorExit(num(x.input), from, to, s.digits));
+                }
+                edit();
+            }
+            /** Switch between a market order and one waiting at a price, seeding that price the first time. */
+            function setPending(on: boolean): void {
+                pending = on;
+                if (!on) price.value = '';
+                edit();
+            }
 
             const field = (input: HTMLInputElement, suffix?: HTMLElement): HTMLElement => el('div', { className: 'vt-input' }, input, ...(suffix ? [suffix] : []));
             const numberInput = (label: string): HTMLInputElement => {
@@ -306,11 +361,8 @@ export function registerTradePanel(feed: TradeFeed): void {
                 items,
             ));
 
-            const spec = (): Mt5SymbolSpec | undefined => {
-                const s = feed.snapshot?.spec;
-                return s && s.symbol.toUpperCase() === symbol.toUpperCase() ? s : undefined;
-            };
-            const ticket = (): Ticket => readTicket(side, kind, { price: num(price), sl: slOn ? num(sl.input) : 0, tp: tpOn ? num(tp.input) : 0, mode, size: num(size) }, feed.snapshot, spec());
+            const spec = (): Mt5SymbolSpec | undefined => (symbol ? feed.specOf(symbol) : undefined);
+            const ticket = (): Ticket => readTicket(side, kind, { price: num(price), sl: slOn ? num(sl.input) : 0, tp: tpOn ? num(tp.input) : 0, mode, size: num(size), slOn, tpOn }, feed.snapshot, spec());
 
             const disarm = (): void => {
                 if (armed) clearTimeout(armed.timer);
@@ -344,12 +396,24 @@ export function registerTradePanel(feed: TradeFeed): void {
                 };
                 action().then(
                     (text) => { ctx.toast(text, 'success'); finish('done', text); },
-                    (err: Error) => { ctx.toast(err.message, 'error'); finish('fail', 'Rejected'); },
+                    (err: Error & { code?: string }) => {
+                        // A request lost on the way back may still have reached the terminal: a retry could double it.
+                        if (err.code && UNSURE.has(err.code)) {
+                            ctx.toast(`${err.message}. It may still have gone through: check Positions and Orders before you retry.`, 'error');
+                            finish('fail', 'Status unknown');
+                        } else {
+                            ctx.toast(err.message, 'error');
+                            finish('fail', 'Rejected');
+                        }
+                    },
                 );
             };
 
             const renderTicket = (): void => {
                 const s = spec();
+                // A pending order always has a price to drag, even before the user types one (a new
+                // symbol clears it), so its lines are on the chart the moment Pending is picked.
+                if (pending && s && !(num(price) > 0)) price.value = String(pendingSeed(side, s.bid, s.ask, s.digits, s.tickSize));
                 const t = ticket();
                 const a = feed.snapshot?.account;
                 badge.textContent = a ? a.mode.toUpperCase() : 'OFFLINE';
@@ -359,13 +423,14 @@ export function registerTradePanel(feed: TradeFeed): void {
 
                 sell.btn.setAttribute('aria-pressed', String(side === 'sell'));
                 buy.btn.setAttribute('aria-pressed', String(side === 'buy'));
-                sell.price.textContent = s ? priceOf(s.bid, s.digits) : '—';
-                buy.price.textContent = s ? priceOf(s.ask, s.digits) : '—';
+                tick(sell.price, s?.bid, s?.digits);
+                tick(buy.price, s?.ask, s?.digits);
                 spread.textContent = s ? String(Number((s.ask - s.bid).toFixed(s.digits))) : '';
                 spread.hidden = !s;
 
-                kinds.set(kind);
-                priceField.hidden = kind === 'market';
+                resolveKind();
+                kinds.set(pending ? 'pending' : 'market');
+                priceField.hidden = !pending;
                 priceHint.textContent = s ? `${side === 'buy' ? 'Ask' : 'Bid'} ${priceOf(side === 'buy' ? s.ask : s.bid, s.digits)}` : '';
                 price.placeholder = s ? priceOf(side === 'buy' ? s.ask : s.bid, s.digits) : '';
 
@@ -494,6 +559,7 @@ export function registerTradePanel(feed: TradeFeed): void {
 
             function edit(): void {
                 disarm();
+                resolveKind();
                 renderTicket();
                 ticketLines.changed();
             }
@@ -514,8 +580,7 @@ export function registerTradePanel(feed: TradeFeed): void {
                 const [entry, stop, target] = d.anchors;
                 if (!entry || !stop || !target) return;
                 side = d.type === 'position' ? 'buy' : 'sell';
-                const type = orderTypeFor(side, entry.price, s);
-                kind = type === side ? 'market' : type.endsWith('limit') ? 'limit' : 'stop';
+                pending = orderTypeFor(side, entry.price, s) !== side;
                 price.value = entry.price.toFixed(s.digits);
                 sl.input.value = stop.price.toFixed(s.digits);
                 tp.input.value = target.price.toFixed(s.digits);
@@ -524,6 +589,8 @@ export function registerTradePanel(feed: TradeFeed): void {
                 flash(price.parentElement!, sl.box, tp.box);
             };
 
+            /** Stops keeping the panel's symbol fresh in the trade feed. */
+            let unwatch: (() => void) | null = null;
             const onSymbol = (): void => {
                 if (!chart) return;
                 const next = chartSymbol(chart);
@@ -531,7 +598,8 @@ export function registerTradePanel(feed: TradeFeed): void {
                 symbol = next;
                 price.value = sl.input.value = tp.input.value = '';
                 disarm();
-                feed.setSymbol(symbol);
+                unwatch?.();
+                unwatch = feed.watch(symbol);
                 render();
             };
 
@@ -539,16 +607,25 @@ export function registerTradePanel(feed: TradeFeed): void {
                 const t = ticket();
                 const lots = t.sizing?.lots ?? 0;
                 if (t.error || !(lots > 0)) return;
-                const pending = kind !== 'market';
+                const waits = kind !== 'market';
                 confirmThen('place', () => feed.trading
-                    .placeOrder({ symbol, type: t.type, volume: lots, price: pending ? t.entry : undefined, sl: t.sl || undefined, tp: t.tp || undefined, comment: 'Vela' })
-                    .then((r) => (pending ? `Order #${r.order} placed` : `Filled ${r.volume} @ ${r.price}`)));
+                    .placeOrder({ symbol, type: t.type, volume: lots, price: waits ? t.entry : undefined, sl: t.sl || undefined, tp: t.tp || undefined, comment: 'Vela' })
+                    .then((r) => (waits ? `Order #${r.order} placed` : `Filled ${r.volume} @ ${r.price}`)));
             };
 
-            const offFeed = feed.on(render);
+            const shown = (): boolean => body.getClientRects().length > 0 && body.offsetWidth > 0;
+            // The account reports on every quote and every replayed bar: draw once a frame at most,
+            // and not at all while the panel is closed (opening it draws).
+            let frame = 0;
+            const offFeed = feed.on(() => {
+                if (frame || !shown()) return;
+                frame = requestAnimationFrame(() => {
+                    frame = 0;
+                    render();
+                });
+            });
 
             // The ticket as the chart's lines see it and edit it (see ticket.ts).
-            const shown = (): boolean => body.getClientRects().length > 0 && body.offsetWidth > 0;
             const offBridge = ticketLines.attach({
                 view(): TicketView | null {
                     const s = spec();
@@ -563,8 +640,8 @@ export function registerTradePanel(feed: TradeFeed): void {
                 },
                 edit(change: TicketEdit): void {
                     const digits = spec()?.digits ?? 5;
-                    if (change.side) side = change.side;
-                    if (change.kind) kind = change.kind;
+                    if (change.side) setSide(change.side);
+                    if (change.kind) pending = change.kind !== 'market';
                     if (change.price != null) price.value = change.price.toFixed(digits);
                     for (const [key, exit, set] of [['sl', sl, (on: boolean) => { slOn = on; }], ['tp', tp, (on: boolean) => { tpOn = on; }]] as const) {
                         if (!(key in change)) continue;
@@ -576,7 +653,7 @@ export function registerTradePanel(feed: TradeFeed): void {
                 },
                 place: () => submit.click(),
                 close: () => header.close(),
-            });
+            }, body);
             // The lines show only while the panel does: follow its width as it opens and closes.
             const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => ticketLines.changed());
             watch?.observe(body);
@@ -608,7 +685,9 @@ export function registerTradePanel(feed: TradeFeed): void {
                 destroy() {
                     disarm();
                     if (result) clearTimeout(result.timer);
+                    cancelAnimationFrame(frame);
                     offFeed();
+                    unwatch?.();
                     offBridge();
                     watch?.disconnect();
                     for (const off of offChart) off();

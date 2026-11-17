@@ -3,11 +3,13 @@
 // so that at any moment every chart shows exactly the bars that had CLOSED by the shared
 // replay time — a 1h chart and a 1D chart next to each other never reveal the future to
 // one another. A single-chart layout hands every call straight to that chart's replay
-// (tick replay included).
+// (tick replay included). With an update interval, the clock moves by that much time and
+// every coarser chart builds its open bar from the finer bars inside it.
 import type { Vela } from '../Vela';
 import { TypedEventBus } from '../core/events/EventBus';
 import type { VelaEventMap } from '../core/events/types';
-import type { ReplayBounds, ReplayEndReason, ReplayState } from '../core/ReplayControl';
+import type { ReplayBounds, ReplayEndReason, ReplayState, ReplayTickSource } from '../core/ReplayControl';
+import { lowerTimeframeTicks } from '../core/replayTicks';
 import { timeframeToMs } from '../data/timeframe';
 
 /** The workspace replay's events — the chart `replay:*` events, reported for the ACTIVE cell. */
@@ -35,6 +37,8 @@ export interface WorkspaceReplayHost {
     cells(): ReadonlyArray<{ readonly id: string; readonly chart: Vela }>;
     activeId(): string | null;
     onCells(handler: (e: { kind: 'created' | 'destroyed' | 'active'; id: string }) => void): () => void;
+    /** Where a chart's bars get their `timeframe` updates (default: its own provider, `lowerTimeframeTicks`). */
+    ticksFor?(chart: Vela, timeframe: string): ReplayTickSource;
 }
 
 type Cell = { readonly id: string; readonly chart: Vela };
@@ -50,8 +54,8 @@ const MAX_BARS_PER_STEP = 100_000;
  * shows its bar when it completes. Cells added while replaying join at the shared time; a
  * cell switching symbol rejoins once its new bars load; a timeframe switch keeps the
  * cell's place. The replay ends on every chart together: `stop()`, or any chart reaching
- * its last bar. In a multi-chart layout bars are revealed whole (tick replay needs a
- * single-chart layout).
+ * its last bar. Bars are revealed whole unless an update interval is set
+ * ({@link WorkspaceReplay.setUpdateInterval}).
  */
 export class WorkspaceReplay {
     private readonly bus = new TypedEventBus<WorkspaceReplayEventMap>();
@@ -72,6 +76,13 @@ export class WorkspaceReplay {
     private muted = 0;
     /** A chart finished during a group step — the session ends right after it. */
     private finishedDuringStep = false;
+    /** Inside `start`: the charts' `replay:start` events are the controller's own doing. */
+    private starting = 0;
+    /** The update interval (a timeframe), or null for whole bars. */
+    private interval: string | null = null;
+    /** The interval each chart builds its bars from now ('' for whole bars): re-applying a
+     *  tick source completes a forming bar at once, so it is set only when this changes. */
+    private readonly ticking = new WeakMap<Vela, string>();
 
     constructor(private readonly host: WorkspaceReplayHost) {
         for (const cell of host.cells()) this.watch(cell);
@@ -93,13 +104,25 @@ export class WorkspaceReplay {
         if (!ref) return;
         if (this.playing) this.pause();
         this.rejoining.clear();
-        await ref.chart.replay.start({ from: opts.from });
-        const cursor = ref.chart.replay.state.cursorTime;
-        if (cursor == null) return; // nothing to replay there — the chart warned
-        const session = { clock: barClose(cursor, ref.chart.market.timeframe) };
-        this.session = session;
-        await Promise.all(this.host.cells().filter((c) => c.id !== ref.id).map((c) => this.startCell(c, session.clock)));
-        if (this.session !== session) return; // stopped or superseded meanwhile
+        let cursor: number | null;
+        let session: { clock: number } | undefined;
+        this.starting += 1;
+        try {
+            await ref.chart.replay.start({ from: opts.from });
+            cursor = ref.chart.replay.state.cursorTime;
+            if (cursor == null) return; // nothing to replay there — the chart warned
+            session = { clock: barClose(cursor, ref.chart.market.timeframe) };
+            this.session = session;
+            const clock = session.clock;
+            await Promise.all(this.host.cells().filter((c) => c.id !== ref.id).map((c) => this.startCell(c, clock)));
+        } catch (err) {
+            // A chart that cannot rewind leaves the others half-started: end the session everywhere.
+            if (session && this.session === session) this.finish('stopped');
+            throw err;
+        } finally {
+            this.starting -= 1;
+        }
+        if (!session || this.session !== session) return; // stopped or superseded meanwhile
         this.syncPlayback();
         const s = this.activeChart()?.replay.state;
         this.bus.emit('replay:start', { cursorTime: s?.cursorTime ?? cursor, remaining: s?.remaining ?? 0 });
@@ -115,6 +138,24 @@ export class WorkspaceReplay {
     stepUpdate(): boolean {
         const solo = this.solo();
         return solo ? solo.replay.stepUpdate() : this.stepGroup();
+    }
+
+    /**
+     * How much time one update adds: a timeframe (`'1'`, `'5'`, `'60'`, …), or null for whole
+     * bars. Every chart on a coarser timeframe then builds its open bar from the bars of that
+     * timeframe inside it, as it formed live; a chart as fine as the interval, or finer,
+     * reveals the bars that closed. A step, or a beat of `play`, moves the shared clock by the
+     * interval (straight to the next bar that opens, over a closed market).
+     */
+    setUpdateInterval(timeframe: string | null): this {
+        this.interval = timeframe && timeframeToMs(timeframe) > 0 ? timeframe : null;
+        for (const cell of this.host.cells()) this.applyTicks(cell.chart);
+        return this;
+    }
+
+    /** The update interval set with {@link setUpdateInterval}; null = whole bars. */
+    get updateInterval(): string | null {
+        return this.interval;
     }
 
     /** Advance one update every `intervalMs` (default: the last pace, initially 1000). Calling it again while playing changes the pace. */
@@ -193,26 +234,46 @@ export class WorkspaceReplay {
         return (cells.find((c) => c.id === this.host.activeId()) ?? cells[0])?.chart ?? null;
     }
 
+    /** Point `chart`'s replay at the interval, when it is finer than the chart's timeframe. */
+    private applyTicks(chart: Vela): void {
+        const tf = this.interval;
+        const want = tf && timeframeToMs(tf) < timeframeToMs(chart.market.timeframe ?? '60') ? tf : '';
+        if ((this.ticking.get(chart) ?? '') === want) return;
+        this.ticking.set(chart, want);
+        chart.replay.setTicks(want ? (this.host.ticksFor?.(chart, want) ?? lowerTimeframeTicks(chart, want)) : null);
+    }
+
     /** Rewind one chart to the shared time: every bar that closed by `clock`, none after. */
     private async startCell(cell: Cell, clock: number): Promise<void> {
         const replay = cell.chart.replay;
         const from = lastOpenClosedBy(clock, cell.chart.market.timeframe);
         const bounds = replay.bounds;
         if (!bounds || bounds.last <= from) return; // no bar after the shared time (a market paused, or not loaded)
+        const session = this.session;
         await replay.start({ from });
+        if (this.session !== session) return; // a newer start owns this chart now
+        if (this.interval) replay.formTo(clock); // its open bar, as far as it had traded by the shared time
     }
 
-    /** Move the clock to the next bar close on any chart; each chart reveals what closed by then. */
+    /** Move the clock to the next bar close on any chart — or by the update interval — and
+     *  have each chart reveal what closed by then, and what its open bar traded by then. */
     private stepGroup(): boolean {
         const session = this.session;
         if (!session) return false;
         const cells = this.host.cells();
+        const span = this.interval ? timeframeToMs(this.interval) : 0;
         let next = Infinity;
+        let opens = Infinity;
         for (const c of cells) {
             const t = c.chart.replay.state.nextTime;
-            if (t != null) next = Math.min(next, barClose(t, c.chart.market.timeframe));
+            if (t == null) continue;
+            opens = Math.min(opens, t);
+            next = Math.min(next, barClose(t, c.chart.market.timeframe));
         }
         if (!Number.isFinite(next)) return false;
+        // One interval on from the clock, or from the first bar to open when no market trades at the clock:
+        // a chart finer than the interval reveals every bar that closed meanwhile.
+        if (span > 0) next = Math.max(session.clock, opens) + span;
         this.stepping = true;
         try {
             for (const c of cells) {
@@ -222,6 +283,7 @@ export class WorkspaceReplay {
                     if (t == null || barClose(t, tf) > next) break;
                     if (!c.chart.replay.step()) break;
                 }
+                if (span > 0) c.chart.replay.formTo(next);
             }
         } finally {
             this.stepping = false;
@@ -302,11 +364,19 @@ export class WorkspaceReplay {
                 else this.finish(reason);
             }),
             chart.on('market:changed', () => {
+                this.applyTicks(chart); // another timeframe may sit on the other side of the interval
                 if (!this.rejoining.delete(id) || !this.session) return;
-                void this.startCell(cell, this.session.clock).then(() => this.syncPlayback());
+                void this.startCell(cell, this.session.clock).catch(rejoinFailed).then(() => this.syncPlayback());
+            }),
+            // The chart resuming on its own: carried over a timeframe or session switch, or rejoining.
+            chart.on('replay:start', (e) => {
+                if (this.session && this.starting === 0 && isActive()) this.bus.emit('replay:start', e);
             }),
             chart.on('replay:step', (e) => {
-                if (this.session && !this.stepping && isActive()) this.bus.emit('replay:step', e);
+                if (!this.session || this.stepping) return;
+                // A single chart steps on its own: the shared time follows it, for a cell that joins or rejoins later.
+                this.session.clock = Math.max(this.session.clock, barClose(e.cursorTime, chart.market.timeframe));
+                if (isActive()) this.bus.emit('replay:step', e);
             }),
             chart.on('replay:tick', (e) => {
                 if (this.session && isActive()) this.bus.emit('replay:tick', e);
@@ -327,15 +397,16 @@ export class WorkspaceReplay {
         const cell = this.host.cells().find((c) => c.id === id);
         if (!cell) return;
         this.watch(cell);
+        this.applyTicks(cell.chart);
         const session = this.session;
         if (!session) return;
         // A cell born mid-replay joins at the shared time once its first bars are on screen.
         this.rejoining.add(id);
         void cell.chart.ready().then(async () => {
             if (this.session !== session || !this.rejoining.delete(id)) return;
-            await this.startCell(cell, session.clock);
+            await this.startCell(cell, session.clock).catch(rejoinFailed);
             this.syncPlayback();
-        });
+        }).catch(rejoinFailed);
         this.syncPlayback();
     }
 
@@ -347,12 +418,21 @@ export class WorkspaceReplay {
     }
 }
 
+const rejoinFailed = (err: unknown): void => console.warn('[vela] a chart could not rejoin the workspace replay:', err);
+
+/** `d` moved by `months` calendar months, its day clamped to the target month (31 Mar - 1 month = 28/29 Feb). */
+function shiftMonths(d: Date, months: number): number {
+    const year = d.getUTCFullYear();
+    const month = d.getUTCMonth() + months;
+    const day = Math.min(d.getUTCDate(), new Date(Date.UTC(year, month + 1, 0)).getUTCDate());
+    return Date.UTC(year, month, day, d.getUTCHours(), d.getUTCMinutes());
+}
+
 /** When a bar opened at `open` closes on `timeframe` — calendar months for month-based ones. */
 export function barClose(open: number, timeframe: string | undefined): number {
     const months = monthSpan(timeframe);
     if (months > 0) {
-        const d = new Date(open);
-        return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + months, d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes());
+        return shiftMonths(new Date(open), months);
     }
     return open + timeframeToMs(timeframe ?? '60');
 }
@@ -361,8 +441,7 @@ export function barClose(open: number, timeframe: string | undefined): number {
 export function lastOpenClosedBy(time: number, timeframe: string | undefined): number {
     const months = monthSpan(timeframe);
     if (months > 0) {
-        const d = new Date(time);
-        return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - months, d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes());
+        return shiftMonths(new Date(time), -months);
     }
     return time - timeframeToMs(timeframe ?? '60');
 }

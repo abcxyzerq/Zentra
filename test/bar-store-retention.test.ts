@@ -137,3 +137,22 @@ describe('CachingDataFeed with a retained set (two cells, two symbols)', () => {
         expect(again.length).toBe(500); // the served window is still complete
     });
 });
+
+describe('BarStore.merge', () => {
+    const bar = (t: number, close: number): OHLCV => ({ time: START + t * STEP, open: close, high: close, low: close, close, volume: 1 });
+
+    it('appends a new tail and replaces the forming last bar', () => {
+        const store = new BarStore();
+        const first = store.merge(KEY_BTC, [bar(0, 1), bar(1, 2)]);
+        const updated = store.merge(KEY_BTC, [bar(1, 3), bar(2, 4)]);
+        expect(updated.map((b) => b.close)).toEqual([1, 3, 4]);
+        expect(first.map((b) => b.close)).toEqual([1, 2]); // the earlier result is not mutated
+    });
+
+    it('still dedupes and sorts overlapping or unordered input', () => {
+        const store = new BarStore();
+        store.merge(KEY_BTC, [bar(2, 1), bar(3, 1)]);
+        const merged = store.merge(KEY_BTC, [bar(3, 9), bar(0, 5), bar(1, 6)]);
+        expect(merged.map((b) => [b.time, b.close])).toEqual([[START, 5], [START + STEP, 6], [START + 2 * STEP, 1], [START + 3 * STEP, 9]]);
+    });
+});

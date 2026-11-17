@@ -9,7 +9,7 @@
 use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
@@ -27,6 +27,9 @@ pub const DEFAULT_CHART_PORT: u16 = 18766;
 /// timeframe's history for the first time (tens of seconds for weekly bars). A closed
 /// terminal drops the socket at once; this only catches one that hangs.
 const TERMINAL_IDLE: Duration = Duration::from_secs(120);
+/// A request the terminal never answers is dropped after this; the chart gave up long before
+/// (its own timeout defaults to 120 s), and the terminal may stay connected for days.
+const PENDING_TTL: Duration = Duration::from_secs(600);
 /// Operations a chart may forward to the terminal. Everything else is dropped.
 const FORWARDED_OPS: [&str; 8] = ["bars", "symbols", "info", "snapshot", "order", "close", "cancel", "modify"];
 
@@ -59,8 +62,8 @@ struct Terminal {
 struct State {
     terminal: Option<Terminal>,
     clients: HashMap<u64, UnboundedSender<Message>>,
-    /// Relay request id → (client, the client's own id).
-    pending: HashMap<u64, (u64, Value)>,
+    /// Relay request id → (client, the client's own id, when it was sent).
+    pending: HashMap<u64, (u64, Value, Instant)>,
     subs: HashMap<SubKey, HashSet<u64>>,
     /// The newest bar line per stream, so a later subscriber starts with the forming bar
     /// instead of waiting for the next tick (quiet markets may not tick for days).
@@ -103,7 +106,7 @@ impl State {
     }
 
     fn fail_pending(&mut self) {
-        for (_, (client, id)) in self.pending.drain() {
+        for (_, (client, id, _)) in self.pending.drain() {
             if let Some(tx) = self.clients.get(&client) {
                 let reply = json!({ "id": id, "ok": false, "error": "terminal-offline", "message": "MetaTrader 5 disconnected" });
                 let _ = tx.send(Message::text(reply.to_string()));
@@ -126,14 +129,17 @@ pub async fn run(config: Config) {
     let s = state.clone();
     tokio::spawn(async move {
         loop {
-            if let Ok((stream, _)) = terminal.accept().await {
-                tokio::spawn(serve_terminal(s.clone(), stream));
+            match terminal.accept().await {
+                Ok((stream, _)) => drop(tokio::spawn(serve_terminal(s.clone(), stream))),
+                // Out of file descriptors fails at once; without a pause this spins a core.
+                Err(_) => tokio::time::sleep(Duration::from_millis(100)).await,
             }
         }
     });
     loop {
-        if let Ok((stream, _)) = charts.accept().await {
-            tokio::spawn(serve_client(state.clone(), stream));
+        match charts.accept().await {
+            Ok((stream, _)) => drop(tokio::spawn(serve_client(state.clone(), stream))),
+            Err(_) => tokio::time::sleep(Duration::from_millis(100)).await,
         }
     }
 }
@@ -156,6 +162,8 @@ async fn serve_terminal(state: Shared, stream: TcpStream) {
         let conn = st.next();
         // A newer terminal replaces the older one; requests sent there will never return.
         st.fail_pending();
+        // It may be logged in to another account, whose bars differ.
+        st.last_bar.clear();
         for (symbol, tf) in st.subs.keys() {
             let _ = tx.send(json!({ "op": "subscribe", "symbol": symbol, "tf": tf }).to_string());
         }
@@ -205,12 +213,14 @@ fn on_terminal_line(state: &Shared, conn: u64, line: &str) -> bool {
             if let Some(t) = st.terminal.as_mut() {
                 t.hello = msg;
             }
+            // A repeated hello announces an account switch: cached bars belong to the old one.
+            st.last_bar.clear();
             st.broadcast_status();
         }
         Some(_) => {}
         None => {
             let Some(id) = msg.get("id").and_then(Value::as_u64) else { return true };
-            if let Some((client, original)) = st.pending.remove(&id) {
+            if let Some((client, original, _)) = st.pending.remove(&id) {
                 msg["id"] = original;
                 st.send_client(client, msg.to_string());
             }
@@ -221,7 +231,8 @@ fn on_terminal_line(state: &Shared, conn: u64, line: &str) -> bool {
 
 async fn serve_client(state: Shared, stream: TcpStream) {
     let _ = stream.set_nodelay(true);
-    let Ok(ws) = tokio_tungstenite::accept_hdr_async(stream, check_origin).await else { return };
+    let handshake = tokio_tungstenite::accept_hdr_async(stream, check_origin);
+    let Ok(Ok(ws)) = tokio::time::timeout(Duration::from_secs(5), handshake).await else { return };
     let (mut sink, mut source) = ws.split();
     let (tx, mut rx) = unbounded_channel::<Message>();
     let client = {
@@ -248,7 +259,7 @@ async fn serve_client(state: Shared, stream: TcpStream) {
     writer.abort();
     let mut st = state.lock().unwrap();
     st.clients.remove(&client);
-    st.pending.retain(|_, (c, _)| *c != client);
+    st.pending.retain(|_, (c, _, _)| *c != client);
     let mut emptied = Vec::new();
     for (key, set) in st.subs.iter_mut() {
         if set.remove(&client) && set.is_empty() {
@@ -301,7 +312,8 @@ fn on_client_message(state: &Shared, client: u64, text: &str) {
                 return;
             }
             let id = st.next();
-            st.pending.insert(id, (client, original));
+            st.pending.retain(|_, (_, _, at)| at.elapsed() < PENDING_TTL);
+            st.pending.insert(id, (client, original, Instant::now()));
             msg.insert("id".into(), json!(id));
             st.send_terminal(Value::Object(msg).to_string());
         }

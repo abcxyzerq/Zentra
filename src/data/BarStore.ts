@@ -57,9 +57,20 @@ export class BarStore {
 
     /** Merge `bars` into the series (dedup by time, incoming wins); keeps it sorted. Returns the merged set. */
     merge(key: string, bars: OHLCV[]): OHLCV[] {
-        if (bars.length === 0) return this.series.get(key) ?? [];
+        const prev = this.series.get(key) ?? [];
+        if (bars.length === 0) return prev;
+        // Live updates only touch the tail: skip rebuilding a long history when the incoming
+        // bars are strictly ascending and start at or after the last cached bar.
+        const last = prev[prev.length - 1];
+        let ascending = true;
+        for (let i = 1; i < bars.length && ascending; i++) ascending = bars[i]!.time > bars[i - 1]!.time;
+        if (last && ascending && bars[0]!.time >= last.time) {
+            const merged = prev.slice(0, bars[0]!.time === last.time ? -1 : prev.length).concat(bars);
+            this.series.set(key, merged);
+            return merged;
+        }
         const byTime = new Map<number, OHLCV>();
-        for (const b of this.series.get(key) ?? []) byTime.set(b.time, b);
+        for (const b of prev) byTime.set(b.time, b);
         for (const b of bars) byTime.set(b.time, b);
         const merged = [...byTime.values()].sort((a, b) => a.time - b.time);
         this.series.set(key, merged);
@@ -109,6 +120,16 @@ export class BarStore {
                 this.series.delete(key);
                 this.coveredFrom.delete(key);
             }
+        }
+    }
+
+    /** Drop every series one provider served (`provider` as it appears in the key: the
+     *  lower-cased registration name) — its source changed, so its history is stale. */
+    forgetProvider(provider: string): void {
+        for (const key of [...this.series.keys()]) {
+            if (key.split('|')[0] !== provider) continue;
+            this.series.delete(key);
+            this.coveredFrom.delete(key);
         }
     }
 

@@ -34,13 +34,19 @@ export class MultiProviderFeed implements MarketDataFeed {
     /** Requests in flight, keyed like the cache — every concurrent asker shares one round trip. */
     private readonly symInfoInflight = new Map<string, Promise<SymbolInfo | undefined>>();
 
-    constructor(store: BarStore = sharedBarStore) {
+    constructor(private readonly store: BarStore = sharedBarStore) {
         this.cache = new CachingDataFeed(new RegistryFetchFeed(this.registry), store);
     }
 
     // ── Registry surface (driven by chart.data / DataControl) ──────────────
 
     registerProvider(name: string, provider: DataProvider): Promise<void> {
+        // A replacement is a new source: what the previous registration served is stale.
+        if (this.registry.has(name)) {
+            const prefix = `${name.trim().toLowerCase()}|`;
+            this.store.forgetProvider(name.trim().toLowerCase());
+            for (const key of [...this.symInfoCache.keys()]) if (key.startsWith(prefix)) this.symInfoCache.delete(key);
+        }
         return this.registry.register(name, provider);
     }
 
@@ -133,7 +139,9 @@ export class MultiProviderFeed implements MarketDataFeed {
         if (inflight) return inflight;
         const getSymbolInfo = this.registry.get(resolved.provider)?.getSymbolInfo;
         if (!getSymbolInfo) return Promise.resolve(undefined);
-        const p = Promise.resolve(getSymbolInfo.call(this.registry.get(resolved.provider), resolved.ticker))
+        // Called inside the chain so a provider that throws synchronously rejects instead of failing the load.
+        const p = Promise.resolve()
+            .then(() => getSymbolInfo.call(this.registry.get(resolved.provider), resolved.ticker))
             .then((info) => {
                 if (info) this.symInfoCache.set(key, { info, at: Date.now() });
                 return info;

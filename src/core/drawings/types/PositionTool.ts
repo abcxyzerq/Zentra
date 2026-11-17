@@ -49,10 +49,9 @@ const DEFAULT_LOSS_FILL = `${INVALID}33`;
 function decimalsOf(step: number): number {
     if (!(step > 0) || !Number.isFinite(step)) return 0;
     const text = step.toString();
-    const exp = /e-(\d+)$/.exec(text);
-    if (exp) return Number(exp[1]);
-    const dot = text.indexOf('.');
-    return dot < 0 ? 0 : text.length - dot - 1;
+    const [mantissa, exp] = text.split('e');
+    const decimals = mantissa!.split('.')[1]?.length ?? 0;
+    return Math.max(0, decimals - Number(exp ?? 0)); // 1.5e-7: 1 + 7
 }
 
 /**
@@ -386,10 +385,6 @@ export abstract class PositionTool extends Drawing {
                 { path: 'showText', label: msg('drawing.position.showLabels', 'Show labels'), kind: 'boolean', group: 'behavior' },
                 { path: 'profitColor', label: msg('drawing.position.profitColor', 'Profit zone'), kind: 'color', group: 'fill' },
                 { path: 'lossColor', label: msg('drawing.position.lossColor', 'Loss zone'), kind: 'color', group: 'fill' },
-                { path: 'style.activeProfitFill', label: msg('drawing.position.activeProfitFill', 'Winning trade'), kind: 'color', group: 'fill' },
-                { path: 'style.activeProfitOpacity', label: msg('drawing.position.activeProfitOpacity', 'Winning trade opacity'), kind: 'opacity', min: 0, max: 1, step: 0.05, group: 'fill' },
-                { path: 'style.activeLossFill', label: msg('drawing.position.activeLossFill', 'Losing trade'), kind: 'color', group: 'fill' },
-                { path: 'style.activeLossOpacity', label: msg('drawing.position.activeLossOpacity', 'Losing trade opacity'), kind: 'opacity', min: 0, max: 1, step: 0.05, group: 'fill' },
                 { path: 'text.color', label: msg('drawing.position.textColor', 'Text color'), kind: 'color', group: 'text' },
                 { path: 'text.size', label: msg('drawing.position.textSize', 'Text size'), kind: 'select', options: TEXT_SIZE_OPTIONS, group: 'text' },
             ],

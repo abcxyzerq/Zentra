@@ -14,7 +14,7 @@ export function timeframeToMs(timeframe: string): number {
         const n = parseInt(m[1]!, 10);
         const unit = (m[2] ?? 'm').toLowerCase(); // bare number ⇒ minutes
         const mult = unit === 'm' ? 60_000 : unit === 'h' ? 3_600_000 : unit === 'd' ? 86_400_000 : 604_800_000;
-        return n * mult;
+        if (n > 0) return n * mult; // a zero length would stall every paged history walk
     }
     return 3_600_000;
 }

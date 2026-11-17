@@ -19,11 +19,14 @@ const tauri = (): Tauri | undefined => (globalThis as { __TAURI__?: Tauri }).__T
 export async function loadPresetStorage(key: string): Promise<WorkspaceStorage> {
     const invoke = tauri()?.core.invoke;
     let saved: string | null = null;
+    // A file that exists but cannot be read (locked, not UTF-8) must not be overwritten by
+    // this session's state: it is the user's preset, and the next launch may read it fine.
+    let fileUnreadable = false;
     if (invoke) {
         try {
             saved = await invoke<string | null>('read_preset', { key });
         } catch {
-            saved = null;
+            fileUnreadable = true;
         }
     }
     if (saved == null) {
@@ -38,7 +41,7 @@ export async function loadPresetStorage(key: string): Promise<WorkspaceStorage> 
         get: () => current,
         set: (_key, value) => {
             current = value;
-            if (invoke) {
+            if (invoke && !fileUnreadable) {
                 // shortcut: a failed file write falls back to local storage, so the preset is at worst as durable as before.
                 return invoke<void>('write_preset', { key, value }).catch(() => {
                     try {
@@ -55,4 +58,14 @@ export async function loadPresetStorage(key: string): Promise<WorkspaceStorage> 
             }
         },
     };
+}
+
+/** Delete a saved preset: its file, and the copy the webview's own storage may hold. */
+export async function removePreset(key: string): Promise<void> {
+    try {
+        localStorage.removeItem(key);
+    } catch {
+        /* storage blocked */
+    }
+    await tauri()?.core.invoke<void>('remove_preset', { key }).catch(() => undefined);
 }

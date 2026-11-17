@@ -30,6 +30,10 @@ describe('the order ticket', () => {
     it('keeps the stop loss and take profit on their own side of the entry', () => {
         expect(readTicket('buy', 'market', values({ sl: 1.11 }), snapshot(), spec).error).toMatch(/stop loss must be below/);
         expect(readTicket('sell', 'market', values({ tp: 1.11 }), snapshot(), spec).error).toMatch(/take profit must be below/);
+        expect(readTicket('buy', 'market', values({ slOn: true }), snapshot(), spec).error).toBe('Enter the stop loss or switch it off.');
+        expect(readTicket('buy', 'market', values({ sl: -1, slOn: true }), snapshot(), spec).error).toBe('Enter the stop loss or switch it off.');
+        expect(readTicket('buy', 'market', values({ tpOn: true }), snapshot(), spec).error).toBe('Enter the take profit or switch it off.');
+        expect(readTicket('buy', 'market', values({ sl: 1.09, tp: 1.11, slOn: true, tpOn: true }), snapshot(), spec).error).toBe('');
     });
 
     it('sizes by risk and refuses to send while trading is blocked', () => {

@@ -1,7 +1,7 @@
 // WorkspaceReplay — every cell of a workspace replays on one clock: at any moment each
 // chart shows exactly the bars that had CLOSED by the shared replay time.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Vela } from '../src/index';
+import { Vela, barsToTicks } from '../src/index';
 import { WorkspaceReplay, barClose, lastOpenClosedBy, type WorkspaceReplayHost } from '../src/workspace/WorkspaceReplay';
 import type { IChartRenderer, RendererCapabilities, IndicatorRenderHandle, VisibleRange } from '../src/core/ports/IChartRenderer';
 import type { MarketDataFeed, BarRange } from '../src/core/ports/MarketDataFeed';
@@ -107,6 +107,8 @@ function workspace(initial: TestCell[]) {
             listeners.add(h);
             return () => listeners.delete(h);
         },
+        // The finer bars inside a replayed bar, straight from the same universe.
+        ticksFor: (chart, tf) => (bar, { end }) => barsToTicks(series(chart.market.symbol, tf).filter((b) => b.time >= bar.time && b.time < end), tfMs(tf)),
     };
     const ws = {
         get cells(): TestCell[] {
@@ -136,6 +138,9 @@ describe('bar close arithmetic', () => {
         expect(barClose(Date.UTC(2024, 0, 1), '3M')).toBe(Date.UTC(2024, 3, 1));
         expect(lastOpenClosedBy(T0 + HOUR, '60')).toBe(T0);
         expect(lastOpenClosedBy(Date.UTC(2024, 2, 1), 'M')).toBe(Date.UTC(2024, 1, 1));
+        // The day clamps to the shorter month instead of spilling into the next one.
+        expect(lastOpenClosedBy(Date.UTC(2026, 2, 31), 'M')).toBe(Date.UTC(2026, 1, 28));
+        expect(barClose(Date.UTC(2024, 0, 31), 'M')).toBe(Date.UTC(2024, 1, 29));
     });
 });
 
@@ -282,6 +287,96 @@ describe('WorkspaceReplay', () => {
         expect(shownEnd(b)).toBeLessThanOrEqual(clock);
         expect(replay.state.active).toBe(true);
         expect(ends).toEqual([]); // the workspace replay never ended
+    });
+
+    it('the active chart resuming on its own (a timeframe or symbol switch) reports replay:start, once', async () => {
+        const a = cell('a', 'AAA', '15');
+        const { replay } = workspace([a]);
+        await a.chart.ready();
+        const starts: number[] = [];
+        replay.on('replay:start', (e) => starts.push(e.cursorTime));
+        await replay.start({ from: T0 + 10 * DAY });
+        await replay.start({ from: T0 + 11 * DAY }); // a seek
+        expect(starts).toHaveLength(2); // the workspace's own starts, each reported once
+
+        await a.chart.setMarket({ timeframe: '60' }); // carried over the switch by the chart
+        await flush();
+        expect(a.chart.replay.state.active).toBe(true);
+        expect(starts).toHaveLength(3);
+        expect(starts[2]).toBe(a.chart.replay.state.cursorTime);
+
+        await a.chart.setMarket({ symbol: 'GAP' }); // ended on the chart, rejoined by the workspace
+        await flush();
+        expect(a.chart.replay.state.active).toBe(true);
+        expect(starts).toHaveLength(4);
+    });
+
+    it('the shared time follows a single chart stepping on its own: a symbol switch or a new cell lands where it stands', async () => {
+        const a = cell('a', 'AAA', '60');
+        const { ws, replay } = workspace([a]);
+        await a.chart.ready();
+        await replay.start({ from: T0 + 10 * DAY });
+        for (let i = 0; i < 5; i += 1) replay.step();
+        const clock = shownEnd(a);
+        expect(clock).toBe(T0 + 10 * DAY + 6 * HOUR);
+
+        await a.chart.setMarket({ symbol: 'GAP' }); // rejoins at the shared time, not at the start bar
+        await flush();
+        expect(a.chart.replay.state.active).toBe(true);
+        expect(shownEnd(a)).toBe(clock);
+
+        const late = cell('late', 'AAA', '60');
+        await late.chart.ready();
+        ws.add(late);
+        await flush();
+        expect(shownEnd(late)).toBe(clock);
+    });
+
+    it('an update interval moves the clock by that much: coarser charts build their open bar from the finer bars', async () => {
+        const a = cell('a', 'AAA', '60');
+        const d = cell('d', 'AAA', 'D');
+        const q = cell('q', 'AAA', '15');
+        const { replay } = workspace([a, d, q]);
+        await Promise.all([a, d, q].map((x) => x.chart.ready()));
+        const last = (c: TestCell): OHLCV => c.renderer.bars[c.renderer.bars.length - 1]!;
+        replay.setUpdateInterval('15');
+        await replay.start({ from: T0 + 10 * DAY }); // the 1h chart keeps the 00:00 bar: the shared time is 01:00
+        const clock = T0 + 10 * DAY + HOUR;
+        const i = (clock - T0) / Q; // the 15m bar opening at the shared time: open i, high i + 1, low i - 1, close i
+        // The day's bar is open at 01:00: it shows the four quarter hours traded so far, nothing later.
+        expect(last(d)).toMatchObject({ time: T0 + 10 * DAY, open: i - 4, high: i, low: i - 5, close: i - 1 });
+        expect(shownEnd(a)).toBe(clock);
+
+        replay.step(); // 15 minutes on
+        expect(last(q).time).toBe(clock);
+        expect(last(a)).toMatchObject({ time: clock, open: i, high: i + 1, low: i - 1, close: i }); // the hour's first quarter
+        expect(last(d)).toMatchObject({ time: T0 + 10 * DAY, high: i + 1, close: i });
+        expect(a.chart.replay.state.cursorTime).toBe(clock); // forming: the hour bar is on screen, not settled
+
+        for (let n = 0; n < 3; n += 1) replay.step(); // the hour closes
+        expect(last(a)).toEqual(series('AAA', '60').find((b) => b.time === clock));
+        expect(shownEnd(q)).toBe(clock + HOUR);
+        expect(a.chart.replay.state.nextTime).toBe(clock + HOUR);
+
+        replay.setUpdateInterval(null); // whole bars again: the finest chart sets the pace
+        replay.step();
+        expect(shownEnd(q)).toBe(clock + HOUR + Q);
+        expect(shownEnd(a)).toBe(clock + HOUR);
+    });
+
+    it('with an update interval, a closed market is skipped in one step', async () => {
+        const a = cell('a', 'GAP', '60');
+        const d = cell('d', 'GAP', 'D');
+        const { replay } = workspace([a, d]);
+        await Promise.all([a, d].map((x) => x.chart.ready()));
+        replay.setUpdateInterval('15');
+        await replay.start({ from: T0 + 4 * DAY + 22 * HOUR }); // Friday 22:00: the shared time is 23:00
+        for (let n = 0; n < 4; n += 1) replay.step(); // Friday's last hour
+        expect(shownEnd(a)).toBe(T0 + 5 * DAY);
+        replay.step(); // nothing trades until Monday: its first quarter hour
+        const monday = T0 + 7 * DAY;
+        expect(a.renderer.bars[a.renderer.bars.length - 1]).toMatchObject({ time: monday, close: (monday - T0) / Q });
+        expect(d.renderer.bars[d.renderer.bars.length - 1]!.time).toBe(monday);
     });
 
     it('a single-chart layout hands every call to the chart itself (tick replay included)', async () => {

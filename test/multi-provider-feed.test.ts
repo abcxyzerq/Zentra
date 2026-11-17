@@ -43,6 +43,30 @@ function fakeProvider(served: string[], opts: { list?: string[]; enumerate?: boo
     return { provider, calls };
 }
 
+describe('MultiProviderFeed — replacing a provider', () => {
+    it("drops the cached bars and symbol info of the provider it replaces, and only those", async () => {
+        const store = new BarStore();
+        const feed = new MultiProviderFeed(store);
+        const info = vi.fn((ticker: string) => Promise.resolve({ ticker, mintick: 0.01 }));
+        const first = fakeProvider(['EURUSD']).provider;
+        first.getSymbolInfo = info;
+        feed.registerProvider('mt5', first);
+        await feed.ready();
+        await feed.load({ symbol: 'mt5:EURUSD', timeframe: '60', bars: 10 });
+        await feed.symbolInfoFor('mt5:EURUSD');
+        store.merge(seriesKey('binance', 'BTCUSDT', '60'), makeBars(3));
+        expect(store.get(seriesKey('mt5', 'EURUSD', '60'))?.length).toBeGreaterThan(0);
+
+        feed.registerProvider('mt5', first);
+
+        expect(store.get(seriesKey('mt5', 'EURUSD', '60'))).toBeUndefined();
+        expect(store.get(seriesKey('binance', 'BTCUSDT', '60'))?.length).toBe(3);
+        await feed.ready();
+        await feed.symbolInfoFor('mt5:EURUSD');
+        expect(info).toHaveBeenCalledTimes(2); // asked again, not served from the old answer
+    });
+});
+
 describe('MultiProviderFeed — parked load lifecycle', () => {
     it('parks load() until a provider that resolves the symbol is registered', async () => {
         const feed = new MultiProviderFeed(new BarStore());
@@ -497,6 +521,15 @@ describe('MultiProviderFeed — unregister, secondary series, symbolInfo, resili
         expect(bars).toEqual([]); // did not reject
         expect(warn).toHaveBeenCalledWith(expect.stringContaining('data fetch failed'));
         warn.mockRestore();
+    });
+
+    it('a provider whose getSymbolInfo throws synchronously still loads its bars', async () => {
+        const feed = new MultiProviderFeed(new BarStore());
+        const provider = fakeProvider(['BTCUSDT']).provider;
+        provider.getSymbolInfo = () => { throw new Error('sync boom'); };
+        feed.registerProvider('binance', provider);
+        await feed.ready();
+        expect((await feed.load({ symbol: 'BTCUSDT', timeframe: '60', bars: 5 })).length).toBe(5);
     });
 
     it('never invents ticks for offline data: the caller\'s bars stay exactly as given', async () => {

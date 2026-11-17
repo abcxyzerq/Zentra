@@ -1,52 +1,90 @@
 import { registerRendererLayer, type RendererLayerArgs } from '../src/plugin';
 import { Mt5Trading, type Mt5Provider, type Mt5Snapshot, type Mt5SymbolSpec } from '../src/data/providers/mt5';
-import { estimate, money } from './ticket';
+import { exitText } from './ticket';
+import type { TradeRouter } from './trade-route';
+import { stackTags, type StackRow } from './tag-stack';
 import type { Vela } from '../src/Vela';
 
 const POLL_MS = 1_000;
 
-/** The terminal's account, positions and orders, refreshed for whoever listens. */
+/** The requests an account takes: the terminal's, or a replay's demo account. */
+export type TradeApi = Pick<Mt5Trading, 'placeOrder' | 'closePosition' | 'cancelOrder' | 'modifyPosition' | 'modifyOrder'>;
+
+/** An account, its positions and orders, refreshed for whoever listens. */
 export interface TradeFeed {
-    readonly trading: Mt5Trading;
+    readonly trading: TradeApi;
     readonly snapshot: Mt5Snapshot | null;
-    /** The symbol whose spec (quote, tick value, volume limits) the snapshot carries. */
-    setSymbol(symbol: string): void;
+    /** Keep `symbol`'s spec (quote, tick value, volume limits) fresh until the returned function is
+     *  called. Every tab's Trade panel watches its own chart's symbol. */
+    watch(symbol: string): () => void;
+    /** The latest spec of a watched symbol. */
+    specOf(symbol: string): Mt5SymbolSpec | undefined;
     refresh(): void;
     on(cb: (snapshot: Mt5Snapshot | null) => void): () => void;
 }
 
-// shortcut: polls the terminal every second; have the EA push trade events if one second of lag matters.
+// shortcut: polls the terminal every second, one request per watched symbol; have the EA push trade events if one second of lag matters.
 export function createTradeFeed(provider: Mt5Provider): TradeFeed {
     const trading = new Mt5Trading(provider);
     const listeners = new Set<(snapshot: Mt5Snapshot | null) => void>();
     let snapshot: Mt5Snapshot | null = null;
-    let symbol = '';
+    /** Watched symbols by upper-case name: their name as asked for, and how many watch them. */
+    const watched = new Map<string, { name: string; count: number }>();
+    const specs = new Map<string, Mt5SymbolSpec>();
     let busy = false;
+    /** A refresh asked for while one was in flight: run it after, so a change just made shows. */
+    let again = false;
     const emit = (next: Mt5Snapshot | null): void => {
         snapshot = next;
         for (const cb of [...listeners]) cb(next);
     };
     const refresh = (): void => {
         if (!provider.status.terminal) {
+            specs.clear();
             if (snapshot) emit(null);
             return;
         }
-        if (busy) return;
+        if (busy) {
+            again = true;
+            return;
+        }
         busy = true;
-        trading.snapshot(symbol || undefined)
-            .then(emit)
-            .catch(() => {})
-            .finally(() => { busy = false; });
+        const names = [...watched.values()].map((w) => w.name);
+        // Every snapshot carries the account, positions and orders; each adds its symbol's spec.
+        Promise.allSettled(names.length ? names.map((name) => trading.snapshot(name)) : [trading.snapshot()])
+            .then((results) => {
+                const got = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+                for (const s of got) if (s.spec && watched.has(s.spec.symbol.toUpperCase())) specs.set(s.spec.symbol.toUpperCase(), s.spec);
+                if (got[0]) emit(got[0]);
+            })
+            .finally(() => {
+                busy = false;
+                if (again) {
+                    again = false;
+                    refresh();
+                }
+            });
     };
     setInterval(refresh, POLL_MS);
     return {
         trading,
         get snapshot() { return snapshot; },
-        setSymbol(next) {
-            if (next === symbol) return;
-            symbol = next;
+        watch(symbol) {
+            const key = symbol.toUpperCase();
+            const entry = watched.get(key) ?? { name: symbol, count: 0 };
+            entry.count += 1;
+            watched.set(key, entry);
             refresh();
+            let done = false;
+            return () => {
+                if (done) return;
+                done = true;
+                if (--entry.count > 0) return;
+                watched.delete(key);
+                specs.delete(key);
+            };
         },
+        specOf: (symbol) => specs.get(symbol.toUpperCase()),
         refresh,
         on(cb) {
             listeners.add(cb);
@@ -119,13 +157,12 @@ export function tradeLevels(snapshot: Mt5Snapshot | null, symbol: string, overri
 
 /**
  * What a stop loss or take profit tag shows: the estimated loss (−) or profit (+) if the trade exits there,
- * in the account currency — ticks from the entry × tick value × volume. `null` without the symbol's spec.
+ * in the account currency — ticks from the entry × tick value × volume. A stop loss past break-even is a
+ * profit. `null` without the symbol's spec.
  */
 export function exitWorth(level: TradeLevel, entry: number, spec: Mt5SymbolSpec | undefined, symbol: string): string | null {
     if (level.role === 'entry' || !spec || spec.symbol.toUpperCase() !== symbol.toUpperCase()) return null;
-    const win = level.role === 'tp';
-    const amount = estimate(level.price - entry, level.volume, spec.tickSize, win ? spec.tickValueProfit : spec.tickValueLoss);
-    return amount > 0 ? `${win ? '+' : '−'}${money(amount)}` : null;
+    return exitText(level.side, entry, level.price, level.volume, spec.tickSize, spec.tickValueProfit, spec.tickValueLoss);
 }
 
 /**
@@ -144,9 +181,12 @@ export function moveLevel(level: TradeLevel, role: TradeLevel['role'], price: nu
 
 const CONFIRM_MS = 5_000;
 const SL_COLOR = '#ff9800';
+// Fixed, not the theme's up/down tokens: those follow the candle colors, which may be black or white.
+const TP_COLOR = '#089981';
+const SELL_COLOR = '#f23645';
 
 const LINE_STYLE = `
-.vtl { position:absolute; left:0; top:0; height:100%; pointer-events:none; overflow:hidden; z-index:4; font:11px/1 var(--vela-font, sans-serif); font-variant-numeric:tabular-nums; }
+.vtl { position:absolute; left:0; top:0; height:100%; pointer-events:none; overflow:hidden; z-index:4; font:11px/1 var(--vd-mono, var(--vela-font, sans-serif)); font-variant-numeric:tabular-nums; }
 .vtl-line { position:absolute; left:0; right:0; height:0; border-top:1px solid var(--c); }
 .vtl-line[data-style=dashed] { border-top-style:dashed; }
 .vtl-line[data-style=dotted] { border-top-style:dotted; }
@@ -186,7 +226,7 @@ interface LevelView {
  * belongs to; `notify` reports results.
  */
 export function registerTradeLines(
-    feed: TradeFeed,
+    router: TradeRouter,
     chartOf: (canvas: HTMLCanvasElement) => Vela | undefined,
     notify: (message: string, kind: 'success' | 'error') => void,
 ): void {
@@ -207,15 +247,21 @@ export function registerTradeLines(
     };
 
     let drawn = '';
-    feed.on((snapshot) => {
-        for (const [ticket, o] of overrides) if (o.settled) overrides.delete(ticket);
-        const key = JSON.stringify([snapshot?.positions, snapshot?.orders]);
-        if (key === drawn) return;
-        drawn = key;
-        repaintAll();
+    let queued = 0;
+    // Once a frame at most: a replay step moves every chart's bar, and each one reports the account.
+    router.on(() => {
+        if (queued) return;
+        queued = requestAnimationFrame(() => {
+            queued = 0;
+            for (const [ticket, o] of overrides) if (o.settled) overrides.delete(ticket);
+            const key = JSON.stringify(router.feeds().map((f) => [f.snapshot?.positions, f.snapshot?.orders]));
+            if (key === drawn) return;
+            drawn = key;
+            repaintAll();
+        });
     });
 
-    const commit = (change: LevelChange, what: string): void => {
+    const commit = (feed: TradeFeed, change: LevelChange, what: string): void => {
         overrides.set(change.ticket, { price: change.price, sl: change.sl, tp: change.tp, settled: false });
         repaintAll();
         const request = change.kind === 'position'
@@ -245,7 +291,7 @@ export function registerTradeLines(
             let drag: { level: TradeLevel; role: TradeLevel['role']; price: number } | null = null;
 
             const fmt = (v: number, digits: number): string => v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
-            const colorOf = (l: TradeLevel): string => (l.role === 'sl' ? SL_COLOR : l.role === 'tp' ? 'var(--vela-up)' : l.side === 'buy' ? 'var(--vela-accent)' : 'var(--vela-down)');
+            const colorOf = (l: TradeLevel): string => (l.role === 'sl' ? SL_COLOR : l.role === 'tp' ? TP_COLOR : l.side === 'buy' ? 'var(--vela-accent)' : SELL_COLOR);
             const yOf = (price: number): number | null => {
                 if (!geo) return null;
                 const y = geo.coords.priceToY(price, geo.scale, geo.bounds);
@@ -253,6 +299,8 @@ export function registerTradeLines(
             };
 
             /** Starts dragging `role` of `level`'s trade from `from`, on the element pressed. */
+            /** The account this chart's tab trades on. */
+            const feed = (): TradeFeed => router.feedFor(canvas);
             const startDrag = (e: PointerEvent, level: TradeLevel, role: TradeLevel['role'], from: number): void => {
                 if (e.button !== 0 || !overlay) return;
                 e.preventDefault();
@@ -265,6 +313,7 @@ export function registerTradeLines(
                 drag = { level, role, price: from };
                 const step = 10 ** -level.digits;
                 const move = (ev: PointerEvent): void => {
+                    if (ev.pointerId !== e.pointerId) return;
                     ev.stopPropagation();
                     if (!overlay || !geo || !drag) return;
                     moved ||= Math.abs(ev.clientY - startY) > 2;
@@ -273,25 +322,27 @@ export function registerTradeLines(
                     paint();
                 };
                 const end = (apply: boolean): void => {
-                    target.removeEventListener('pointermove', move);
-                    target.removeEventListener('pointerup', up);
-                    target.removeEventListener('pointercancel', cancel);
+                    window.removeEventListener('pointermove', move, true);
+                    window.removeEventListener('pointerup', up, true);
+                    window.removeEventListener('pointercancel', cancel, true);
                     document.removeEventListener('keydown', key);
                     const d = drag;
                     drag = null;
                     const current = role === 'entry' ? level.entry : role === 'sl' ? level.sl : level.tp;
                     if (apply && d && moved && d.price !== current) {
                         const name = role === 'entry' ? 'Order price' : role === 'sl' ? 'Stop loss' : 'Take profit';
-                        commit(moveLevel(level, role, d.price), `${name} moved to ${fmt(d.price, level.digits)}.`);
+                        commit(feed(), moveLevel(level, role, d.price), `${name} moved to ${fmt(d.price, level.digits)}.`);
                     }
                     paint();
                 };
-                const up = (): void => end(true);
-                const cancel = (): void => end(false);
+                const up = (ev: PointerEvent): void => { if (ev.pointerId === e.pointerId) end(true); };
+                const cancel = (ev: PointerEvent): void => { if (ev.pointerId === e.pointerId) end(false); };
                 const key = (ev: KeyboardEvent): void => { if (ev.key === 'Escape') end(false); };
-                target.addEventListener('pointermove', move);
-                target.addEventListener('pointerup', up);
-                target.addEventListener('pointercancel', cancel);
+                // Window-level: a poll can repaint or remove the pressed line mid-drag (its trade
+                // closed), which drops its pointer capture and would leave the drag stuck.
+                window.addEventListener('pointermove', move, true);
+                window.addEventListener('pointerup', up, true);
+                window.addEventListener('pointercancel', cancel, true);
                 document.addEventListener('keydown', key);
             };
 
@@ -306,14 +357,15 @@ export function registerTradeLines(
                 }
                 disarm();
                 if (level.role !== 'entry') {
-                    commit(moveLevel(level, level.role, 0), `${level.role === 'sl' ? 'Stop loss' : 'Take profit'} removed.`);
+                    commit(feed(), moveLevel(level, level.role, 0), `${level.role === 'sl' ? 'Stop loss' : 'Take profit'} removed.`);
                     return;
                 }
-                const request = level.kind === 'position' ? feed.trading.closePosition(level.ticket) : feed.trading.cancelOrder(level.ticket);
+                const f = feed();
+                const request = level.kind === 'position' ? f.trading.closePosition(level.ticket) : f.trading.cancelOrder(level.ticket);
                 request
                     .then(() => notify(level.kind === 'position' ? 'Position closed.' : 'Order cancelled.', 'success'))
                     .catch((err: Error) => notify(err.message, 'error'))
-                    .finally(() => { feed.refresh(); repaintAll(); });
+                    .finally(() => { f.refresh(); repaintAll(); });
             };
 
             const ghost = (role: 'sl' | 'tp', view: LevelView): HTMLElement => {
@@ -321,7 +373,7 @@ export function registerTradeLines(
                 chip.className = 'vtl-ghost';
                 chip.textContent = role === 'sl' ? 'SL' : 'TP';
                 chip.title = role === 'sl' ? 'Drag to add stop loss' : 'Drag to add take profit';
-                chip.style.setProperty('--c', role === 'sl' ? SL_COLOR : 'var(--vela-up)');
+                chip.style.setProperty('--c', role === 'sl' ? SL_COLOR : TP_COLOR);
                 chip.addEventListener('pointerdown', (e) => startDrag(e, view.level, role, view.level.entry));
                 return chip;
             };
@@ -357,7 +409,7 @@ export function registerTradeLines(
             const paint = (): void => {
                 if (!overlay || !canvas || !geo) return;
                 const chart = chartOf(canvas);
-                const levels = chart ? tradeLevels(feed.snapshot, chartSymbol(chart), overrides) : [];
+                const levels = chart ? tradeLevels(feed().snapshot, chartSymbol(chart), overrides) : [];
                 if (drag) {
                     const d = drag;
                     const preview = moveLevel(d.level, d.role, d.price);
@@ -371,6 +423,7 @@ export function registerTradeLines(
                 }
                 overlay.style.width = `${geo.coords.width}px`;
                 const live = new Set<string>();
+                const stack: StackRow[] = [];
                 for (const l of levels) {
                     const y = yOf(l.price);
                     if (y == null) continue;
@@ -397,12 +450,13 @@ export function registerTradeLines(
                     const dragging = drag != null && drag.level.ticket === l.ticket && (drag.role === l.role || (drag.role === 'entry' && l.kind === 'order'));
                     v.line.style.setProperty('--c', colorOf(l));
                     v.line.style.top = `${y}px`;
+                    stack.push({ el: v.tags, y, rank: l.role === 'entry' ? 0 : l.role === 'tp' ? 1 : 2 });
                     v.line.dataset.style = l.role !== 'entry' ? 'dotted' : l.kind === 'order' ? 'dashed' : 'solid';
                     v.line.toggleAttribute('data-drag', dragging);
                     const profit = l.profit ?? 0;
                     // A stop loss / take profit tag says what the exit is worth, not its price (the axis has that).
                     const entryNow = levels.find((o) => o.ticket === l.ticket && o.role === 'entry')?.price ?? l.entry;
-                    const worth = l.role === 'entry' ? null : exitWorth(l, entryNow, feed.snapshot?.spec, chart ? chartSymbol(chart) : '');
+                    const worth = l.role === 'entry' ? null : exitWorth(l, entryNow, chart ? feed().specOf(chartSymbol(chart)) : undefined, chart ? chartSymbol(chart) : '');
                     const text = l.role !== 'entry' ? (worth ?? fmt(l.price, l.digits))
                         : l.kind === 'position' ? `${profit >= 0 ? '+' : ''}${profit.toFixed(2)}`
                             : l.type.replace('_', ' ').replace(/^./, (c) => c.toUpperCase());
@@ -423,25 +477,20 @@ export function registerTradeLines(
                     v.line.remove();
                     views.delete(key);
                 }
+                stackTags(stack);
             };
 
-            const repaint = (): void => {
-                const chart = canvas ? chartOf(canvas) : undefined;
-                // shortcut: no public "repaint" call exists; re-applying the unchanged highlights is the narrowest
-                // public way to make a still chart (no ticks) re-run its layers. Replace it once one exists.
-                if (chart) chart.renderer.set('highlights', chart.renderer.get('highlights'));
-                paint();
-            };
-
+            // The lines are DOM over the plot: a change redraws them from the geometry the chart last
+            // painted with, without making the chart paint again.
             return {
                 mount(c) {
                     canvas = c;
                     overlay = document.createElement('div');
                     overlay.className = 'vtl';
-                    repaints.add(repaint);
+                    repaints.add(paint);
                 },
                 destroy() {
-                    repaints.delete(repaint);
+                    repaints.delete(paint);
                     overlay?.remove();
                 },
                 render(args) {
