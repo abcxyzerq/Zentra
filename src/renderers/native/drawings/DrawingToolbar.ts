@@ -633,8 +633,8 @@ export class DrawingToolbar {
         item.className = 'vela-dtb-item';
         item.setAttribute('aria-label', opts.label);
         const badged = opts.badge === true || !!opts.icon;
-        // A badged row grows to the 24px badge, so it trims its own vertical padding.
-        const box = badged ? 'gap:10px;padding:4px 10px 4px 6px;' : 'gap:8px;padding:5px 10px 5px 8px;';
+        // A badged row grows to the 26px badge, so it trims its own vertical padding.
+        const box = badged ? 'gap:10px;padding:3px 10px 3px 6px;' : 'gap:8px;padding:5px 10px 5px 8px;';
         item.style.cssText = `display:flex;align-items:center;${box}cursor:pointer;color:${t.textColor};border-radius:var(--vela-radius-sm);font:13px ${t.fontFamily};white-space:nowrap;min-width:148px;`;
         if (opts.selected) item.dataset.selected = '1';
         if (badged) {
@@ -800,11 +800,12 @@ function ensureStyles(): void {
 .vela-dtb[data-collapsed='1'] .vela-dtb-collapse .vela-dtb-hit{width:14px;}
 .vela-dtb-item{background:transparent;border:none;transition:background ${t.dur.fast} ease;}
 .vela-dtb-item:hover{background:${t.hover.strong};}
-.vela-dtb-badge{width:24px;height:24px;padding:3px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;flex:none;border-radius:${t.radius.md};background:${t.hover};border:1px solid ${t.border};color:${t.fg.muted};transition:background ${t.dur.fast} ease,border-color ${t.dur.fast} ease,color ${t.dur.fast} ease;}
-.vela-dtb-badge:empty{background:transparent;border-color:transparent;}
+.vela-dtb-badge{width:26px;height:26px;padding:1px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;flex:none;border-radius:${t.radius.md};background:transparent;border:1px solid transparent;color:${t.fg.muted};transition:background ${t.dur.fast} ease,border-color ${t.dur.fast} ease,color ${t.dur.fast} ease;}
 .vela-dtb-badge svg{width:100%;height:100%;}
-.vela-dtb-item:hover .vela-dtb-badge:not(:empty){background:${t.active};color:${t.fg.bright};}
+.vela-dtb-item:hover .vela-dtb-badge{color:${t.fg.bright};}
 .vela-dtb-item[data-selected='1'] .vela-dtb-badge:not(:empty){background:color-mix(in srgb,${t.fg.bright} 83%,${t.surface});border-color:color-mix(in srgb,${t.fg.bright} 40%,transparent);color:${t.surface};}
+/* Glyphs here render larger than the chrome's 16px slots: a lighter stroke keeps their pixel weight level with it. */
+.vela-dtb svg[viewBox='0 0 24 24'],.vela-dtb-flyout svg[viewBox='0 0 24 24']{stroke-width:1.4;}
 .vela-dtb-star{width:26px;height:22px;margin:-3px -5px -3px 0;padding:3px 5px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;flex:none;opacity:0;color:inherit;border-radius:${t.radius.sm};transition:opacity .1s ease,color .1s ease,background .1s ease;}
 .vela-dtb-star svg{width:16px;height:16px;}
 .vela-dtb-item:hover .vela-dtb-star{opacity:.55;}

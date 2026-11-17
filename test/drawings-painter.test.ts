@@ -222,6 +222,57 @@ describe('DrawingPainter Price Label', () => {
     });
 });
 
+describe('DrawingPainter text alignment', () => {
+    type Align = { hAlign: 'left' | 'center' | 'right'; vAlign: 'top' | 'center' | 'bottom' };
+    /** Paint one drawing; returns its label's (x, top), the text alignment and the even-odd clips. */
+    function paintLabel(type: 'trendline' | 'box', anchors: Array<{ time: number; price: number }>, align: Align, extra: Record<string, unknown> = {}) {
+        const d = createDrawing(type, { id: 'd', paneId: 'price', anchors, text: { value: 'label', size: 'normal', ...align } })!;
+        d.applySettings(extra);
+        const rec = recordingCtx();
+        let clips = 0;
+        const ctx = rec.ctx as unknown as Record<string, unknown>;
+        ctx.rect = () => {};
+        ctx.clip = (rule?: string) => { if (rule === 'evenodd') clips += 1; };
+        ctx.measureText = () => ({ width: 30 });
+        new DrawingPainter().paintAll(rec.ctx, [d], fakeProjector(), theme);
+        const [, x, top] = rec.texts().find(([t]) => t === 'label')!;
+        return { x, top, align: (rec.ctx as unknown as { textAlign: string }).textAlign, clips };
+    }
+    // A flat trend line from x 20 to x 120 at y 50: the label frame is centered on x 70.
+    const flat = [{ time: 20, price: 50 }, { time: 120, price: 50 }];
+
+    it('starts a trend line label at its left end and finishes it at its right end', () => {
+        expect(paintLabel('trendline', flat, { hAlign: 'left', vAlign: 'top' })).toMatchObject({ x: -45, align: 'left' });
+        expect(paintLabel('trendline', flat, { hAlign: 'right', vAlign: 'top' })).toMatchObject({ x: 45, align: 'right' });
+        expect(paintLabel('trendline', flat, { hAlign: 'center', vAlign: 'top' })).toMatchObject({ x: 0, align: 'center' });
+    });
+
+    it('breaks a trend line only around a label set into it', () => {
+        const over = paintLabel('trendline', flat, { hAlign: 'center', vAlign: 'top' });
+        const into = paintLabel('trendline', flat, { hAlign: 'center', vAlign: 'center' });
+        const under = paintLabel('trendline', flat, { hAlign: 'center', vAlign: 'bottom' });
+        expect(over.top).toBeLessThan(0);
+        expect(under.top).toBeGreaterThan(0);
+        expect([over.clips, into.clips, under.clips]).toEqual([0, 1, 0]);
+    });
+
+    it('sets a box label over it, inside it on the midline, or under it', () => {
+        // Box from y 20 (top) to y 60 (bottom), x 10..110.
+        const box = [{ time: 10, price: 80 }, { time: 110, price: 40 }];
+        const over = paintLabel('box', box, { hAlign: 'right', vAlign: 'top' });
+        const inside = paintLabel('box', box, { hAlign: 'right', vAlign: 'center' });
+        const under = paintLabel('box', box, { hAlign: 'left', vAlign: 'bottom' });
+        expect(over).toMatchObject({ x: 110, align: 'right', clips: 0 });
+        expect(over.top).toBeLessThan(20);
+        expect(inside).toMatchObject({ x: 105, align: 'right', clips: 1 });
+        expect(inside.top).toBeGreaterThan(20);
+        expect(inside.top).toBeLessThan(40);
+        expect(under).toMatchObject({ x: 10, align: 'left' });
+        expect(under.top).toBeGreaterThan(60);
+        expect(paintLabel('box', box, { hAlign: 'center', vAlign: 'center' }, { midline: false }).clips).toBe(0);
+    });
+});
+
 describe('sliceKeyFor — which interleave layer a drawing paints on', () => {
     // Boundaries: an indicator at -2, the candles at 0, a raised indicator at 5.
     const bounds = [-2, 0, 5];

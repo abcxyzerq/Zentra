@@ -167,16 +167,14 @@ export function exitWorth(level: TradeLevel, entry: number, spec: Mt5SymbolSpec 
 
 /**
  * The change that puts `role` of `level`'s trade at `price` (0 removes a stop or target).
- * Moving a pending order's entry carries its stop and target along, keeping their distances.
+ * Moving a pending order's entry leaves its stop and target where they are.
  */
 export function moveLevel(level: TradeLevel, role: TradeLevel['role'], price: number): LevelChange {
     const base = { ticket: level.ticket, kind: level.kind, price: level.entry, sl: level.sl, tp: level.tp };
     if (role === 'sl') return { ...base, sl: price };
     if (role === 'tp') return { ...base, tp: price };
     if (level.kind === 'position') return base;
-    const delta = price - level.entry;
-    const shift = (v: number): number => (v > 0 ? Number((v + delta).toFixed(level.digits)) : 0);
-    return { ...base, price, sl: shift(level.sl), tp: shift(level.tp) };
+    return { ...base, price };
 }
 
 const CONFIRM_MS = 5_000;
@@ -220,7 +218,7 @@ interface LevelView {
 
 /**
  * Shows each chart's open positions and pending orders as price lines with tags, and lets the
- * user drag them: a pending order's entry (its stop and target move along), any stop loss or
+ * user drag them: a pending order's entry (its stop and target stay put), any stop loss or
  * take profit, and the dashed TP / SL chips that add a missing one. A tag's × closes, cancels
  * or removes after a second, confirming click. `chartOf` finds the chart a layer canvas
  * belongs to; `notify` reports results.
@@ -447,7 +445,7 @@ export function registerTradeLines(
                         v.shape = shape;
                         build(v);
                     }
-                    const dragging = drag != null && drag.level.ticket === l.ticket && (drag.role === l.role || (drag.role === 'entry' && l.kind === 'order'));
+                    const dragging = drag != null && drag.level.ticket === l.ticket && drag.role === l.role;
                     v.line.style.setProperty('--c', colorOf(l));
                     v.line.style.top = `${y}px`;
                     stack.push({ el: v.tags, y, rank: l.role === 'entry' ? 0 : l.role === 'tp' ? 1 : 2 });

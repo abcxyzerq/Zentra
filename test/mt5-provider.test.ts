@@ -216,3 +216,32 @@ describe('Mt5Provider.subscribe', () => {
         vi.useRealTimers();
     });
 });
+
+describe('Mt5Provider account switches', () => {
+    it('reports a login to another account once, and re-reads the symbol list for it', async () => {
+        const { p, socket } = provider();
+        const switches: Array<number | undefined> = [];
+        p.onAccountChange((status) => switches.push(status.login));
+        const ws = socket();
+        ws.readyState = 1;
+        ws.onopen?.({} as Event);
+        ws.push({ ev: 'status', terminal: true, hello: { server: 'Broker-Demo', login: 111, connected: true } });
+        const first = p.listSymbols();
+        await flush();
+        ws.reply('symbols', [{ ticker: 'EURUSD' }]);
+        await first;
+        // The same account again (a reconnect) and a hello sent mid-login are not switches.
+        ws.push({ ev: 'status', terminal: false });
+        ws.push({ ev: 'status', terminal: true, hello: { server: 'Broker-Demo', login: 111, connected: true } });
+        ws.push({ ev: 'status', terminal: true, hello: { server: 'Other-Live', login: 222, connected: false } });
+        expect(switches).toEqual([]);
+        ws.push({ ev: 'status', terminal: true, hello: { server: 'Other-Live', login: 222, connected: true } });
+        expect(switches).toEqual([222]);
+        const second = p.listSymbols();
+        await flush();
+        expect(lastSent(ws)).toMatchObject({ op: 'symbols' });
+        ws.reply('symbols', [{ ticker: 'EURUSD.m' }]);
+        expect((await second).map((s) => s.ticker)).toEqual(['EURUSD.m']);
+        p.dispose();
+    });
+});

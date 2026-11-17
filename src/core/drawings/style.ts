@@ -21,13 +21,6 @@ export interface DrawingStyle {
     extendLeft?: boolean;
     /** Run the line past its second anchor to the chart edge (trend line). */
     extendRight?: boolean;
-    /** A position's simulated trade, when it ends in profit: the solid zone's fill color (default: the profit zone's)… */
-    activeProfitFill?: string;
-    /** …and its opacity 0..1 (default 0.5). */
-    activeProfitOpacity?: number;
-    /** The same for a trade that ends in a loss. */
-    activeLossFill?: string;
-    activeLossOpacity?: number;
 }
 
 /** A drawing's editable text/annotation block. */
@@ -36,14 +29,28 @@ export interface DrawingText {
     /** `undefined` ⇒ auto-contrast against the fill/background. */
     color?: string;
     size: DrawingTextSize;
-    hAlign: 'left' | 'center' | 'right';
-    vAlign: 'top' | 'center' | 'bottom';
+    /** Where the text sits on the shape. Absent = the tool's own placement (a box centers
+     *  its label, a line writes above its middle). A box's top/bottom sit outside it. */
+    hAlign?: 'left' | 'center' | 'right';
+    vAlign?: 'top' | 'center' | 'bottom';
     bold?: boolean;
     italic?: boolean;
     /** Where a line's label sits along it (line tools); absent = the middle. */
     place?: 'start' | 'middle' | 'end';
     /** Which side of the line its label sits on (line tools); absent = above. */
     side?: 'above' | 'below';
+}
+
+/** Where a label sits inside its shape, once the tool's own placement has filled the gaps.
+ *  A line tool with no alignment reads the older `place` / `side` pair, so drawings saved
+ *  before the alignment existed keep looking the way they were left. */
+export function textAlignOf(text: DrawingText | undefined, type: string): { h: 'left' | 'center' | 'right'; v: 'top' | 'center' | 'bottom' } {
+    // A box has room for the text inside it, so its label sits in the middle; a line writes above it.
+    const fallback = type === 'box' ? ({ h: 'center', v: 'center' } as const) : ({ h: 'center', v: 'top' } as const);
+    return {
+        h: text?.hAlign ?? (text?.place === 'start' ? 'left' : text?.place === 'end' ? 'right' : fallback.h),
+        v: text?.vAlign ?? (text?.side === 'below' ? 'bottom' : text?.side === 'above' ? 'top' : fallback.v),
+    };
 }
 
 /** The default drawing accent — the Vela logo blue. */
@@ -56,5 +63,5 @@ export function defaultStyle(): DrawingStyle {
 
 /** A neutral default text block (used when a drawing first gains text). */
 export function defaultText(value = ''): DrawingText {
-    return { value, size: 'normal', hAlign: 'left', vAlign: 'top' };
+    return { value, size: 'normal' };
 }

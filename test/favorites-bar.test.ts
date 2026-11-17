@@ -69,4 +69,44 @@ describe('FavoritesBar', () => {
         expect(el.querySelector('.vela-favbar-grip')).toBe(grip);
         expect(el.style.transform).toBe('none');
     });
+
+    it('a sideways drag on a tool reorders the bar and reports the order; the release is not a click', () => {
+        const host = document.createElement('div');
+        document.body.append(host);
+        const armed: Array<string | null> = [];
+        const orders: string[][] = [];
+        const bar = new FavoritesBar(host, (type) => armed.push(type), null, (types) => orders.push(types));
+        bar.setDefinition(def);
+        bar.setFavorites(['trendline', 'hline', 'box']);
+        const el = host.querySelector<HTMLElement>('.vela-favbar')!;
+        const btns = [...el.querySelectorAll<HTMLButtonElement>('.vela-favbar-btn')];
+        // jsdom has no layout: give each tool a 30px slot.
+        btns.forEach((b, i) => {
+            b.getBoundingClientRect = () => ({ left: i * 30, width: 30, right: i * 30 + 30, top: 0, bottom: 30, height: 30, x: i * 30, y: 0, toJSON: () => ({}) });
+        });
+        const first = btns[0]!;
+        first.dispatchEvent(new MouseEvent('pointerdown', { button: 0, clientX: 15, clientY: 15, bubbles: true }));
+        window.dispatchEvent(new MouseEvent('pointermove', { clientX: 16 })); // inside the slop: still a press
+        expect(first.dataset.reordering).toBeUndefined();
+        window.dispatchEvent(new MouseEvent('pointermove', { clientX: 80 })); // past the box's midpoint
+        expect(el.dataset.reordering).toBe('1');
+        window.dispatchEvent(new MouseEvent('pointerup'));
+        first.click();
+        expect(orders).toEqual([['hline', 'box', 'trendline']]);
+        expect(armed).toEqual([]);
+        expect(el.dataset.reordering).toBeUndefined();
+    });
+
+    it('Alt+Arrow moves the focused tool one place', () => {
+        const host = document.createElement('div');
+        document.body.append(host);
+        const orders: string[][] = [];
+        const bar = new FavoritesBar(host, () => {}, null, (types) => orders.push(types));
+        bar.setDefinition(def);
+        bar.setFavorites(['trendline', 'hline']);
+        const second = host.querySelectorAll<HTMLButtonElement>('.vela-favbar-btn')[1]!;
+        second.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true }));
+        second.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true })); // already first
+        expect(orders).toEqual([['hline', 'trendline']]);
+    });
 });

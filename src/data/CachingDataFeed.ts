@@ -128,7 +128,12 @@ export class CachingDataFeed implements MarketDataFeed {
             // The `to` filter guards against providers that over-serve past the bound.
             const fetched = await this.fetchRange(cfg, range);
             const bars = fetched.bars.filter((b) => b.time <= range.to!);
-            if (bars.length > 0) {
+            // Coverage is ONE unbroken stretch down from the tip. A block that ends short of
+            // it is served but not cached: merging it would leave a hole that reads as covered,
+            // and every later request for that hole would come back empty.
+            const coverageStart = Number.isFinite(covFrom) ? covFrom : cached![0]!.time;
+            const reaches = range.to >= coverageStart - timeframeToMs(cfg.timeframe ?? '60');
+            if (bars.length > 0 && reaches) {
                 this.store.merge(key, bars);
                 this.store.markCovered(key, fetched.coveredDownTo ?? bars[0]!.time);
             }

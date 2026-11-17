@@ -16,6 +16,7 @@ import type { MarketDataFeed } from '../core/ports/MarketDataFeed';
 import type { ScriptingEngine } from '../core/ports/ScriptingEngine';
 import type { IndicatorHandle } from '../core/IndicatorHandle';
 import { Statusline, statuslineInkOf, type StatuslinePart } from '../widget/statusline';
+import { venueLabel } from '../widget/statusline-model';
 import { MarketStatusTracker } from '../widget/market-status';
 import { SessionShadingTracker, parseSessionSpec } from '../widget/session-shading';
 import { timeframeMs } from '../widget/timeframe';
@@ -505,7 +506,7 @@ export class ChartCell {
         this.inner.on('replay:start', () => this.watermark?.setReplaying(true));
         this.inner.on('replay:end', () => this.watermark?.setReplaying(false));
         this.statusline = deps.statusline ? new Statusline(this.host, symbol ?? '', (sym) => this.inner?.data.symbolIcon(sym)) : null;
-        this.statusline?.setMeta(seed.timeframe ?? '60', this.state.provider ?? '');
+        this.statusline?.setMeta(seed.timeframe ?? '60', this.venueOf(symbol ?? ''));
         for (const [part, visible] of statuslinePartEntries(seed.statuslineParts)) this.statusline?.setPartVisible(part, visible);
         this.statusline?.onChart(this.inner);
         // The status line's right-click menu: part toggles route through the cell so the
@@ -523,7 +524,7 @@ export class ChartCell {
         void this.inner.data.ready().then(() => {
             if (this.inner && this.state.symbol) {
                 this.statusline?.setSymbol(this.state.symbol);
-                this.statusline?.setMeta(this.state.timeframe ?? '60', this.inner.data.displayPrefix(this.state.symbol) ?? this.state.provider ?? '');
+                this.statusline?.setMeta(this.state.timeframe ?? '60', this.venueOf(this.state.symbol));
             }
             this.refreshSymbolMetadata();
             if (this.inner && this.state.symbol) this.marketStatus?.track(this.inner.data, this.state.symbol);
@@ -627,6 +628,12 @@ export class ChartCell {
         });
     }
 
+    /** The venue chip for a symbol: its listing prefix, else its provider's name. */
+    private venueOf(symbol: string): string {
+        const data = this.inner?.data;
+        return venueLabel((symbol ? data?.displayPrefix(symbol) : null) ?? this.state.provider ?? '', data?.providers() ?? []);
+    }
+
     /**
      * Project a market identity into the cell state and its display overlays (watermark,
      * statusline), WITHOUT the data-dependent bookkeeping. Runs twice per user pick: once
@@ -641,7 +648,7 @@ export class ChartCell {
         this.state.session = normalizeSession(this.inner?.market.session);
         this.watermark?.update(symbol, timeframe);
         this.statusline?.setSymbol(symbol);
-        this.statusline?.setMeta(timeframe, this.inner?.data.displayPrefix(symbol) ?? this.state.provider ?? '');
+        this.statusline?.setMeta(timeframe, this.venueOf(symbol));
         if (this.inner) this.statusline?.onChart(this.inner); // drop the old market's resting OHLC
     }
 
@@ -942,7 +949,8 @@ export class ChartCell {
         }
         sections.push(advanced, timezoneSection);
         if (this.sessionAvailableFlag) sections.push(sessionSection);
-        sections.push(watermarkSection);
+        // A shell built without the watermark has nothing for these toggles to show or hide.
+        if (this.watermark) sections.push(watermarkSection);
         chart.renderer.setSettingsSections(sections);
     }
 

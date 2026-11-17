@@ -4,6 +4,7 @@ import { sidePanels } from '../src/widget/contributions';
 import { registerTradePanel } from '../desktop/trade-panel';
 import { ticket } from '../desktop/ticket';
 import type { TradeFeed } from '../desktop/trading';
+import { createTradeRouter } from '../desktop/trade-route';
 
 const spec = {
     symbol: 'XAUUSD', digits: 2, tickSize: 0.01, tickValueLoss: 0.01, tickValueProfit: 0.01,
@@ -16,14 +17,14 @@ const snapshot = {
 
 function mountPanel() {
     const listeners = new Set<(s: unknown) => void>();
-    const feed = { snapshot, setSymbol() {}, refresh() {}, on: (cb: (s: unknown) => void) => { listeners.add(cb); return () => listeners.delete(cb); }, trading: {} } as unknown as TradeFeed;
-    registerTradePanel(feed);
+    const feed = { snapshot, watch: () => () => {}, specOf: () => spec, refresh() {}, on: (cb: (s: unknown) => void) => { listeners.add(cb); return () => listeners.delete(cb); }, trading: {} } as unknown as TradeFeed;
+    registerTradePanel(createTradeRouter(feed));
     const desc = sidePanels().find((p) => p.id === 'desktop.trade')!;
     const body = document.createElement('div');
     document.body.append(body);
     const toggled: Array<[string, boolean | undefined]> = [];
     const header = { slot: document.createElement('div'), close: () => {} };
-    const handle = desc.mount({ toast() {}, togglePanel: (id: string, open?: boolean) => toggled.push([id, open]) } as never, body, header as never)!;
+    const handle = desc.mount({ host: body, toast() {}, togglePanel: (id: string, open?: boolean) => toggled.push([id, open]) } as never, body, header as never)!;
     const handlers = new Map<string, (p: never) => void>();
     const drawings = [
         { id: 'long1', type: 'position', anchors: [{ time: 1, price: 4100 }, { time: 2, price: 4090 }, { time: 2, price: 4140 }] },

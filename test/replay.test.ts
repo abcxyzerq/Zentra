@@ -50,9 +50,12 @@ class ReplayFeed implements MarketDataFeed {
         this.all = universe(total);
     }
 
+    /** The most bars one request answers, newest kept: a source that caps its answers. */
+    cap = Infinity;
+
     async load(cfg: MarketConfig): Promise<OHLCV[]> {
         if (cfg.data?.length) return cfg.data;
-        return this.all.slice(-(cfg.bars ?? 500));
+        return this.all.slice(-Math.min(cfg.bars ?? 500, this.cap));
     }
 
     /** While set, every ranged fetch waits on it — a source slow to serve old history. */
@@ -63,6 +66,7 @@ class ReplayFeed implements MarketDataFeed {
         if (this.gate) await this.gate;
         let out = this.all.filter((b) => (range.from == null || b.time >= range.from) && (range.to == null || b.time <= range.to));
         if (range.limit != null && out.length > range.limit) out = out.slice(-range.limit);
+        if (out.length > this.cap) out = out.slice(-this.cap);
         return out;
     }
 
@@ -562,6 +566,99 @@ describe('chart.replay', () => {
         expect(ends).toEqual([]);
     });
 
+    it('a point far behind the loaded history loads a window around it, and the bars ahead as the replay reaches them', async () => {
+        const { chart, feed, renderer } = make({ bars: 100, total: 12_000 });
+        feed.cap = 2_000; // depth alone never reaches the point: every answer holds the newest 2,000 bars
+        await chart.ready();
+        const from = T0 + 500 * HOUR;
+        await chart.replay.start({ from });
+
+        expect(chart.replay.state.cursorTime).toBe(from);
+        expect(renderer.bars.length).toBe(100); // the chart's own depth, behind the point
+        expect(renderer.bars[0]!.time).toBe(from - 99 * HOUR);
+        expect(chart.replay.state.remaining).toBeLessThan(1_100); // one stretch ahead, not the 11,499 bars up to the present
+        expect(chart.replay.bounds).toEqual({ first: from - 99 * HOUR, last: T0 + 11_999 * HOUR }); // the present stays in reach
+
+        // Walks past the first stretch: the next ones land before the hidden bars run out.
+        for (let i = 1; i <= 1_500; i += 1) {
+            if (!chart.replay.step()) {
+                await flush();
+                expect(chart.replay.step()).toBe(true);
+            }
+            if (i % 100 === 0) await flush();
+        }
+        expect(chart.replay.state.cursorTime).toBe(from + 1_500 * HOUR);
+        expect(renderer.bars.every((b, i, all) => i === 0 || b.time === all[i - 1]!.time + HOUR)).toBe(true); // no bar skipped or doubled
+
+        // A seek past what is loaded lands there the same way.
+        await chart.replay.start({ from: T0 + 9_000 * HOUR });
+        expect(chart.replay.state.cursorTime).toBe(T0 + 9_000 * HOUR);
+        expect(chart.replay.state.active).toBe(true);
+
+        // Stopping brings the latest history back, live.
+        const ends: string[] = [];
+        chart.on('replay:end', (e) => ends.push(e.reason));
+        chart.replay.stop();
+        await vi.waitFor(() => expect(renderer.bars[renderer.bars.length - 1]?.close).toBe(11_999));
+        expect(ends).toEqual(['stopped']);
+        expect(renderer.bars.length).toBe(100);
+        expect(chart.replay.state.active).toBe(false);
+        expect(feed.onBar).not.toBeNull();
+    });
+
+    it('a far point older than anything the source holds deepens to its oldest bar, as a near one does', async () => {
+        const { chart, renderer } = make({ bars: 100, total: 12_000 });
+        await chart.ready();
+        await chart.replay.start({ from: T0 - 100 * HOUR });
+        expect(chart.replay.state.cursorTime).toBe(T0);
+        expect(renderer.bars.map((b) => b.time)).toEqual([T0]);
+        expect(chart.replay.step()).toBe(true);
+        expect(chart.replay.state.cursorTime).toBe(T0 + HOUR);
+    });
+
+    it('a windowed replay that reaches the present ends as finished, on the full history it walked', async () => {
+        const { chart, feed, renderer } = make({ bars: 100, total: 6_200 });
+        await chart.ready();
+        const ends: string[] = [];
+        chart.on('replay:end', (e) => ends.push(e.reason));
+        await chart.replay.start({ from: T0 + 1_000 * HOUR }); // 5,100 bars behind the loaded head
+        expect(chart.replay.state.remaining).toBeLessThan(1_100);
+
+        for (let i = 0; i < 6_000 && ends.length === 0; i += 1) {
+            if (!chart.replay.step()) await flush();
+            if (i % 100 === 0) await flush();
+        }
+        expect(ends).toEqual(['finished']);
+        expect(renderer.bars[renderer.bars.length - 1]!.close).toBe(6_199);
+        expect(feed.onBar).not.toBeNull(); // live again
+    });
+
+    it('a timeframe switch far back in history carries the replay on a window: today\'s bars never reach the indicators', async () => {
+        const engine = new RecordingEngine();
+        const { chart, feed, renderer } = make({ bars: 100, total: 12_000, engine });
+        feed.cap = 2_000;
+        await chart.ready();
+        chart.addIndicator('probe');
+        await flush();
+        const from = T0 + 500 * HOUR;
+        await chart.replay.start({ from });
+        const ends: string[] = [];
+        chart.on('replay:end', (e) => ends.push(e.reason));
+        engine.executions = [];
+
+        await chart.setMarket({ timeframe: '120' });
+        expect(chart.replay.state.active).toBe(true);
+        await vi.waitFor(() => expect(chart.replay.state.cursorTime).not.toBeNull());
+        await flush();
+
+        expect(chart.replay.state.cursorTime).toBe(from - HOUR); // the bars closed by the point, on the new clock
+        expect(renderer.bars.length).toBe(100);
+        expect(chart.replay.state.remaining).toBeLessThan(2_100); // one stretch of 1,000 two-hour bars (this feed serves hourly bars on any timeframe)
+        expect(engine.executions).not.toContain(11_999); // never ran over the present
+        expect(engine.executions[engine.executions.length - 1]).toBe(499);
+        expect(ends).toEqual([]);
+    });
+
     it('native indicators restart without live data, and live again on stop and on finish', async () => {
         const contexts: NativeIndicatorContext[] = [];
         registerNativeIndicator({
@@ -970,7 +1067,7 @@ describe('lower-timeframe ticks', () => {
         const ticks = await source({ time: T0, open: 5, high: 6, low: 4, close: 6 }, { end: T0 + HOUR, signal: new AbortController().signal });
 
         expect(calls).toEqual([{ ticker: 'BTCUSDT', tf: '1', range: { from: T0, to: T0 + HOUR - 1, session: 'extended' } }]);
-        expect(ticks).toEqual([{ price: 6, open: 5, high: 6, low: 4 }]);
+        expect(ticks).toEqual([{ price: 6, open: 5, high: 6, low: 4, end: T0 + 60_000 }]); // each update closes one finer bar later
     });
 
     it('lowerTimeframeTicks serves nothing for a symbol no provider resolves', async () => {

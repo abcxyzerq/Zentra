@@ -143,14 +143,8 @@ export abstract class PositionTool extends Drawing {
     set entryPrice(v: number) {
         const a = this.anchors[0];
         if (!a || !Number.isFinite(v)) return;
-        const stop = this.anchors[1];
-        const target = this.anchors[2];
-        const dp = this.snap(v) - a.price;
-        a.price += dp;
-        if (stop && target) {
-            stop.price += dp;
-            target.price += dp;
-        }
+        a.price = this.snap(v);
+        this.clamp();
     }
 
     get stopPrice(): number {
@@ -296,7 +290,7 @@ export abstract class PositionTool extends Drawing {
         const [entry, stop, target] = this.anchors;
         if (!entry || !stop || !target) return;
         if (index === POSITION_HANDLE.move) {
-            const dp = this.snap(pt.price) - entry.price;
+            // The entry's price moves alone: the stop and target keep their prices. Time shifts the whole position.
             // Move by pixels, not by a time delta: a weekend gap is one bar wide, so a plain time shift
             // would stretch the position when its right edge sits across one.
             const dx = proj ? proj.xOf(pt.time) - proj.xOf(entry.time) : 0;
@@ -304,8 +298,8 @@ export abstract class PositionTool extends Drawing {
             for (const a of this.anchors) {
                 const y = proj ? proj.yOf(a.price, this.paneId) : null;
                 a.time = proj && y != null && a !== entry ? proj.pxToPoint(proj.xOf(a.time) + dx, y, this.paneId).time : a.time + dt;
-                a.price += dp;
             }
+            entry.price = this.snap(pt.price);
         } else if (index === POSITION_HANDLE.stop) stop.price = this.snap(pt.price);
         else if (index === POSITION_HANDLE.target) target.price = this.snap(pt.price);
         else if (index === POSITION_HANDLE.width) {

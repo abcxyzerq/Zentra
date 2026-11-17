@@ -4,6 +4,7 @@ import type { OHLCV } from './model/ohlcv';
 import type { ReplayTick, ReplayTickSource } from './ReplayControl';
 import type { DataControl } from './DataControl';
 import type { MarketSnapshot } from './options';
+import { timeframeToMs } from '../data/timeframe';
 
 /**
  * Ticks from the chart's own data provider at a finer `timeframe` (`'1'`, `'5'`, …): for
@@ -19,20 +20,22 @@ export function lowerTimeframeTicks(chart: { readonly market: MarketSnapshot; re
         if (!resolved || !provider) return [];
         const bars = await provider.getBars(resolved.ticker, timeframe, { from: bar.time, to: end - 1, ...(session ? { session } : {}) });
         if (signal.aborted) return [];
-        return barsToTicks(bars.filter((b) => b.time >= bar.time && b.time < end));
+        return barsToTicks(bars.filter((b) => b.time >= bar.time && b.time < end), timeframeToMs(timeframe));
     };
 }
 
 /**
  * Turn bars into the ticks a replay plays: one update per bar — the candle closes at its
  * close and stretches to its high and low, with its volume; the first bar also sets the open.
+ * With `spanMs`, the bars' length, each update also carries the time it closes at (`end`).
  */
-export function barsToTicks(bars: readonly OHLCV[]): ReplayTick[] {
+export function barsToTicks(bars: readonly OHLCV[], spanMs?: number): ReplayTick[] {
     return bars.map((b) => ({
         price: b.close,
         open: b.open,
         high: b.high,
         low: b.low,
         ...(b.volume === undefined ? {} : { volume: b.volume }),
+        ...(spanMs === undefined ? {} : { end: b.time + spanMs }),
     }));
 }

@@ -266,9 +266,10 @@ export interface IChartRenderer {
      * Replace all price bars. By default re-frames the view (a fresh series). Pass
      * `{ preserveView: true }` to keep the current viewport — used when extending the
      * same series in place (e.g. swapping a quick preview for the full history) so
-     * candles don't jump.
+     * candles don't jump. `{ keepPriceScale: true }` says the bars are the same symbol's
+     * (a timeframe or session switch): a price range the user set by hand stays.
      */
-    setBars(bars: OHLCV[], opts?: { preserveView?: boolean }): void;
+    setBars(bars: OHLCV[], opts?: { preserveView?: boolean; keepPriceScale?: boolean }): void;
     /** Append a new bar or replace the forming (last) bar, decided by time. */
     updateBar(bar: OHLCV): void;
 

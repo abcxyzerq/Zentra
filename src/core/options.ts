@@ -60,6 +60,10 @@ export interface MarketSwitch {
     session?: MarketSession;
     data?: OHLCV[];
     visibleRange?: VisibleRangePreset | VisibleRange;
+    /** Reload the market from its provider even when nothing above changed — for a source
+     *  whose history changed underneath, such as a provider re-registered for another
+     *  broker account. Reloads like a symbol change and emits `market:changed`. */
+    reload?: boolean;
 }
 
 /**

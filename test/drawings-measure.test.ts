@@ -126,10 +126,10 @@ describe('drawings/position tools', () => {
         expect(d.anchors[2]).toEqual({ time: 5 * HR, price: 70.5 });
     });
 
-    it('the move handle shifts everything and keeps each offset; the width handle keeps x2 right of x1', () => {
+    it('the move handle shifts the entry price alone and the whole position in time; the width handle keeps x2 right of x1', () => {
         const d = long();
-        d.dragHandle(POSITION_HANDLE.move, { time: 2 * HR, price: 60 });
-        expect(d.anchors.map((a) => a.price)).toEqual([60, 50, 80]);
+        d.dragHandle(POSITION_HANDLE.move, { time: 2 * HR, price: 55 });
+        expect(d.anchors.map((a) => a.price)).toEqual([55, 40, 70]);
         expect(d.anchors[0]!.time).toBe(2 * HR);
         expect(d.anchors[1]!.time).toBe(7 * HR);
         d.dragHandle(POSITION_HANDLE.width, { time: 9 * HR, price: 0 });
@@ -165,8 +165,10 @@ describe('drawings/position tools', () => {
         expect(d.anchors[2]!.price).toBe(82);
         d.applySettings({ stopPrice: 60 }); // above the entry → pulled to one tick below
         expect(d.anchors[1]!.price).toBe(49.5);
-        d.applySettings({ entryPrice: 55 }); // moves the whole position
-        expect(d.anchors.map((a) => a.price)).toEqual([55, 54.5, 87]);
+        d.applySettings({ entryPrice: 55 }); // the stop and target keep their prices
+        expect(d.anchors.map((a) => a.price)).toEqual([55, 49.5, 82]);
+        d.applySettings({ entryPrice: 85 }); // past the target → the target is pushed one tick above
+        expect(d.anchors.map((a) => a.price)).toEqual([85, 49.5, 85.5]);
     });
 
     it('a position saved with its zones on the wrong side is mirrored once on load', () => {

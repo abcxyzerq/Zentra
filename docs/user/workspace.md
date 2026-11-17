@@ -104,7 +104,9 @@ ws.setLocale('de');      // one language, direction and formatting for EVERY cel
 ws.maximizeCell('sol');  // one cell over the whole grid (null restores) — pure presentation,
 ws.maximizedCell;        //  the other cells keep everything; layout/state changes restore
 ws.swapCells('btc', 'eth'); // the two cells trade SLOTS (arrangement only — cells untouched)
-ws.on('cell:active' | 'layout:changed' | 'cell:maximized' | 'cell:created' | 'cell:destroyed' | 'cell:priceStyle' | 'state:changed' | 'locale:changed', cb);
+ws.setSymbolFavorites(['NASDAQ:AAPL', 'binance:BTCUSDT']); // the starred symbols, listed first in the symbol search
+ws.symbolFavorites;      //  (a star on a search row adds or removes one; saved with the state)
+ws.on('cell:active' | 'layout:changed' | 'cell:maximized' | 'cell:created' | 'cell:destroyed' | 'cell:priceStyle' | 'symbolFavorites:changed' | 'state:changed' | 'locale:changed', cb);
 ```
 
 **Rule of thumb:** hold the cell (or its identity), read `cell.chart` at the point of
@@ -273,9 +275,13 @@ ws.replay.on('replay:step', ({ cursorTime, remaining }) => updateUi(cursorTime, 
   closed over the weekend never shows Monday while the clock is still on Sunday.
 - **The finest timeframe sets the pace.** A step moves the clock to the next bar close on any
   chart, and each chart reveals what closed by then, so a coarser chart shows its bar the
-  moment it completes. In a multi-chart layout, bars are revealed whole. A single-chart
-  layout hands every call to that chart's own replay, including
-  [tick replay](./api-reference.md#tick-replay).
+  moment it completes. A single-chart layout hands every call to that chart's own replay,
+  including [tick replay](./api-reference.md#tick-replay).
+- **An update interval builds bars as they formed.** `ws.replay.setUpdateInterval('5')` makes a
+  step, or a beat of `play`, add five minutes on the shared clock: each chart on a coarser
+  timeframe builds its open bar from its provider's 5-minute bars, and a chart on 5 minutes or
+  finer reveals the bars that closed. A closed market is crossed in one step. `null` (the
+  default) reveals whole bars; `ws.replay.updateInterval` reads the current one.
 - **The grid can change underneath.** A cell added by a layout change joins at the shared
   time; a cell switching symbol rejoins once its new bars load; a timeframe switch keeps the
   cell's place.
@@ -283,6 +289,8 @@ ws.replay.on('replay:step', ({ cursorTime, remaining }) => updateUi(cursorTime, 
 - **The state follows the active cell.** `state.active`, `playing` and `intervalMs` describe
   the whole workspace; `cursorTime`, `remaining` and `nextTime` (and `bounds`) read the
   active cell's chart, and the `replay:step` / `replay:tick` events report it.
+  `replay:start` fires for `start()` and whenever the active cell's chart resumes on its own:
+  after a timeframe or session switch, or when it rejoins after a symbol switch.
 
 A contribution drives it as `ctx.replay`. Driving one cell's `chart.replay` directly still
 replays that chart alone. The cut rule is exported for interfaces that preview it:
@@ -299,8 +307,11 @@ The state SURFACE is the product; persistence is an adapter on top of it.
 
 ```ts
 const state = ws.getState();
-// → { version: 1, layout, trackSizes?, activeCellId?, sync?, timezone?, favorites?,
-//     timeframeFavorites?, drawingTools?, charts: […], ext? }
+// → { version: 1, layout, trackSizes?, activeCellId?, sync?, timezone?, theme?, favorites?,
+//     timeframeFavorites?, symbolFavorites?, drawingTools?, charts: […], ext? }
+// `theme` = the color theme by id ('dark', 'light' or a registered theme's id; a custom
+// theme object has none and is not saved). It applies before the charts, so each chart's
+// own saved colors stay on top of it. `symbolFavorites` = the starred symbols, in order.
 // `drawingTools` = { defaults?, templates?, magnet?, stay? }: each drawing tool's remembered
 // settings (what its next drawing starts from), its saved styles, the magnet and
 // stay-in-drawing-mode — shared by every chart of the workspace, like the favorite stars.
@@ -751,8 +762,9 @@ shell's own bounds, not the viewport, are what count.
 The `theme` option (`'dark'`, `'light'`, or a full theme object) skins the whole shell —
 charts, topbar, menus, panels. Swap it at runtime with `ws.setTheme(...)`: every chart
 re-skins live and the chrome follows, no rebuild. Users reach the same switch in chart
-settings → Canvas → Theme. The built-in themes share the same candle colors, so
-switching never recolors the series.
+settings → Canvas → Theme. A switch gives every chart the new theme's grid, axis lines and
+text, and keeps each chart's background and candle colors (bodies, borders and wicks); a
+line or area color someone picked stays too. The theme is saved with the state.
 
 ## Localization
 

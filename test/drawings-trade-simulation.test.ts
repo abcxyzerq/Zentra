@@ -134,19 +134,18 @@ describe('DrawingPainter: simulated trade', () => {
         expect(dashes).not.toContainEqual([4, 3]);
     });
 
-    it('the winning and the losing zone take their own fills, and a restyle changes only the fill', () => {
+    it('the traversed part deepens its own zone: the zone fill painted again, in whatever color the zone has', () => {
+        const d = long() as PositionTool;
+        d.profitColor = '#ffffff40';
         const win = recorder();
-        const d = long();
         new DrawingPainter().paintAll(win.ctx, [d], proj(bars), theme);
-        const winFill = win.rects.find((r) => r[2] === 20)![4];
-        d.applySettings({ 'style.activeProfitFill': '#112233', 'style.activeProfitOpacity': 1 });
-        const styled = recorder();
-        new DrawingPainter().paintAll(styled.ctx, [d], proj(bars), theme);
-        const styledRect = styled.rects.find((r) => r[2] === 20)!;
-        expect(styledRect[4]).not.toBe(winFill);
-        expect(styledRect.slice(0, 4)).toEqual([10, 30, 20, 20]); // geometry untouched
+        const fills = win.rects.filter((r) => r[4] === '#ffffff40');
+        expect(fills.map((r) => r.slice(0, 4))).toContainEqual([10, 30, 20, 20]); // over the profit zone, from fill bar to TP bar
+        expect(fills).toHaveLength(2); // the zone, then the traversed part over it
+        const loser = long() as PositionTool;
+        loser.lossColor = '#00000040';
         const loss = recorder();
-        new DrawingPainter().paintAll(loss.ctx, [long()], proj([bar(10, 49, 51), bar(20, 38, 52)]), theme);
-        expect(loss.rects.find((r) => r[2] === 10)?.[4]).not.toBe(winFill); // exit at SL: the losing fill
+        new DrawingPainter().paintAll(loss.ctx, [loser], proj([bar(10, 49, 51), bar(20, 38, 52)]), theme);
+        expect(loss.rects.find((r) => r[2] === 10)?.[4]).toBe('#00000040'); // exit at SL: the loss zone's own fill
     });
 });

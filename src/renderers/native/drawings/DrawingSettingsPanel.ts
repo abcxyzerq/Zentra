@@ -3,6 +3,7 @@ import { msg } from '../../../core/i18n/message';
 import { textOf } from '../../../core/i18n/text';
 import type { MessageLike, Translator } from '../../../core/i18n/types';
 import type { Drawing, DrawingToolDefaults, DrawingToolTemplate, SerializedDrawing, SettingsField } from '../../../core/drawings';
+import { textAlignOf } from '../../../core/drawings';
 import {
     DEFAULT_DRAWING_COLOR,
     FIB_PRESETS,
@@ -77,15 +78,17 @@ const TEXT = {
     none: msg('drawing.settings.none', 'None'),
     label: msg('drawing.settings.label', 'Label'),
     addALabel: msg('drawing.settings.addALabel', 'Add a label'),
-    place: msg('drawing.settings.place', 'Position'),
-    positionAlongTheLine: msg('drawing.settings.positionAlongTheLine', 'Position along the line'),
-    start: msg('drawing.settings.start', 'Start'),
-    middle: msg('drawing.settings.middle', 'Middle'),
-    end: msg('drawing.settings.end', 'End'),
-    side: msg('drawing.settings.side', 'Side'),
-    sideOfTheLine: msg('drawing.settings.sideOfTheLine', 'Side of the line'),
-    above: msg('drawing.settings.above', 'Above'),
-    below: msg('drawing.settings.below', 'Below'),
+    horizontal: msg('drawing.settings.horizontal', 'Horizontal'),
+    vertical: msg('drawing.settings.vertical', 'Vertical'),
+    horizontalAlignment: msg('drawing.settings.horizontalAlignment', 'Horizontal alignment of the text'),
+    verticalAlignment: msg('drawing.settings.verticalAlignment', 'Vertical alignment of the text'),
+    alignLeft: msg('drawing.settings.alignLeft', 'Left'),
+    alignCenter: msg('drawing.settings.alignCenter', 'Center'),
+    alignRight: msg('drawing.settings.alignRight', 'Right'),
+    alignTop: msg('drawing.settings.alignTop', 'Top'),
+    alignMiddle: msg('drawing.settings.alignMiddle', 'Middle'),
+    alignInside: msg('drawing.settings.alignInside', 'Inside'),
+    alignBottom: msg('drawing.settings.alignBottom', 'Bottom'),
     textColor: msg('drawing.settings.textColor', 'Text color'),
     bold: msg('drawing.settings.bold', 'Bold'),
     italic: msg('drawing.settings.italic', 'Italic'),
@@ -132,7 +135,6 @@ export interface DrawingPanelEnv {
 }
 
 /** The tools whose label can slide along the line and sit under it. */
-const LINE_LABEL_TYPES = new Set(['trendline', 'ray', 'extendedline', 'infoline', 'trendangle']);
 /** Tools whose points are not worth listing: a free-hand stroke, a line with no price, or a
  *  position (its own section edits entry, stop and target). */
 const NO_POINTS = new Set(['freehand', 'highlighter', 'vline', 'position', 'shortposition']);
@@ -758,25 +760,28 @@ export class DrawingSettingsPanel {
             const rows: HTMLElement[] = [];
             if (has('text.value')) rows.push(this.textArea(b, this.t(TEXT.addALabel), 1));
             rows.push(row(this.t(TEXT.style), ...this.textStyling(b, has)));
-            if (LINE_LABEL_TYPES.has(type) && has('text.value')) {
-                const place = row(
-                    this.t(TEXT.place),
-                    this.seg(b, this.t(TEXT.positionAlongTheLine), [
-                        { value: 'start', html: this.t(TEXT.start) },
-                        { value: 'middle', html: this.t(TEXT.middle) },
-                        { value: 'end', html: this.t(TEXT.end) },
-                    ], () => b.live().text?.place ?? 'middle', (v) => b.edit({ 'text.place': v }), true),
+            if (has('text.hAlign') && has('text.value')) {
+                // On a line the two run along it and across it; on a box they pick over it, inside it or under it.
+                const horizontal = row(
+                    this.t(TEXT.horizontal),
+                    this.seg(b, this.t(TEXT.horizontalAlignment), [
+                        { value: 'left', html: this.t(TEXT.alignLeft) },
+                        { value: 'center', html: this.t(TEXT.alignCenter) },
+                        { value: 'right', html: this.t(TEXT.alignRight) },
+                    ], () => textAlignOf(b.live().text, type).h, (v) => b.edit({ 'text.hAlign': v }), true),
                 );
-                const side = row(
-                    this.t(TEXT.side),
-                    this.seg(b, this.t(TEXT.sideOfTheLine), [
-                        { value: 'above', html: this.t(TEXT.above) },
-                        { value: 'below', html: this.t(TEXT.below) },
-                    ], () => b.live().text?.side ?? 'above', (v) => b.edit({ 'text.side': v }), true),
+                const vertical = row(
+                    this.t(TEXT.vertical),
+                    this.seg(b, this.t(TEXT.verticalAlignment), [
+                        { value: 'top', html: this.t(TEXT.alignTop) },
+                        // A box's top and bottom sit outside it, so its middle reads as inside.
+                        { value: 'center', html: this.t(type === 'box' ? TEXT.alignInside : TEXT.alignMiddle) },
+                        { value: 'bottom', html: this.t(TEXT.alignBottom) },
+                    ], () => textAlignOf(b.live().text, type).v, (v) => b.edit({ 'text.vAlign': v }), true),
                 );
                 // Where the label sits only matters once there is one.
-                b.watch(() => (place.hidden = side.hidden = words() === ''));
-                rows.push(place, side);
+                b.watch(() => (horizontal.hidden = vertical.hidden = words() === ''));
+                rows.push(horizontal, vertical);
             }
             return rows;
         });

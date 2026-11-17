@@ -1430,23 +1430,17 @@ export class NativeRenderer implements IChartRenderer {
         return { ...b, high: o + (b.high - o) * t, low: o + (b.low - o) * t, close: o + (b.close - o) * t };
     }
 
-    /** A theme's up and down colors are the series' defaults: on a theme switch, every series
-     *  color still on the previous theme's moves to the next theme's, and a color a host or
-     *  user chose stays. Colors left to inherit (`null`) keep inheriting. */
-    private followThemeCandles(prev: VelaTheme, next: VelaTheme): void {
-        if (prev.upColor === next.upColor && prev.downColor === next.downColor) return;
+    /** A theme switch recolors the plot: the candles (bodies, borders, wicks), bars, grid and
+     *  axis lines take the next theme's colors, replacing any picked before the switch. Line
+     *  and area colors still on the previous theme's candle colors follow it; others stay. */
+    private adoptThemeColors(prev: VelaTheme, next: VelaTheme): void {
         const follow = themeColorFollower(prev, next);
         const s = this.scene.style;
-        this.candleUp = follow(this.candleUp);
-        this.candleDown = follow(this.candleDown);
-        s.candle = {
-            ...s.candle,
-            borderUpColor: follow(s.candle.borderUpColor),
-            borderDownColor: follow(s.candle.borderDownColor),
-            wickUpColor: follow(s.candle.wickUpColor),
-            wickDownColor: follow(s.candle.wickDownColor),
-        };
-        s.bars = { upColor: follow(s.bars.upColor), downColor: follow(s.bars.downColor) };
+        // The candle colors (bodies, borders, wicks) stay: a theme switch does not repaint them.
+        s.gridVert = { ...s.gridVert, color: null };
+        s.gridHorz = { ...s.gridHorz, color: null };
+        s.borderColor = null;
+        s.separatorColor = null;
         s.line = { ...s.line, color: follow(s.line.color) };
         s.area = { ...s.area, lineColor: follow(s.area.lineColor), topColor: follow(s.area.topColor) };
     }
@@ -1876,8 +1870,16 @@ export class NativeRenderer implements IChartRenderer {
     };
 
     setTheme(theme: VelaTheme): void {
-        this.followThemeCandles(this.appTheme, theme);
-        this.theme = this.deriveTheme(theme);
+        this.adoptThemeColors(this.appTheme, theme);
+        // The plot background stays too. The new theme's text, grid and border inks follow, unless
+        // they would vanish into that background: then the built-in theme of its luminance supplies them.
+        const background = this.theme.background;
+        let next: VelaTheme = { ...this.deriveTheme(theme), background };
+        if (isDarkColor(next.textColor) === isDarkColor(background)) {
+            const rebase = isDarkColor(background) ? DARK_THEME : LIGHT_THEME;
+            next = { ...next, textColor: rebase.textColor, gridColor: rebase.gridColor, borderColor: rebase.borderColor };
+        }
+        this.theme = next;
         this.appTheme = theme;
         // a full app-theme swap re-bases the chrome surface
         this.surfaceBackground = theme.background;
@@ -2058,7 +2060,7 @@ export class NativeRenderer implements IChartRenderer {
     }
 
     // ── price data ──
-    setBars(bars: OHLCV[], opts?: { preserveView?: boolean }): void {
+    setBars(bars: OHLCV[], opts?: { preserveView?: boolean; keepPriceScale?: boolean }): void {
         if (this.introRaf != null) { cancelAnimationFrame(this.introRaf); this.introRaf = null; this.modelAlpha = 1; } // a re-set interrupts a running reveal
         // A series replacement invalidates the forming-bar glide: after an in-place market
         // switch the NEW market's forming bar shares the same bucket open-time, so a stale
@@ -2110,7 +2112,7 @@ export class NativeRenderer implements IChartRenderer {
         // always an initial frame.
         const skipFit = opts?.preserveView === true && this.didInitialFit;
         if (this.coords.width > 0 && !skipFit) {
-            if (this.didInitialFit) this.reframeKeepZoom();
+            if (this.didInitialFit) this.reframeKeepZoom(opts?.keepPriceScale === true);
             else this.fitContent();
             this.didInitialFit = true;
         }
@@ -3765,10 +3767,10 @@ export class NativeRenderer implements IChartRenderer {
     }
 
     /**
-     * Per-pane autoscale — the single price-window pass both layers consume. Folds
-     * the visible series (computePaneScale) with the visible Pine-drawing range
-     * (own drawings per pane + force_overlay drawings on the price pane), so a box/
-     * line/label outside the series range still expands the scale and never clips.
+     * Per-pane autoscale — the single price-window pass both layers consume. Fits the
+     * visible bars and series (computePaneScale); the visible Pine-drawing range (own
+     * drawings per pane + force_overlay drawings on the price pane) sets the window only
+     * on a pane with nothing else to measure, so a far box/line/label never squeezes it.
      * Runs only on Light/Full frames (the crosshair-only Cursor tier reuses the
      * retained pane.scale).
      */
@@ -3801,20 +3803,18 @@ export class NativeRenderer implements IChartRenderer {
             // A merged (own-scale) indicator does NOT contribute to the pane master scale.
             const masterModels = models.filter((m) => m.ownScale !== true);
             // User drawings do not expand the scale (placing one in the empty margin
-            // must not yank the window to follow the cursor). Pine drawings still fold in.
-            let dr = this.chrome.paneDrawingsRange(masterModels, this.scene, pane === pricePane, vr);
+            // must not yank the window to follow the cursor); Pine drawings fit it only when
+            // nothing else on the pane can be measured (computePaneScale).
+            const dr = this.chrome.paneDrawingsRange(masterModels, this.scene, pane === pricePane, vr);
             // force_overlay series render on the price pane whatever pane their indicator
             // owns — fold their visible range in here (their own pane excludes them).
-            if (pane === pricePane) {
-                const or = overlaySeriesRange(this.scene.indicators.values(), i0, s1, (id) => this.scene.offsetOf(id));
-                if (or) dr = dr ? { min: Math.min(dr.min, or.min), max: Math.max(dr.max, or.max) } : or;
-            }
+            const or = pane === pricePane ? overlaySeriesRange(this.scene.indicators.values(), i0, s1, (id) => this.scene.offsetOf(id)) : null;
             // Hidden candles drop out of the price pane's autoscale, so overlay indicators fill
             // the pane — unless layer content still paints at bar prices there (see below), or
             // nothing else on the pane can be measured: the bars then keep the scale, so the
             // axis stays on the price range while hidden instead of the {0,1} placeholder.
             const includeCandles = pane.kind === 'price'
-                && (!this.scene.candlesHidden || this.priceLayersAnchoredToBars(masterModels) || !this.paneHasMeasurableContent(masterModels, dr));
+                && (!this.scene.candlesHidden || this.priceLayersAnchoredToBars(masterModels) || !this.paneHasMeasurableContent(masterModels, dr ?? or));
             // Each pane logs (or not) on its OWN flag — the price pane from the scene setting,
             // study panes from their own — so a study going log never touches the price pane.
             // Scale price chart only: the bars alone set the price window, and indicator plots,
@@ -3823,7 +3823,7 @@ export class NativeRenderer implements IChartRenderer {
             const priceOnly = pane === pricePane && this.scene.scalePriceOnly && includeCandles;
             pane.scaleTarget = priceOnly
                 ? computePaneScale([], this.bars, true, i0, s1, null, paneLogScale(this.scene, pane), (id) => this.scene.offsetOf(id), margins)
-                : computePaneScale(masterModels, this.bars, includeCandles, i0, s1, dr, paneLogScale(this.scene, pane), (id) => this.scene.offsetOf(id), margins);
+                : computePaneScale(masterModels, this.bars, includeCandles, i0, s1, dr, paneLogScale(this.scene, pane), (id) => this.scene.offsetOf(id), margins, or);
             // Percent baseline for THIS pane (the first visible value it measures change from):
             // the first visible bar close on the price pane, else the master series' first
             // visible value. 0 ⇒ no reference yet, so the axis falls back to absolute.
@@ -3943,12 +3943,15 @@ export class NativeRenderer implements IChartRenderer {
      *  zoom (bar spacing), re-anchor the newest bars at the configured right margin.
      *  `clampViewport`'s fit-all-bars floor deliberately does NOT apply — a progressive
      *  head may still be backfilling toward the previous depth, and raising the spacing
-     *  to its temporary bar count would lose the zoom this exists to keep. */
-    private reframeKeepZoom(): void {
+     *  to its temporary bar count would lose the zoom this exists to keep. The same symbol on
+     *  another timeframe keeps a price range set by hand; another symbol's prices autoscale. */
+    private reframeKeepZoom(keepPriceScale = false): void {
         this.animator?.stop(); // a hard re-frame cancels any in-flight gesture
         this.panVelocity = 0;
-        for (const pane of this.scene.panes.values()) pane.manualScale = null; // re-frame ⇒ autoscale resumes
-        for (const sl of this.scene.indicatorScales.values()) sl.manualScale = null;
+        if (!keepPriceScale) {
+            for (const pane of this.scene.panes.values()) pane.manualScale = null; // re-frame ⇒ autoscale resumes
+            for (const sl of this.scene.indicatorScales.values()) sl.manualScale = null;
+        }
         const v: ViewportState = { barSpacing: clampBarSpacing(this.coords.getViewport().barSpacing), rightOffset: this.scene.style.margins.right };
         this.coords.setViewport(v);
         this.targetBarSpacing = v.barSpacing;

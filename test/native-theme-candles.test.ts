@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-// A theme's up and down colors are the candles' defaults: a chart starts on them, a theme
-// switch carries the candles to the next theme's colors, and a color a host or user chose
-// stays. Real charts on the native renderer, painting into the canvas stand-in.
+// A theme's up and down colors are the candles' defaults: a chart starts on them. A later theme
+// switch leaves the candle colors and the plot background as they are; the grid and the text
+// take the new theme's. Real charts on the native renderer, painting into the canvas stand-in.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { DARK_THEME, Vela } from '../src/index';
+import { DARK_THEME, LIGHT_THEME, Vela } from '../src/index';
 import { BEARISH, BULLISH } from '../src/core/palette';
 import type { OHLCV } from '../src/core/model/ohlcv';
 import type { ChartConfig } from '../src/renderers/native/core/chartConfig';
@@ -52,23 +52,38 @@ describe('a theme’s candle colors', () => {
         expect(candles(chart({ theme: OCEAN, upColor: '#111111' }))).toMatchObject({ upColor: '#111111', downColor: '#ff00aa' });
     });
 
-    it('follow a theme switch, borders and wicks included, after the config went through a round trip', () => {
+    it('stay through a theme switch, borders and wicks included, after the config went through a round trip', () => {
         const c = chart({});
         c.renderer.applyConfig(config(c));
         c.setTheme(OCEAN);
         const { borderUpColor, wickDownColor, upColor, downColor } = candles(c);
-        expect([upColor, borderUpColor, downColor, wickDownColor]).toEqual(['#00aaff', '#00aaff', '#ff00aa', '#ff00aa']);
-        expect(config(c).bars).toEqual({ upColor: '#00aaff', downColor: '#ff00aa' });
-        c.setTheme('dark');
-        expect(candles(c)).toMatchObject({ upColor: BULLISH, downColor: BEARISH });
+        expect([upColor, borderUpColor, downColor, wickDownColor]).toEqual([BULLISH, BULLISH, BEARISH, BEARISH]);
     });
 
-    it('leave a candle color someone chose', () => {
+    it('keep the candle and background colors someone chose, while the grid takes the new theme’s', () => {
         const c = chart({});
-        c.renderer.applyConfig({ candles: { upColor: '#123456' } });
+        c.renderer.applyConfig({
+            layout: { background: '#202020' },
+            grid: { vertLines: { color: '#222222' } },
+            candles: { upColor: '#ffffff', downColor: '#000000', borderUpColor: '#111111', wickDownColor: '#333333' },
+        });
         c.setTheme(OCEAN);
-        expect(candles(c)).toMatchObject({ upColor: '#123456', downColor: '#ff00aa' });
-        c.setTheme('dark');
-        expect(candles(c)).toMatchObject({ upColor: '#123456', downColor: BEARISH });
+        expect(candles(c)).toMatchObject({ upColor: '#ffffff', downColor: '#000000', borderUpColor: '#111111', wickDownColor: '#333333' });
+        expect(config(c).layout.background).toBe('#202020');
+        expect(config(c).grid.vertLines.color).toBe(OCEAN.gridColor);
+    });
+
+    it('keep the text readable on a background of the other theme’s luminance', () => {
+        const c = chart({});
+        c.setTheme(LIGHT_THEME);
+        expect(config(c).layout.background).toBe(DARK_THEME.background);
+        expect(config(c).layout.textColor).toBe(DARK_THEME.textColor);
+    });
+
+    it('leave a line color someone chose', () => {
+        const c = chart({});
+        c.renderer.applyConfig({ line: { color: '#123456' } });
+        c.setTheme(OCEAN);
+        expect(config(c).line.color).toBe('#123456');
     });
 });

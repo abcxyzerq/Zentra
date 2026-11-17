@@ -2,7 +2,7 @@ import { msg } from '../../i18n/message';
 import { Drawing, type AnchorSlot, type SerializedDrawing } from '../Drawing';
 import type { DrawingPoint, Projector } from '../geometry';
 import type { SettingsSchema } from '../schema';
-import { TEXT_FIELDS, BORDER_FIELDS } from '../schema';
+import { TEXT_ALIGN_FIELDS, TEXT_FIELDS, BORDER_FIELDS } from '../schema';
 import { distToSegment, handleAt, pointInBox } from '../hittest';
 
 /**
@@ -132,6 +132,7 @@ export class Box extends Drawing {
                 { path: 'midline', label: msg('drawing.box.midline', 'Middle line'), kind: 'boolean', group: 'line' },
                 { path: 'style.fillColor', label: msg('drawing.box.fillColor', 'Fill color'), kind: 'color', group: 'fill' },
                 ...TEXT_FIELDS,
+                ...TEXT_ALIGN_FIELDS,
             ],
         };
     }

@@ -270,3 +270,19 @@ describe('ChartCell — the exchange time-zone rule', () => {
         cell.destroy();
     });
 });
+
+describe('ChartCell — the watermark settings', () => {
+    const watermarkRows = (): boolean => lastRenderer!.settingsSections.some((s) => s.id === 'watermark');
+
+    it('offers the toggles only while the shell has a watermark to toggle', async () => {
+        const without = makeCell('binance:BTCUSDT', makeDeps(makeFeed(), () => 'Etc/UTC', { watermark: false }));
+        await settle();
+        expect(watermarkRows()).toBe(false);
+        without.destroy();
+
+        const withMark = makeCell('binance:BTCUSDT', makeDeps(makeFeed(), () => 'Etc/UTC', { watermark: true }));
+        await settle();
+        expect(watermarkRows()).toBe(true);
+        withMark.destroy();
+    });
+});

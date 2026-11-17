@@ -11,7 +11,7 @@ import type { DataProvider } from '../core/ports/DataProvider';
 import type { ScriptingEngine } from '../core/ports/ScriptingEngine';
 import type { VelaTheme, NativeBackend, VelaOptions } from '../core/options';
 import type { VelaShellOptions } from '../widget/shell-options';
-import { resolveTheme } from '../core/theme';
+import { resolveTheme, themeIdOf } from '../core/theme';
 import { TypedEventBus } from '../core/events/EventBus';
 import { MultiProviderFeed } from '../data/MultiProviderFeed';
 import { sharedBarStore } from '../data/BarStore';
@@ -161,6 +161,9 @@ export interface WorkspaceEventMap extends Record<string, unknown> {
     'cell:maximized': { id: string | null };
     'cell:created': { id: string };
     'cell:destroyed': { id: string };
+    /** The starred symbols changed — a star pressed in the symbol search, or
+     *  `setSymbolFavorites`. */
+    'symbolFavorites:changed': { favorites: string[] };
     /** The persistable state changed (debounced ~500ms) — re-pull `getState()` if you
      *  consume it. The signal custom persistence flows build on. */
     'state:changed': undefined;
@@ -169,7 +172,7 @@ export interface WorkspaceEventMap extends Record<string, unknown> {
     'locale:changed': LocaleChangedEvent;
 }
 
-const DEFAULT_TIMEFRAMES = ['1', '5', '15', '30', '60', '240', 'D', 'W', 'M'];
+const DEFAULT_TIMEFRAMES = ['1', '3', '5', '15', '30', '60', '120', '240', '480', 'D', 'W', 'M'];
 const GAP_PX = 2; // grid gap — the visible seam between cells (splitter strips center on it)
 const POOL_CAP = 16; // dormant slot states kept across layout shrinks
 const TIME_AXIS_H = 22; // px the renderer reserves for a time axis (mirrors NativeRenderer's)
@@ -427,6 +430,7 @@ export class VelaWorkspace {
     private toolDefsBusy = false;
     /** Favorite timeframes — the shared topbar's quick-switch chips, one set for the grid. */
     private tfFavs: string[] = [];
+    private symbolFavs: string[] = [];
     /** Live sync configuration (mutable copy of the option). */
     private readonly syncOpts: SyncOptions = {};
     // ── persistence (state surface + adapter plumbing) ──
@@ -555,8 +559,11 @@ export class VelaWorkspace {
             if (typeof window !== 'undefined') window.addEventListener('beforeunload', this.onUnload);
         }
         this.timezone = boot?.timezone ?? opts.timezone ?? 'Etc/UTC';
+        // Before anything paints: the cells build on the saved theme, then lay their saved colors over it.
+        if (boot?.theme && themeIdOf(boot.theme)) this.opts.theme = boot.theme;
         if (boot?.favorites) this.favs = [...boot.favorites];
         if (boot?.timeframeFavorites) this.tfFavs = [...boot.timeframeFavorites];
+        if (boot?.symbolFavorites) this.symbolFavs = [...boot.symbolFavorites];
         if (boot?.drawingTools) this.adoptDrawingTools(boot.drawingTools);
         const sync = boot?.sync ?? opts.sync;
         for (const kind of SYNC_KINDS) this.applySyncSetting(kind, sync?.[kind]);
@@ -601,6 +608,9 @@ export class VelaWorkspace {
             // Row icons come from each descriptor's OWNING provider (resolveSymbolIcon).
             iconFor: (d) => this.feed.symbolIconOf(d),
             onSelect: (ticker) => this.active.setSymbol(ticker),
+            favorites: () => this.symbolFavs,
+            onFavoriteToggle: (symbol) =>
+                this.setSymbolFavorites(this.symbolFavs.includes(symbol) ? this.symbolFavs.filter((f) => f !== symbol) : [...this.symbolFavs, symbol]),
             onOpenChange: (open) => {
                 // In-chart dialogs (indicator inputs, chart settings) live inside a cell's
                 // chart container, so opening the search from the topbar never hits their
@@ -752,7 +762,7 @@ export class VelaWorkspace {
         this.stripsEl = doc.createElement('div');
         this.stripsEl.className = 'vela-ws-strips';
         this.root.appendChild(this.stripsEl);
-        this.toastHost = new Toast(this.gridEl);
+        this.toastHost = new Toast(this.gridEl, () => this.localeState);
 
         // ONE attribution mark for the whole grid (bottom-left, floating above the
         // bottom-left cell's time axis) — the cells disable their per-chart marks, and
@@ -834,6 +844,8 @@ export class VelaWorkspace {
                       this.refocusActive();
                   },
                   () => this.localeState,
+                  // The active cell's `drawing:favorites` carries the new order to every cell and the saved state.
+                  (types) => this.active.chart.drawings.setFavorites(types),
               )
             : null;
         this.favBar?.setDefinition(this.toolbarDef);
@@ -1263,9 +1275,12 @@ export class VelaWorkspace {
         }
         for (const [id, cs] of byId) charts.push({ id, ...cs }); // pooled strays keep restoring
         const state: WorkspaceState = { version: 1, layout: this.def.id, timezone: this.timezone, sync: { ...this.syncOpts }, charts };
+        const theme = themeIdOf(this.opts.theme);
+        if (theme) state.theme = theme;
         if (this.activeId) state.activeCellId = this.activeId;
         if (this.favs.length > 0) state.favorites = [...this.favs];
         if (this.tfFavs.length > 0) state.timeframeFavorites = [...this.tfFavs];
+        if (this.symbolFavs.length > 0) state.symbolFavorites = [...this.symbolFavs];
         const tools = this.drawingToolsState();
         if (tools) state.drawingTools = tools;
         if (this.trackSizes.size > 0) state.trackSizes = Object.fromEntries([...this.trackSizes].map(([k, v]) => [k, { ...v }]));
@@ -1305,6 +1320,8 @@ export class VelaWorkspace {
         if (this.destroyed) return;
         const st = sanitizeState(state);
         if (!st) return;
+        // Before the cells: a theme switch recolors every chart, and the document's own colors come after.
+        if (st.theme && themeIdOf(st.theme)) this.setTheme(st.theme);
         if (st.favorites) this.favs = [...st.favorites]; // newborn cells inherit below (buildCells)
         this.favBar?.setFavorites(this.favs as never[]);
         if (st.drawingTools) this.adoptDrawingTools(st.drawingTools); // ditto; the active cell takes the magnet/stay mirrors
@@ -1312,6 +1329,7 @@ export class VelaWorkspace {
             this.tfFavs = [...st.timeframeFavorites];
             this.topbar.setTimeframeFavorites(this.tfFavs);
         }
+        if (st.symbolFavorites) this.setSymbolFavorites(st.symbolFavorites);
         // Absent in documents written before the dock existed — those leave the column closed.
         this.dock.applyState(st.panels);
         for (const kind of SYNC_KINDS) this.applySyncSetting(kind, st.sync?.[kind]);
@@ -1436,6 +1454,25 @@ export class VelaWorkspace {
         this.bottombar?.setTimezone(this.timezone, active?.exchangeTimezone);
     }
 
+    /** The starred symbols, listed first in the symbol search (see {@link setSymbolFavorites}). */
+    get symbolFavorites(): readonly string[] {
+        return this.symbolFavs;
+    }
+
+    /**
+     * Replace the starred symbols — `VENUE:TICKER` as the symbol search commits a row, or a
+     * bare ticker. They list first in the search, in this order, each with a filled star.
+     * Emits `symbolFavorites:changed` and saves with the workspace; the same list is a no-op.
+     */
+    setSymbolFavorites(favorites: readonly string[]): void {
+        if (this.destroyed) return;
+        const next = [...new Set(favorites.filter((f) => typeof f === 'string' && f.length > 0))];
+        if (next.length === this.symbolFavs.length && next.every((f, i) => f === this.symbolFavs[i])) return;
+        this.symbolFavs = next;
+        this.events.emit('symbolFavorites:changed', { favorites: [...next] });
+        this.markStateDirty();
+    }
+
     /**
      * Swap the workspace theme at runtime — `'dark'`, `'light'`, or a full custom theme,
      * applied to the shared chrome (topbar, panels, drawing toolbar) and EVERY cell.
@@ -1452,6 +1489,7 @@ export class VelaWorkspace {
         // Each cell's own `setTheme` no-ops once the theme already matches, so the
         // per-cell `theme:changed` echoes (see wireCell) terminate immediately.
         for (const cell of this.cellsById.values()) cell.chart.setTheme(t);
+        this.markStateDirty();
     }
 
     // ── layout ──────────────────────────────────────────────────

@@ -1,5 +1,5 @@
 import type { Drawing, Projector, DrawingStyle } from '../../../core/drawings';
-import { Box, HorizontalLine, VerticalLine, SegmentDrawing, TrendLine, FibRatios, RadialFib, FibSpiral, GannSquare, GANN_SQUARE_ARCS, DedekindTessellation, MachFigure, MeasureBox, PositionTool, PatternDrawing, CalloutBase, Callout, Comment, PriceNote, Signpost, Note, PriceLabel, ArrowMark, GlyphStamp, RegressionChannel, AnchoredVwap, FixedRangeVolumeProfile, Magnifier, PriceActionZone, Liquidity, magnifierTimeframeLabel, lineSegmentIntersection, effectiveFillColor, VALID_FILL, INVALID_FILL, DEFAULT_DRAWING_COLOR } from '../../../core/drawings';
+import { Box, HorizontalLine, VerticalLine, SegmentDrawing, TrendLine, FibRatios, RadialFib, FibSpiral, GannSquare, GANN_SQUARE_ARCS, DedekindTessellation, MachFigure, MeasureBox, PositionTool, PatternDrawing, CalloutBase, Callout, Comment, PriceNote, Signpost, Note, PriceLabel, ArrowMark, GlyphStamp, RegressionChannel, AnchoredVwap, FixedRangeVolumeProfile, Magnifier, PriceActionZone, Liquidity, magnifierTimeframeLabel, lineSegmentIntersection, effectiveFillColor, VALID_FILL, INVALID_FILL, DEFAULT_DRAWING_COLOR, textAlignOf } from '../../../core/drawings';
 import type { VelaTheme } from '../../../core/options';
 import { contrastColor, dashPattern, extendEndpoints, namedFontSize, labelLineHeight, TEXT_FRAME_INSET, TEXT_FRAME_RISE, uprightLineAngle } from '../../shared/drawing-geometry';
 import { BEARISH, BULLISH, NEUTRAL, SLATE, SLATE_DEEP } from '../../../core/palette';
@@ -29,7 +29,6 @@ const HANDLE_BORDER = DEFAULT_DRAWING_COLOR;
 const HANDLE_FILL = withAlpha(NEUTRAL, 0.55);
 const GHOST_ALPHA = 0.7;
 const POSITION_ENTRY_WIDTH = 2;
-const ACTIVE_ZONE_OPACITY = 0.55;
 const POSITION_HANDLE_SIZE = 11;
 /** Info badges (regression R², measure deltas) float over CHART CONTENT of any color, so
  *  they keep a fixed dark plate instead of a themed surface. */
@@ -394,10 +393,10 @@ export class DrawingPainter {
                 if (pts.length < 2) return;
                 const ext = d instanceof TrendLine ? d.extension() : 'none';
                 const [ex1, ey1, ex2, ey2] = extendEndpoints(pts[0]![0], pts[0]![1], pts[1]![0], pts[1]![1], ext, proj.width, proj.height);
-                this.stroke(ctx, d.style, () => {
+                this.strokeAroundLabel(ctx, d, proj, theme, () => this.stroke(ctx, d.style, () => {
                     ctx.moveTo(ex1, ey1);
                     ctx.lineTo(ex2, ey2);
-                });
+                }));
                 if (d.style.arrowRight) this.paintArrowhead(ctx, pts[0]!, pts[1]!, d.style);
                 if (d.style.arrowLeft) this.paintArrowhead(ctx, pts[1]!, pts[0]!, d.style);
                 break;
@@ -429,20 +428,20 @@ export class DrawingPainter {
                 const pts = d.handlePoints(proj);
                 if (pts.length < 2) return;
                 const [ex1, ey1, ex2, ey2] = extendEndpoints(pts[0]![0], pts[0]![1], pts[1]![0], pts[1]![1], 'right', proj.width, proj.height);
-                this.stroke(ctx, d.style, () => {
+                this.strokeAroundLabel(ctx, d, proj, theme, () => this.stroke(ctx, d.style, () => {
                     ctx.moveTo(ex1, ey1);
                     ctx.lineTo(ex2, ey2);
-                });
+                }));
                 break;
             }
             case 'extendedline': {
                 const pts = d.handlePoints(proj);
                 if (pts.length < 2) return;
                 const [ex1, ey1, ex2, ey2] = extendEndpoints(pts[0]![0], pts[0]![1], pts[1]![0], pts[1]![1], 'both', proj.width, proj.height);
-                this.stroke(ctx, d.style, () => {
+                this.strokeAroundLabel(ctx, d, proj, theme, () => this.stroke(ctx, d.style, () => {
                     ctx.moveTo(ex1, ey1);
                     ctx.lineTo(ex2, ey2);
-                });
+                }));
                 break;
             }
             case 'vline': {
@@ -521,12 +520,14 @@ export class DrawingPainter {
                 ctx.strokeRect(x, y, w, h);
                 ctx.setLineDash([]);
                 if ((d as Box).midline) {
-                    ctx.setLineDash(dashPattern('dashed', d.style.lineWidth));
-                    ctx.beginPath();
-                    ctx.moveTo(x, y + h / 2);
-                    ctx.lineTo(x + w, y + h / 2);
-                    ctx.stroke();
-                    ctx.setLineDash([]);
+                    this.strokeAroundLabel(ctx, d, proj, theme, () => {
+                        ctx.setLineDash(dashPattern('dashed', d.style.lineWidth));
+                        ctx.beginPath();
+                        ctx.moveTo(x, y + h / 2);
+                        ctx.lineTo(x + w, y + h / 2);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                    });
                 }
                 break;
             }
@@ -534,6 +535,38 @@ export class DrawingPainter {
                 break; // text has no geometry — its label is drawn below
         }
         this.paintLabel(ctx, d, proj, theme); // every drawing can carry an optional label
+    }
+
+    /** Stroke `draw` everywhere except under a label set into the drawing's own line. */
+    private strokeAroundLabel(ctx: CanvasRenderingContext2D, d: Drawing, proj: Projector, theme: VelaTheme, draw: () => void): void {
+        const text = d.text;
+        const layout = text?.value && d.id !== this.targets.mutedLabel ? labelLayout(d, proj) : null;
+        if (!text || !layout?.onLine) {
+            draw();
+            return;
+        }
+        ctx.save();
+        ctx.font = labelFont(text, theme);
+        const lines = text.value.split('\n');
+        const w = Math.max(...lines.map((l) => ctx.measureText(l).width));
+        const x0 = (layout.align === 'left' ? layout.x : layout.align === 'right' ? layout.x - w : layout.x - w / 2) - LABEL_GAP_PAD;
+        const x1 = x0 + w + LABEL_GAP_PAD * 2;
+        const y0 = layout.top;
+        const y1 = y0 + labelLineHeight(namedFontSize(text.size)) * lines.length;
+        const r = layout.rotate;
+        const cos = r ? Math.cos(r.angle) : 1;
+        const sin = r ? Math.sin(r.angle) : 0;
+        const at = (x: number, y: number): [number, number] => [(r?.cx ?? 0) + x * cos - y * sin, (r?.cy ?? 0) + x * sin + y * cos];
+        // Everything, minus the label's box: an even-odd clip leaves a hole the line skips.
+        ctx.beginPath();
+        ctx.rect(-1e5, -1e5, 2e5, 2e5);
+        const corners = [at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1)];
+        ctx.moveTo(...corners[0]!);
+        for (const c of corners.slice(1)) ctx.lineTo(...c);
+        ctx.closePath();
+        ctx.clip('evenodd');
+        draw();
+        ctx.restore();
     }
 
     /** Draw a drawing's optional text label at a type-appropriate anchor (multi-line aware).
@@ -549,7 +582,7 @@ export class DrawingPainter {
             ctx.translate(layout.rotate.cx, layout.rotate.cy);
             ctx.rotate(layout.rotate.angle);
         }
-        ctx.font = `${text.bold ? 'bold ' : ''}${text.italic ? 'italic ' : ''}${fs}px ${theme.fontFamily}`;
+        ctx.font = labelFont(text, theme);
         ctx.textBaseline = 'top';
         ctx.textAlign = layout.align;
         const lh = labelLineHeight(fs);
@@ -892,11 +925,9 @@ export class DrawingPainter {
         let dashed: (() => void) | null = null;
         const simEnd = sim ? { x1: proj.xOf(sim.entryTime), x2: proj.xOf(sim.exitTime), y2: proj.yOf(sim.exitPrice, d.paneId) } : null;
         if (sim && simEnd && simEnd.y2 != null) {
-            const s = d.style;
-            // The traversed part is the zone's own color, deepened — so a recolored zone stays one color.
-            const fill = sim.win
-                ? withAlpha(s.activeProfitFill ?? toHex6(d.profitColor), s.activeProfitOpacity ?? ACTIVE_ZONE_OPACITY)
-                : withAlpha(s.activeLossFill ?? toHex6(d.lossColor), s.activeLossOpacity ?? ACTIVE_ZONE_OPACITY);
+            // The traversed part paints its zone's own translucent fill a second time: a deeper shade
+            // of that zone, whatever color the user gave it.
+            const fill = sim.win ? d.profitColor : d.lossColor;
             const zx = Math.min(simEnd.x1, simEnd.x2);
             const zw = Math.abs(simEnd.x2 - simEnd.x1);
             const zh = Math.abs(simEnd.y2 - L.ey);
@@ -2110,14 +2141,27 @@ function formatMachRatio(ratio: number): string {
     return Number.isInteger(rounded) ? String(rounded) : String(rounded);
 }
 
-/** Where a drawing's label paints. With `rotate`, the canvas is rotated by `angle`
- *  around `(cx, cy)` first, and `x`/`top` are in that rotated frame. */
-function labelLayout(d: Drawing, proj: Projector): {
+function labelFont(text: NonNullable<Drawing['text']>, theme: VelaTheme): string {
+    return `${text.bold ? 'bold ' : ''}${text.italic ? 'italic ' : ''}${namedFontSize(text.size)}px ${theme.fontFamily}`;
+}
+
+/** How far a label keeps off the end or border it is aligned to. */
+const BOX_LABEL_PAD = 5;
+/** Clear space on each side of a label that sits on its own line. */
+const LABEL_GAP_PAD = 6;
+
+interface LabelLayout {
     x: number;
     top: number;
     align: CanvasTextAlign;
     rotate?: { angle: number; cx: number; cy: number };
-} | null {
+    /** The label sits on a line of its own drawing, which breaks around it. */
+    onLine?: boolean;
+}
+
+/** Where a drawing's label paints. With `rotate`, the canvas is rotated by `angle`
+ *  around `(cx, cy)` first, and `x`/`top` are in that rotated frame. */
+function labelLayout(d: Drawing, proj: Projector): LabelLayout | null {
     const text = d.text;
     if (!text) return null;
     const pts = d.handlePoints(proj);
@@ -2144,20 +2188,41 @@ function labelLayout(d: Drawing, proj: Projector): {
             if (pts.length < 2) return null;
             const [x1, y1] = pts[0]!;
             const [x2, y2] = pts[1]!;
-            // `place` slides the label along the segment (from the first anchor's end), `side`
-            // puts it under the line instead of over it; both default to the original middle-over.
-            const t = text.place === 'start' ? 0.12 : text.place === 'end' ? 0.88 : 0.5;
-            const below = text.side === 'below';
+            // Alignment reads along the line: left/right start the label at the end on that side
+            // (as the label reads, kept upright) or finish it there; top/middle/bottom lift it over
+            // the line, set it into the line, or drop it under. Unset falls back to the older
+            // `place`/`side` pair, then to the original middle-over.
+            const { h, v } = textAlignOf(text, d.type);
+            const angle = uprightLineAngle(x1, y1, x2, y2);
+            const cx = (x1 + x2) / 2;
+            const cy = (y1 + y2) / 2;
+            const half = Math.hypot(x2 - x1, y2 - y1) / 2;
+            const block = lh * lines;
             return {
-                x: 0,
-                top: below ? 6 : -6 - lh * lines,
-                align: 'center',
-                rotate: { angle: uprightLineAngle(x1, y1, x2, y2), cx: x1 + (x2 - x1) * t, cy: y1 + (y2 - y1) * t },
+                x: h === 'left' ? -half + BOX_LABEL_PAD : h === 'right' ? half - BOX_LABEL_PAD : 0,
+                top: v === 'bottom' ? 6 : v === 'center' ? -block / 2 : -6 - block,
+                align: h,
+                rotate: { angle, cx, cy },
+                onLine: v === 'center',
             };
         }
         case 'box': {
             if (pts.length < 2) return null;
-            return { x: (pts[0]![0] + pts[1]![0]) / 2, top: (pts[0]![1] + pts[1]![1]) / 2 - (lh * lines) / 2, align: 'center' };
+            // Top and bottom set the label just outside the box, over or under it; middle sets it
+            // inside, on the box's midline, which breaks around it.
+            const left = Math.min(pts[0]![0], pts[1]![0]);
+            const right = Math.max(pts[0]![0], pts[1]![0]);
+            const top = Math.min(pts[0]![1], pts[1]![1]);
+            const bottom = Math.max(pts[0]![1], pts[1]![1]);
+            const { h, v } = textAlignOf(text, d.type);
+            const block = lh * lines;
+            const pad = v === 'center' ? BOX_LABEL_PAD : 0;
+            return {
+                x: h === 'left' ? left + pad : h === 'right' ? right - pad : (left + right) / 2,
+                top: v === 'top' ? top - 4 - block : v === 'bottom' ? bottom + 4 : (top + bottom) / 2 - block / 2,
+                align: h,
+                onLine: v === 'center' && (d as Box).midline,
+            };
         }
         default:
             return pts[0] ? { x: pts[0][0], top: pts[0][1], align: 'left' } : null;

@@ -8,7 +8,7 @@
 //| listener and relays requests from the chart.                     |
 //+------------------------------------------------------------------+
 #property copyright "Vela contributors"
-#property version   "1.10"
+#property version   "1.11"
 #property description "Streams symbols, history and live bars to Vela Desktop,"
 #property description "and places, closes and cancels the orders you confirm there."
 
@@ -59,6 +59,8 @@ bool    g_nyClose    = false;
 int     g_offset     = 0;
 VelaSub g_subs[];
 CTrade  g_trade;
+// The account the last hello described: a change is announced with a new hello.
+string  g_helloAccount = "";
 
 //+------------------------------------------------------------------+
 //| Lifecycle                                                        |
@@ -94,6 +96,12 @@ void OnTimer()
    PumpRead();
    if(g_socket == INVALID_HANDLE)
       return;
+   // A login to another account keeps this connection open; tell Vela Desktop so it reloads.
+   if(AccountKey() != g_helloAccount)
+     {
+      DetectServerTime();
+      SendHello();
+     }
    for(int i = 0; i < ArraySize(g_subs); i++)
       PollSub(i);
    ulong now = GetTickCount64();
@@ -309,9 +317,19 @@ void HandleLine(const string &line)
                         SendError(id, "unknown-op", "Unknown operation: " + op);
   }
 
+// The logged-in account, and whether the terminal has finished logging in to it.
+string AccountKey()
+  {
+   return(IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN)) + "@" + AccountInfoString(ACCOUNT_SERVER)
+          + (TerminalInfoInteger(TERMINAL_CONNECTED) ? "" : "?"));
+  }
+
 void SendHello()
   {
+   g_helloAccount = AccountKey();
    string s = "{\"ev\":\"hello\",\"protocol\":" + IntegerToString(VELA_PROTOCOL)
+              + ",\"login\":" + IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))
+              + ",\"connected\":" + (TerminalInfoInteger(TERMINAL_CONNECTED) ? "true" : "false")
               + ",\"server\":\"" + JsonEscape(AccountInfoString(ACCOUNT_SERVER))
               + "\",\"company\":\"" + JsonEscape(AccountInfoString(ACCOUNT_COMPANY))
               + "\",\"build\":" + IntegerToString(TerminalInfoInteger(TERMINAL_BUILD))

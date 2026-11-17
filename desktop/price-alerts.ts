@@ -20,6 +20,9 @@ function load(): PriceAlert[] {
     }
 }
 
+/** The alerts every registered workspace shares, loaded on first use. */
+let alerts: PriceAlert[] | null = null;
+
 /**
  * Price alerts from a position's "Create alert" button: an alert at the position's entry that
  * toasts once when the symbol's price crosses it, then removes itself. Kept in local storage so
@@ -27,9 +30,11 @@ function load(): PriceAlert[] {
  *
  * shortcut: fires only while the app is open, from live ticks; an alert needs the terminal (or a
  * server-side watcher) to ring while Vela Desktop is closed.
+ *
+ * Every tab's workspace registers here and shares one list, so an alert fires once whichever tab
+ * shows the symbol; `toast` shows on the tab in front.
  */
-export function registerPriceAlerts(workspace: VelaWorkspace): void {
-    let alerts = load();
+export function registerPriceAlerts(workspace: VelaWorkspace, toast: VelaWorkspace['toast'] = (...args) => workspace.toast(...args)): void {
     const save = (): void => {
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(alerts));
@@ -37,6 +42,7 @@ export function registerPriceAlerts(workspace: VelaWorkspace): void {
             // storage blocked: the alerts still work until the app closes
         }
     };
+    alerts ??= load();
     const bound = new WeakSet<Vela>();
     const bind = (chart: Vela): void => {
         if (bound.has(chart)) return;
@@ -44,23 +50,23 @@ export function registerPriceAlerts(workspace: VelaWorkspace): void {
         chart.on('drawing:position-alert', ({ price }) => {
             const symbol = chartSymbol(chart).toUpperCase();
             if (!(price > 0) || !symbol) return;
-            alerts.push({ symbol, price });
+            alerts = [...(alerts ?? []), { symbol, price }];
             save();
-            workspace.toast(`Alert set: ${symbol} at ${price}.`, 'success');
+            toast(`Alert set: ${symbol} at ${price}.`, 'success');
         });
         chart.on('bar', (bar) => {
             const symbol = chartSymbol(chart).toUpperCase();
             let fired = false;
-            for (const a of alerts) {
+            for (const a of alerts ?? []) {
                 if (a.symbol !== symbol) continue;
                 if (a.last != null && (a.last - a.price) * (bar.close - a.price) <= 0) {
-                    workspace.toast(`Alert: ${symbol} crossed ${a.price}.`, 'info', 10_000);
+                    toast(`Alert: ${symbol} crossed ${a.price}.`, 'info', 10_000);
                     a.price = NaN; // marked for removal
                     fired = true;
                 } else a.last = bar.close;
             }
             if (fired) {
-                alerts = alerts.filter((a) => !Number.isNaN(a.price));
+                alerts = (alerts ?? []).filter((a) => !Number.isNaN(a.price));
                 save();
             }
         });

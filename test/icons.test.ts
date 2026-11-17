@@ -130,6 +130,14 @@ describe('icon conventions', () => {
         }
     });
 
+    it('marks a placed point with an open ring, never a filled dot', () => {
+        for (const [id, svg] of toolIcons) {
+            expect(svg, `${id} fills an anchor`).not.toMatch(/<circle[^>]*fill="currentColor"/);
+        }
+        const line = toolIcons.find(([id]) => id === 'trendline')![1];
+        expect(line.match(/<circle /g)).toHaveLength(2);
+    });
+
     it('keeps the stroke weight at its tier value', () => {
         for (const [id, svg] of all) {
             const grid = attr(svg, 'viewBox') === '0 0 16 16' ? 16 : 24;

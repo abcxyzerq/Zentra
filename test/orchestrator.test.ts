@@ -195,10 +195,16 @@ class GapFeed implements MarketDataFeed {
     push: ((bar: OHLCV) => void) | null = null;
     rangeCalls: BarRange[] = [];
     rangeResult: OHLCV[] = [];
+    /** Ranged fetches that fail before one answers. */
+    rangeFailures = 0;
     constructor(private readonly n: number) {}
     load(): Promise<OHLCV[]> { return Promise.resolve(makeBars(this.n)); }
     loadRange(_cfg: unknown, range: BarRange): Promise<OHLCV[]> {
         this.rangeCalls.push(range);
+        if (this.rangeFailures > 0) {
+            this.rangeFailures -= 1;
+            return Promise.reject(new Error('bridge busy'));
+        }
         return Promise.resolve(this.rangeResult);
     }
     subscribe(_cfg: unknown, onBar: (bar: OHLCV) => void): Unsubscribe {
@@ -934,11 +940,46 @@ describe('EngineOrchestrator', () => {
         expect(feed.rangeCalls.length).toBe(1);
         expect(seen).toEqual([lastT + 3 * HOUR]); // the discontinuous bar was accepted as-is
 
-        // Another discontinuity inside the cooldown applies directly — no second backfill.
-        feed.push!(mkBar(lastT + 6 * HOUR));
+        // Another discontinuity inside the cooldown waits the cooldown out, then backfills once.
+        vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+        try {
+            feed.push!(mkBar(lastT + 6 * HOUR));
+            await vi.advanceTimersByTimeAsync(10);
+            expect(feed.rangeCalls.length).toBe(1);
+            expect(seen).toEqual([lastT + 3 * HOUR]); // held, not accepted
+            await vi.advanceTimersByTimeAsync(5_000);
+            expect(feed.rangeCalls.length).toBe(2);
+            expect(feed.rangeCalls[1]!.from).toBe(lastT + 3 * HOUR);
+            expect(seen).toEqual([lastT + 3 * HOUR, lastT + 6 * HOUR]);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('retries a failed heal instead of accepting the bar after the hole', async () => {
+        const HOUR = 3_600_000;
+        const feed = new GapFeed(10);
+        const chart = new Vela({} as unknown as HTMLElement, { live: true }, { renderer: new FakeRenderer(), engines: [], dataFeed: feed });
+        const seen: number[] = [];
+        chart.on('bar', (b) => seen.push(b.time));
+        await chart.ready();
         await flush();
-        expect(feed.rangeCalls.length).toBe(1);
-        expect(seen).toEqual([lastT + 3 * HOUR, lastT + 6 * HOUR]);
+        const lastT = 1_700_000_000_000 + 9 * HOUR;
+
+        vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+        try {
+            feed.rangeFailures = 1;
+            feed.rangeResult = [lastT, lastT + HOUR, lastT + 2 * HOUR].map((t) => mkBar(t));
+            feed.push!(mkBar(lastT + 2 * HOUR, 999));
+            await vi.advanceTimersByTimeAsync(10);
+            expect(feed.rangeCalls.length).toBe(1);
+            expect(seen).toEqual([]); // the failed heal left the jumped bar waiting
+            await vi.advanceTimersByTimeAsync(5_000);
+            expect(feed.rangeCalls.length).toBe(2);
+            expect(seen).toEqual([lastT, lastT + HOUR, lastT + 2 * HOUR, lastT + 2 * HOUR]); // the missed bar is in
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('does not heal on contiguous live bars (the normal tick path stays fetch-free)', async () => {

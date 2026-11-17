@@ -181,10 +181,11 @@ export class DrawingController {
         this.pushFavorites();
     }
 
-    /** Replace the whole favorite set (bulk restore) — unknown types are dropped. */
+    /** Replace the whole favorite list (bulk restore, or a reorder) — unknown types are dropped. */
     setFavorites(types: readonly DrawingTypeKey[]): void {
-        const next = types.filter((t) => getDrawingType(t) != null);
-        if (next.length === this.favs.size && next.every((t) => this.favs.has(t))) return;
+        const next = [...new Set(types.filter((t) => getDrawingType(t) != null))];
+        const cur = [...this.favs];
+        if (next.length === cur.length && next.every((t, i) => t === cur[i])) return;
         this.favs = new Set(next);
         this.pushFavorites();
     }

@@ -494,9 +494,9 @@ export class Vela {
      * Swap the app theme at runtime — `'dark'`, `'light'`, a full custom
      * {@link VelaTheme}, or a `createTheme` result. Re-skins the chart surface, axes, legends and in-chart chrome
      * live (no indicator re-run, no rebuild) and emits `theme:changed` with the resolved
-     * theme so host chrome around the chart can follow. Explicitly customized plot
-     * cosmetics (a config-set background or series color) are re-based only when they
-     * were inherited from the previous theme.
+     * theme so host chrome around the chart can follow. The plot background, grid, axis
+     * lines and candle colors (bodies, borders, wicks) take the new theme's, replacing
+     * colors picked before the switch; a line or area color someone picked stays.
      */
     setTheme(theme: NonNullable<VelaOptions['theme']>): this {
         this.orchestrator.setTheme(resolveTheme(theme));

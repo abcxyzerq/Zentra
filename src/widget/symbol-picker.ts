@@ -9,6 +9,7 @@ import { Dialog } from '@luxalgo/vela-ui/dialog';
 import { createTabs, type TabsHandle } from '@luxalgo/vela-ui/tabs';
 import { injectChromeStyles } from '../ui/chromeStyles';
 import { iconEl } from '@luxalgo/vela-ui/icons';
+import { createButton } from '@luxalgo/vela-ui/button';
 import { tickerIconEl, baseOf } from './symbol-icon';
 import { symbolRanking } from './contributions';
 import { isGroupRow, groupKeyOf, groupMembers, defaultMemberOf } from '../data/symbol-groups';
@@ -50,6 +51,13 @@ export function foldGroups(list: readonly SymbolDescriptor[]): SymbolDescriptor[
     return out;
 }
 
+/** The symbol a row commits when picked — `VENUE:TICKER` when the row names a venue — and
+ *  the key a favorite is saved under. */
+export function pickedSymbol(s: SymbolDescriptor): string {
+    const venue = s.prefix ?? s.provider;
+    return venue ? `${venue}:${s.ticker}` : s.ticker;
+}
+
 /** The pinned head of the empty-query list (majors first, like the reference picker). */
 const TOP_TICKERS = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT', 'ADAUSDT', 'LINKUSDT'];
 
@@ -88,6 +96,11 @@ function onlyOne<T>(matches: readonly T[]): T | null {
  */
 /** The row's venue label — the LISTING prefix the data declares, else the provider name. */
 const venueOf = (s: SymbolDescriptor): string | undefined => s.prefix ?? s.provider;
+
+/** Whether every symbol trades on one venue: a badge each row would repeat says nothing. */
+export function oneVenue(list: readonly SymbolDescriptor[]): boolean {
+    return list.every((s) => venueOf(s) === venueOf(list[0]!));
+}
 
 export function filterSymbols(list: readonly SymbolDescriptor[], query: string, limit = 100, top: readonly string[] | false = TOP_TICKERS): SymbolDescriptor[] {
     // The venues are the list's own — the picker's pool is already tab-filtered, and a scope
@@ -224,6 +237,8 @@ const CSS = css`@layer vela.chrome {
 }
 .vela-sp-expander:hover { background: ${t.surface.elev}; color: ${t.fg}; }
 .vela-sp-row[data-member] { padding-inline-start: 34px; }
+/* The favorite star shows on the row under the pointer or the keys, and always once starred. */
+.vela-sp-row:where(:not(:hover, [data-highlighted])) .vela-sp-star:where(:not([data-pressed], :focus-visible)) { opacity: 0; }
 
 }`;
 
@@ -239,6 +254,11 @@ export interface SymbolPickerOptions {
     iconFor?: (d: SymbolDescriptor) => string | undefined;
     /** The shell's translator. Absent: English. */
     i18n?: Translator;
+    /** The starred symbols, as {@link pickedSymbol} spells them: they list first, each with a
+     *  filled star. Absent: rows carry no star. */
+    favorites?: () => readonly string[];
+    /** A row's star was pressed: add the symbol to the favorites, or take it out. */
+    onFavoriteToggle?: (symbol: string) => void;
 }
 
 const TEXT = {
@@ -247,6 +267,7 @@ const TEXT = {
     noMatch: msg('widget.symbolPicker.noMatch', 'No symbols match.'),
     empty: msg('widget.symbolPicker.empty', 'No symbols available yet.'),
     showContracts: msg('widget.symbolPicker.showContracts', 'Show contracts'),
+    favorite: msg('widget.symbolPicker.favorite', 'Favorite'),
 };
 
 type SymbolTab = 'all' | 'stocks' | 'etfs' | 'crypto' | 'futures' | 'forex' | 'commodities';
@@ -290,6 +311,7 @@ export class SymbolPicker {
     /** The last filter pass returned fewer raw rows than asked — the pool is drained
      *  (checked BEFORE folding: folding shortens pages without meaning exhaustion). */
     private exhausted = false;
+    private oneVenue = false;
     /** Group rows currently expanded (venue-scoped keys) — members shown inline. */
     private readonly expanded = new Set<string>();
     /** The ranked pool cache — `key` fingerprints the raw pool the ranking ran on. */
@@ -387,6 +409,7 @@ export class SymbolPicker {
             if (!row) return;
             const s = this.rows[Number(row.dataset.i)];
             if (!s) return;
+            if (target.closest('.vela-sp-star')) return; // the star's own press toggles the favorite
             if (target.closest('.vela-sp-expander')) this.toggleExpand(s);
             else this.pick(s);
         });
@@ -511,13 +534,24 @@ export class SymbolPicker {
 
     private computeRows(): SymbolDescriptor[] {
         const all = this.pool();
+        this.oneVenue = oneVenue(all);
         const tab = this.activeTab;
         const pool = tab === 'all' ? all : all.filter((s) => TAB_TYPES[tab].includes((s.type ?? '').toLowerCase()) || (tab === 'crypto' && (s.type ?? '').toLowerCase() === 'futures'));
         // A registered ranking OWNS the empty-query head — the built-in majors pin
         // stands down and the pool's own order shows.
         const filtered = filterSymbols(pool, this.input.value, this.visible, symbolRanking() ? false : TOP_TICKERS);
         this.exhausted = filtered.length < this.visible;
-        const folded = foldGroups(filtered);
+        // Starred symbols that match lead the list in the order they were starred, ahead of
+        // the ranking; the rest keep theirs.
+        const favs = this.opts.favorites?.() ?? [];
+        let ranked = filtered;
+        if (favs.length > 0) {
+            const starred = new Set(favs);
+            const matching = new Set(filterSymbols(pool.filter((s) => starred.has(pickedSymbol(s))), this.input.value, favs.length, false));
+            const head = favs.flatMap((f) => [...matching].filter((s) => pickedSymbol(s) === f));
+            ranked = [...head, ...filtered.filter((s) => !matching.has(s))];
+        }
+        const folded = foldGroups(ranked);
         if (!this.expanded.size) return folded;
         // Splice each EXPANDED group's members right under its row — every member of the
         // group (the full pool knows them all, whatever the query matched), minus any
@@ -583,6 +617,22 @@ export class SymbolPicker {
         d.textContent = s.description ?? (s.type ?? '');
         main.append(t, d);
         row.append(av, main);
+        if (this.opts.favorites && this.opts.onFavoriteToggle) {
+            const symbol = pickedSymbol(s);
+            const star = createButton({
+                variant: 'favorite',
+                size: 'icon-xs',
+                label: textOf(this.opts.i18n, TEXT.favorite),
+                pressed: this.opts.favorites().includes(symbol),
+                className: 'vela-sp-star',
+                // The row stays where it is under the pointer; the list re-orders on the next query or open.
+                onPressedChange: (on) => {
+                    this.opts.onFavoriteToggle?.(symbol);
+                    star.setPressed(on);
+                },
+            });
+            row.appendChild(star.el);
+        }
         if (isGroupRow(s)) {
             // The chevron unfolds the members inline; the row itself LOADS (the default
             // member) — a root must never be a dead click.
@@ -593,7 +643,7 @@ export class SymbolPicker {
             expander.appendChild(iconEl(this.expanded.has(groupKeyOf(s)) ? 'chevron-down' : 'chevron-right', doc));
             row.appendChild(expander);
         } else if (s.group != null && this.expanded.has(groupKeyOf(s))) row.dataset.member = '1';
-        if (venue) {
+        if (venue && !this.oneVenue) {
             const badge = doc.createElement('span');
             badge.className = 'vela-sp-badge';
             // Brand colors key on the PROVIDER id; the visible text is the venue label.

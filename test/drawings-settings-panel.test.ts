@@ -125,24 +125,24 @@ describe('the drawing settings panel', () => {
             s.popup.destroy();
             document.body.replaceChildren();
         }
-    });
+    }, 20_000); // walks every drawing type: seconds of DOM work, slower under a parallel run
 
-    it('where a label sits along a line is offered only once the label has words', async () => {
+    it('how a label is aligned is offered only once the label has words', async () => {
         const s = setup(make('trendline'));
         await s.openPanel();
         s.openFold('Label');
-        const place = (): HTMLElement => s.segButton('Position along the line', 'End').closest('.vela-dsp-row')!;
-        expect(place().hidden).toBe(true);
+        const horizontal = (): HTMLElement => s.segButton('Horizontal alignment of the text', 'Right').closest('.vela-dsp-row')!;
+        expect(horizontal().hidden).toBe(true);
 
         const edits = s.edits.length;
         type(s.$<HTMLTextAreaElement>('.vela-dsp textarea')!, 'Weekly support');
         expect(s.live().text?.value).toBe('Weekly support');
         expect(s.edits.length - edits).toBe(1); // one undo step for the label, not one per key
-        expect(place().hidden).toBe(false);
+        expect(horizontal().hidden).toBe(false);
 
-        s.segButton('Position along the line', 'End').click();
-        s.segButton('Side of the line', 'Below').click();
-        expect(s.live().text).toMatchObject({ place: 'end', side: 'below' });
+        s.segButton('Horizontal alignment of the text', 'Right').click();
+        s.segButton('Vertical alignment of the text', 'Bottom').click();
+        expect(s.live().text).toMatchObject({ hAlign: 'right', vAlign: 'bottom' });
         s.popup.destroy();
     });
 

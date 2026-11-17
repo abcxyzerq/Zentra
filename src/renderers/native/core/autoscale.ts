@@ -7,8 +7,11 @@ import { DEFAULT_MARGINS } from './chartConfig';
 
 /**
  * Per-pane price window from the data visible in `[i0, i1]` (bar indices).
- * Considers candles (price pane), every value/candle series on the pane, and
- * price lines. Backend-agnostic and cheap (only the visible slice is scanned).
+ * Considers candles (price pane), every value/candle series on the pane, the
+ * `overlay` series range folded in from other panes, and price lines. Script drawings
+ * (`drawings`) set the window only when none of those has a value in view: next to
+ * anything else they paint where they fall, so a far level never squeezes the bars.
+ * Backend-agnostic and cheap (only the visible slice is scanned).
  * `i1` may lie past the last bar: candles end there, series points past it still count.
  */
 export function computePaneScale(
@@ -23,6 +26,8 @@ export function computePaneScale(
     offsetOf: (id: string) => number = () => 0,
     /** Top/bottom whitespace as percent of pane height (see `ChartMargins`). */
     margins: { top: number; bottom: number } = DEFAULT_MARGINS,
+    /** Visible range of series that paint on this pane from another one (force_overlay). */
+    overlay?: { min: number; max: number } | null,
 ): PriceScale {
     let min = Infinity;
     let max = -Infinity;
@@ -54,8 +59,14 @@ export function computePaneScale(
         for (const pl of model.priceLines) consider(pl.price);
     }
 
-    // Visible Pine drawings (boxes/lines/labels/…) also expand the scale.
-    if (drawings) {
+    if (overlay) {
+        consider(overlay.min);
+        consider(overlay.max);
+    }
+
+    // Pine drawings (boxes/lines/labels/…) fit the window only on a pane with nothing else
+    // in view: a drawings-only study pane, or a price pane whose candles are hidden.
+    if (drawings && min === Infinity) {
         consider(drawings.min);
         consider(drawings.max);
     }

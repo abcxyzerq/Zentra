@@ -1,7 +1,8 @@
 // Favorites bar — a floating strip over the chart holding every starred drawing tool, so
 // a favorite is one click away without opening a toolbar flyout. Widget chrome over data
 // only: the shell hands it the toolbar definition (icons + names), the favorite set and
-// the armed tool, and it reports a press through `onArm`. Hidden while nothing is starred.
+// the armed tool, and it reports a press through `onArm` and a drag-reorder through
+// `onReorder`. Hidden while nothing is starred.
 import type { DrawingTypeKey, ToolbarDefinition, ToolDefinition } from '../core/drawings';
 import { msg } from '../core/i18n/message';
 import { textOf } from '../core/i18n/text';
@@ -14,7 +15,13 @@ import { t } from '@luxalgo/vela-ui/t';
 const TEXT = {
     label: msg('widget.favoritesBar.label', 'Favorite drawing tools'),
     move: msg('widget.favoritesBar.move', 'Move favorites bar'),
+    reorder: msg('widget.favoritesBar.reorder', '{tool} (drag or Alt+Arrow keys to reorder)'),
 };
+
+/** Pointer travel before a press on a tool turns into a reorder drag. */
+const DRAG_SLOP_PX = 4;
+/** A click this soon after a reorder drag ended belongs to the drag, not to the tool. */
+const CLICK_AFTER_DRAG_MS = 250;
 
 const STYLE_ID = 'vela-widget-favorites-bar';
 const CSS = css`@layer vela.chrome {
@@ -24,7 +31,6 @@ const CSS = css`@layer vela.chrome {
     inset-inline-start: 50%;
     top: 8px;
     transform: translateX(-50%);
-    z-index: 12;
     display: flex;
     align-items: center;
     gap: 2px;
@@ -55,7 +61,15 @@ const CSS = css`@layer vela.chrome {
 .vela-favbar-btn:hover { background: ${t.hover}; color: ${t.fg.bright}; }
 .vela-favbar-btn[data-active='1'] { background: ${t.active}; color: ${t.fg.bright}; }
 .vela-favbar-btn:focus-visible { outline: 2px solid ${t.accent}; outline-offset: -2px; }
-.vela-favbar-btn svg { width: 18px; height: 18px; }
+.vela-favbar-btn svg { width: 18px; height: 18px; stroke-width: 1.4; }
+.vela-favbar[data-reordering='1'] .vela-favbar-btn { cursor: grabbing; }
+.vela-favbar-btn[data-reordering='1'] {
+    background: ${t.active};
+    color: ${t.fg.bright};
+    outline: 1px solid ${t.accent};
+    outline-offset: -1px;
+    transition: none;
+}
 .vela-favbar-grip {
     all: unset;
     flex: none;
@@ -81,16 +95,20 @@ export class FavoritesBar {
     private favorites: DrawingTypeKey[] = [];
     private active: DrawingTypeKey | null = null;
     private readonly grip: HTMLButtonElement;
+    private dragEndedAt = -Infinity;
 
     constructor(
         host: HTMLElement,
         private readonly onArm: (type: DrawingTypeKey | null) => void,
         private readonly i18n: (() => Translator) | null = null,
+        private readonly onReorder: ((types: DrawingTypeKey[]) => void) | null = null,
     ) {
         const doc = host.ownerDocument;
         injectChromeStyles(STYLE_ID, CSS, doc);
         this.el = doc.createElement('div');
         this.el.className = 'vela-favbar';
+        // Over the chart canvases, under the drawing toolbar's flyouts (z 21+).
+        this.el.style.zIndex = '12';
         this.el.setAttribute('role', 'toolbar');
         this.el.hidden = true;
         this.grip = doc.createElement('button');
@@ -132,12 +150,76 @@ export class FavoritesBar {
         window.addEventListener('pointercancel', up);
     }
 
+    /** Press a tool and drag it sideways: it moves among its neighbours live, and the new
+     *  order is reported once on release. A press that never travels stays a click. */
+    private startReorder(e: PointerEvent, btn: HTMLButtonElement): void {
+        if (e.button !== 0 || !this.onReorder) return;
+        const startX = e.clientX;
+        let dragging = false;
+        const move = (ev: PointerEvent): void => {
+            if (!dragging) {
+                if (Math.abs(ev.clientX - startX) < DRAG_SLOP_PX) return;
+                dragging = true;
+                btn.dataset.reordering = '1';
+                this.el.dataset.reordering = '1';
+            }
+            const before = this.buttons().find((b) => {
+                if (b === btn) return false;
+                const r = b.getBoundingClientRect();
+                return ev.clientX < r.left + r.width / 2;
+            });
+            if (before) {
+                if (btn.nextElementSibling !== before) this.el.insertBefore(btn, before);
+            } else if (this.el.lastElementChild !== btn) {
+                this.el.appendChild(btn);
+            }
+        };
+        const up = (): void => {
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+            window.removeEventListener('pointercancel', up);
+            if (!dragging) return;
+            delete btn.dataset.reordering;
+            delete this.el.dataset.reordering;
+            this.dragEndedAt = performance.now();
+            this.commitOrder();
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+        window.addEventListener('pointercancel', up);
+    }
+
+    /** Alt+Left/Right moves the focused tool one place — the keyboard twin of the drag. */
+    private onToolKeydown(e: KeyboardEvent, btn: HTMLButtonElement): void {
+        if (!e.altKey || !this.onReorder || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+        e.preventDefault();
+        const sibling = e.key === 'ArrowLeft' ? btn.previousElementSibling : btn.nextElementSibling;
+        if (!(sibling instanceof HTMLElement) || !sibling.classList.contains('vela-favbar-btn')) return;
+        if (e.key === 'ArrowLeft') this.el.insertBefore(btn, sibling);
+        else sibling.after(btn);
+        btn.focus();
+        this.commitOrder();
+    }
+
+    private buttons(): HTMLButtonElement[] {
+        return [...this.el.querySelectorAll<HTMLButtonElement>('.vela-favbar-btn')];
+    }
+
+    private commitOrder(): void {
+        const shown = this.buttons().map((b) => b.dataset.tool as DrawingTypeKey);
+        // Starred tools this toolbar does not show keep their place after the shown ones.
+        const next = [...shown, ...this.favorites.filter((type) => !shown.includes(type))];
+        if (next.every((type, i) => type === this.favorites[i])) return;
+        this.favorites = next;
+        this.onReorder?.(next);
+    }
+
     setDefinition(def: ToolbarDefinition): void {
         this.def = def;
         this.render();
     }
 
-    /** The starred tools, in the order they were starred. */
+    /** The starred tools, in their saved order. */
     setFavorites(types: readonly DrawingTypeKey[]): void {
         this.favorites = [...types];
         this.render();
@@ -176,9 +258,14 @@ export class FavoritesBar {
             b.dataset.tool = type;
             b.dataset.active = type === this.active ? '1' : '';
             b.title = tool.label;
-            b.setAttribute('aria-label', tool.label);
+            b.setAttribute('aria-label', this.onReorder ? textOf(this.i18n?.() ?? null, TEXT.reorder, { tool: tool.label }) : tool.label);
             b.innerHTML = tool.icon;
-            b.addEventListener('click', () => this.onArm(this.active === type ? null : type));
+            b.addEventListener('pointerdown', (e) => this.startReorder(e, b));
+            b.addEventListener('keydown', (e) => this.onToolKeydown(e, b));
+            b.addEventListener('click', () => {
+                if (performance.now() - this.dragEndedAt < CLICK_AFTER_DRAG_MS) return;
+                this.onArm(this.active === type ? null : type);
+            });
             this.el.appendChild(b);
         }
         this.el.hidden = this.el.childElementCount <= 1; // the grip alone is not a bar

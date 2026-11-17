@@ -654,6 +654,16 @@ describe('drawing-tool favorites', () => {
         port.fire({ kind: 'favorite', type: 'box', on: false });
         expect(ctrl.isFavorite('box')).toBe(false);
     });
+    it('setFavorites with the same tools in a new order reorders and emits', () => {
+        const { ctrl, events } = setup();
+        ctrl.setFavorites(['hline', 'ray', 'box']);
+        const seen: string[][] = [];
+        events.on('drawing:favorites', (e) => seen.push(e.favorites));
+        ctrl.setFavorites(['box', 'hline', 'ray']);
+        ctrl.setFavorites(['box', 'hline', 'ray']); // same order: no-op
+        expect(ctrl.favorites()).toEqual(['box', 'hline', 'ray']);
+        expect(seen).toEqual([['box', 'hline', 'ray']]);
+    });
 });
 
 describe('DrawingController — tool/mode seams (the external-toolbar surface)', () => {

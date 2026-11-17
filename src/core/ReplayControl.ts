@@ -46,6 +46,10 @@ export interface ReplayTick {
     /** Volume traded by this update. When no tick of a bar carries one, the bar's volume
      *  is spread evenly across its ticks. */
     volume?: number;
+    /** Epoch ms by which this update's prices had traded — what {@link ReplayControl.formTo}
+     *  reads to reveal a bar up to a moment in time. An update without one lasts to the
+     *  bar's close. */
+    end?: number;
 }
 
 /**
@@ -64,6 +68,7 @@ export interface ReplayController {
     replayStart(opts: ReplayStartOptions): Promise<void>;
     replayStep(): boolean;
     replayStepUpdate(): boolean;
+    replayFormTo(time: number): void;
     replayPlay(intervalMs?: number): void;
     replayPause(): void;
     replayStop(): void;
@@ -112,6 +117,18 @@ export class ReplayControl {
      *  otherwise the next whole bar, like {@link step}. Returns false when nothing is left. */
     stepUpdate(): boolean {
         return this.ctrl.replayStepUpdate();
+    }
+
+    /**
+     * Reveal the bar open at `time` up to it: every update whose `end` is at or before
+     * `time`, opening the bar at the first of them. For a host that keeps several charts on
+     * one clock — bars that CLOSED by `time` are {@link step}'s to reveal first. Does nothing
+     * without {@link setTicks}, or while no update is due; when the bar's ticks are still
+     * loading, they apply once they land.
+     */
+    formTo(time: number): this {
+        this.ctrl.replayFormTo(time);
+        return this;
     }
 
     /** Reveal one bar (one tick, with {@link setTicks}) every `intervalMs` (default: the last

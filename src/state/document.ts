@@ -143,10 +143,16 @@ export interface WorkspaceState {
     sync?: SyncOptions;
     /** Shared display timezone. */
     timezone?: string;
+    /** The color theme by id (`'dark'`, `'light'` or a registered theme's id). A custom theme
+     *  object has no id and is not saved. */
+    theme?: string;
     /** Favorite drawing-tool types — a SHARED preference (one star set per shell). */
     favorites?: string[];
     /** Favorite timeframes (the topbar's quick-switch chips) — a SHARED preference. */
     timeframeFavorites?: string[];
+    /** Starred symbols (`VENUE:TICKER`, or a bare ticker), listed first in the symbol search,
+     *  in the order they were starred — a SHARED preference. */
+    symbolFavorites?: string[];
     /** The drawing tools' remembered settings, magnet and stay mode — a SHARED preference. */
     drawingTools?: DrawingToolsState;
     /** The docked side panels: which one is open, and the widths the user dragged. */
@@ -207,6 +213,7 @@ export function sanitizeState(doc: unknown): WorkspaceState | null {
     }
     if (typeof d.activeCellId === 'string') out.activeCellId = d.activeCellId;
     if (typeof d.timezone === 'string' && d.timezone) out.timezone = d.timezone;
+    if (typeof d.theme === 'string' && d.theme) out.theme = d.theme;
     if (Array.isArray(d.favorites)) {
         const favs = d.favorites.filter((f): f is string => typeof f === 'string');
         if (favs.length > 0) out.favorites = favs;
@@ -214,6 +221,10 @@ export function sanitizeState(doc: unknown): WorkspaceState | null {
     if (Array.isArray(d.timeframeFavorites)) {
         const favs = d.timeframeFavorites.filter((f): f is string => typeof f === 'string');
         if (favs.length > 0) out.timeframeFavorites = favs;
+    }
+    if (Array.isArray(d.symbolFavorites)) {
+        const favs = [...new Set(d.symbolFavorites.filter((f): f is string => typeof f === 'string' && f.length > 0))];
+        if (favs.length > 0) out.symbolFavorites = favs;
     }
     const tools = sanitizeDrawingTools(d.drawingTools);
     if (tools) out.drawingTools = tools;

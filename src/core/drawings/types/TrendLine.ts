@@ -2,7 +2,7 @@ import { msg } from '../../i18n/message';
 import { Drawing, type AnchorSlot } from '../Drawing';
 import type { Projector } from '../geometry';
 import type { SettingsSchema } from '../schema';
-import { LINE_FIELDS, TEXT_FIELDS } from '../schema';
+import { LINE_FIELDS, TEXT_ALIGN_FIELDS, TEXT_FIELDS } from '../schema';
 import { distToSegment, extendRay, handleAt } from '../hittest';
 
 /** A two-point trend line. Both endpoints move freely on time + price; either end can run on
@@ -69,6 +69,7 @@ export class TrendLine extends Drawing {
                 { path: 'style.extendLeft', label: msg('drawing.trendline.extendLeft', 'Extend left'), kind: 'boolean', group: 'line' },
                 { path: 'style.extendRight', label: msg('drawing.trendline.extendRight', 'Extend right'), kind: 'boolean', group: 'line' },
                 ...TEXT_FIELDS,
+                ...TEXT_ALIGN_FIELDS,
             ],
         };
     }

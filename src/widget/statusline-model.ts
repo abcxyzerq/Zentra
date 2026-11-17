@@ -32,6 +32,12 @@ const TEXT = {
  *  the status line's own right-click menu drive these. */
 export type StatuslinePart = 'logo' | 'name' | 'market' | 'ohlc' | 'change';
 
+/** The venue chip's text: the venue, or nothing when it only repeats the name of the one
+ *  provider there is. */
+export function venueLabel(venue: string, providers: ReadonlyArray<{ name: string }>): string {
+    return providers.length === 1 && providers[0]!.name.toLowerCase() === venue.toLowerCase() ? '' : venue;
+}
+
 /** Per-segment visibility the parts config implies. The venue/timeframe meta carries no
  *  part of its own: it reads as an extension of the symbol name ("BTCUSDT · BINANCE ·
  *  1h" is one identity readout), so it follows 'name'. A hidden chart (the price series

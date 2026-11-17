@@ -37,9 +37,18 @@ fn write_preset(app: tauri::AppHandle, key: String, value: String) -> Result<(),
     fs::rename(&tmp, &path).map_err(|e| e.to_string())
 }
 
+/// Delete a saved preset; one that was never saved is already gone.
+#[tauri::command]
+fn remove_preset(app: tauri::AppHandle, key: String) -> Result<(), String> {
+    match fs::remove_file(preset_path(&app, &key)?) {
+        Err(e) if e.kind() != ErrorKind::NotFound => Err(e.to_string()),
+        _ => Ok(()),
+    }
+}
+
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![read_preset, write_preset])
+        .invoke_handler(tauri::generate_handler![read_preset, write_preset, remove_preset])
         .setup(|_app| {
             tauri::async_runtime::spawn(mt5_bridge::run(mt5_bridge::Config::from_env()));
             Ok(())

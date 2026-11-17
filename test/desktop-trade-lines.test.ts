@@ -30,9 +30,9 @@ describe('trade levels', () => {
         expect(moveLevel(sl!, 'sl', 0).sl).toBe(0);
     });
 
-    it("carries a pending order's stop and target along with its price", () => {
+    it("moves a pending order's price and leaves its stop and target in place", () => {
         const order = tradeLevels(snapshot, 'BTCUSD').find((l) => l.key === '2:entry')!;
-        expect(moveLevel(order, 'entry', 76100.5)).toEqual({ ticket: 2, kind: 'order', price: 76100.5, sl: 76600.5, tp: 75100.5 });
+        expect(moveLevel(order, 'entry', 76100.5)).toEqual({ ticket: 2, kind: 'order', price: 76100.5, sl: 76500, tp: 75000 });
     });
 
     it("never moves an open position's entry", () => {

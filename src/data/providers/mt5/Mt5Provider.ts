@@ -38,6 +38,8 @@ export interface Mt5Status {
     server?: string;
     /** The broker company name. */
     company?: string;
+    /** The account number the terminal is logged in to. */
+    login?: number;
 }
 
 type WebSocketLike = Pick<WebSocket, 'readyState' | 'send' | 'close'> & {
@@ -141,6 +143,9 @@ export class Mt5Provider implements DataProvider {
     private readonly pending = new Map<number, Pending>();
     private readonly streams = new Map<string, Stream>();
     private readonly statusListeners = new Set<(status: Mt5Status) => void>();
+    private readonly accountListeners = new Set<(status: Mt5Status) => void>();
+    /** `login@server` of the last logged-in account seen; null before the first. */
+    private account: string | null = null;
     private readonly terminalWaiters = new Set<() => void>();
     private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     private reconnectDelay = RECONNECT_MIN_MS;
@@ -176,6 +181,17 @@ export class Mt5Provider implements DataProvider {
         this.statusListeners.add(cb);
         this.connect();
         return () => this.statusListeners.delete(cb);
+    }
+
+    /**
+     * Calls `cb` when the terminal logs in to a different account than before. The symbol
+     * list is re-read for the new account; history fetched before the switch is stale, so
+     * re-register the provider and reload the charts (`chart.setMarket({ reload: true })`).
+     */
+    onAccountChange(cb: (status: Mt5Status) => void): Unsubscribe {
+        this.accountListeners.add(cb);
+        this.connect();
+        return () => this.accountListeners.delete(cb);
     }
 
     async getBars(ticker: string, timeframe: string, range: BarRange): Promise<OHLCV[]> {
@@ -382,14 +398,17 @@ export class Mt5Provider implements DataProvider {
     }
 
     private onMessage(text: string): void {
-        let msg: { ev?: string; id?: number; ok?: boolean; data?: unknown; error?: string; message?: string; terminal?: boolean; hello?: { server?: string; company?: string }; symbol?: string; tf?: string; bar?: Mt5BarRow };
+        let msg: { ev?: string; id?: number; ok?: boolean; data?: unknown; error?: string; message?: string; terminal?: boolean; hello?: { server?: string; company?: string; login?: number; connected?: boolean }; symbol?: string; tf?: string; bar?: Mt5BarRow };
         try {
             msg = JSON.parse(text);
         } catch {
             return;
         }
         if (msg.ev === 'status') {
-            this.setStatus({ bridge: true, terminal: !!msg.terminal, server: msg.hello?.server, company: msg.hello?.company });
+            const hello = msg.hello;
+            this.setStatus({ bridge: true, terminal: !!msg.terminal, server: hello?.server, company: hello?.company, login: hello?.login });
+            // A hello sent while the terminal is still logging in names no account yet.
+            if (msg.terminal && hello?.connected !== false) this.trackAccount(`${hello?.login ?? ''}@${hello?.server ?? ''}`);
             if (msg.terminal) for (const wake of [...this.terminalWaiters]) wake();
         } else if (msg.ev === 'bar') {
             const stream = this.streams.get(streamKey(msg.symbol ?? '', msg.tf ?? ''));
@@ -406,6 +425,16 @@ export class Mt5Provider implements DataProvider {
         }
     }
 
+    private trackAccount(account: string): void {
+        const prev = this.account;
+        this.account = account;
+        if (prev === null || prev === account) return;
+        // The symbol list and its spellings belong to the old account's broker.
+        this.symbolsPromise = null;
+        this.canonical.clear();
+        for (const cb of [...this.accountListeners]) cb(this.state);
+    }
+
     private failPending(err: Mt5Error): void {
         for (const p of this.pending.values()) {
             clearTimeout(p.timer);
@@ -417,7 +446,7 @@ export class Mt5Provider implements DataProvider {
     private setStatus(next: Mt5Status): void {
         const prev = this.state;
         this.state = next;
-        if (prev.bridge === next.bridge && prev.terminal === next.terminal && prev.server === next.server) return;
+        if (prev.bridge === next.bridge && prev.terminal === next.terminal && prev.server === next.server && prev.login === next.login) return;
         for (const cb of [...this.statusListeners]) cb(next);
     }
 }

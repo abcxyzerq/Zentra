@@ -76,6 +76,23 @@ export const TEXT_SIZE_OPTIONS: ReadonlyArray<{ value: string; label: MessageLik
     { value: 'huge', label: msg('drawing.option.huge', 'Huge') },
 ];
 
+/** Where a label sits inside the shape it belongs to (Top/Middle/Bottom × Left/Center/Right).
+ *  Only tools with room for the text inside them offer these. */
+export const TEXT_ALIGN_OPTIONS: ReadonlyArray<{ value: string; label: MessageLike }> = [
+    { value: 'left', label: msg('drawing.option.alignLeft', 'Left') },
+    { value: 'center', label: msg('drawing.option.alignCenter', 'Center') },
+    { value: 'right', label: msg('drawing.option.alignRight', 'Right') },
+];
+export const TEXT_VALIGN_OPTIONS: ReadonlyArray<{ value: string; label: MessageLike }> = [
+    { value: 'top', label: msg('drawing.option.alignTop', 'Top') },
+    { value: 'center', label: msg('drawing.option.alignMiddle', 'Middle') },
+    { value: 'bottom', label: msg('drawing.option.alignBottom', 'Bottom') },
+];
+export const TEXT_ALIGN_FIELDS: SettingsField[] = [
+    { path: 'text.hAlign', label: msg('drawing.field.textHAlign', 'Horizontal alignment'), kind: 'select', options: TEXT_ALIGN_OPTIONS, group: 'text' },
+    { path: 'text.vAlign', label: msg('drawing.field.textVAlign', 'Vertical alignment'), kind: 'select', options: TEXT_VALIGN_OPTIONS, group: 'text' },
+];
+
 /** Reusable text fields — every drawing can carry an optional label (value/color/size/style). */
 export const TEXT_FIELDS: SettingsField[] = [
     { path: 'text.value', label: msg('drawing.field.text', 'Text'), kind: 'text', group: 'text' },

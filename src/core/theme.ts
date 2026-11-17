@@ -59,3 +59,12 @@ export function registeredThemeIdOf(theme: VelaTheme): string | null {
     for (const entry of registry.values()) if (themeKey(resolveTheme(entry.theme)) === key) return entry.id;
     return null;
 }
+
+/** The id a theme option is offered by — `'dark'`, `'light'` or a registered id — or null for
+ *  a custom theme object, which has none. */
+export function themeIdOf(theme: ThemeId | VelaTheme | UiTheme | undefined): string | null {
+    if (typeof theme === 'string') return theme === 'dark' || theme === 'light' || registry.has(theme) ? theme : null;
+    const t = resolveTheme(theme);
+    if (t === DARK_THEME || t === LIGHT_THEME) return t === DARK_THEME ? 'dark' : 'light';
+    return registeredThemeIdOf(t);
+}

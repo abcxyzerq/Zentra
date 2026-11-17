@@ -215,6 +215,18 @@ describe('CachingDataFeed', () => {
         expect(feed.rangeCalls).toBe(callsAfterC1 + 1);
     });
 
+    it('a block of old history that does not reach the cached bars is served, not cached: the gap between never reads as covered', async () => {
+        const { cf } = setup(5_000);
+        await cf.load({ ...CFG, bars: 500 }); // the newest 500
+        const t = (i: number): number => 1_700_000_000_000 + i * 3_600_000;
+
+        const block = await cf.loadRange(CFG, { to: t(1_000), limit: 100 }); // far behind the cached bars
+        expect(times(block)).toEqual(Array.from({ length: 100 }, (_, i) => t(901 + i)));
+
+        const next = await cf.loadRange(CFG, { from: t(1_001), to: t(1_100) }); // the stretch right after it
+        expect(times(next)).toEqual(Array.from({ length: 100 }, (_, i) => t(1_001 + i)));
+    });
+
     it('a backward chunk at genesis returns empty (nothing older exists)', async () => {
         const { feed, cf } = setup(300);
         await cf.load(CFG);

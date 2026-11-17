@@ -128,7 +128,7 @@ class FakeRenderer implements IChartRenderer {
     /** Test knob: the price style a chart is CONSTRUCTED in (drives chart-type engines). */
     priceStyleFeature: unknown = undefined;
     bars: OHLCV[] = [];
-    setBarsCalls: { n: number; close: number | undefined; preserveView: boolean }[] = [];
+    setBarsCalls: { n: number; close: number | undefined; preserveView: boolean; keepPriceScale: boolean }[] = [];
     visibleRangeCalls: VisibleRange[] = [];
     nativePushes: Array<[string, unknown]> = [];
     mountedModels: IndicatorModel[] = [];
@@ -142,9 +142,9 @@ class FakeRenderer implements IChartRenderer {
     setTheme(): void {}
     resize(): void {}
     destroy(): void {}
-    setBars(bars: OHLCV[], opts?: { preserveView?: boolean }): void {
+    setBars(bars: OHLCV[], opts?: { preserveView?: boolean; keepPriceScale?: boolean }): void {
         this.bars = bars;
-        this.setBarsCalls.push({ n: bars.length, close: bars[0]?.close, preserveView: !!opts?.preserveView });
+        this.setBarsCalls.push({ n: bars.length, close: bars[0]?.close, preserveView: !!opts?.preserveView, keepPriceScale: !!opts?.keepPriceScale });
         this.timeline.push(`bars:${bars.length}`);
     }
     setLoading(loading: boolean): void {
@@ -169,7 +169,8 @@ class FakeRenderer implements IChartRenderer {
     visibleRange: VisibleRange | null = null;
     getVisibleRange(): VisibleRange | null { return this.visibleRange; }
     setVisibleRange(r: VisibleRange): void { this.visibleRangeCalls.push(r); }
-    onViewportChange(_cb: (r: VisibleRange) => void): Unsubscribe { return () => {}; }
+    viewportCb: ((r: VisibleRange) => void) | null = null;
+    onViewportChange(cb: (r: VisibleRange) => void): Unsubscribe { this.viewportCb = cb; return () => { this.viewportCb = null; }; }
 }
 
 /** Static engine that records the market of every execution and every session stop. */
@@ -457,6 +458,21 @@ describe('setMarket — in-place market switch', () => {
 
         await chart.setMarket({ symbol: 'BBB' });
         expect(renderer.visibleRangeCalls).not.toContainEqual({ from: 1_700_010_000_000, to: 1_700_020_000_000 });
+    });
+
+    it('a timeframe switch keeps a price range set by hand; a symbol switch lets the prices autoscale', async () => {
+        const feed = new SwitchFeed();
+        const renderer = new FakeRenderer();
+        const chart = make({ symbol: 'AAA', timeframe: '60', volume: false }, { renderer, engines: [], dataFeed: feed });
+        await chart.ready();
+        const from = renderer.setBarsCalls.length;
+        await chart.setMarket({ timeframe: '240' });
+        expect(renderer.setBarsCalls.length).toBeGreaterThan(from);
+        expect(renderer.setBarsCalls.slice(from).every((c) => c.keepPriceScale)).toBe(true);
+        const next = renderer.setBarsCalls.length;
+        await chart.setMarket({ symbol: 'BBB' });
+        // The blanking call already carries the other symbol: nothing set by hand survives it.
+        expect(renderer.setBarsCalls[next]!.keepPriceScale).toBe(false);
     });
 
     it('frames a requested visibleRange on the first paint of the new market', async () => {
@@ -875,6 +891,22 @@ describe('setMarket — in-place market switch', () => {
         expect(events).toEqual([]);
     });
 
+    it('reload: true reloads the same market and emits market:changed', async () => {
+        const feed = new SwitchFeed();
+        const renderer = new FakeRenderer();
+        const chart = make({ symbol: 'AAA', timeframe: '60', volume: false }, { renderer, engines: [], dataFeed: feed });
+        await chart.ready();
+        const events: Array<{ symbol: string }> = [];
+        chart.on('market:changed', (e) => events.push(e));
+        const loadsBefore = feed.loads.length;
+
+        await chart.setMarket({ reload: true });
+
+        expect(feed.loads.length).toBe(loadsBefore + 1);
+        expect(feed.loads[feed.loads.length - 1]?.symbol).toBe('AAA');
+        expect(events.map((e) => e.symbol)).toEqual(['AAA']);
+    });
+
     it('a depth-only reload fetches but does NOT emit market:changed', async () => {
         const feed = new SwitchFeed();
         feed.depth.AAA = 900;
@@ -1069,6 +1101,63 @@ describe('load states — the cleared chart + the loading affordance', () => {
         expect(renderer.loading).toBe(false);
     });
 
+    it('panning to the oldest bar loads older history until the source has no more', async () => {
+        const feed = new SwitchFeed();
+        feed.depth['AAA'] = 1_150;
+        const renderer = new FakeRenderer();
+        const chart = make({ symbol: 'AAA', timeframe: '60', bars: 100, volume: false }, { renderer, engines: [], dataFeed: feed });
+        await chart.ready();
+        await chart.historyComplete();
+        await flush();
+        const pan = async (): Promise<void> => {
+            renderer.viewportCb?.({ from: renderer.bars[0]!.time, to: renderer.bars[60]!.time });
+            await new Promise((r) => setTimeout(r, 200)); // past the viewport debounce
+            await chart.historyComplete();
+            await flush();
+        };
+        const newest = renderer.bars[renderer.bars.length - 1]!.time;
+        renderer.setBarsCalls = [];
+
+        await pan();
+        expect(renderer.bars).toHaveLength(1_100); // one chunk older, prepended
+        expect(renderer.bars[renderer.bars.length - 1]!.time).toBe(newest);
+        expect(renderer.setBarsCalls.every((c) => c.preserveView)).toBe(true);
+
+        await pan();
+        expect(renderer.bars).toHaveLength(1_150); // the source's whole history
+        const calls = feed.rangeCalls.length;
+        await pan();
+        expect(feed.rangeCalls.length).toBe(calls); // nothing older to ask for
+
+        // Away from the oldest bar, nothing loads.
+        renderer.viewportCb?.({ from: renderer.bars[500]!.time, to: renderer.bars[600]!.time });
+        await new Promise((r) => setTimeout(r, 200));
+        expect(feed.rangeCalls.length).toBe(calls);
+    });
+
+    it('panning to the oldest bar during a replay loads older history and keeps the hidden bars hidden', async () => {
+        const feed = new SwitchFeed();
+        feed.depth['AAA'] = 1_150;
+        const renderer = new FakeRenderer();
+        const chart = make({ symbol: 'AAA', timeframe: '60', bars: 100, volume: false }, { renderer, engines: [], dataFeed: feed });
+        await chart.ready();
+        await chart.historyComplete();
+        await flush();
+        await chart.replay.start({ from: renderer.bars[60]!.time });
+        const cursor = chart.replay.state.cursorTime;
+        const remaining = chart.replay.state.remaining;
+        expect(renderer.bars).toHaveLength(61);
+
+        renderer.viewportCb?.({ from: renderer.bars[0]!.time, to: renderer.bars[40]!.time });
+        await new Promise((r) => setTimeout(r, 200)); // past the viewport debounce
+        await flush();
+        expect(renderer.bars).toHaveLength(1_061); // one chunk older, prepended
+        expect(renderer.setBarsCalls[renderer.setBarsCalls.length - 1]!.preserveView).toBe(true);
+        expect(chart.replay.state).toMatchObject({ active: true, cursorTime: cursor, remaining });
+        chart.replay.step();
+        expect(chart.replay.state.remaining).toBe(remaining - 1);
+    });
+
     it('growing the depth PREPENDS older bars and keeps the view (no fresh-series re-frame)', async () => {
         const feed = new SwitchFeed();
         feed.depth['AAA'] = 400; // deeper history than the first load asks for
@@ -1113,7 +1202,7 @@ describe('load states — the cleared chart + the loading affordance', () => {
 
         expect(renderer.bars).toHaveLength(100);
         expect(renderer.bars[renderer.bars.length - 1]!.time).toBe(newest); // the newest end is kept
-        expect(renderer.setBarsCalls).toEqual([{ n: 100, close: renderer.bars[0]!.close, preserveView: true }]);
+        expect(renderer.setBarsCalls).toEqual([{ n: 100, close: renderer.bars[0]!.close, preserveView: true, keepPriceScale: true }]);
         expect(renderer.loading).toBe(false);
     });
 
