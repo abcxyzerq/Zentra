@@ -186,10 +186,11 @@ duplicating them.
 
 `style` mirrors the chart's presentation across same-group cells: the settings
 dialog's **Symbol** tab looks (candle body, border and wick colors, the bar, line,
-area and baseline styles, bar spacing, the animation switches and the watermark
-toggles), its **Canvas** tab (background and text, grid, pane separators, margins),
-its **Scales and lines** tab (price-scale mode, last-price line and labels, crosshair
-style), its **Status line** tab (segment toggles, indicator titles and values), and
+area and baseline styles, bar spacing), its **Appearance** tab (background and text,
+grid, pane separators, crosshair style, the watermark toggles), its **Scales** tab
+(price-scale mode, last-price line and labels, bid and ask lines, margins), the
+animation switches in its **Advanced** tab, its **Status line** tab (segment toggles,
+indicator titles and values), and
 the session shading colors. A candle-based chart type registered by a plugin shares
 the candle colors it stores; its own settings section stays per cell, because those
 settings can depend on the cell's market. Editing any of them on one cell applies
@@ -563,7 +564,7 @@ they work from the very first keystroke, before any click.
   scale price chart only on the main price scale, invert, regular/percent/indexed/logarithmic, and the label and level toggles); the time axis
   for the display timezone. Every pane's price scale has its own menu, so a study pane's scale
   is independent of the main one. Each menu's settings entry opens the settings dialog on the
-  tab that belongs to it — Canvas from the chart body, Scales and lines from either axis.
+  tab that belongs to it — Appearance from the chart body, Scales from either axis.
   Rows a plugin adds sort in with the built-in ones: by default after the built-in actions and
   before the settings entry at the bottom of the menu (see [Right-click menu
   actions](../contributing/plugin-sdk.md#right-click-menu-actions)).

@@ -197,6 +197,19 @@ function ensureStyles(): void {
  * present themselves from the drawing's `schema()` paths, so each type only shows what
  * it supports. Pure vanilla DOM on the renderer `wrapper` (embeds anywhere).
  */
+/** Where the user last dragged the toolbar (host pixels): every later opening, on any chart and
+ *  after a restart, starts there instead of beside the drawing. */
+const POSITION_KEY = 'vela.drawingToolbar.position';
+
+function readPosition(): { left: number; top: number } | null {
+    try {
+        const p = JSON.parse(localStorage.getItem(POSITION_KEY) ?? 'null') as { left?: unknown; top?: unknown } | null;
+        return p && typeof p.left === 'number' && typeof p.top === 'number' ? { left: p.left, top: p.top } : null;
+    } catch {
+        return null;
+    }
+}
+
 export class DrawingSettingsPopup {
     private el: HTMLDivElement | null = null;
     private tipEl: HTMLDivElement | null = null; // floating hover-label (above/below the toolbar)
@@ -635,7 +648,11 @@ export class DrawingSettingsPopup {
         const gap = 10;
         let left = host.width / 2 - w / 2;
         let top = 12;
-        if (anchor) {
+        const saved = readPosition();
+        if (saved) {
+            left = saved.left;
+            top = saved.top;
+        } else if (anchor) {
             left = anchor.x + anchor.w / 2 - w / 2;
             top = anchor.y - h - gap; // above the drawing
             if (top < 4) top = anchor.y + anchor.h + gap; // no room above → below
@@ -717,6 +734,11 @@ export class DrawingSettingsPopup {
             };
             const up = (): void => {
                 b.style.cursor = 'grab';
+                try {
+                    localStorage.setItem(POSITION_KEY, JSON.stringify({ left: parseFloat(el.style.left) || 0, top: parseFloat(el.style.top) || 0 }));
+                } catch {
+                    /* storage blocked: the next opening goes beside the drawing again */
+                }
                 window.removeEventListener('pointermove', move);
                 window.removeEventListener('pointerup', up);
                 window.removeEventListener('pointercancel', up);

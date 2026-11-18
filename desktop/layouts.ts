@@ -9,8 +9,8 @@ const ACTION_ID = 'desktop.layouts';
 const STATE_KEY = 'desktop.layout';
 const NAME_MAX = 60;
 
-/** A saved arrangement: the grid and every chart in it (symbol, timeframe, indicators, style).
- *  Drawings stay with the tab: a preset neither saves nor replaces them. */
+/** A saved arrangement: the grid and every chart in it (timeframe, indicators with their inputs,
+ *  style). Symbols and drawings stay with the tab: a preset neither saves nor replaces them. */
 interface LayoutPreset {
     name: string;
     state: unknown;
@@ -91,7 +91,7 @@ export async function registerLayoutPresets(storage: WorkspaceStorage, key: stri
     const apply = (ctx: WidgetContext, preset: LayoutPreset): void => {
         const ws = shell();
         if (!ws) return;
-        ws.applyState(withDrawingsOf(ws, preset.state));
+        ws.applyState(onTabContent(ws, preset.state));
         // After the document: it carries the preset that was in use when it was saved.
         setActive(ctx, preset.name);
         ws.toast(`Applied preset "${preset.name}".`, 'info');
@@ -156,22 +156,34 @@ export async function registerLayoutPresets(storage: WorkspaceStorage, key: stri
     });
 }
 
-/** The workspace's document as a preset keeps it: a deep copy without any chart's drawings. */
+/** The workspace's document as a preset keeps it: a deep copy without any chart's symbol or drawings. */
 function snapshot(ws: VelaWorkspace): WorkspaceState {
     const state = JSON.parse(JSON.stringify(ws.getState())) as WorkspaceState;
-    for (const chart of state.charts) delete chart.drawings;
+    for (const chart of state.charts) {
+        delete chart.drawings;
+        delete chart.symbol;
+        delete chart.provider;
+    }
     return state;
 }
 
-/** `state` with each chart carrying the drawings the tab's chart of the same id has now, so
- *  applying a preset leaves the drawings as they are (presets saved earlier carried their own). */
-function withDrawingsOf(ws: VelaWorkspace, state: unknown): unknown {
+/** `state` with each chart on the symbol and with the drawings the tab's chart of the same id has
+ *  now, so applying a preset brings its indicators and looks without changing what the tab charts
+ *  (presets saved earlier carried their own). A chart the tab does not have yet opens on the
+ *  symbol of the tab's active chart. */
+export function onTabContent(ws: VelaWorkspace, state: unknown): unknown {
     const next = JSON.parse(JSON.stringify(state)) as Partial<WorkspaceState>;
     if (!Array.isArray(next.charts)) return next;
-    const current = new Map(ws.getState().charts.map((c) => [c.id, c.drawings]));
+    const live = ws.getState();
+    const current = new Map(live.charts.map((c) => [c.id, c]));
+    const front = current.get(live.activeCellId ?? '') ?? live.charts[0];
     for (const chart of next.charts) {
-        const drawings = current.get(chart.id);
-        if (drawings != null) chart.drawings = drawings;
+        const mine = current.get(chart.id);
+        const market = mine ?? front;
+        if (market?.symbol) chart.symbol = market.symbol;
+        if (market?.provider) chart.provider = market.provider;
+        else delete chart.provider;
+        if (mine?.drawings != null) chart.drawings = mine.drawings;
         else delete chart.drawings;
     }
     return next;

@@ -281,6 +281,13 @@ export interface IChartRenderer {
     setPricePrecision?(mintick: number | undefined): void;
 
     /**
+     * Set the active symbol's spread in price units (`SymbolInfo.spread`), which places the
+     * ask line above the bid when bid and ask lines are on. `undefined` ⇒ unknown: no lines.
+     * Optional.
+     */
+    setPriceSpread?(spread: number | undefined): void;
+
+    /**
      * Push a bespoke NATIVE-LAYER render payload, keyed by layer `type`. Visuals that aren't
      * ordinary series/fills draw through a dedicated renderer layer instead of the model; this is
      * the channel. Producers are native indicators (`'volume'`, `'vpvr'` — layer config) and core

@@ -46,7 +46,7 @@ export class MarksControl {
 
     /**
      * Define a visibility group's presentation: the label of its checkbox in chart
-     * settings (the Events tab) and its default visibility. Marks may name a group
+     * settings (the Events group) and its default visibility. Marks may name a group
      * that was never defined — it then shows its capitalized id.
      */
     defineGroup(group: MarkGroup): this {

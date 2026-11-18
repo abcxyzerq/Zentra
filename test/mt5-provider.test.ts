@@ -159,6 +159,17 @@ describe('Mt5Provider requests', () => {
         p.dispose();
     });
 
+    it('passes the spread on, so the chart can place the ask line', async () => {
+        const { p, socket } = provider();
+        const info = p.getSymbolInfo('EURUSD');
+        await flush();
+        socket().open();
+        await flush();
+        socket().reply('info', { ticker: 'EURUSD', digits: 5, tickSize: 0.00001, spread: 0.00012 });
+        expect(await info).toMatchObject({ spread: 0.00012 });
+        p.dispose();
+    });
+
     it('lists symbols and resolves bare tickers through the registry in the terminal’s spelling', async () => {
         const { p, socket } = provider();
         const registry = new ProviderRegistry();

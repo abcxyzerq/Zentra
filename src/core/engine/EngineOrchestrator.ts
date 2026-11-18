@@ -1756,8 +1756,11 @@ export class EngineOrchestrator implements IndicatorController, PaneController, 
     /** Push the active symbol's tick size to the renderer's price axis. No-op when unknown (formula stays). */
     private refreshPriceFormat(): void {
         if (!this.renderer.setPricePrecision) return;
-        const raw = this.feed.symbolInfo?.(this.config.market)?.mintick;
+        const info = this.feed.symbolInfo?.(this.config.market);
+        const raw = info?.mintick;
         this.renderer.setPricePrecision(typeof raw === 'number' && raw > 0 ? raw : undefined);
+        const spread = info?.spread;
+        this.renderer.setPriceSpread?.(typeof spread === 'number' && spread > 0 ? spread : undefined);
     }
 
     /** Resolve the symbol's tick size asynchronously (warming the sync cache) and push it once it lands. */

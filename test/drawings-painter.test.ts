@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { DrawingPainter } from '../src/renderers/native/drawings/DrawingPainter';
 import { sliceKeyFor } from '../src/renderers/native/drawings/UserDrawingController';
-import { createDrawing, type DrawingStyle, type Projector } from '../src/core/drawings';
+import { createDrawing, type Box, type DrawingStyle, type Projector } from '../src/core/drawings';
 import type { VelaTheme } from '../src/core/options';
 
 /** Linear projector: x = time, y = 100 − price, single pane 'price'. */
@@ -161,6 +161,43 @@ describe('DrawingPainter rectangles', () => {
         expect(segments()).toHaveLength(0);
         expect(rects()).toContainEqual([0, 50, 50, 40]);
         expect(d.bounds(fakeProjector())?.x).toBe(0);
+    });
+});
+
+describe('DrawingPainter rectangle middle line and handles', () => {
+    const box = (props: Record<string, unknown> = {}) =>
+        createDrawing('box', { id: 'box', paneId: 'price', anchors: [{ time: 10, price: 10 }, { time: 50, price: 50 }], props })!;
+
+    it('strokes the middle line in its own color and dash, even with the border hidden', () => {
+        const d = box({ midColor: '#ff0000', midStyle: 'dotted' });
+        d.style = { ...d.style, lineColor: 'rgba(0,0,0,0)' };
+        const strokes: Array<{ color: unknown; dash: number[] }> = [];
+        const { ctx } = recordingCtx();
+        let dash: number[] = [];
+        Object.assign(ctx, {
+            setLineDash: (v: number[]) => (dash = v),
+            stroke() {
+                strokes.push({ color: (ctx as { strokeStyle?: unknown }).strokeStyle, dash });
+            },
+        });
+        new DrawingPainter().paintAll(ctx, [d], fakeProjector(), theme);
+        const mid = strokes.find((st) => st.color === '#ff0000');
+        expect(mid).toBeDefined();
+        expect(mid!.dash.length).toBeGreaterThan(0);
+    });
+
+    it('keeps the border color for a box saved before the middle line had its own', () => {
+        const d = createDrawing('box', { paneId: 'price', style: { lineColor: '#123456', lineWidth: 2, lineStyle: 'solid' }, props: { midline: true } }) as Box;
+        expect(d.midColor).toBe('#123456');
+        expect(d.midStyle).toBe('dashed');
+        const back = createDrawing('box', d.serialize()) as Box;
+        expect([back.midColor, back.midStyle]).toEqual(['#123456', 'dashed']);
+    });
+
+    it('draws round corner handles and rounded-square edge handles', () => {
+        const { ctx, arcs } = recordingCtx();
+        new DrawingPainter().paintHighlights(ctx, [box()], fakeProjector(), theme, new Set(['box']));
+        expect(arcs()).toBe(4); // the four corners; the four edge midpoints are squares
     });
 });
 
@@ -597,5 +634,14 @@ describe('DrawingPainter positions', () => {
         new DrawingPainter().paintAll(quiet.ctx, [d], fakeProjector(), theme, { selected: new Set(['p']) });
         expect(quiet.texts()).toHaveLength(0);
         expect(quiet.arcs()).toBeGreaterThanOrEqual(1);
+    });
+
+    it('a trade filled on the forming bar shows at once, across that bar', () => {
+        // Only one bar so far, at the entry's time: it holds the entry and closes above it.
+        const proj: Projector = { ...fakeProjector(), barIntervalMs: 10, barsInRange: () => [{ time: 10, open: 48, high: 56, low: 47, close: 55 }] };
+        const { ctx, rects, segments } = recordingCtx();
+        new DrawingPainter().paintAll(ctx, [position('position')], proj, theme);
+        expect(rects()).toContainEqual([10, 45, 5, 5]); // the deeper profit shade: half a bar right of the entry's bar (left half is outside the position), up to the close
+        expect(segments()).toContainEqual([10, 50, 15, 45]); // the dashed path from the entry to the live close
     });
 });

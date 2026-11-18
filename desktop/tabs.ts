@@ -6,7 +6,8 @@ import { chartSymbol } from './trading';
 
 // The window's own title bar: one tab per workspace, each with its own layout, charts, drawings
 // and saved preset, the active chart's last price on every tab, and the window buttons. A tab in
-// the background keeps running, so its price stays live and switching to it is instant.
+// the background keeps running, so its price stays live and switching to it is instant. Drag a tab
+// to reorder; Ctrl+W closes the one in front.
 
 /** The market a new tab opens on: the one the tab it was opened from shows. */
 export interface TabSeed {
@@ -64,23 +65,29 @@ const ICONS = {
 
 const STYLE = `
 .vd-titlebar { flex:none; display:flex; align-items:center; height:38px; padding-left:8px; background:${FRAME}; color:#a6a8b2; font:12px/1 ${SANS}; user-select:none; -webkit-font-smoothing:antialiased; }
-.vd-tabs { display:flex; align-items:center; gap:4px; min-width:0; height:100%; }
-.vd-tab { display:flex; align-items:center; gap:7px; min-width:0; max-width:260px; height:28px; padding:0 6px 0 9px; border-radius:10px; cursor:default; transition:background-color .12s, color .12s; }
-.vd-tab:hover { background:rgba(255,255,255,.06); color:#e6e7ec; }
-.vd-tab[aria-selected='true'] { background:rgba(255,255,255,.12); color:#fff; }
+.vd-tabs { display:flex; align-items:center; gap:4px; min-width:0; height:100%; overflow-x:auto; scrollbar-width:none; }
+.vd-tab { --tab-bg:transparent; position:relative; flex:0 1 auto; display:flex; align-items:center; gap:7px; min-width:64px; max-width:260px; height:28px; padding:0 9px; overflow:hidden; border-radius:10px; background:var(--tab-bg); cursor:default; transition:background-color .12s, color .12s; }
+.vd-tab:hover { --tab-bg:rgba(255,255,255,.06); color:#e6e7ec; }
+.vd-tab[aria-selected='true'] { --tab-bg:rgba(255,255,255,.12); color:#fff; }
+.vd-tab[data-dragging] { cursor:grabbing; box-shadow:0 0 0 1px rgba(255,255,255,.25); z-index:1; }
 .vd-tab:focus-visible, .vd-titlebar button:focus-visible { outline:2px solid rgba(255,255,255,.5); outline-offset:-2px; }
 .vd-tab-icon { flex:none; display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; border-radius:50%; overflow:hidden; color:#fff; font-size:7px; font-weight:700; }
-.vd-tab-sym { font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.vd-tab-px, .vd-tab-chg { flex:none; white-space:nowrap; font-variant-numeric:tabular-nums; }
+/* A narrow tab gives up the change first, then the price; the symbol goes last. */
+.vd-tab-sym { flex:0 0 auto; max-width:110px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.vd-tab-px, .vd-tab-chg { min-width:0; overflow:hidden; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.vd-tab-px { flex:0 1 auto; }
+.vd-tab-chg { flex:0 1000 auto; }
 .vd-tab-px { font-weight:600; }
 .vd-tab[data-dir='up'] .vd-tab-px::before { content:'▲'; margin-right:4px; font-size:8px; color:${DESKTOP_THEME.upColor}; }
 .vd-tab[data-dir='down'] .vd-tab-px::before { content:'▼'; margin-right:4px; font-size:8px; color:${DESKTOP_THEME.downColor}; }
 .vd-tab[data-dir='up'] .vd-tab-chg { color:${DESKTOP_THEME.upColor}; }
 .vd-tab[data-dir='down'] .vd-tab-chg { color:${DESKTOP_THEME.downColor}; }
 .vd-titlebar button { all:unset; box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; color:inherit; }
-.vd-tab-x { flex:none; width:18px; height:18px; border-radius:6px; opacity:0; }
-.vd-tab:hover .vd-tab-x, .vd-tab[aria-selected='true'] .vd-tab-x { opacity:.6; }
-.vd-tab .vd-tab-x:hover { opacity:1; background:rgba(255,255,255,.14); }
+/* Over the tab's end, only while the pointer is on that tab: it takes no room from the text, so
+   narrow tabs never push it onto a neighbour. Painted in the tab's own color to cover the text. */
+.vd-titlebar .vd-tab-x { position:absolute; right:4px; top:50%; width:20px; height:20px; margin-top:-10px; border-radius:6px; visibility:hidden; color:#c4c6ce; background:linear-gradient(var(--tab-bg), var(--tab-bg)), ${FRAME}; box-shadow:-6px 0 6px -2px ${FRAME}; }
+.vd-tab:hover:not([data-dragging]) .vd-tab-x { visibility:visible; }
+.vd-titlebar .vd-tab-x:hover { color:#fff; background:linear-gradient(rgba(255,255,255,.18), rgba(255,255,255,.18)), ${FRAME}; }
 .vd-tabs[data-single] .vd-tab-x { display:none; }
 .vd-tab-add { flex:none; width:28px; height:28px; border-radius:10px; color:#8a8c96; }
 .vd-tab-add:hover { background:rgba(255,255,255,.08); color:#fff; }
@@ -234,6 +241,40 @@ export async function installTabs(opts: TabsOptions): Promise<Tabs> {
         saveList();
     };
 
+    /** Press a tab and drag it sideways: it moves among the others live, and the order is
+     *  saved on release. A press that never travels stays a click. */
+    const drag = (e: PointerEvent, tab: Tab): void => {
+        const startX = e.clientX;
+        let moving = false;
+        const move = (ev: PointerEvent): void => {
+            if (!moving) {
+                if (Math.abs(ev.clientX - startX) < 5) return;
+                moving = true;
+                tab.el.toggleAttribute('data-dragging', true);
+            }
+            const before = tabs.find((t) => {
+                if (t === tab) return false;
+                const r = t.el.getBoundingClientRect();
+                return ev.clientX < r.left + r.width / 2;
+            });
+            const target = before?.el ?? add;
+            if (tab.el.nextElementSibling !== target) strip.insertBefore(tab.el, target);
+        };
+        const up = (): void => {
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+            window.removeEventListener('pointercancel', up);
+            if (!moving) return;
+            tab.el.removeAttribute('data-dragging');
+            const order = [...strip.children];
+            tabs.sort((a, b) => order.indexOf(a.el) - order.indexOf(b.el));
+            saveList();
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+        window.addEventListener('pointercancel', up);
+    };
+
     const close = async (tab: Tab): Promise<void> => {
         if (tabs.length < 2) return;
         const i = tabs.indexOf(tab);
@@ -270,7 +311,9 @@ export async function installTabs(opts: TabsOptions): Promise<Tabs> {
         const tab: Tab = { id, key, host, el, workspace, unbind: () => undefined };
         tab.unbind = bindQuote(tab, parts);
         el.addEventListener('pointerdown', (e) => {
-            if (e.button === 0 && !x.contains(e.target as Node)) activate(tab);
+            if (e.button !== 0 || x.contains(e.target as Node)) return;
+            activate(tab);
+            drag(e, tab);
         });
         // A middle click closes a tab, like the × does.
         el.addEventListener('auxclick', (e) => {
@@ -294,6 +337,18 @@ export async function installTabs(opts: TabsOptions): Promise<Tabs> {
         const seed = chart ? { symbol: chart.market.symbol ?? '', timeframe: chart.market.timeframe ?? '' } : null;
         void open(Date.now().toString(36), seed?.symbol ? seed : null, true).then(activate);
     });
+
+    // Ctrl+W (Cmd+W) closes the tab in front, wherever the focus is; the last tab stays.
+    document.addEventListener(
+        'keydown',
+        (e) => {
+            if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'w') return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (current) void close(current);
+        },
+        true,
+    );
 
     // The tab in front is built first, so the window shows it as soon as it can.
     const first = await open(saved.active, null, true);

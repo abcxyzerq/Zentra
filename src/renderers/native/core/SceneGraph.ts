@@ -165,6 +165,10 @@ export class SceneGraph {
      *  also shown, the two merge into one stacked block (countdown under the label);
      *  when either shows alone it's centered on the latest price level. */
     showCountdown = true;
+    /** Draw the bid (latest price) and ask (bid + `priceSpread`) lines on the price pane. */
+    showBidAsk = false;
+    /** The active symbol's spread in price units, when its data source reports one. */
+    priceSpread: number | undefined = undefined;
     /** Logarithmic price scale on the price pane. */
     logScale = false;
     /** Inverted price axis on the price pane (high at the bottom). Study panes carry their own. */

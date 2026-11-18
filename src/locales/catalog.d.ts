@@ -74,6 +74,7 @@ export interface VelaCoreMessageCatalog {
     'chart.settings.animateZoom': string;
     'chart.settings.animateZoomHint': string;
     'chart.settings.animation': string;
+    'chart.settings.appearance': string;
     'chart.settings.area': string;
     'chart.settings.axisLabels': string;
     'chart.settings.background': string;
@@ -81,13 +82,13 @@ export interface VelaCoreMessageCatalog {
     'chart.settings.bars': string;
     'chart.settings.baseLevelPct': string;
     'chart.settings.baseline': string;
+    'chart.settings.bidAskLines': string;
     'chart.settings.body': string;
     'chart.settings.borders': string;
     'chart.settings.bottom': string;
     'chart.settings.bottomFill': string;
     'chart.settings.bottomLine': string;
     'chart.settings.candles': string;
-    'chart.settings.canvas': string;
     'chart.settings.chartSettings': string;
     'chart.settings.chartType': string;
     'chart.settings.color': string;
@@ -116,6 +117,7 @@ export interface VelaCoreMessageCatalog {
     'chart.settings.panMomentumHint': string;
     'chart.settings.paneSeparatorColor': string;
     'chart.settings.percent': string;
+    'chart.settings.priceLines': string;
     'chart.settings.priceScale': string;
     'chart.settings.rangeMax': string;
     'chart.settings.rangeMin': string;
@@ -127,7 +129,7 @@ export interface VelaCoreMessageCatalog {
     'chart.settings.right': string;
     'chart.settings.scaleBorderColor': string;
     'chart.settings.scalePriceOnly': string;
-    'chart.settings.scalesAndLines': string;
+    'chart.settings.scales': string;
     'chart.settings.sections': string;
     'chart.settings.solid': string;
     'chart.settings.spacing': string;
@@ -230,6 +232,8 @@ export interface VelaCoreMessageCatalog {
     'drawing.bat.patternName': string;
     'drawing.box.fillColor': string;
     'drawing.box.label': string;
+    'drawing.box.midColor': string;
+    'drawing.box.midStyle': string;
     'drawing.box.midline': string;
     'drawing.butterfly.label': string;
     'drawing.butterfly.patternName': string;
@@ -2252,6 +2256,7 @@ export interface VelaCoreMessageCatalog {
     'workspace.layout.stacked': string;
     'workspace.settings.advanced': string;
     'workspace.settings.barsToFetch': string;
+    'workspace.settings.data': string;
     'workspace.settings.extendedColor': string;
     'workspace.settings.extendedHours': string;
     'workspace.settings.indicatorTitles': string;

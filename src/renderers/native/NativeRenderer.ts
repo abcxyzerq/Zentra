@@ -786,6 +786,14 @@ export class NativeRenderer implements IChartRenderer {
         this.scheduler?.invalidate(InvalidateLevel.Full);
     }
 
+    /** Set the active symbol's spread (price units) the ask line sits above the bid. */
+    setPriceSpread(spread: number | undefined): void {
+        const s = typeof spread === 'number' && spread > 0 ? spread : undefined;
+        if (s === this.scene.priceSpread) return;
+        this.scene.priceSpread = s;
+        this.scheduler?.invalidate(InvalidateLevel.Full);
+    }
+
     // ── rich serializable config (templates / persisted user settings — item 15) ──
     /**
      * Snapshot the full chart cosmetics as one serializable, versioned document.
@@ -826,6 +834,7 @@ export class NativeRenderer implements IChartRenderer {
                 currentPriceLine: this.scene.showPriceLine,
                 priceLabel: this.scene.showPriceLabel,
                 countdown: this.scene.showCountdown,
+                bidAskLines: this.scene.showBidAsk,
                 animateLastPrice: this.animLiveBar.on,
             },
             animations: {
@@ -965,6 +974,7 @@ export class NativeRenderer implements IChartRenderer {
         this.scene.showPriceLine = next.priceScale.currentPriceLine;
         this.scene.showPriceLabel = next.priceScale.priceLabel;
         this.scene.showCountdown = next.priceScale.countdown;
+        this.scene.showBidAsk = next.priceScale.bidAskLines;
         this.syncCountdownTimer();
         // animations: on/off only — the durations are the host's (EaseSetting remembers them)
         this.animLiveBar.toggle(next.priceScale.animateLastPrice);
@@ -2595,7 +2605,7 @@ export class NativeRenderer implements IChartRenderer {
     }
 
     /**
-     * The groups as the Events tab lists them: nested only under a DEFINED parent. The
+     * The groups as the Events group lists them: nested only under a DEFINED parent. The
      * painter's visibility chain resolves parents against the defined groups alone, so a
      * parent that marks merely name must not nest (and dim) a child the painter still shows.
      */

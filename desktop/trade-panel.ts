@@ -206,8 +206,6 @@ export function registerTradePanel(router: TradeRouter): void {
             let slOn = true;
             let tpOn = true;
             let drawingId: string | null = null;
-            /** An order went out and the ticket was not touched since: the next opening starts it afresh at the market. */
-            let placed = false;
             let offChart: Array<() => void> = [];
             /** The armed action and when it was armed (its drain bar resumes from there on re-render). */
             let armed: { key: string; at: number; timer: ReturnType<typeof setTimeout> } | null = null;
@@ -560,7 +558,6 @@ export function registerTradePanel(router: TradeRouter): void {
             };
 
             function edit(): void {
-                placed = false;
                 disarm();
                 resolveKind();
                 renderTicket();
@@ -613,10 +610,7 @@ export function registerTradePanel(router: TradeRouter): void {
                 const waits = kind !== 'market';
                 confirmThen('place', () => feed.trading
                     .placeOrder({ symbol, type: t.type, volume: lots, price: waits ? t.entry : undefined, sl: t.sl || undefined, tp: t.tp || undefined, comment: 'Vela' })
-                    .then((r) => {
-                        placed = true;
-                        return waits ? `Order #${r.order} placed` : `Filled ${r.volume} @ ${r.price}`;
-                    }));
+                    .then((r) => (waits ? `Order #${r.order} placed` : `Filled ${r.volume} @ ${r.price}`)));
             };
 
             const shown = (): boolean => body.getClientRects().length > 0 && body.offsetWidth > 0;
@@ -685,11 +679,11 @@ export function registerTradePanel(router: TradeRouter): void {
                     onSymbol();
                 },
                 onOpen() {
-                    if (placed) {
-                        placed = false;
-                        pending = false;
-                        price.value = sl.input.value = tp.input.value = '';
-                    }
+                    // Every opening starts a fresh market ticket at the current price. "Create limit
+                    // order" opens the panel first and fills the ticket from the position after.
+                    disarm();
+                    pending = false;
+                    price.value = sl.input.value = tp.input.value = '';
                     feed.refresh();
                     render();
                 },

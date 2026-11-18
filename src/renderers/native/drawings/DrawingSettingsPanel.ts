@@ -538,6 +538,16 @@ export class DrawingSettingsPanel {
             const next = own[i + 1];
             // "Upper line color" + "Upper line style" read as one "Upper line" row, and an upper /
             // lower color pair ("Upper band color", "Lower band color") as one "Bands" row.
+            // A switch whose color + style pair is named after it ("Middle line") shares their row.
+            const after = own[i + 2];
+            if (f.kind === 'boolean' && next && this.pairLabel(next, after) === this.t(f.label)) {
+                const on = this.fieldControl(b, f);
+                const color = this.fieldControl(b, next);
+                const style = this.fieldControl(b, after!);
+                if (on && color && style) rows.push(row(this.t(f.label), on, color, style));
+                i += 2;
+                continue;
+            }
             const base = this.pairLabel(f, next);
             if (base) {
                 const color = this.fieldControl(b, f);

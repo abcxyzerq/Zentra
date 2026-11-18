@@ -23,6 +23,18 @@ const DRAG_SLOP_PX = 4;
 /** A click this soon after a reorder drag ended belongs to the drag, not to the tool. */
 const CLICK_AFTER_DRAG_MS = 250;
 
+/** Where the user last dragged the bar (host pixels), shared by every chart and kept across restarts. */
+const POSITION_KEY = 'vela.favoritesBar.position';
+
+function readPosition(): { left: number; top: number } | null {
+    try {
+        const p = JSON.parse(localStorage.getItem(POSITION_KEY) ?? 'null') as { left?: unknown; top?: unknown } | null;
+        return p && typeof p.left === 'number' && typeof p.top === 'number' ? { left: p.left, top: p.top } : null;
+    } catch {
+        return null;
+    }
+}
+
 const STYLE_ID = 'vela-widget-favorites-bar';
 const CSS = css`@layer vela.chrome {
 
@@ -141,6 +153,11 @@ export class FavoritesBar {
         const move = (ev: PointerEvent): void => place(ev.clientX, ev.clientY);
         const up = (): void => {
             delete this.el.dataset.dragging;
+            try {
+                localStorage.setItem(POSITION_KEY, JSON.stringify({ left: parseFloat(this.el.style.left) || 0, top: parseFloat(this.el.style.top) || 0 }));
+            } catch {
+                /* storage blocked: the bar keeps its place until the page closes */
+            }
             window.removeEventListener('pointermove', move);
             window.removeEventListener('pointerup', up);
             window.removeEventListener('pointercancel', up);
@@ -268,6 +285,21 @@ export class FavoritesBar {
             });
             this.el.appendChild(b);
         }
+        const wasHidden = this.el.hidden;
         this.el.hidden = this.el.childElementCount <= 1; // the grip alone is not a bar
+        if (wasHidden && !this.el.hidden) this.restorePosition();
+    }
+
+    /** Back where the user last dragged it, kept inside the host. */
+    private restorePosition(): void {
+        const saved = readPosition();
+        const host = this.el.parentElement;
+        if (!saved || !host) return;
+        // A host not laid out yet (the chart still being built) has no size to clamp to.
+        const maxLeft = host.clientWidth ? host.clientWidth - this.el.offsetWidth : Infinity;
+        const maxTop = host.clientHeight ? host.clientHeight - this.el.offsetHeight : Infinity;
+        this.el.style.transform = 'none';
+        this.el.style.left = `${Math.max(0, Math.min(saved.left, maxLeft))}px`;
+        this.el.style.top = `${Math.max(0, Math.min(saved.top, maxTop))}px`;
     }
 }

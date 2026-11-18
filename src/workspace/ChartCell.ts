@@ -55,7 +55,7 @@ const TEXT = {
     postmarketColor: msg('workspace.settings.postmarketColor', 'Post-market'),
     tradingSession: msg('workspace.settings.tradingSession', 'Trading session'),
     session: msg('workspace.settings.session', 'Session'),
-    advanced: msg('workspace.settings.advanced', 'Advanced'),
+    data: msg('workspace.settings.data', 'Data'),
     barsToFetch: msg('workspace.settings.barsToFetch', 'Bars to fetch'),
     timeZone: msg('workspace.settings.timeZone', 'Time zone'),
     timeZoneRow: msg('workspace.settings.timeZoneRow', 'Time zone'),
@@ -833,9 +833,9 @@ export class ChartCell {
             ],
         };
         const advanced = {
-            title: TEXT.advanced,
+            title: TEXT.data,
             id: 'advanced',
-            placement: 'end' as const,
+            placement: 'advanced' as const,
             rows: [
                 {
                     kind: 'select' as const,
@@ -857,7 +857,7 @@ export class ChartCell {
         const timezoneSection = {
             title: TEXT.timeZone,
             id: 'time-zone',
-            placement: 'symbol' as const,
+            placement: 'scales' as const,
             rows: [
                 {
                     kind: 'select' as const,
@@ -875,7 +875,7 @@ export class ChartCell {
         const watermarkSection = {
             title: TEXT.watermark,
             id: 'watermark',
-            placement: 'symbol' as const,
+            placement: 'appearance' as const,
             rows: [
                 {
                     kind: 'toggle' as const,
@@ -893,7 +893,7 @@ export class ChartCell {
                 },
             ],
         };
-        const sections: Array<{ title: MessageLike; rows: readonly unknown[]; placement?: 'after-symbol' | 'end' | 'symbol'; id?: string }> = [];
+        const sections: Array<{ title: MessageLike; rows: readonly unknown[]; placement?: 'after-symbol' | 'end' | 'symbol' | 'appearance' | 'scales' | 'advanced'; id?: string }> = [];
         if (this.statusline) {
             const sl = this.statusline;
             sections.push({

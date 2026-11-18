@@ -30,7 +30,7 @@ export function settingsIdSlug(label: MessageLike): string {
         .replace(/^-+|-+$/g, '');
 }
 
-/** The Events tab — timeline-mark visibility; present once marks name groups. */
+/** The Events group — timeline-mark visibility; present once marks name groups. */
 export const MARKS_SETTINGS_ID = 'events';
 /** Its "Visible events" section: one checkbox per mark group (the id names the groups, not the label). */
 export const MARKS_GROUPS_SETTINGS_ID = 'events.groups';
@@ -199,6 +199,7 @@ export const BUILTIN_SETTINGS_IDS: readonly string[] = [
     'scales.price-scale.last-price-line',
     'scales.price-scale.last-price-label',
     'scales.price-scale.countdown',
+    'scales.price-scale.bid-ask-lines',
     'scales.price-scale.axis-labels',
     'scales.price-scale.border-color',
     'scales.crosshair',
@@ -224,7 +225,7 @@ export const BUILTIN_SETTINGS_IDS: readonly string[] = [
 /**
  * Every addressable setting id of a chart instance: the built-ins, the registered
  * chart types' sections (rows enumerated across flat rows, instances, and
- * subsections), the given host sections, and the timeline-mark groups (the Events tab,
+ * subsections), the given host sections, and the timeline-mark groups (the Events group,
  * present once marks name groups). The discovery surface behind
  * `chart.renderer.listSettingsIds()` — hosts enumerate this instead of reading
  * contributor source.

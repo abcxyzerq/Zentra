@@ -241,6 +241,9 @@ export interface ChartConfig {
         currentPriceLine: boolean;
         priceLabel: boolean;
         countdown: boolean;
+        /** Bid and ask lines: the last price is the bid, the ask sits the symbol's spread above
+         *  it. Nothing shows for a symbol whose data source reports no spread. */
+        bidAskLines: boolean;
         /** Glide the forming bar (and the last-price line/label) toward each live tick
          *  instead of snapping. The duration comes from `animations.liveBar` / the
          *  `animLiveBar` feature; this is only the on/off switch the settings dialog shows. */
@@ -280,7 +283,7 @@ export interface ChartConfig {
         timezone: string;
     };
     /** Timeline marks (the `marks` feature): the lane's master toggle + per-group visibility
-     *  (the Events tab's checkboxes). `groups` merges additively, like `stacking.series`. */
+     *  (the Events group's checkboxes). `groups` merges additively, like `stacking.series`. */
     marks: {
         visible: boolean;
         groups: Record<string, boolean>;
@@ -728,6 +731,7 @@ export function mergeConfig(base: ChartConfig, patch: unknown): ChartConfig {
             currentPriceLine: isBool(ps.currentPriceLine) ? ps.currentPriceLine : base.priceScale.currentPriceLine,
             priceLabel: isBool(ps.priceLabel) ? ps.priceLabel : base.priceScale.priceLabel,
             countdown: isBool(ps.countdown) ? ps.countdown : base.priceScale.countdown,
+            bidAskLines: isBool(ps.bidAskLines) ? ps.bidAskLines : base.priceScale.bidAskLines,
             animateLastPrice: isBool(ps.animateLastPrice) ? ps.animateLastPrice : base.priceScale.animateLastPrice,
         },
         animations: {

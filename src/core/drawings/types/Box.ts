@@ -2,7 +2,8 @@ import { msg } from '../../i18n/message';
 import { Drawing, type AnchorSlot, type SerializedDrawing } from '../Drawing';
 import type { DrawingPoint, Projector } from '../geometry';
 import type { SettingsSchema } from '../schema';
-import { TEXT_ALIGN_FIELDS, TEXT_FIELDS, BORDER_FIELDS } from '../schema';
+import { TEXT_ALIGN_FIELDS, TEXT_FIELDS, BORDER_FIELDS, LINE_STYLE_OPTIONS } from '../schema';
+import type { LineStyle } from '../../model/series';
 import { distToSegment, handleAt, pointInBox } from '../hittest';
 
 /**
@@ -14,11 +15,16 @@ import { distToSegment, handleAt, pointInBox } from '../hittest';
 export class Box extends Drawing {
     readonly type = 'box' as const;
     midline = true;
+    /** The middle line's own color and dash: hiding or recoloring the border leaves it as it is.
+     *  A box saved before it had its own takes the border color it was drawn with. */
+    midColor = '';
+    midStyle: LineStyle = 'dashed';
 
     constructor(init: Partial<SerializedDrawing> & { paneId: string }) {
         const props = init.props;
         super({ ...init, props: undefined });
         if (props) this.readProps(props);
+        if (!this.midColor) this.midColor = this.style.lineColor;
     }
 
     anchorSchema(): { min: number; max: number; slots: AnchorSlot[] } {
@@ -130,6 +136,8 @@ export class Box extends Drawing {
                 { path: 'style.extendLeft', label: msg('drawing.settings.extendLeft', 'Extend left'), kind: 'boolean', group: 'line' },
                 { path: 'style.extendRight', label: msg('drawing.settings.extendRight', 'Extend right'), kind: 'boolean', group: 'line' },
                 { path: 'midline', label: msg('drawing.box.midline', 'Middle line'), kind: 'boolean', group: 'line' },
+                { path: 'midColor', label: msg('drawing.box.midColor', 'Middle line color'), rowLabel: msg('drawing.box.midline', 'Middle line'), kind: 'color', group: 'line' },
+                { path: 'midStyle', label: msg('drawing.box.midStyle', 'Middle line style'), kind: 'lineStyle', options: LINE_STYLE_OPTIONS, group: 'line' },
                 { path: 'style.fillColor', label: msg('drawing.box.fillColor', 'Fill color'), kind: 'color', group: 'fill' },
                 ...TEXT_FIELDS,
                 ...TEXT_ALIGN_FIELDS,
@@ -138,10 +146,12 @@ export class Box extends Drawing {
     }
 
     protected override writeProps(): Record<string, unknown> {
-        return { midline: this.midline };
+        return { midline: this.midline, midColor: this.midColor, midStyle: this.midStyle };
     }
 
     protected override readProps(props: Record<string, unknown>): void {
         this.midline = typeof props.midline === 'boolean' ? props.midline : true;
+        if (typeof props.midColor === 'string' && props.midColor) this.midColor = props.midColor;
+        if (LINE_STYLE_OPTIONS.some((o) => o.value === props.midStyle)) this.midStyle = props.midStyle as LineStyle;
     }
 }

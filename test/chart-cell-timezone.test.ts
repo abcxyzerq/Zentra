@@ -245,7 +245,7 @@ describe('ChartCell — the exchange time-zone rule', () => {
         expect(renderer.hiddenSettings).toEqual(['advanced', 'symbol.timezone']);
 
         const section = renderer.settingsSections.find((s) => s.id === 'time-zone')!;
-        expect(section.placement).toBe('symbol');
+        expect(section.placement).toBe('scales');
         const row = section.rows[0] as SelectRow;
         expect(row.options.slice(0, 2)).toEqual([['Etc/UTC', 'UTC'], ['exchange', 'Exchange']]);
         expect(row.get()).toBe('exchange'); // the rule shows selected, not the resolved Chicago

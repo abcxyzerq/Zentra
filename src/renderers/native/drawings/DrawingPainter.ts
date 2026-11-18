@@ -145,7 +145,9 @@ export class DrawingPainter {
                 const labels = positionIds.has(d.id);
                 if (labels || highlightIds.has(d.id)) this.paintClipped(ctx, d, proj, () => this.paintPositionOverlay(ctx, d, proj, theme, labels));
             } else if (highlightIds.has(d.id)) {
-                this.paintClipped(ctx, d, proj, () => this.paintHandles(ctx, d.handlePoints(proj)));
+                // A box's edge handles move one side only: rounded squares, apart from the round corners.
+                const square = d instanceof Box ? (i: number) => i >= 4 : undefined;
+                this.paintClipped(ctx, d, proj, () => this.paintHandles(ctx, d.handlePoints(proj), square));
             }
         }
     }
@@ -519,9 +521,11 @@ export class DrawingPainter {
                 this.applyStroke(ctx, d.style);
                 ctx.strokeRect(x, y, w, h);
                 ctx.setLineDash([]);
-                if ((d as Box).midline) {
+                const box = d as Box;
+                if (box.midline) {
                     this.strokeAroundLabel(ctx, d, proj, theme, () => {
-                        ctx.setLineDash(dashPattern('dashed', d.style.lineWidth));
+                        ctx.strokeStyle = box.midColor || d.style.lineColor;
+                        ctx.setLineDash(dashPattern(box.midStyle, d.style.lineWidth));
                         ctx.beginPath();
                         ctx.moveTo(x, y + h / 2);
                         ctx.lineTo(x + w, y + h / 2);
@@ -924,6 +928,13 @@ export class DrawingPainter {
         const sim = d.simulate(proj);
         let dashed: (() => void) | null = null;
         const simEnd = sim ? { x1: proj.xOf(sim.entryTime), x2: proj.xOf(sim.exitTime), y2: proj.yOf(sim.exitPrice, d.paneId) } : null;
+        if (simEnd && simEnd.x1 === simEnd.x2 && proj.barIntervalMs) {
+            // Filled and still open on one bar (the forming one): span that bar, inside the position,
+            // so the trade shows while the bar forms instead of only once the next bar opens.
+            const half = (proj.xOf(sim!.entryTime + proj.barIntervalMs) - simEnd.x1) / 2;
+            simEnd.x1 = Math.max(x, simEnd.x1 - half);
+            simEnd.x2 = Math.min(x + w, simEnd.x2 + half);
+        }
         if (sim && simEnd && simEnd.y2 != null) {
             // The traversed part paints its zone's own translucent fill a second time: a deeper shade
             // of that zone, whatever color the user gave it.
@@ -2039,14 +2050,15 @@ export class DrawingPainter {
         ctx.setLineDash(dashPattern(style.lineStyle, style.lineWidth));
     }
 
-    /** Round selection/placement handles — blue ring + gray fill (shared chrome, not the
-     *  drawing's line color). */
-    paintHandles(ctx: CanvasRenderingContext2D, points: ReadonlyArray<readonly [number, number]>): void {
+    /** Selection/placement handles — blue ring + gray fill (shared chrome, not the drawing's
+     *  line color). Round, or a rounded square for the points `square` picks. */
+    paintHandles(ctx: CanvasRenderingContext2D, points: ReadonlyArray<readonly [number, number]>, square?: (index: number) => boolean): void {
         ctx.setLineDash([]);
         ctx.lineWidth = 1.5;
-        for (const [x, y] of points) {
+        for (const [i, [x, y]] of points.entries()) {
             ctx.beginPath();
-            ctx.arc(x, y, HANDLE_RADIUS, 0, Math.PI * 2);
+            if (square?.(i)) roundRect(ctx, x - HANDLE_RADIUS, y - HANDLE_RADIUS, HANDLE_RADIUS * 2, HANDLE_RADIUS * 2, 2.5);
+            else ctx.arc(x, y, HANDLE_RADIUS, 0, Math.PI * 2);
             ctx.fillStyle = HANDLE_FILL;
             ctx.fill();
             ctx.strokeStyle = HANDLE_BORDER;

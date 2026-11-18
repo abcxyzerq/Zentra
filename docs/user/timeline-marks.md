@@ -305,9 +305,10 @@ ws.on('cell:created', ({ id }) => seed(ws.cell(id).chart));
 
 ## Settings ids and renderer support
 
-The Events tab, its section, and every checkbox carry settings ids, so a host can hide them like
-any other setting: `settings: { hidden: ['events'] }` removes the tab, `'events.groups.<group-id>'`
-one row (the group id, kebab-cased). The tab is present only while marks name groups. See
+The Events group in the settings dialog's **Advanced** tab and every checkbox in it carry
+settings ids, so a host can hide them like any other setting: `settings: { hidden: ['events'] }`
+removes the group, `'events.groups.<group-id>'` one row (the group id, kebab-cased). The group is
+present only while marks name groups. See
 [Options](./options.md#the-settings-option--hiding-settings-dialog-entries) for the full catalog.
 
 Timeline marks are a **native-renderer** capability (`capabilities.timelineMarks`).
@@ -324,7 +325,7 @@ works — but nothing paints and `setGroupVisible` warns and no-ops.
 | `chart.marks.set(marks)` | Replace the whole set. |
 | `chart.marks.remove(id)` · `clear()` | Drop one mark, or all. |
 | `chart.marks.all()` | Every mark, in insertion order. |
-| `chart.marks.defineGroup({ id, label, visible?, parent? })` | Name a group, choose its default visibility, and optionally nest it under another defined group on the Events tab. |
+| `chart.marks.defineGroup({ id, label, visible?, parent? })` | Name a group, choose its default visibility, and optionally nest it under another defined group in the settings' Events group. |
 | `chart.marks.groups()` | The defined groups, in definition order. |
 | `chart.marks.setGroupVisible(id, visible?)` · `isGroupVisible(id)` | The settings checkbox, from code. |
 | `chart.marks.supported` | Whether the active renderer paints marks. |

@@ -70,7 +70,7 @@ export class Mt5Error extends Error {
 }
 
 interface RawSymbol { ticker: string; description?: string; type?: string; path?: string }
-interface RawInfo { ticker: string; description?: string; type?: string; digits: number; tickSize?: number; currencyBase?: string; currencyProfit?: string }
+interface RawInfo { ticker: string; description?: string; type?: string; digits: number; tickSize?: number; spread?: number; currencyBase?: string; currencyProfit?: string }
 interface Pending { resolve: (data: unknown) => void; reject: (err: Error) => void; timer: ReturnType<typeof setTimeout> }
 interface Stream { symbol: string; tf: string; listeners: Set<(bar: OHLCV) => void> }
 
@@ -241,6 +241,8 @@ export class Mt5Provider implements DataProvider {
             currency: info.currencyProfit || undefined,
             mintick,
             pricescale: 10 ** info.digits,
+            // shortcut: the spread when the symbol was first looked up, not live; send it with each tick if the ask line must follow it.
+            ...(typeof info.spread === 'number' && info.spread > 0 ? { spread: info.spread } : {}),
             timezone: 'Etc/UTC',
         };
     }

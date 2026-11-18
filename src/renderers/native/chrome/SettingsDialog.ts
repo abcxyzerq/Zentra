@@ -40,7 +40,6 @@ import {
     hostSectionId,
     markGroupSettingsId,
     MARKS_GROUPS_SETTINGS_ID,
-    MARKS_SETTINGS_ID,
     settingsIdHidden,
     settingsIdSlug,
 } from './settings-visibility';
@@ -92,7 +91,8 @@ const TEXT = {
     revealOnLoad: msg('chart.settings.revealOnLoad', 'Reveal on load'),
     revealOnLoadHint: msg('chart.settings.revealOnLoadHint', 'Draw the candles in when a chart first loads. Takes effect on the next load.'),
     timeZone: msg('chart.settings.timeZone', 'Time zone'),
-    scalesAndLines: msg('chart.settings.scalesAndLines', 'Scales and lines'),
+    scales: msg('chart.settings.scales', 'Scales'),
+    priceLines: msg('chart.settings.priceLines', 'Price lines'),
     priceScale: msg('chart.settings.priceScale', 'Price scale'),
     mode: msg('chart.settings.mode', 'Mode'),
     regular: msg('chart.settings.regular', 'Regular'),
@@ -104,6 +104,7 @@ const TEXT = {
     lastPriceLine: msg('chart.settings.lastPriceLine', 'Last price line'),
     lastPriceLabel: msg('chart.settings.lastPriceLabel', 'Last price label'),
     countdownToBarClose: msg('chart.settings.countdownToBarClose', 'Countdown to bar close'),
+    bidAskLines: msg('chart.settings.bidAskLines', 'Bid and ask lines'),
     axisLabels: msg('chart.settings.axisLabels', 'Axis labels'),
     scaleBorderColor: msg('chart.settings.scaleBorderColor', 'Scale border color'),
     crosshair: msg('chart.settings.crosshair', 'Crosshair'),
@@ -111,7 +112,9 @@ const TEXT = {
     solid: msg('chart.settings.solid', 'Solid'),
     dashed: msg('chart.settings.dashed', 'Dashed'),
     dotted: msg('chart.settings.dotted', 'Dotted'),
-    canvas: msg('chart.settings.canvas', 'Canvas'),
+    appearance: msg('chart.settings.appearance', 'Appearance'),
+    // The id the cell's own Advanced tab was translated under, before the dialog had one.
+    advanced: msg('workspace.settings.advanced', 'Advanced'),
     backgroundAndText: msg('chart.settings.backgroundAndText', 'Background & text'),
     background: msg('chart.settings.background', 'Background'),
     textColor: msg('chart.settings.textColor', 'Text color'),
@@ -160,9 +163,10 @@ export type HostSettingsRow =
 export interface HostSettingsSection {
     title: MessageLike;
     rows: readonly HostSettingsRow[];
-    /** Tab position: own tab after Symbol (default), end of the rail, or rows INSIDE
-     *  the Symbol tab itself (`'symbol'` — e.g. the widget's watermark toggle). */
-    placement?: 'after-symbol' | 'end' | 'symbol';
+    /** Tab position: own tab after Symbol (default) or at the end of the rail, or rows
+     *  INSIDE a built-in tab: Symbol (`'symbol'` — e.g. the widget's trading session),
+     *  Appearance (`'appearance'`), Scales (`'scales'`) or Advanced (`'advanced'`). */
+    placement?: 'after-symbol' | 'end' | 'symbol' | 'appearance' | 'scales' | 'advanced';
     /** Stable visibility id (defaults to the title's slug). Row ids scope under it. */
     id?: string;
 }
@@ -250,7 +254,7 @@ ${overlayScrollbarCss('.vela-sd-pane')}
    muted and non-interactive. Applied to each row's children so it survives display:contents;
    !important beats the inline opacity on labels. */
 .vela-sd-soft>*{opacity:0.4 !important;pointer-events:none !important;}
-/* A mark group nested under a parent group on the Events tab: indented one step per level
+/* A mark group nested under a parent group in the Events group: indented one step per level
    (--vela-sd-depth). The indent rides the first child (the switch) as a MARGIN — padding
    would push the switch's own tick out of its box. */
 .vela-sd-nested>*:first-child{margin-inline-start:calc(var(--vela-sd-depth,1)*24px);}
@@ -299,7 +303,7 @@ export class SettingsDialog {
     private config: ChartConfig | null = null;
     private syncTypeTabs: ((style: string) => void) | null = null;
     private hostSections: HostSettingsSection[] = [];
-    /** The timeline-mark groups (defined + named by marks) — one checkbox each on the Events tab. */
+    /** The timeline-mark groups (defined + named by marks) — one checkbox each in the Events group. */
     private markGroups: MarkGroup[] = [];
     /** A group's OWN switch (what its checkbox shows) — a child under an off parent keeps its own state. */
     private markGroupOwnVisible: (id: string) => boolean = () => true;
@@ -309,7 +313,7 @@ export class SettingsDialog {
      *  `ChartConfig`, so exported templates never carry it. */
     private themeControl: { current: ThemeId; onSelect: (id: ThemeId) => void } | null = null;
     /** The built tabs, by title — how `showSection` reaches a pane while the dialog is open. */
-    private tabs: Array<{ title: string; show: () => void }> = [];
+    private tabs: Array<{ titles: string[]; show: () => void }> = [];
     private hintTips: Array<() => void> = []; // ⓘ tooltip disposers of the open build (see hint)
     /** Active instance-strip tab per chart type — remembered across dialog rebuilds. */
     private readonly typeActiveInstance = new Map<string, number>();
@@ -331,7 +335,7 @@ export class SettingsDialog {
         this.hostSections = sections;
     }
 
-    /** The timeline-mark groups and their current visibility — the Events tab's rows on next open. */
+    /** The timeline-mark groups and their current visibility — the Events group's rows on next open. */
     setMarkGroups(groups: MarkGroup[], visible: (id: string) => boolean, ownVisible: (id: string) => boolean = visible): void {
         this.markGroupOwnVisible = ownVisible;
         this.markGroups = groups;
@@ -417,7 +421,7 @@ export class SettingsDialog {
 
     /** Switch an already-open dialog to a tab by title — no-op when closed or unknown. */
     showSection(section: string): void {
-        this.tabs.find((t) => t.title.toLowerCase() === section.toLowerCase())?.show();
+        this.tabs.find((t) => t.titles.some((title) => title.toLowerCase() === section.toLowerCase()))?.show();
     }
 
     open(config: ChartConfig, onChange: (patch: ConfigPatch) => void, onImport?: (json: unknown) => void, onReset?: () => void, section?: string): void {
@@ -641,6 +645,110 @@ export class SettingsDialog {
         }
         showActive(config.series.style);
 
+        // ══ HOST SECTIONS — tabs contributed by the embedding app (widget Status line…) ══
+        const renderHostSections = (placement: NonNullable<HostSettingsSection['placement']>): void => {
+            for (const hs of this.hostSections) {
+                if ((hs.placement ?? 'after-symbol') !== placement) continue;
+                // The visibility policy filters at the DESCRIPTOR level: a hidden
+                // section (or one whose rows are all hidden) never renders, hidden
+                // rows drop out, a hidden heading takes its group with it.
+                const scope = hostSectionId(hs);
+                if (settingsIdHidden(scope, this.hiddenSettings)) continue;
+                const rows = filterHiddenHostRows(hs.rows, scope, this.hiddenSettings);
+                if (rows.length === 0) continue;
+                // Every placement but the two tab ones inlines rows into the CURRENT pane (a section title, no tab).
+                body.append(placement === 'after-symbol' || placement === 'end' ? this.section(hs.title) : this.sectionTitle(hs.title));
+                for (const hr of rows) {
+                    if (hr.kind === 'heading') body.append(this.sectionTitle(hr.label));
+                    else if (hr.kind === 'toggle') body.append(this.boolRow(hr.label, hr.get(), (v) => hr.set(v)));
+                    else if (hr.kind === 'color') body.append(this.colorRow(hr.label, hr.get(), (v) => hr.set(v)));
+                    else body.append(this.selectRowLabeled(hr.label, hr.get(), normalizeSelectOptions(hr.options), (v) => hr.set(v)));
+                }
+            }
+        };
+        // ══ CHART-TYPE SDK SECTIONS — each registered type's declarative settings tab.
+        //    visibility 'active' (default) shows the tab only while the style is active;
+        //    'always' keeps it visible. Values persist under config.chartTypes[<id>] and
+        //    are pushed to the `<id>-settings` channel by the renderer's applyConfig.
+        //    placement 'after-symbol' puts the tab (and its subsections) right under
+        //    Symbol; 'end' (default) keeps the historical position after the built-ins.
+        const renderChartTypeSections = (placement: 'after-symbol' | 'end'): void => {
+            for (const def of chartTypes()) {
+                const typeSettings = def.settings;
+                if (!typeSettings) continue;
+                if ((typeSettings.placement ?? 'end') !== placement) continue;
+                if (settingsIdHidden(`type:${def.id}`, this.hiddenSettings)) continue;
+                this.chartTypeSection(def.id, typeSettings, config, body);
+            }
+        };
+
+        // 'symbol' rows FIRST — they must land before any host TAB marker, or the
+        // split walker files them into that tab's pane instead of Symbol's.
+        // Chart-type 'after-symbol' tabs precede the rest: an active style's own tab
+        // sits DIRECTLY under Symbol.
+        renderHostSections('symbol');
+        renderChartTypeSections('after-symbol');
+
+        // The tabs below carry no id of their own: each group keeps the id it had before the
+        // tabs were regrouped, so a host's hidden list still hides exactly what it named.
+        // ══ APPEARANCE — theme, background and text, grid, crosshair, watermark ══
+        body.append(this.section(TEXT.appearance, ['Canvas']));
+        if (this.themeControl) {
+            const tc = this.themeControl;
+            body.append(sid(this.sectionTitle(TEXT.theme), 'canvas.theme'));
+            const choices: Array<readonly [string, MessageLike]> = [['dark', TEXT_THEME.dark], ['light', TEXT_THEME.light], ...registeredThemes().map((t) => [t.id, t.label] as const)];
+            body.append(sid(this.selectRowLabeled(TEXT_THEME.colorTheme, tc.current, choices, (v) => tc.onSelect(v)), 'canvas.theme'));
+        }
+        body.append(sid(this.sectionTitle(TEXT.backgroundAndText), 'canvas.background'));
+        body.append(sid(this.colorRow(TEXT.background, config.layout.background, (v) => this.emit({ layout: { background: v } })), 'canvas.background.color'));
+        body.append(sid(this.colorRow(TEXT.textColor, config.layout.textColor, (v) => this.emit({ layout: { textColor: v } })), 'canvas.background.text-color'));
+        body.append(sid(this.numberRow(TEXT.textSize, config.layout.fontSize, 6, 32, 1, (v) => this.emit({ layout: { fontSize: v } })), 'canvas.background.text-size'));
+        body.append(sid(this.colorRow(TEXT.paneSeparatorColor, config.panes.separatorColor, (v) => this.emit({ panes: { separatorColor: v } })), 'canvas.background.pane-separator'));
+        body.append(sid(this.sectionTitle(TEXT.grid), 'canvas.grid'));
+        body.append(sid(this.toggleRow(TEXT.vertical, config.grid.vertLines.visible, (v) => this.emit({ grid: { vertLines: { visible: v } } }), [
+            this.swatch(config.grid.vertLines.color, (v) => this.emit({ grid: { vertLines: { color: v } } })),
+        ]), 'canvas.grid.vertical'));
+        body.append(sid(this.toggleRow(TEXT.horizontal, config.grid.horzLines.visible, (v) => this.emit({ grid: { horzLines: { visible: v } } }), [
+            this.swatch(config.grid.horzLines.color, (v) => this.emit({ grid: { horzLines: { color: v } } })),
+        ]), 'canvas.grid.horizontal'));
+        body.append(sid(this.sectionTitle(TEXT.crosshair), 'scales.crosshair'));
+        body.append(sid(this.colorRow(TEXT.color, config.crosshair.color, (v) => this.emit({ crosshair: { color: v } })), 'scales.crosshair.color'));
+        body.append(sid(this.numberRow(TEXT.width, config.crosshair.width, 0.5, 8, 0.5, (v) => this.emit({ crosshair: { width: v } })), 'scales.crosshair.width'));
+        body.append(sid(this.selectRowLabeled(TEXT.style, config.crosshair.style, [['solid', TEXT.solid], ['dashed', TEXT.dashed], ['dotted', TEXT.dotted]] as const, (v) => this.emit({ crosshair: { style: v } })), 'scales.crosshair.style'));
+        renderHostSections('appearance');
+
+        renderHostSections('after-symbol');
+
+        // ══ SCALES — the price scale, the lines at the latest price, time zone, margins ══
+        body.append(this.section(TEXT.scales, ['Scales and lines']));
+        body.append(sid(this.sectionTitle(TEXT.priceScale), 'scales.price-scale'));
+        body.append(
+            sid(this.selectRowLabeled(
+                TEXT.mode,
+                config.priceScale.log ? 'log' : config.priceScale.mode,
+                [['price', TEXT.regular], ['percent', TEXT.percent], ['indexed', TEXT.indexedTo100], ['log', TEXT.logarithmic]] as const,
+                (v) => this.emit({ priceScale: v === 'log' ? { mode: 'price', log: true } : { mode: v, log: false } }),
+            ), 'scales.price-scale.mode'),
+        );
+        body.append(sid(this.boolRow(TEXT.invertScale, config.priceScale.invert, (v) => this.emit({ priceScale: { invert: v } })), 'scales.price-scale.invert'));
+        body.append(sid(this.boolRow(TEXT.scalePriceOnly, config.priceScale.priceOnly, (v) => this.emit({ priceScale: { priceOnly: v } })), 'scales.price-scale.price-only'));
+        body.append(sid(this.boolRow(TEXT.axisLabels, config.priceScale.labelsVisible, (v) => this.emit({ priceScale: { labelsVisible: v } })), 'scales.price-scale.axis-labels'));
+        body.append(sid(this.colorRow(TEXT.scaleBorderColor, config.priceScale.borderColor, (v) => this.emit({ priceScale: { borderColor: v } })), 'scales.price-scale.border-color'));
+        body.append(sid(this.sectionTitle(TEXT.priceLines), 'scales.price-scale'));
+        body.append(sid(this.boolRow(TEXT.lastPriceLine, config.priceScale.currentPriceLine, (v) => this.emit({ priceScale: { currentPriceLine: v } })), 'scales.price-scale.last-price-line'));
+        body.append(sid(this.boolRow(TEXT.lastPriceLabel, config.priceScale.priceLabel, (v) => this.emit({ priceScale: { priceLabel: v } })), 'scales.price-scale.last-price-label'));
+        body.append(sid(this.boolRow(TEXT.countdownToBarClose, config.priceScale.countdown, (v) => this.emit({ priceScale: { countdown: v } })), 'scales.price-scale.countdown'));
+        body.append(sid(this.boolRow(TEXT.bidAskLines, config.priceScale.bidAskLines, (v) => this.emit({ priceScale: { bidAskLines: v } })), 'scales.price-scale.bid-ask-lines'));
+        body.append(sid(this.sectionTitle(TEXT.timeZone), 'symbol.timezone'));
+        body.append(sid(this.selectRowLabeled(TEXT.timeZone, normalizeTimezone(config.timeScale.timezone), this.timezoneOptions(config.timeScale.timezone), (v) => this.emit({ timeScale: { timezone: v } })), 'symbol.timezone'));
+        renderHostSections('scales');
+        body.append(sid(this.sectionTitle(TEXT.margins), 'canvas.margins'));
+        body.append(sid(this.numberRow(TEXT.top, config.margins.top, 0, 40, 1, (v) => this.emit({ margins: { top: v } }), '%'), 'canvas.margins.top'));
+        body.append(sid(this.numberRow(TEXT.bottom, config.margins.bottom, 0, 40, 1, (v) => this.emit({ margins: { bottom: v } }), '%'), 'canvas.margins.bottom'));
+        body.append(sid(this.numberRow(TEXT.right, config.margins.right, 0, 200, 1, (v) => this.emit({ margins: { right: v } }), TEXT_UNITS.bars), 'canvas.margins.right'));
+
+        // ══ ADVANCED — motion, timeline-mark groups (present only while marks name groups), data ══
+        body.append(this.section(TEXT.advanced, ['Events']));
         // Style-independent (every motion applies to every price style), so it gets its own
         // group. On/off switches only — the durations stay the host's.
         body.append(sid(this.sectionTitle(TEXT.animation), 'symbol.animation'));
@@ -674,107 +782,8 @@ export class SettingsDialog {
             (v) => this.emit({ animations: { intro: v } }),
             this.hint(TEXT.revealOnLoadHint),
         ), 'symbol.animation.intro'));
-
-        body.append(sid(this.sectionTitle(TEXT.timeZone), 'symbol.timezone'));
-        body.append(sid(this.selectRowLabeled(TEXT.timeZone, normalizeTimezone(config.timeScale.timezone), this.timezoneOptions(config.timeScale.timezone), (v) => this.emit({ timeScale: { timezone: v } })), 'symbol.timezone'));
-
-        // ══ HOST SECTIONS — tabs contributed by the embedding app (widget Status line…) ══
-        const renderHostSections = (placement: 'after-symbol' | 'end' | 'symbol'): void => {
-            for (const hs of this.hostSections) {
-                if ((hs.placement ?? 'after-symbol') !== placement) continue;
-                // The visibility policy filters at the DESCRIPTOR level: a hidden
-                // section (or one whose rows are all hidden) never renders, hidden
-                // rows drop out, a hidden heading takes its group with it.
-                const scope = hostSectionId(hs);
-                if (settingsIdHidden(scope, this.hiddenSettings)) continue;
-                const rows = filterHiddenHostRows(hs.rows, scope, this.hiddenSettings);
-                if (rows.length === 0) continue;
-                // 'symbol' inlines rows into the CURRENT pane (a section title, no tab).
-                body.append(placement === 'symbol' ? this.sectionTitle(hs.title) : this.section(hs.title));
-                for (const hr of rows) {
-                    if (hr.kind === 'heading') body.append(this.sectionTitle(hr.label));
-                    else if (hr.kind === 'toggle') body.append(this.boolRow(hr.label, hr.get(), (v) => hr.set(v)));
-                    else if (hr.kind === 'color') body.append(this.colorRow(hr.label, hr.get(), (v) => hr.set(v)));
-                    else body.append(this.selectRowLabeled(hr.label, hr.get(), normalizeSelectOptions(hr.options), (v) => hr.set(v)));
-                }
-            }
-        };
-        // ══ CHART-TYPE SDK SECTIONS — each registered type's declarative settings tab.
-        //    visibility 'active' (default) shows the tab only while the style is active;
-        //    'always' keeps it visible. Values persist under config.chartTypes[<id>] and
-        //    are pushed to the `<id>-settings` channel by the renderer's applyConfig.
-        //    placement 'after-symbol' puts the tab (and its subsections) right under
-        //    Symbol; 'end' (default) keeps the historical position after the built-ins.
-        const renderChartTypeSections = (placement: 'after-symbol' | 'end'): void => {
-            for (const def of chartTypes()) {
-                const typeSettings = def.settings;
-                if (!typeSettings) continue;
-                if ((typeSettings.placement ?? 'end') !== placement) continue;
-                if (settingsIdHidden(`type:${def.id}`, this.hiddenSettings)) continue;
-                this.chartTypeSection(def.id, typeSettings, config, body);
-            }
-        };
-
-        // 'symbol' rows FIRST — they must land before any host TAB marker, or the
-        // split walker files them into that tab's pane instead of Symbol's.
-        // Chart-type 'after-symbol' tabs precede host ones: an active style's own tab
-        // sits DIRECTLY under Symbol.
-        renderHostSections('symbol');
-        renderChartTypeSections('after-symbol');
-        renderHostSections('after-symbol');
-
-        // ══ SCALES AND LINES — price scale + crosshair (the reference tab) ══
-        body.append(sid(this.section(TEXT.scalesAndLines), 'scales'));
-        body.append(sid(this.sectionTitle(TEXT.priceScale), 'scales.price-scale'));
-        body.append(
-            sid(this.selectRowLabeled(
-                TEXT.mode,
-                config.priceScale.log ? 'log' : config.priceScale.mode,
-                [['price', TEXT.regular], ['percent', TEXT.percent], ['indexed', TEXT.indexedTo100], ['log', TEXT.logarithmic]] as const,
-                (v) => this.emit({ priceScale: v === 'log' ? { mode: 'price', log: true } : { mode: v, log: false } }),
-            ), 'scales.price-scale.mode'),
-        );
-        body.append(sid(this.boolRow(TEXT.invertScale, config.priceScale.invert, (v) => this.emit({ priceScale: { invert: v } })), 'scales.price-scale.invert'));
-        body.append(sid(this.boolRow(TEXT.scalePriceOnly, config.priceScale.priceOnly, (v) => this.emit({ priceScale: { priceOnly: v } })), 'scales.price-scale.price-only'));
-        body.append(sid(this.separator(), 'scales.price-scale'));
-        body.append(sid(this.boolRow(TEXT.lastPriceLine, config.priceScale.currentPriceLine, (v) => this.emit({ priceScale: { currentPriceLine: v } })), 'scales.price-scale.last-price-line'));
-        body.append(sid(this.boolRow(TEXT.lastPriceLabel, config.priceScale.priceLabel, (v) => this.emit({ priceScale: { priceLabel: v } })), 'scales.price-scale.last-price-label'));
-        body.append(sid(this.boolRow(TEXT.countdownToBarClose, config.priceScale.countdown, (v) => this.emit({ priceScale: { countdown: v } })), 'scales.price-scale.countdown'));        body.append(sid(this.boolRow(TEXT.axisLabels, config.priceScale.labelsVisible, (v) => this.emit({ priceScale: { labelsVisible: v } })), 'scales.price-scale.axis-labels'));
-        body.append(sid(this.colorRow(TEXT.scaleBorderColor, config.priceScale.borderColor, (v) => this.emit({ priceScale: { borderColor: v } })), 'scales.price-scale.border-color'));
-        body.append(sid(this.sectionTitle(TEXT.crosshair), 'scales.crosshair'));
-        body.append(sid(this.colorRow(TEXT.color, config.crosshair.color, (v) => this.emit({ crosshair: { color: v } })), 'scales.crosshair.color'));
-        body.append(sid(this.numberRow(TEXT.width, config.crosshair.width, 0.5, 8, 0.5, (v) => this.emit({ crosshair: { width: v } })), 'scales.crosshair.width'));
-        body.append(sid(this.selectRowLabeled(TEXT.style, config.crosshair.style, [['solid', TEXT.solid], ['dashed', TEXT.dashed], ['dotted', TEXT.dotted]] as const, (v) => this.emit({ crosshair: { style: v } })), 'scales.crosshair.style'));
-
-        // ══ CANVAS — background/text + grid (the reference tab) ══
-        body.append(sid(this.section(TEXT.canvas), 'canvas'));
-        body.append(sid(this.sectionTitle(TEXT.backgroundAndText), 'canvas.background'));
-        body.append(sid(this.colorRow(TEXT.background, config.layout.background, (v) => this.emit({ layout: { background: v } })), 'canvas.background.color'));
-        body.append(sid(this.colorRow(TEXT.textColor, config.layout.textColor, (v) => this.emit({ layout: { textColor: v } })), 'canvas.background.text-color'));
-        body.append(sid(this.numberRow(TEXT.textSize, config.layout.fontSize, 6, 32, 1, (v) => this.emit({ layout: { fontSize: v } })), 'canvas.background.text-size'));
-        body.append(sid(this.colorRow(TEXT.paneSeparatorColor, config.panes.separatorColor, (v) => this.emit({ panes: { separatorColor: v } })), 'canvas.background.pane-separator'));
-        body.append(sid(this.sectionTitle(TEXT.grid), 'canvas.grid'));
-        body.append(sid(this.toggleRow(TEXT.vertical, config.grid.vertLines.visible, (v) => this.emit({ grid: { vertLines: { visible: v } } }), [
-            this.swatch(config.grid.vertLines.color, (v) => this.emit({ grid: { vertLines: { color: v } } })),
-        ]), 'canvas.grid.vertical'));
-        body.append(sid(this.toggleRow(TEXT.horizontal, config.grid.horzLines.visible, (v) => this.emit({ grid: { horzLines: { visible: v } } }), [
-            this.swatch(config.grid.horzLines.color, (v) => this.emit({ grid: { horzLines: { color: v } } })),
-        ]), 'canvas.grid.horizontal'));
-        body.append(sid(this.sectionTitle(TEXT.margins), 'canvas.margins'));
-        body.append(sid(this.numberRow(TEXT.top, config.margins.top, 0, 40, 1, (v) => this.emit({ margins: { top: v } }), '%'), 'canvas.margins.top'));
-        body.append(sid(this.numberRow(TEXT.bottom, config.margins.bottom, 0, 40, 1, (v) => this.emit({ margins: { bottom: v } }), '%'), 'canvas.margins.bottom'));
-        body.append(sid(this.numberRow(TEXT.right, config.margins.right, 0, 200, 1, (v) => this.emit({ margins: { right: v } }), TEXT_UNITS.bars), 'canvas.margins.right'));
-        if (this.themeControl) {
-            const tc = this.themeControl;
-            body.append(sid(this.sectionTitle(TEXT.theme), 'canvas.theme'));
-            const choices: Array<readonly [string, MessageLike]> = [['dark', TEXT_THEME.dark], ['light', TEXT_THEME.light], ...registeredThemes().map((t) => [t.id, t.label] as const)];
-            body.append(sid(this.selectRowLabeled(TEXT_THEME.colorTheme, tc.current, choices, (v) => tc.onSelect(v)), 'canvas.theme'));
-        }
-
-        // ══ EVENTS — timeline-mark group visibility, a tab of its own (present only while marks name groups) ══
         if (this.markGroups.length > 0) {
-            body.append(sid(this.section(TEXT.events), MARKS_SETTINGS_ID));
-            body.append(sid(this.sectionTitle(TEXT.visibleEvents), MARKS_GROUPS_SETTINGS_ID));
+            body.append(sid(this.sectionTitle(TEXT.events), MARKS_GROUPS_SETTINGS_ID));
             // Children list indented under their parent and dim while the parent is off — the
             // parent is the master switch, the child keeps its own choice for when it returns.
             const rowsById = new Map<string, HTMLElement>();
@@ -800,6 +809,7 @@ export class SettingsDialog {
             }
             refreshDimming();
         }
+        renderHostSections('advanced');
 
         renderChartTypeSections('end');
 
@@ -858,7 +868,7 @@ export class SettingsDialog {
         // body-portaled popover (select list, color picker) is swapped in one gesture.
         paneHost.style.cssText = mobile ? 'flex:1;min-width:0;overflow-y:auto;overflow-anchor:none;padding:6px 14px calc(14px + env(safe-area-inset-bottom, 0px));' : 'flex:1;overflow-y:auto;overflow-anchor:none;padding:6px 18px 14px;';
 
-        const panes: Array<{ title: string; label: string; el: HTMLElement; tab: HTMLButtonElement; style?: string; visibility?: string }> = [];
+        const panes: Array<{ title: string; aliases: string[]; label: string; el: HTMLElement; tab: HTMLButtonElement; style?: string; visibility?: string }> = [];
         let current: HTMLElement | null = null;
         for (const child of [...body.children] as HTMLElement[]) {
             const title = child.dataset.sdTab;
@@ -870,7 +880,7 @@ export class SettingsDialog {
                 tab.type = 'button';
                 tab.textContent = label;
                 tab.className = 'vela-sd-tab' + (child.dataset.sdSub !== undefined ? ' vela-sd-tab-sub' : '');
-                panes.push({ title, label, el, tab, style: child.dataset.sdStyle, visibility: child.dataset.sdVisibility });
+                panes.push({ title, aliases: child.dataset.sdAliases?.split('|') ?? [], label, el, tab, style: child.dataset.sdStyle, visibility: child.dataset.sdVisibility });
                 current = el;
                 child.remove();
                 continue;
@@ -911,13 +921,13 @@ export class SettingsDialog {
             rail.appendChild(p.tab);
             paneHost.appendChild(p.el);
         });
-        this.tabs = panes.map((p, i) => ({ title: p.title, show: () => activate(i) }));
+        this.tabs = panes.map((p, i) => ({ titles: [p.title, ...p.aliases], show: () => activate(i) }));
         // No section asked for: land on the ACTIVE chart type's own tab when it has one
         // (the tab a user opening settings under that style is usually after; its
         // subsections stay rail entries) — Symbol otherwise.
         const wanted =
             section !== undefined
-                ? panes.findIndex((p) => p.title.toLowerCase() === section.toLowerCase())
+                ? panes.findIndex((p) => [p.title, ...p.aliases].some((t) => t.toLowerCase() === section.toLowerCase()))
                 : panes.findIndex((p) => p.style === config.series.style && !p.tab.classList.contains('vela-sd-tab-sub'));
         activate(wanted >= 0 ? wanted : 0);
         this.syncTypeTabs?.(config.series.style);
@@ -1397,9 +1407,12 @@ export class SettingsDialog {
     /** A tab MARKER — the shell splits the linear build into panes at these. The tab's
      *  identity is its English title (what `section` arguments and the remembered active
      *  tab name); it shows translated. */
-    private section(title: MessageLike): HTMLElement {
+    /** A tab marker. `aliases` are earlier titles of the same tab, still accepted by
+     *  `openSettings(section)`. */
+    private section(title: MessageLike, aliases: readonly string[] = []): HTMLElement {
         const el = document.createElement('div');
         el.dataset.sdTab = sourceText(title);
+        if (aliases.length) el.dataset.sdAliases = aliases.join('|');
         el.dataset.sdTabLabel = this.t(title);
         el.style.display = 'none';
         return el;

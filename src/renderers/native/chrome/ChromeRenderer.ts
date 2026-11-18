@@ -23,6 +23,7 @@ import { markGroupVisible } from '../../shared/marks-state';
 import { clusterTooltip, layoutMarkLane, markGlyphAt, markStackAt, type MarkLaneLayout, type PlacedGlyph } from './marks/layout';
 import { MarkIconRaster, paintMarkLane } from './marks/paint';
 import { beginPlotFrame } from '../core/plotDirection';
+import { BEARISH, INFO } from '../../../core/palette';
 
 /** Opacity factor of a price-axis label whose tick is `major: false` (de-emphasized). */
 const MINOR_LABEL_ALPHA = 0.5;
@@ -169,6 +170,7 @@ export class ChromeRenderer {
         this.drawPriceAxes(ctx, scene, coords, theme, dataW, panes);
         this.drawMergedScaleColumns(ctx, scene, coords, dataW);
         this.drawPaneSeparators(ctx, scene, theme, fullW, panes);
+        this.drawBidAsk(ctx, scene, coords, dataW, pricePane);
         this.drawPriceLineAndCountdown(ctx, scene, coords, theme, dataW, pricePane);
         this.drawTimeAxis(ctx, scene, coords, theme, dataW, dataH, fullH);
         this.drawMarkLane(ctx, scene, coords, theme, dataW, dataH);
@@ -423,6 +425,44 @@ export class ChromeRenderer {
         ctx.fillStyle = textColor;
         ctx.textAlign = 'center';
         ctx.fillText(text, x + w / 2, y);
+        ctx.textAlign = 'start';
+    }
+
+    /**
+     * Bid and ask lines on the price pane: the latest price is the bid, the ask sits the
+     * symbol's spread above it. Each wears its own color and an axis chip; the bid's chip is
+     * left to the last-price label when that shows, which marks the same price. Painted
+     * before the last-price chrome, so the last price stays on top where they meet.
+     */
+    private drawBidAsk(ctx: CanvasRenderingContext2D, scene: SceneGraph, coords: CoordinateSystem, dataW: number, pricePane: PaneNode | null): void {
+        const spread = scene.priceSpread;
+        const n = scene.bars.length;
+        if (!scene.showBidAsk || !spread || !pricePane || n === 0 || scene.candlesHidden || pricePane.collapsed || pricePane.bounds.height <= 0) return;
+        const bid = scene.bars[n - 1]!.close;
+        const top = pricePane.bounds.top;
+        const bottom = top + pricePane.bounds.height;
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'center';
+        for (const [price, color, chip] of [[bid, INFO, !scene.showPriceLabel], [bid + spread, BEARISH, true]] as const) {
+            const y = coords.priceToY(price, pricePane.scale, pricePane.bounds);
+            if (y < top || y > bottom) continue;
+            const yy = Math.round(y) + 0.5;
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1;
+            setDash(ctx, 'dashed');
+            ctx.beginPath();
+            ctx.moveTo(0, yy);
+            ctx.lineTo(dataW, yy);
+            ctx.stroke();
+            setDash(ctx, 'solid');
+            if (!chip || !scene.showAxisLabels) continue;
+            const text = formatAxisValue(pricePane.scale, pricePane.bounds.height, price, percentScaleFor(scene, pricePane), scene.priceMintick, undefined, scene.format, 'lastPrice');
+            const w = ctx.measureText(text).width + 8;
+            ctx.fillStyle = color;
+            ctx.fillRect(dataW + 1, y - 8, w, 16);
+            ctx.fillStyle = '#ffffff'; // both chip colors are saturated: white reads on either
+            ctx.fillText(text, dataW + 1 + w / 2, y);
+        }
         ctx.textAlign = 'start';
     }
 

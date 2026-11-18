@@ -162,7 +162,7 @@ from the rail:
 new VelaWorkspace('#chart', {
   layout: false,
   bars: 1000,                                  // force the fetch depth…
-  settings: { hidden: ['advanced'] },          // …and remove the tab that would change it
+  settings: { hidden: ['advanced'] },          // …and remove the row that would change it
 });
 
 // or a finer cut: one group, one row
@@ -175,7 +175,9 @@ instance state, not chart config: it never rides `getConfig()`/`applyConfig()` i
 exported templates. It can also be set at runtime with
 `chart.renderer.setSettingsVisibility({ hidden: [...] })`.
 
-Ids are dot-separated paths: `<tab>`, `<tab>.<group>`, `<tab>.<group>.<row>`. Enumerate
+Ids are dot-separated paths: `<family>`, `<family>.<group>`, `<family>.<group>.<row>`. A family
+is named after the tab its entries first appeared in, and some now sit in another tab (the
+catalog below shows where). Enumerate
 every addressable id of a live chart with `chart.renderer.listSettingsIds()` (plugin
 chart types and host-app sections included).
 
@@ -186,8 +188,10 @@ its children redundant:
 new VelaWorkspace('#chart', {
   settings: {
     hidden: [
+      // Each id keeps the name it had before the dialog's tabs were regrouped, so a
+      // prefix names a family of entries, not a tab: `symbol.animation` lives in Advanced.
       // ══ Symbol tab ════════════════════════════════════════════════
-      'symbol',                              // the whole tab
+      'symbol',                              // the whole tab, with the animation and time zone entries
       'symbol.type',                         //   the Type select (chart style)
       'symbol.style.candles',                //   Candles group (also styles Heikin Ashi)
       'symbol.style.candles.body',           //     Body toggle + up/down colors
@@ -213,32 +217,10 @@ new VelaWorkspace('#chart', {
       'symbol.style.baseline.fill-bottom',   //     Fill bottom area
       'symbol.style.baseline.base-level',    //     Base level %
       'symbol.style.baseline.width',         //     Width
-      'symbol.animation',                    //   Animation group
-      'symbol.animation.zoom',               //     Animate zoom (the wheel-zoom glide)
-      'symbol.animation.pan',                //     Pan momentum (drag-release inertia + scroll glide)
-      'symbol.animation.autoscale',          //     Animate price scale (the autoscale glide)
-      'symbol.animation.price-changes',      //     Animate price changes (the live-bar glide)
-      'symbol.animation.intro',              //     Reveal on load (the first-paint candle reveal)
-      'symbol.timezone',                     //   Time zone group
 
-      // ══ Scales and lines tab ══════════════════════════════════════
-      'scales',                              // the whole tab
-      'scales.price-scale',                  //   Price scale group
-      'scales.price-scale.mode',             //     Regular/Percent/Indexed/Logarithmic
-      'scales.price-scale.invert',           //     Invert scale
-      'scales.price-scale.price-only',       //     Scale price chart only
-      'scales.price-scale.last-price-line',  //     Last price line
-      'scales.price-scale.last-price-label', //     Last price label
-      'scales.price-scale.countdown',        //     Countdown to bar close
-      'scales.price-scale.axis-labels',      //     Axis labels
-      'scales.price-scale.border-color',     //     Scale border color
-      'scales.crosshair',                    //   Crosshair group
-      'scales.crosshair.color',              //     Color
-      'scales.crosshair.width',              //     Width
-      'scales.crosshair.style',              //     Solid/Dashed/Dotted
-
-      // ══ Canvas tab ════════════════════════════════════════════════
-      'canvas',                              // the whole tab
+      // ══ Appearance tab ════════════════════════════════════════════
+      'canvas',                              // every canvas.* entry (here, and Margins in Scales)
+      'canvas.theme',                        //   Theme group (Dark/Light)
       'canvas.background',                   //   Background & text group
       'canvas.background.color',             //     Background
       'canvas.background.text-color',        //     Text color
@@ -247,15 +229,40 @@ new VelaWorkspace('#chart', {
       'canvas.grid',                         //   Grid group
       'canvas.grid.vertical',                //     Vertical lines toggle + color
       'canvas.grid.horizontal',              //     Horizontal lines toggle + color
+      'scales.crosshair',                    //   Crosshair group
+      'scales.crosshair.color',              //     Color
+      'scales.crosshair.width',              //     Width
+      'scales.crosshair.style',              //     Solid/Dashed/Dotted
+      // (the Watermark group, a workspace section, sits here too — see below)
+
+      // ══ Scales tab ═════════════════════════════════════════════════
+      'scales',                              // every scales.* entry (here, and Crosshair in Appearance)
+      'scales.price-scale',                  //   Price scale and Price lines groups
+      'scales.price-scale.mode',             //     Regular/Percent/Indexed/Logarithmic
+      'scales.price-scale.invert',           //     Invert scale
+      'scales.price-scale.price-only',       //     Scale price chart only
+      'scales.price-scale.last-price-line',  //     Last price line
+      'scales.price-scale.last-price-label', //     Last price label
+      'scales.price-scale.countdown',        //     Countdown to bar close
+      'scales.price-scale.bid-ask-lines',    //     Bid and ask lines
+      'scales.price-scale.axis-labels',      //     Axis labels
+      'scales.price-scale.border-color',     //     Scale border color
+      'symbol.timezone',                     //   Time zone group
       'canvas.margins',                      //   Margins group
       'canvas.margins.top',                  //     Top (% of pane height)
       'canvas.margins.bottom',               //     Bottom (% of pane height)
       'canvas.margins.right',                //     Right (bars after the newest bar)
-      'canvas.theme',                        //   Theme group (Dark/Light)
 
-      // ══ Events tab (timeline marks — present once marks name groups) ═
-      'events',                              // the whole tab
-      'events.groups',                       //   Visible events (one checkbox per mark group)
+      // ══ Advanced tab ══════════════════════════════════════════════
+      'symbol.animation',                    //   Animation group
+      'symbol.animation.zoom',               //     Animate zoom (the wheel-zoom glide)
+      'symbol.animation.pan',                //     Pan momentum (drag-release inertia + scroll glide)
+      'symbol.animation.autoscale',          //     Animate price scale (the autoscale glide)
+      'symbol.animation.price-changes',      //     Animate price changes (the live-bar glide)
+      'symbol.animation.intro',              //     Reveal on load (the first-paint candle reveal)
+      // timeline marks — present once marks name groups:
+      'events',                              //   Events group (one checkbox per mark group)
+      'events.groups',                       //   (the same group)
       'events.groups.<group-id>',            //     a group's checkbox (the group id, kebab-cased)
 
       // ══ Widget & workspace tabs (shell-contributed) ═══════════════
@@ -269,9 +276,9 @@ new VelaWorkspace('#chart', {
       'status-line.indicators',              //   Indicators group (the two rows below)
       'status-line.indicator-titles',        //     Titles
       'status-line.indicator-values',        //     Values
-      'advanced',                            // the whole Advanced tab
+      'advanced',                            // the Data group in the Advanced tab
       'advanced.bars',                       //   Bars to fetch
-      'time-zone',                           // the workspace Time zone group in the Symbol tab
+      'time-zone',                           // the workspace Time zone group in the Scales tab
       'time-zone.zone',                      //   (same row — UTC, Exchange, then the catalog;
                                              //    it replaces the renderer's `symbol.timezone`)
       'trading-session',                     // the RTH/ETH group in the Symbol tab
@@ -279,7 +286,7 @@ new VelaWorkspace('#chart', {
       'trading-session.premarket-color',     //   Pre-market shading color (day-split markets)
       'trading-session.postmarket-color',    //   Post-market shading color (day-split markets)
       'trading-session.extended-color',      //   Extended-hours shading color (overnight markets)
-      'watermark',                           // the Watermark group (the two rows below)
+      'watermark',                           // the Watermark group in the Appearance tab
       'watermark.visible',                   //   Symbol watermark
       'watermark.replay',                    //   Replay watermark (the line under it while replaying)
 

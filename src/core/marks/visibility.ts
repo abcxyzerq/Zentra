@@ -38,7 +38,7 @@ export interface MarkGroupRow {
 }
 
 /**
- * The Events tab's row order: each top-level group in the given order, followed by its
+ * The Events group's row order: each top-level group in the given order, followed by its
  * children (in the given order), recursively. A group naming an unknown parent — or one
  * in a cycle — lists at the top level so it can never disappear from the tab.
  */
