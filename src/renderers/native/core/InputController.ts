@@ -9,6 +9,8 @@ export interface InputControllerDeps {
     apply(viewport: ViewportState): void;
     /** Eased cursor-anchored zoom: glide barSpacing → target, pinning `anchorLogical` at `anchorX`. */
     zoomTo(targetBarSpacing: number, anchorLogical: number, anchorX: number): void;
+    /** The barSpacing the renderer's live zoom bounds allow (the clamp every viewport write applies). */
+    clampBarSpacing?(barSpacing: number): number;
     /** Inertial pan: continue with this rightOffset velocity (logical units per ms) + decelerate. */
     fling(rightOffsetVelocity: number): void;
     /** Pointer moved over the chart (for the crosshair); null when it leaves. */
@@ -78,6 +80,8 @@ export interface InputControllerDeps {
     /** A claimed gesture ended. `snap` = effective magnet (the measure ruler finishes on
      *  release when the press was a drag). */
     drawingsPointerUp?(x: number, y: number, snap: SnapMode): void;
+    /** The browser took the pointer back mid-gesture: roll the drawing gesture back. */
+    drawingsPointerCancel?(): void;
     /** Double-click — open a drawing's settings. Returns true when one was hit (suppresses reset). */
     drawingsDblClick?(x: number, y: number): boolean;
     /** Clear a finished transient overlay (the ruler) — fired on any press / wheel before pan/zoom. */
@@ -503,7 +507,9 @@ export class InputController {
         const pts = [...this.touches.values()];
         if (pts.length < 2) return;
         const [a, b] = pts as [{ x: number; y: number }, { x: number; y: number }];
-        const barSpacing = pinchBarSpacing(this.pinchStartBarSpacing, this.pinchStartDist, Math.hypot(a.x - b.x, a.y - b.y));
+        const wanted = pinchBarSpacing(this.pinchStartBarSpacing, this.pinchStartDist, Math.hypot(a.x - b.x, a.y - b.y));
+        // Pin with the spacing that will actually land, or the anchor slides off the fingers at a zoom bound.
+        const barSpacing = this.deps.clampBarSpacing?.(wanted) ?? wanted;
         // The spacing multiplier is constant through the gesture; derive it from the live
         // effective pitch so the pin math matches logicalToX exactly.
         const vp = coords.getViewport();
@@ -698,7 +704,7 @@ export class InputController {
         if (e.pointerType === 'touch') this.touches.delete(e.pointerId);
         this.cancelLongPress();
         if (!this.dragging) return;
-        if (this.region === 'drawing' && !Number.isNaN(this.cursorX)) this.deps.drawingsPointerUp?.(this.cursorX, this.cursorY, this.snapMode(e));
+        if (this.region === 'drawing') this.deps.drawingsPointerCancel?.();
         // A cancelled separator drag keeps the sizes it reached, so it still reports them.
         if (this.region === 'separator') this.deps.endPaneResize?.();
         if (this.region === 'crosshair' || e.pointerType === 'touch') this.deps.onPointerMove(null, null);

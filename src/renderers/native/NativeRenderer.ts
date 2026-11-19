@@ -340,6 +340,7 @@ export class NativeRenderer implements IChartRenderer {
 
     // ── live (forming) bar easing: the last bar's high/low/close glide toward each tick instead of snapping ──
     private liveEaseTime = 0; // open-time of the bar currently being eased (0 = none)
+    private barMs = 0; // the timeframe's bar duration, from setBars
     private liveEaseHigh = 0;
     private liveEaseLow = 0;
     private liveEaseClose = 0;
@@ -1583,6 +1584,7 @@ export class NativeRenderer implements IChartRenderer {
             getCoords: () => this.coords,
             apply: (vp) => this.applyViewport(vp),
             zoomTo: (target, anchorLogical, anchorX) => this.zoomTo(target, anchorLogical, anchorX),
+            clampBarSpacing: (bs) => this.clampViewport(bs, this.coords.getViewport().rightOffset).barSpacing,
             fling: (v) => this.fling(v),
             onPointerMove: (x, y) => this.handlePointerMove(x, y),
             onClick: (x, y) => {
@@ -1615,6 +1617,7 @@ export class NativeRenderer implements IChartRenderer {
             drawingsPointerDown: (x, y, snap, shift, mod) => this.userDrawings?.pointerDown(x, y, snap, shift, mod),
             drawingsPointerMove: (x, y, snap, shift, mod) => this.userDrawings?.pointerMove(x, y, snap, shift, mod),
             drawingsPointerUp: (x, y, snap) => this.userDrawings?.pointerUp(x, y, snap),
+            drawingsPointerCancel: () => this.userDrawings?.pointerCancel(),
             drawingsCursor: (x, y) => (this.drawingsInteractive ? this.userDrawings?.cursorAt(x, y) : null) ?? (this.chrome.markGlyphAt(x, y) ? 'pointer' : null),
             drawingsDblClick: (x, y) => this.userDrawings?.dblClick(x, y) ?? false,
             drawingsClearTransient: () => this.userDrawings?.clearTransient(),
@@ -1849,6 +1852,7 @@ export class NativeRenderer implements IChartRenderer {
         if (this.backend.kind === 'canvas2d') return;
         const old = this.dataCanvas;
         this.input?.detach();
+        this.keyboard?.detach();
         this.backend.destroy();
         const canvas = this.makeDataCanvas();
         const c2 = new Canvas2dBackend();
@@ -1857,6 +1861,7 @@ export class NativeRenderer implements IChartRenderer {
         old.replaceWith(canvas); // keep the same z-position under the chrome canvas
         this.dataCanvas = canvas;
         this.input?.attach(canvas);
+        this.setKeyboardEnabled(this.keyboardEnabled); // key listener, focusability + ARIA follow the canvas
         this.syncSize(); // size the new canvas + flushNow(Full) to repaint
     }
 
@@ -2070,7 +2075,7 @@ export class NativeRenderer implements IChartRenderer {
     }
 
     // ── price data ──
-    setBars(bars: OHLCV[], opts?: { preserveView?: boolean; keepPriceScale?: boolean }): void {
+    setBars(bars: OHLCV[], opts?: { preserveView?: boolean; keepPriceScale?: boolean; barMs?: number }): void {
         if (this.introRaf != null) { cancelAnimationFrame(this.introRaf); this.introRaf = null; this.modelAlpha = 1; } // a re-set interrupts a running reveal
         // A series replacement invalidates the forming-bar glide: after an in-place market
         // switch the NEW market's forming bar shares the same bucket open-time, so a stale
@@ -2082,7 +2087,8 @@ export class NativeRenderer implements IChartRenderer {
         const prevHeadTime = prevBars[0]?.time;
         this.bars = normalizeBars(bars);
         this.scene.bars = this.bars;
-        this.coords.setBars(this.bars.map((b) => b.time));
+        this.barMs = opts?.barMs ?? 0;
+        this.coords.setBars(this.bars.map((b) => b.time), this.barMs);
         // The bar array's head may have moved (a history-backfill prepend) — re-derive
         // every mounted model's anchor offset against the new indices.
         for (const model of this.scene.indicators.values()) this.refreshAnchorOffset(model);
@@ -2157,7 +2163,7 @@ export class NativeRenderer implements IChartRenderer {
             // Warm path: O(1) append (no full times remap / median re-sort). Cold start
             // (interval not yet established) takes the robust full-median setBars path.
             if (this.coords.barInterval > 0) this.coords.appendBar(bar.time);
-            else this.coords.setBars(this.bars.map((b) => b.time));
+            else this.coords.setBars(this.bars.map((b) => b.time), this.barMs);
             if (holdView) this.coords.setViewport({ ...vp, rightOffset: vp.rightOffset - 1 });
         } else {
             return;
@@ -3658,23 +3664,27 @@ export class NativeRenderer implements IChartRenderer {
                 const n = this.bars.length;
                 const first = this.bars[0];
                 const last = this.bars[n - 1];
-                return last && first ? `${n}:${first.time}:${last.time}:${last.high}:${last.low}:${last.close}` : '0';
+                return last && first ? `${n}:${first.time}:${last.time}:${last.high}:${last.low}:${last.close}:${last.volume}` : '0';
             },
         );
     }
 
     /** OHLC bars whose open-time falls within `[from, to]` (inclusive) — the data a regression
-     *  (or other statistical) drawing fits against. `this.bars` is ascending, so a linear scan is fine. */
+     *  (or other statistical) drawing fits against. `this.bars` is ascending, so both ends are
+     *  binary-searched. A copy, never `this.bars` itself: the paint swaps the forming bar in place. */
     private barsInTimeRange(from: number, to: number): OHLCV[] {
-        const lo = Math.min(from, to);
-        const hi = Math.max(from, to);
-        const out: OHLCV[] = [];
-        for (const b of this.bars) {
-            if (b.time < lo) continue;
-            if (b.time > hi) break;
-            out.push(b);
-        }
-        return out;
+        const before = (t: number, orAt: boolean): number => {
+            let lo = 0;
+            let hi = this.bars.length;
+            while (lo < hi) {
+                const mid = (lo + hi) >> 1;
+                const time = this.bars[mid]!.time;
+                if (time < t || (orAt && time === t)) lo = mid + 1;
+                else hi = mid;
+            }
+            return lo;
+        };
+        return this.bars.slice(before(Math.min(from, to), false), before(Math.max(from, to), true));
     }
 
     /** The interactive user-drawings surface the core DrawingController drives. */

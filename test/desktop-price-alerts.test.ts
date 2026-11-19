@@ -8,6 +8,7 @@ function fakeChart(symbol: string) {
     const handlers = new Map<string, Handler>();
     return {
         market: { symbol },
+        replay: { state: { active: false } },
         data: { resolve: () => ({ ticker: symbol }) },
         on: (event: string, h: Handler) => { handlers.set(event, h); return () => handlers.delete(event); },
         emit: (event: string, payload: unknown) => handlers.get(event)?.(payload as never),
@@ -44,5 +45,37 @@ describe('price alerts from a position', () => {
         other.emit('bar', { close: 1.21 });
         expect(toasts).toEqual([]); // the saved alert is on EURUSD
         expect(JSON.parse(localStorage.getItem('vela-desktop-price-alerts')!)).toHaveLength(1);
+    });
+
+    it('ignores replayed bars and keeps the alert', () => {
+        const chart = fakeChart('EURUSD');
+        const toasts: string[] = [];
+        registerPriceAlerts({ cells: () => [{ chart }], on: () => () => {}, toast: (m: string) => toasts.push(m) } as never);
+        chart.emit('drawing:position-alert', { id: 'p', side: 'buy', price: 1.085, time: 0 });
+        chart.emit('bar', { close: 1.09 });
+        chart.replay.state.active = true;
+        chart.emit('bar', { close: 1.07 }); // a bar from last year, replayed
+        expect(toasts).toHaveLength(1);
+        chart.replay.state.active = false;
+        chart.emit('bar', { close: 1.08 }); // live again: crosses from 1.09
+        expect(toasts[1]).toBe('Alert: EURUSD crossed 1.085.');
+    });
+
+    it('watches charts a layout change adds', () => {
+        const first = fakeChart('GBPUSD');
+        const added = fakeChart('EURUSD');
+        const events = new Map<string, (p: { id: string }) => void>();
+        const toasts: string[] = [];
+        registerPriceAlerts({
+            cells: () => [{ chart: first }],
+            cell: (id: string) => (id === 'b' ? { chart: added } : undefined),
+            on: (e: string, h: (p: { id: string }) => void) => { events.set(e, h); return () => {}; },
+            toast: (m: string) => toasts.push(m),
+        } as never);
+        events.get('cell:created')!({ id: 'b' });
+        added.emit('drawing:position-alert', { id: 'p', side: 'buy', price: 1.1, time: 0 });
+        added.emit('bar', { close: 1.09 });
+        added.emit('bar', { close: 1.11 });
+        expect(toasts[toasts.length - 1]).toBe('Alert: EURUSD crossed 1.1.');
     });
 });

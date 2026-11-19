@@ -17,14 +17,22 @@ export function topDrawingAt(
 ): Drawing | null {
     for (let i = drawings.length - 1; i >= 0; i -= 1) {
         const d = drawings[i]!;
-        if (!d.visible) continue;
-        // A drawing on a hidden pane (collapsed / zeroed by a maximize) isn't painted — don't
-        // let an invisible body swallow presses meant for the visible pane underneath.
-        const rect = proj.paneRect?.(d.paneId);
-        if (rect && rect.height <= 0) continue;
+        if (!d.visible || !inOwnPane(d, y, proj)) continue;
         if (d.hitTest(x, y, proj, tol)) return d;
     }
     return null;
+}
+
+/**
+ * Whether pixel row `y` lies inside the pane `d` is painted in. The painter clips each drawing to
+ * its pane, and paints nothing on a hidden one (collapsed / zeroed by a maximize) — so an invisible
+ * body or handle (one on a hidden pane, or priced past its pane's edge into the next) must not
+ * swallow presses meant for what IS visible there.
+ */
+export function inOwnPane(d: Drawing, y: number, proj: Projector): boolean {
+    if (!proj.paneRect) return true; // no pane geometry → painted unclipped
+    const rect = proj.paneRect(d.paneId);
+    return rect != null && rect.height > 0 && y >= rect.top && y <= rect.top + rect.height;
 }
 
 /**

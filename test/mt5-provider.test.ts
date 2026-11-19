@@ -208,6 +208,23 @@ describe('Mt5Provider.subscribe', () => {
         p.dispose();
     });
 
+    it('polls a built timeframe with the bucket that just closed as well as the forming one', async () => {
+        vi.useFakeTimers();
+        const { p, socket } = provider();
+        const seen: OHLCV[] = [];
+        p.subscribe('EURUSD', '45', (bar) => seen.push(bar));
+        await vi.advanceTimersByTimeAsync(1_000); // the first poll connects
+        socket().open();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(lastSent(socket())).toMatchObject({ op: 'bars', tf: '15', limit: 9 });
+        socket().reply('bars', [0, 15, 30, 45, 60, 75, 90, 105, 120].map((m) => [m * MIN, 1, 2, 0, 1, 1]));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(seen.map((b) => b.time)).toEqual([45 * MIN, 90 * MIN]);
+        expect(seen[0]!.volume).toBe(3); // the closed bucket carries all its trades
+        p.dispose();
+        vi.useRealTimers();
+    });
+
     it('resubscribes after the bridge connection drops and comes back', async () => {
         vi.useFakeTimers();
         const { p, socket } = provider();

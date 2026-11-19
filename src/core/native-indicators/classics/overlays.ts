@@ -230,13 +230,17 @@ const pivotPoints: ClassicIndicatorSpec = {
         const mk = (): number[] => new Array<number>(n).fill(Number.NaN);
         const levels = { p: mk(), r1: mk(), s1: mk(), r2: mk(), s2: mk(), r3: mk(), s3: mk(), r4: mk(), s4: mk() };
         let lastKey = Number.NaN;
+        // The last period that traded, not the calendar one before: weekends and holidays have no bars.
+        let prevKey = Number.NaN;
         for (let i = 0; i < n; i++) {
             const key = periodKey(anchor, bars[i]!.time);
-            const fresh = key !== lastKey;
-            lastKey = key;
-            // A break on the period's first bar keeps each period's ladder a separate segment.
-            if (fresh) continue;
-            const prev = aggs.get(key - 1);
+            if (key !== lastKey) {
+                prevKey = lastKey;
+                lastKey = key;
+                // A break on the period's first bar keeps each period's ladder a separate segment.
+                continue;
+            }
+            const prev = aggs.get(prevKey);
             const curr = aggs.get(key);
             if (!prev || !curr) continue;
             const range = prev.high - prev.low;

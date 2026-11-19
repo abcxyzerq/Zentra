@@ -310,8 +310,9 @@ export class Mt5Provider implements DataProvider {
             busy = true;
             this.getBars(symbol, tf, { limit: 2 })
                 .then((bars) => {
-                    const last = bars[bars.length - 1];
-                    if (last && !stopped) onBar(last);
+                    // The previous bucket too: it may have closed since the last poll, with
+                    // trades the chart has not seen. The chart ignores it once it has moved on.
+                    if (!stopped) for (const b of bars) onBar(b);
                 })
                 .catch(() => {})
                 .finally(() => { busy = false; });

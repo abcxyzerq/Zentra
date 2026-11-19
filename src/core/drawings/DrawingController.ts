@@ -514,11 +514,19 @@ export class DrawingController {
         this.events.emit('drawing:selected', { id: this.selectedIds[0] ?? null, ids: [...this.selectedIds] });
     }
 
-    /** Restore a history snapshot, reconciling selection against what survived. */
+    /** Restore a history snapshot, reconciling selection against what survived, and announce each
+     *  drawing it brought back, removed or changed — persistence and linked charts follow the events. */
     private restoreSnapshot(doc: DrawingsDocument): void {
+        const before = new Map(this.store.serialize().drawings.map((d) => [d.id, JSON.stringify(d)]));
         this.store.load(doc); // fires onChange → sync() + autoscale
         this.selectedIds = this.selectedIds.filter((id) => this.store.has(id));
         this.announceSelection();
+        for (const id of before.keys()) if (!this.store.has(id)) this.events.emit('drawing:removed', { id });
+        for (const d of this.store.serialize().drawings) {
+            const was = before.get(d.id);
+            if (was === undefined) this.events.emit('drawing:created', { id: d.id });
+            else if (was !== JSON.stringify(d)) this.events.emit('drawing:edited', { id: d.id });
+        }
     }
 
     /** Delete drawings as one undo step; prune them from the selection. */

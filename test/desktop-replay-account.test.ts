@@ -65,7 +65,7 @@ function tab() {
         replay.emit('replay:start', { cursorTime: cursor, remaining: 1 });
         for (let i = 0; i < 8; i++) await Promise.resolve();
     };
-    return { host, ctx, start, toasts };
+    return { host, ctx, replay, start, toasts, at, bar: (b: OHLCV) => chartBus.emit('bar', b) };
 }
 
 describe("the replay's demo account", () => {
@@ -108,5 +108,25 @@ describe("the replay's demo account", () => {
         expect(router.feedFor(host)).toBe(first);
         expect(first.snapshot?.positions).toHaveLength(1);
         expect(first.specOf('EURUSD')?.bid).toBe(120.5);
+    });
+
+    it('a bar the replay reveals during a seek forward waits for the skipped bars before it', async () => {
+        const router = createTradeRouter(terminal());
+        const { host, ctx, replay, start, at, bar } = tab();
+        followReplay(ctx, router);
+        await start(T0 + 10 * HOUR);
+        const feed = router.feedFor(host);
+        await feed.trading.placeOrder({ symbol: 'EURUSD', type: 'sell_limit', volume: 0.01, price: 115 });
+
+        // A seek to 20:00 while playing: the bar after it lands before the skipped ones are fetched.
+        at.cursor = T0 + 20 * HOUR;
+        replay.emit('replay:start', { cursorTime: at.cursor, remaining: 1 });
+        at.cursor = T0 + 21 * HOUR;
+        bar(BARS[21]!);
+        for (let i = 0; i < 8; i++) await Promise.resolve();
+
+        // The limit fills on the 14:00 bar that reached it, not on the gap past it at 21:00.
+        expect(feed.snapshot?.positions).toMatchObject([{ price: 115, time: T0 + 14 * HOUR }]);
+        expect(feed.specOf('EURUSD')?.bid).toBe(121.5);
     });
 });

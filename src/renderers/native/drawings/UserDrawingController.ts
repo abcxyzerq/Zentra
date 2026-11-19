@@ -85,6 +85,8 @@ export interface UserDrawingDeps {
 
 /** No interaction targets on the interleave layers — handles always paint in front. */
 const EMPTY_TARGETS: PaintTargets = {};
+/** A time past any bar (2100-01-01): its pixel x moves whenever the time axis past the last bar does. */
+const FAR_FUTURE_MS = 4_102_444_800_000;
 
 /**
  * Which interleave layer a drawing belongs to: the first series boundary at-or-above its z —
@@ -113,8 +115,11 @@ export class UserDrawingController implements IDrawingsRendererPort {
     private sliced = new Set<string>();
     /** Interleaved drawings mid-drag: painted on the top canvas, left out of their slice. */
     private lifted = new Set<string>();
-    /** Cached slice canvases, keyed `paneId|beforeZ`, reused across frames to avoid churn. */
-    private readonly sliceCache = new Map<string, HTMLCanvasElement>();
+    /** Cached slice canvases, keyed `paneId|beforeZ`, reused across frames to avoid churn, with the
+     *  slice last handed out for each (null until painted) and whether its paint read bar data. */
+    private readonly sliceCache = new Map<string, { canvas: HTMLCanvasElement; slice: DrawingSlice | null; readsBars: boolean }>();
+    /** Everything the slices were last painted against; while it repeats, their pixels still hold. */
+    private sliceKey: unknown[] = [];
     /** Series boundaries per pane as of the last `prepareSlices` — lets a repaint between data
      *  frames split front/interleaved consistently instead of flickering a drawing onto the
      *  wrong layer for a frame. */
@@ -584,6 +589,14 @@ export class UserDrawingController implements IDrawingsRendererPort {
         }
     }
 
+    /** The pointer was taken back mid-gesture: undo what it started instead of committing it. */
+    pointerCancel(): void {
+        this.erasing = false;
+        if (this.measureMode) this.withModeIntent(() => this.exitMeasure());
+        else this.interaction.cancel();
+        this.render();
+    }
+
     /** Toggle the transient ruler. Arming it clears any drawing tool + selection. */
     private toggleMeasure(): void {
         if (this.measureMode) {
@@ -975,6 +988,7 @@ export class UserDrawingController implements IDrawingsRendererPort {
     }
 
     private invalidateSlices(): void {
+        this.sliceKey = []; // a change made in place doesn't show in the frame key
         if (this.sliced.size > 0 || this.drawings.some((d) => this.isInterleaved(d))) this.deps.requestDataPaint();
     }
 
@@ -982,7 +996,9 @@ export class UserDrawingController implements IDrawingsRendererPort {
      * Rebuild the interleave layers for this data frame: bucket the visible drawings whose z
      * sits at-or-under a series boundary by the FIRST boundary at-or-above them (a tie paints
      * under that series), and paint each bucket on its own cached plot-sized canvas. Runs from
-     * the renderer's data paint, just before the backend composites the scene.
+     * the renderer's data paint, just before the backend composites the scene. A bucket keeps its
+     * pixels (and hands back the same slice object, so the backend skips the upload) while nothing
+     * it was painted against changed; one whose drawings read bar data repaints every frame.
      */
     prepareSlices(paneIds: readonly string[]): ReadonlyMap<string, DrawingSlice[]> {
         this.sliced.clear();
@@ -991,6 +1007,37 @@ export class UserDrawingController implements IDrawingsRendererPort {
         const dpr = this.deps.dpr();
         const proj = this.deps.projector();
         const theme = this.deps.theme();
+        const look = this.deps.seriesLook();
+        const i18n = this.i18n();
+        // Sync, lift and edit paths replace `drawings`/`lifted` rather than mutate them, so their
+        // identity stands in for the drawings' content. The probes catch pan, zoom, rescale, layout.
+        const frame: unknown[] = [
+            this.drawings, this.lifted, this.deps.chartBarMs(), dpr, this.canvas.width, this.canvas.height, theme, i18n,
+            globalThis.document?.fonts?.status, // a web font that finishes loading re-measures the labels
+            look.style, look.upColor, look.downColor, look.lineColor,
+            proj.width, proj.height, proj.timeZone, proj.tickSize, proj.barIntervalMs, proj.xOf(0), proj.xOf(FAR_FUTURE_MS),
+        ];
+        for (const id of paneIds) {
+            const rect = proj.paneRect?.(id);
+            const bounds = this.lastBounds.get(id)!;
+            frame.push(id, rect?.top, rect?.height, proj.yOf(1, id), proj.yOf(2, id), bounds.length, ...bounds);
+        }
+        let readsBars = false;
+        const tracked: Projector = {
+            ...proj,
+            barsInRange: proj.barsInRange && ((from, to) => {
+                readsBars = true;
+                return proj.barsInRange!(from, to);
+            }),
+            seriesInRange: proj.seriesInRange && ((tf, from, to) => {
+                readsBars = true;
+                return proj.seriesInRange!(tf, from, to);
+            }),
+            barsSignature: proj.barsSignature && (() => {
+                readsBars = true;
+                return proj.barsSignature!();
+            }),
+        };
         const buckets = new Map<string, { paneId: string; beforeZ: number; drawings: Drawing[] }>(); // keyed `paneId|beforeZ`
         for (const d of this.onScreen()) {
             if (!d.visible || this.lifted.has(d.id)) continue; // a dragged drawing rides the top canvas
@@ -1001,26 +1048,35 @@ export class UserDrawingController implements IDrawingsRendererPort {
             if (bucket) bucket.drawings.push(d);
             else buckets.set(key, { paneId: d.paneId, beforeZ, drawings: [d] });
             this.sliced.add(d.id);
+            for (const a of d.anchors) frame.push(proj.xOf(a.time), proj.yOf(a.price, d.paneId));
         }
+        const unchanged = frame.length === this.sliceKey.length && frame.every((v, i) => Object.is(v, this.sliceKey[i]));
+        this.sliceKey = frame;
         for (const [key, { paneId, beforeZ, drawings }] of buckets) {
-            let canvas = this.sliceCache.get(key);
-            if (!canvas) {
-                canvas = document.createElement('canvas');
-                this.sliceCache.set(key, canvas);
+            let cached = this.sliceCache.get(key);
+            if (!cached) {
+                cached = { canvas: document.createElement('canvas'), slice: null, readsBars: false };
+                this.sliceCache.set(key, cached);
             }
-            if (canvas.width !== this.canvas.width || canvas.height !== this.canvas.height) {
-                canvas.width = this.canvas.width;
-                canvas.height = this.canvas.height;
+            if (!unchanged || !cached.slice || cached.readsBars) {
+                const canvas = cached.canvas;
+                if (canvas.width !== this.canvas.width || canvas.height !== this.canvas.height) {
+                    canvas.width = this.canvas.width;
+                    canvas.height = this.canvas.height;
+                }
+                const sctx = canvas.getContext('2d');
+                if (!sctx) continue;
+                beginPlotFrame(sctx, dpr);
+                sctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
+                this.painter.seriesLook = look;
+                this.painter.i18n = i18n;
+                readsBars = false;
+                this.painter.paintAll(sctx, drawings, tracked, theme, EMPTY_TARGETS);
+                cached.readsBars = readsBars;
+                cached.slice = { beforeZ, canvas };
             }
-            const sctx = canvas.getContext('2d');
-            if (!sctx) continue;
-            beginPlotFrame(sctx, dpr);
-            sctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
-            this.painter.seriesLook = this.deps.seriesLook();
-            this.painter.i18n = this.i18n();
-            this.painter.paintAll(sctx, drawings, proj, theme, EMPTY_TARGETS);
             const slices = out.get(paneId) ?? [];
-            slices.push({ beforeZ, canvas });
+            slices.push(cached.slice);
             out.set(paneId, slices);
         }
         for (const key of [...this.sliceCache.keys()]) if (!buckets.has(key)) this.sliceCache.delete(key); // drop stale layers
@@ -1268,6 +1324,7 @@ export class UserDrawingController implements IDrawingsRendererPort {
                     restoreLook(d, previewBase);
                     previewBase = null;
                 } else return;
+                this.invalidateSlices(); // a drawing under the price paints on its slice
                 this.render();
             },
             remove: () => {

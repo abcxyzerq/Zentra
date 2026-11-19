@@ -148,3 +148,16 @@ export function formatCompact(value: number, options: CompactFormatOptions | und
     const nf = numberFormat(settings, { notation: 'compact', compactDisplay: 'short', maximumFractionDigits: d, minimumFractionDigits: trim ? 0 : d });
     return stripBidiMarks(nf.format(value));
 }
+
+/**
+ * Decimal places needed to render a tick size exactly (0.01 → 2, 0.5 → 1, 1 → 0).
+ * Probes increasing precision until the value round-trips, so it's robust to float
+ * noise and to non-power-of-10 ticks (0.25, 0.5). Capped at 8.
+ */
+export function tickDecimals(tick: number): number {
+    if (!(tick > 0) || !Number.isFinite(tick)) return 2;
+    for (let d = 0; d <= 8; d += 1) {
+        if (Math.abs(Number(tick.toFixed(d)) - tick) <= tick * 1e-6) return d;
+    }
+    return 8;
+}

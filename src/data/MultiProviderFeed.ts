@@ -184,7 +184,9 @@ export class MultiProviderFeed implements MarketDataFeed {
     /** Progressive twin of {@link load} — same resolution, the cache streams the batches. */
     async loadProgressive(cfg: MarketConfig, onBatch: (bars: OHLCV[]) => void, opts?: { signal?: AbortSignal }): Promise<OHLCV[] | null> {
         if (cfg.data && cfg.data.length > 0) return cfg.data;
-        const resolved = await this.registry.whenResolvable(rawSymbol(cfg), { default: this.primaryProvider });
+        // A superseded load aborts its parked wait: resuming later would re-point the default
+        // venue and report or fetch a symbol no longer on screen.
+        const resolved = await this.registry.whenResolvable(rawSymbol(cfg), { default: this.primaryProvider, signal: opts?.signal });
         this.primaryProvider = resolved.provider;
         this.prefetchSymbolInfo(resolved);
         return this.cache.loadProgressive(canonical(cfg, resolved), onBatch, opts);
@@ -300,11 +302,13 @@ class RegistryFetchFeed implements MarketDataFeed {
         }
     }
 
-    loadRange(cfg: MarketConfig, range: BarRange): Promise<OHLCV[]> {
+    /** Unlike the loads, a failure REJECTS: an empty answer would be cached as a covered
+     *  range, and the ranged callers (gap heal, backfill, replay) retry or stop on an error. */
+    async loadRange(cfg: MarketConfig, range: BarRange): Promise<OHLCV[]> {
         const { provider: name, ticker } = parseSymbol(cfg.symbol ?? '');
         const provider = this.registry.get(name ?? '');
-        if (!provider) return Promise.resolve([]);
-        return safeBars(provider, ticker, cfg.timeframe ?? '60', { ...range, session: cfg.session });
+        if (!provider) return [];
+        return provider.getBars(ticker, cfg.timeframe ?? '60', { ...range, session: cfg.session });
     }
 
     subscribe(cfg: MarketConfig, onBar: (bar: OHLCV) => void): Unsubscribe {

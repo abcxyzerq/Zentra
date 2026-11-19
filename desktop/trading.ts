@@ -6,6 +6,8 @@ import { stackTags, type StackRow } from './tag-stack';
 import type { Vela } from '../src/Vela';
 
 const POLL_MS = 1_000;
+/** A spec no reply has refreshed for this long is unavailable: its quote is too old to size or check an order. */
+const STALE_MS = 5 * POLL_MS;
 
 /** The requests an account takes: the terminal's, or a replay's demo account. */
 export type TradeApi = Pick<Mt5Trading, 'placeOrder' | 'closePosition' | 'cancelOrder' | 'modifyPosition' | 'modifyOrder'>;
@@ -17,7 +19,7 @@ export interface TradeFeed {
     /** Keep `symbol`'s spec (quote, tick value, volume limits) fresh until the returned function is
      *  called. Every tab's Trade panel watches its own chart's symbol. */
     watch(symbol: string): () => void;
-    /** The latest spec of a watched symbol. */
+    /** The latest spec of a watched symbol; undefined once the terminal stops refreshing it. */
     specOf(symbol: string): Mt5SymbolSpec | undefined;
     refresh(): void;
     on(cb: (snapshot: Mt5Snapshot | null) => void): () => void;
@@ -30,7 +32,7 @@ export function createTradeFeed(provider: Mt5Provider): TradeFeed {
     let snapshot: Mt5Snapshot | null = null;
     /** Watched symbols by upper-case name: their name as asked for, and how many watch them. */
     const watched = new Map<string, { name: string; count: number }>();
-    const specs = new Map<string, Mt5SymbolSpec>();
+    const specs = new Map<string, { spec: Mt5SymbolSpec; at: number }>();
     let busy = false;
     /** A refresh asked for while one was in flight: run it after, so a change just made shows. */
     let again = false;
@@ -54,7 +56,7 @@ export function createTradeFeed(provider: Mt5Provider): TradeFeed {
         Promise.allSettled(names.length ? names.map((name) => trading.snapshot(name)) : [trading.snapshot()])
             .then((results) => {
                 const got = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
-                for (const s of got) if (s.spec && watched.has(s.spec.symbol.toUpperCase())) specs.set(s.spec.symbol.toUpperCase(), s.spec);
+                for (const s of got) if (s.spec && watched.has(s.spec.symbol.toUpperCase())) specs.set(s.spec.symbol.toUpperCase(), { spec: s.spec, at: Date.now() });
                 if (got[0]) emit(got[0]);
             })
             .finally(() => {
@@ -84,7 +86,10 @@ export function createTradeFeed(provider: Mt5Provider): TradeFeed {
                 specs.delete(key);
             };
         },
-        specOf: (symbol) => specs.get(symbol.toUpperCase()),
+        specOf(symbol) {
+            const entry = specs.get(symbol.toUpperCase());
+            return entry && Date.now() - entry.at < STALE_MS ? entry.spec : undefined;
+        },
         refresh,
         on(cb) {
             listeners.add(cb);

@@ -59,6 +59,7 @@ function harness() {
         drawingsPointerDown: vi.fn(),
         drawingsPointerMove: vi.fn(),
         drawingsPointerUp: vi.fn(),
+        drawingsPointerCancel: vi.fn(),
         drawingsCursor: vi.fn(() => 'pointer'),
         drawingsDblClick: vi.fn(() => true),
     } satisfies InputControllerDeps;
@@ -175,5 +176,16 @@ describe('InputController: the axis strips keep their drags', () => {
         const h = harness();
         h.fire('pointermove', { clientX: 810, clientY: 100 });
         expect(h.deps.drawingsCursor).not.toHaveBeenCalled();
+    });
+});
+
+describe('a pointer the browser takes back mid-gesture', () => {
+    it('rolls the drawing gesture back instead of finishing it', () => {
+        const h = harness();
+        h.fire('pointerdown');
+        h.fire('pointermove', { clientX: 130, clientY: 112, buttons: 1 });
+        h.fire('pointercancel', { clientX: 130, clientY: 112 });
+        expect(h.deps.drawingsPointerCancel).toHaveBeenCalledTimes(1);
+        expect(h.deps.drawingsPointerUp).not.toHaveBeenCalled();
     });
 });

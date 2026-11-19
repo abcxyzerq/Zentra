@@ -37,6 +37,7 @@ export class CoordinateSystem {
     private pitchScale = 1;
     private times: number[] = [];
     private intervalMs = 0;
+    private fallbackMs = 0;
 
     // ── geometry inputs (owned by the renderer) ──
     setSize(width: number, dataHeight: number, dpr: number): void {
@@ -45,12 +46,14 @@ export class CoordinateSystem {
         this.devicePixelRatio = dpr > 0 ? dpr : 1;
     }
 
-    setBars(times: readonly number[]): void {
+    /** `fallbackMs` (the timeframe's bar duration) spaces time while the bars are too few to measure it. */
+    setBars(times: readonly number[], fallbackMs = 0): void {
         // Copy so the instance OWNS its buffer — `appendBar` mutates it in place, so
         // it must not alias an array the caller retains. Cost is one O(n) copy on a
         // (rare) full setData, dwarfed by the median sort below.
         this.times = times.slice();
-        this.intervalMs = medianInterval(this.times);
+        this.fallbackMs = fallbackMs;
+        this.intervalMs = medianInterval(this.times) || fallbackMs;
     }
 
     /**
@@ -62,7 +65,8 @@ export class CoordinateSystem {
      */
     appendBar(time: number): void {
         this.times.push(time);
-        if (this.intervalMs <= 0 && this.times.length >= 2) this.intervalMs = medianInterval(this.times);
+        // The second bar measures the cadence a lone bar could only borrow from the timeframe.
+        if (this.times.length === 2 || this.intervalMs <= 0) this.intervalMs = medianInterval(this.times) || this.fallbackMs;
     }
 
     setViewport(viewport: ViewportState): void {

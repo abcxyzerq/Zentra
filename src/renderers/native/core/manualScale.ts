@@ -21,9 +21,11 @@ export function rescaleAround(start: PriceScale, factor: number): PriceScale {
     return { min: c - h, max: c + h, log: start.log };
 }
 
-/** Shift a window by `dy` pixels of pane height (down ⇒ both bounds move UP in price). */
+/** Shift a window by `dy` pixels of pane height (down ⇒ both bounds move UP in price, or
+ *  DOWN on an inverted axis — either way the content follows the pointer). */
 export function shiftScale(start: PriceScale, dy: number, height: number): PriceScale {
     if (height <= 0) return { ...start };
+    if (start.invert) dy = -dy;
     if (start.log && start.min > 0 && start.max > start.min) {
         const lmin = Math.log(start.min);
         const lmax = Math.log(start.max);

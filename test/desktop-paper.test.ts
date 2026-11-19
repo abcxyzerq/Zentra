@@ -41,6 +41,15 @@ describe('the replay demo account', () => {
         expect(a.history[0]!.profit).toBe(-110);
     });
 
+    it('exits an order filled inside a bar at its target, not at the open the bar had before it filled', () => {
+        const a = account();
+        a.place({ symbol: 'EURUSD', type: 'buy_limit', volume: 1, price: 1.09, tp: 1.095 });
+        // Opens at 1.1, dips through the limit, then rallies past the target.
+        a.bar('EURUSD', bar(1, 1.1, 1.11, 1.085, 1.1));
+        expect(a.history[0]).toMatchObject({ reason: 'tp', entry: 1.09, exit: 1.095 });
+        expect(a.history[0]!.profit).toBe(500);
+    });
+
     it('fills a sell stop when the bid falls to it, and a short exits on the ask', () => {
         const a = account();
         a.place({ symbol: 'EURUSD', type: 'sell_stop', volume: 0.5, price: 1.099, tp: 1.098 });

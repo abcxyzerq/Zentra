@@ -177,8 +177,8 @@ export class PaperAccount {
             this.revalue();
             return;
         }
-        this.fillOrders(key, span, spread);
-        this.exitPositions(key, span, spread);
+        const opened = this.fillOrders(key, span, spread);
+        this.exitPositions(key, span, spread, opened);
         this.revalue();
         if (this.prop) this.checkLimits(key, span, spread);
     }
@@ -366,7 +366,9 @@ export class PaperAccount {
         if (this.prop && reason !== 'limit' && this.time - p.time < SHORT_HOLD_MS) this.warn(`Tick scalping: #${p.ticket} was held under a minute.`);
     }
 
-    private fillOrders(key: string, bar: OHLCV, spread: number): void {
+    /** Fills the pending orders the bar reaches; returns the tickets it opened. */
+    private fillOrders(key: string, bar: OHLCV, spread: number): Set<number> {
+        const opened = new Set<number>();
         for (const o of [...this.orders]) {
             if (o.symbol.toUpperCase() !== key) continue;
             const askHigh = bar.high + spread;
@@ -380,15 +382,19 @@ export class PaperAccount {
             this.orders = this.orders.filter((x) => x !== o);
             const side = o.type.startsWith('buy') ? 'buy' : 'sell';
             this.open({ ticket: o.ticket, symbol: o.symbol, side, volume: o.volume, price: fill, sl: o.sl, tp: o.tp });
+            opened.add(o.ticket);
         }
+        return opened;
     }
 
     /** A stop or target inside the bar's range closes the position there; with both inside, the
      *  stop is taken (the bar alone cannot say which came first). */
-    private exitPositions(key: string, bar: OHLCV, spread: number): void {
+    private exitPositions(key: string, bar: OHLCV, spread: number, opened: ReadonlySet<number>): void {
         for (const p of [...this.positions]) {
             if (p.symbol.toUpperCase() !== key) continue;
-            const [low, high, open] = p.side === 'buy' ? [bar.low, bar.high, bar.open] : [bar.low + spread, bar.high + spread, bar.open + spread];
+            const [low, high, barOpen] = p.side === 'buy' ? [bar.low, bar.high, bar.open] : [bar.low + spread, bar.high + spread, bar.open + spread];
+            // A position this bar opened was not there at the bar's open: it can only gap from its entry.
+            const open = opened.has(p.ticket) ? (p.side === 'buy' ? p.price - spread : p.price + spread) : barOpen;
             const slHit = p.sl > 0 && (p.side === 'buy' ? low <= p.sl : high >= p.sl);
             const tpHit = p.tp > 0 && (p.side === 'buy' ? high >= p.tp : low <= p.tp);
             if (slHit) this.exit(p, p.side === 'buy' ? Math.min(p.sl, open) : Math.max(p.sl, open), 'sl');

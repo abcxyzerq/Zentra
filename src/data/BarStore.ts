@@ -1,4 +1,5 @@
 import type { OHLCV } from '../core/model/ohlcv';
+import { parseSymbol } from './ProviderRegistry';
 
 /** Cache key for one series. Symbols/timeframes never contain `|`. The session is a
  *  KEY dimension when non-default: regular and extended bars of one symbol genuinely
@@ -85,9 +86,11 @@ export class BarStore {
      * Symbols declared via {@link retain} are never purged.
      */
     retainSymbol(symbol: string): void {
-        if (this.currentSymbol === symbol) return;
-        this.currentSymbol = symbol;
-        this.purgeOutside(symbol);
+        // Keys hold the bare ticker; callers may pass the canonical `provider:TICKER`.
+        const { ticker } = parseSymbol(symbol);
+        if (this.currentSymbol === ticker) return;
+        this.currentSymbol = ticker;
+        this.purgeOutside(ticker);
     }
 
     /**
@@ -116,10 +119,7 @@ export class BarStore {
     private purgeOutside(current: string | undefined): void {
         for (const key of [...this.series.keys()]) {
             const sym = symbolOf(key);
-            if (sym !== current && !this.retained.has(sym)) {
-                this.series.delete(key);
-                this.coveredFrom.delete(key);
-            }
+            if (sym !== current && !this.retained.has(sym)) this.forget(key);
         }
     }
 
@@ -127,10 +127,14 @@ export class BarStore {
      *  lower-cased registration name) — its source changed, so its history is stale. */
     forgetProvider(provider: string): void {
         for (const key of [...this.series.keys()]) {
-            if (key.split('|')[0] !== provider) continue;
-            this.series.delete(key);
-            this.coveredFrom.delete(key);
+            if (key.split('|')[0] === provider) this.forget(key);
         }
+    }
+
+    /** Drop one series and its coverage. */
+    forget(key: string): void {
+        this.series.delete(key);
+        this.coveredFrom.delete(key);
     }
 
     clear(): void {

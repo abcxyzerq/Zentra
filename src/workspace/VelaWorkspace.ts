@@ -446,6 +446,9 @@ export class VelaWorkspace {
      *  inside the debounce window would flush and tell the host the user had changed
      *  something — a save of the default document over whatever was stored. */
     private booted = false;
+    /** True while an async storage read is pending, and for good once it failed: the
+     *  defaults on screen must never be written over the document still stored. */
+    private holdWrites = false;
     /** A page unload gets the same flush as a teardown — the pending edit reaches the
      *  host, the timer is cleared, and a `destroy()` that follows adds no second write. */
     private readonly onUnload = (): void => {
@@ -552,9 +555,14 @@ export class VelaWorkspace {
             const raw = this.storage.get(this.persistKey);
             if (typeof raw === 'string') boot = decodeState(raw);
             else if (raw != null && typeof raw === 'object') {
-                void raw.then((r) => {
-                    if (!this.destroyed && r) this.applyState(decodeState(r));
-                });
+                this.holdWrites = true;
+                raw.then(
+                    (r) => {
+                        this.holdWrites = false;
+                        if (!this.destroyed && r) this.applyState(decodeState(r));
+                    },
+                    (err) => console.warn('[vela] could not read the saved workspace; changes are not saved this session:', err),
+                );
             }
             if (typeof window !== 'undefined') window.addEventListener('beforeunload', this.onUnload);
         }
@@ -565,7 +573,8 @@ export class VelaWorkspace {
         if (boot?.timeframeFavorites) this.tfFavs = [...boot.timeframeFavorites];
         if (boot?.symbolFavorites) this.symbolFavs = [...boot.symbolFavorites];
         if (boot?.drawingTools) this.adoptDrawingTools(boot.drawingTools);
-        const sync = boot?.sync ?? opts.sync;
+        // A stored document is the user's word: no `sync` in it means every link off (as applyState reads it).
+        const sync = boot ? boot.sync : opts.sync;
         for (const kind of SYNC_KINDS) this.applySyncSetting(kind, sync?.[kind]);
         // Single-chart mode pins the grid to '1' — a persisted document's layout is
         // presentation the mode overrides, while its charts still restore (first one
@@ -1813,7 +1822,7 @@ export class VelaWorkspace {
         if (this.stateTimer == null || this.emitting) return;
         clearTimeout(this.stateTimer);
         this.stateTimer = null;
-        const snapshot = this.persistKey !== null ? encodeState(this.getState()) : null;
+        const snapshot = this.persistKey !== null && !this.holdWrites ? encodeState(this.getState()) : null;
         this.emitting = true;
         try {
             this.events.emit('state:changed', undefined);
@@ -1831,7 +1840,7 @@ export class VelaWorkspace {
 
     /** Write the current state through the storage adapter now (fire-and-forget). */
     private persistNow(): void {
-        if (this.persistKey === null || this.destroyed) return;
+        if (this.persistKey === null || this.destroyed || this.holdWrites) return;
         try {
             void this.storage.set(this.persistKey, encodeState(this.getState()));
         } catch {

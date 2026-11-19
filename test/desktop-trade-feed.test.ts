@@ -41,6 +41,22 @@ describe('the trade feed', () => {
         expect(feed.specOf('NAS100')?.symbol).toBe('NAS100');
     });
 
+    it('drops a quote the terminal stopped refreshing, while it still reports itself connected', async () => {
+        vi.useFakeTimers();
+        const { provider } = terminal();
+        const feed = createTradeFeed(provider);
+        feed.watch('NAS100');
+        await settle();
+        expect(feed.specOf('NAS100')?.bid).toBe(6);
+        (provider as unknown as { call: () => Promise<never> }).call = () => Promise.reject(new Error('timeout'));
+        for (let i = 0; i < 10; i++) {
+            vi.advanceTimersByTime(1_000);
+            await settle();
+        }
+        expect(provider.status.terminal).toBe(true);
+        expect(feed.specOf('NAS100')).toBeUndefined(); // the panel shows no price instead of a stale one
+    });
+
     it('keeps a symbol two tabs watch until both stop', async () => {
         vi.useFakeTimers();
         const feed = createTradeFeed(terminal().provider);

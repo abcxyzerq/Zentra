@@ -268,8 +268,10 @@ export interface IChartRenderer {
      * same series in place (e.g. swapping a quick preview for the full history) so
      * candles don't jump. `{ keepPriceScale: true }` says the bars are the same symbol's
      * (a timeframe or session switch): a price range the user set by hand stays.
+     * `barMs` is the timeframe's bar duration: it spaces time on a series too short to
+     * measure one (a single bar), so drawings at other times don't collapse onto it.
      */
-    setBars(bars: OHLCV[], opts?: { preserveView?: boolean; keepPriceScale?: boolean }): void;
+    setBars(bars: OHLCV[], opts?: { preserveView?: boolean; keepPriceScale?: boolean; barMs?: number }): void;
     /** Append a new bar or replace the forming (last) bar, decided by time. */
     updateBar(bar: OHLCV): void;
 

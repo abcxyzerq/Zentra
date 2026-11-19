@@ -5,8 +5,8 @@ import type { Fill, Background, PriceLine } from '../../../core/model/scene';
 import type { SeriesSpec, LineLikeSeries, CandleSeries, LineStyle, CandleBarColor } from '../../../core/model/series';
 import { isLineLikeSeries, seriesShownOn } from '../../../core/model/series';
 import type { CoordinateSystem } from '../core/CoordinateSystem';
-import type { SceneGraph, PaneNode } from '../core/SceneGraph';
-import { candleTier, wickWidth, candleGeometry, snapY, aggregateCandleColumns } from './candle-lod';
+import type { SceneGraph, PaneNode, DrawingSlice } from '../core/SceneGraph';
+import { candleTier, wickWidth, candleGeometry, snapY, aggregateCandleColumns, CANDLE_AGG_MAX_SPACING } from './candle-lod';
 import { BASELINE_TOP_LINE, BASELINE_BOTTOM_LINE, BASELINE_FILL_ALPHA, BASELINE_FILL_ALPHA_FAR, withAlpha as cssWithAlpha, effectiveCandlePaint } from '../core/chartConfig';
 import type { IRenderBackend } from './IRenderBackend';
 import { Batch, type RGBA } from './gl/Batch';
@@ -84,6 +84,168 @@ function joinSegments(hw: number): number {
     return Math.max(6, Math.min(20, Math.round(hw * 4)));
 }
 
+/** Outer-corner gap (device px) under which a vertex needs no join: the segments' own feathered edge hides it. */
+const JOIN_GAP_DEV = 0.5;
+/** Up to this half-width (device px) a join is a w×w square: its corners stray from a round join by under
+ *  half a device pixel, for a third of a fan's vertices and no trigonometry. */
+const SQUARE_JOIN_MAX_HW_DEV = 1.25;
+
+/**
+ * Strokes a solid polyline as butt-ended segments, adding a join only where the two segments
+ * leave a visible gap at a vertex and a cap at each run end. Joins are skipped entirely when the
+ * line is at most one device pixel wide or the bar pitch is under the line width (consecutive
+ * segments then overlap each other's corners). Below one pixel of pitch, points sharing a pixel
+ * column collapse to the column's first, highest, lowest and last point in index order, so the
+ * cost stays bounded by the plot width instead of the bar count.
+ */
+class LineStroke {
+    private b!: Batch;
+    private w = 1;
+    private hw = 0.5;
+    private fanSegs = 6;
+    private square = true;
+    private joins = true;
+    /** A join is drawn when `1 − cos(turn)` reaches this (the gap at the outer corner reaches JOIN_GAP_DEV). */
+    private gapLimit = 0;
+    private decimate = false;
+    private dots = false;
+    // the current run: its point count, last point + color, and last segment direction
+    private count = 0;
+    private px = 0;
+    private py = 0;
+    private pc: RGBA = ZERO;
+    private ux = 0;
+    private uy = 0;
+    // the current pixel column (decimation): slots 0 first, 1 highest, 2 lowest, 3 last
+    private col = NaN;
+    private inCol = 0;
+    private seq = 0;
+    private readonly cx = [0, 0, 0, 0];
+    private readonly cy = [0, 0, 0, 0];
+    private readonly cs = [0, 0, 0, 0];
+    private readonly cc: RGBA[] = [ZERO, ZERO, ZERO, ZERO];
+
+    /** Start a stroke of `width` CSS px at bar pitch `pitch` CSS px; `dots` paints a lone point as a dot. */
+    begin(b: Batch, width: number, dpr: number, pitch: number, dots = false): this {
+        this.dots = dots;
+        this.b = b;
+        this.w = width;
+        this.hw = Math.max(1, width) / 2;
+        const hwDev = this.hw * dpr;
+        this.fanSegs = joinSegments(this.hw);
+        this.square = hwDev <= SQUARE_JOIN_MAX_HW_DEV;
+        this.joins = width * dpr > 1 && pitch >= width;
+        // gap = 2·(hw + ½ device px)·sin(turn/2), with sin²(turn/2) = (1 − cos turn)/2
+        this.gapLimit = (JOIN_GAP_DEV * JOIN_GAP_DEV) / (2 * (hwDev + 0.5) * (hwDev + 0.5));
+        this.decimate = pitch < CANDLE_AGG_MAX_SPACING;
+        this.count = 0;
+        this.col = NaN;
+        this.inCol = 0;
+        return this;
+    }
+
+    /** Next point of the run; `c` colors the segment entering it. */
+    point(x: number, y: number, c: RGBA): void {
+        if (!this.decimate) {
+            this.vertex(x, y, c);
+            return;
+        }
+        const col = Math.round(x);
+        if (col !== this.col) {
+            this.flushColumn();
+            this.col = col;
+        }
+        const s = this.seq++;
+        if (this.inCol === 0) {
+            for (let k = 0; k < 4; k += 1) this.slot(k, x, y, c, s);
+        } else {
+            this.slot(3, x, y, c, s);
+            if (y < this.cy[1]!) this.slot(1, x, y, c, s);
+            if (y > this.cy[2]!) this.slot(2, x, y, c, s);
+        }
+        this.inCol += 1;
+    }
+
+    /** End the run (a gap in the data, or the last point): caps its far end. */
+    end(): void {
+        this.flushColumn();
+        this.col = NaN;
+        if (this.count >= 2) this.join(this.px, this.py, -this.uy, this.ux, this.pc);
+        else if (this.count === 1 && this.dots) this.b.circle(this.px, this.py, this.hw, this.pc, this.fanSegs);
+        this.count = 0;
+    }
+
+    private slot(k: number, x: number, y: number, c: RGBA, s: number): void {
+        this.cx[k] = x;
+        this.cy[k] = y;
+        this.cc[k] = c;
+        this.cs[k] = s;
+    }
+
+    private flushColumn(): void {
+        if (this.inCol === 0) return;
+        const cs = this.cs;
+        const a = cs[1]! <= cs[2]! ? 1 : 2;
+        const b = 3 - a;
+        this.emitSlot(0);
+        if (cs[a] !== cs[0] && cs[a] !== cs[3]) this.emitSlot(a);
+        if (cs[b] !== cs[0] && cs[b] !== cs[3] && cs[b] !== cs[a]) this.emitSlot(b);
+        if (cs[3] !== cs[0]) this.emitSlot(3);
+        this.inCol = 0;
+    }
+
+    private emitSlot(k: number): void {
+        this.vertex(this.cx[k]!, this.cy[k]!, this.cc[k]!);
+    }
+
+    private vertex(x: number, y: number, c: RGBA): void {
+        if (this.count === 0) {
+            this.px = x;
+            this.py = y;
+            this.pc = c;
+            this.count = 1;
+            return;
+        }
+        const dx = x - this.px;
+        const dy = y - this.py;
+        const len = Math.hypot(dx, dy);
+        if (len < 1e-6) {
+            this.pc = c;
+            return;
+        }
+        const ux = dx / len;
+        const uy = dy / len;
+        if (this.count >= 2 && this.joins && 1 - (this.ux * ux + this.uy * uy) >= this.gapLimit) {
+            // Square joins lay their hard (unfeathered) ends along the line and face their feathered
+            // sides out of the corner; at a full reversal the bisector is the incoming normal.
+            const bx = this.ux + ux;
+            const by = this.uy + uy;
+            const bl = Math.hypot(bx, by);
+            if (bl > 1e-6) this.join(this.px, this.py, bx / bl, by / bl, this.pc);
+            else this.join(this.px, this.py, -this.uy, this.ux, this.pc);
+        }
+        this.b.seg(this.px, this.py, x, y, this.w, c);
+        if (this.count === 1) this.join(this.px, this.py, -uy, ux, this.pc); // start cap, over the first segment
+        this.px = x;
+        this.py = y;
+        this.pc = c;
+        this.ux = ux;
+        this.uy = uy;
+        this.count += 1;
+    }
+
+    /** A round join/cap at (x, y); the square form's hard ends lie along the unit (dx, dy). */
+    private join(x: number, y: number, dx: number, dy: number, c: RGBA): void {
+        if (!this.square) {
+            this.b.circle(x, y, this.hw, c, this.fanSegs);
+            return;
+        }
+        const hx = dx * this.hw;
+        const hy = dy * this.hw;
+        this.b.seg(x - hx, y - hy, x + hx, y + hy, 2 * this.hw, c);
+    }
+}
+
 /**
  * Hand-rolled WebGL2 GEOMETRY backend (L0). Same `IRenderBackend` seam as the
  * canvas2d backend: it consumes the retained scene + coordinate system and draws
@@ -135,9 +297,11 @@ export class WebGL2Backend implements IRenderBackend {
     private fboW = 0;
     private fboH = 0;
     private readonly glowBatch = new Batch();
-    /** One texture per user-drawing interleave layer, keyed by its (stable, reused) canvas;
-     *  re-uploaded every data frame — the layer repaints with the scene. */
-    private readonly sliceTex = new Map<HTMLCanvasElement, WebGLTexture>();
+    private readonly stroke = new LineStroke();
+    /** One texture per interleave layer, keyed by its (stable, reused) canvas, with the slice it was
+     *  last uploaded from: a producer hands back the same slice object only while that canvas is
+     *  unrepainted, so a new object means fresh pixels to upload. */
+    private readonly sliceTex = new Map<HTMLCanvasElement, { tex: WebGLTexture; from: DrawingSlice | null }>();
 
     private readonly onLost = (e: Event): void => {
         e.preventDefault(); // keep the context recoverable
@@ -340,7 +504,7 @@ export class WebGL2Backend implements IRenderBackend {
         gl.enable(gl.BLEND);
         gl.enable(gl.SCISSOR_TEST);
 
-        const barColorMap = mergeBarColors(scene.indicators);
+        const barColorMap = mergeBarColors(scene.indicators, scene.bars[i0]?.time ?? -Infinity, scene.bars[i1]?.time ?? Infinity);
         const panes = scene.orderedPanes();
         const liveSlices = new Set<HTMLCanvasElement>();
         for (const pane of panes) {
@@ -371,7 +535,7 @@ export class WebGL2Backend implements IRenderBackend {
             const drawSlicesUpTo = (z: number): void => {
                 for (; si < slices.length && slices[si]!.beforeZ <= z; si += 1) {
                     flush();
-                    if (this.drawSliceTexture(gl, slices[si]!.canvas)) liveSlices.add(slices[si]!.canvas);
+                    if (this.drawSliceTexture(gl, slices[si]!)) liveSlices.add(slices[si]!.canvas);
                 }
             };
             // z-order within the batch (painter's): bg, then the candles + each indicator's
@@ -451,7 +615,7 @@ export class WebGL2Backend implements IRenderBackend {
         gl.disable(gl.SCISSOR_TEST);
         // Drop textures whose layer disappeared this frame (the canvas cache in the drawings
         // controller prunes the same way, so this stays a handful of entries).
-        for (const [cv, tex] of this.sliceTex) {
+        for (const [cv, { tex }] of this.sliceTex) {
             if (!liveSlices.has(cv)) {
                 gl.deleteTexture(tex);
                 this.sliceTex.delete(cv);
@@ -535,17 +699,19 @@ export class WebGL2Backend implements IRenderBackend {
         gl.bindVertexArray(null);
     }
 
-    /** Composite one user-drawing interleave layer: upload its canvas (premultiplied, y-flipped —
-     *  the framebuffer holds premultiplied pixels, see mount) and draw it as a fullscreen quad
-     *  through the screen pipeline. The pane scissor is already set, so it clips to the pane.
+    /** Composite one interleave layer: upload its canvas when the slice is new (premultiplied,
+     *  y-flipped — the framebuffer holds premultiplied pixels, see mount) and draw it as a fullscreen
+     *  quad through the screen pipeline. The pane scissor is already set, so it clips to the pane.
      *  Returns false when the screen pipeline can't compile — the layer is skipped, not fatal. */
-    private drawSliceTexture(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement): boolean {
+    private drawSliceTexture(gl: WebGL2RenderingContext, slice: DrawingSlice): boolean {
         if (!this.ensureScreenPipeline() || !this.screenProgram) return false;
-        let tex = this.sliceTex.get(canvas) ?? null;
-        if (!tex) {
-            tex = gl.createTexture();
+        const canvas = slice.canvas;
+        let entry = this.sliceTex.get(canvas);
+        if (!entry) {
+            const tex = gl.createTexture();
             if (!tex) return false;
-            this.sliceTex.set(canvas, tex);
+            entry = { tex, from: null };
+            this.sliceTex.set(canvas, entry);
             gl.bindTexture(gl.TEXTURE_2D, tex);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -553,12 +719,15 @@ export class WebGL2Backend implements IRenderBackend {
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         }
         gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, tex);
-        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas); // fresh pixels — the layer repaints with the scene
-        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.bindTexture(gl.TEXTURE_2D, entry.tex);
+        if (entry.from !== slice) {
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+            entry.from = slice;
+        }
         gl.useProgram(this.screenProgram);
         gl.bindVertexArray(this.quadVao);
         gl.uniform1i(this.uTex, 0);
@@ -604,7 +773,7 @@ export class WebGL2Backend implements IRenderBackend {
             if (this.screenProgram) gl.deleteProgram(this.screenProgram);
             if (this.quadVbo) gl.deleteBuffer(this.quadVbo);
             if (this.quadVao) gl.deleteVertexArray(this.quadVao);
-            for (const tex of this.sliceTex.values()) gl.deleteTexture(tex);
+            for (const { tex } of this.sliceTex.values()) gl.deleteTexture(tex);
             this.sliceTex.clear();
             this.deleteFbos(gl);
             // Release the CONTEXT itself, not just its resources: browsers cap live
@@ -732,25 +901,13 @@ export class WebGL2Backend implements IRenderBackend {
 
     /** Close-price line (also the top stroke of the area style). */
     private emitPriceLine(b: Batch, bars: OHLCV[], i0: number, i1: number, coords: CoordinateSystem, pane: PaneNode, c: RGBA, width: number): void {
-        const hw = Math.max(1, width) / 2;
-        const segs = joinSegments(hw);
-        let have = false;
-        let px = 0;
-        let py = 0;
+        const line = this.stroke.begin(b, width, coords.dpr, coords.pxPerBar(), true);
         for (let i = Math.max(0, i0 - 1); i <= i1; i += 1) {
             const bar = bars[i];
-            if (!bar) {
-                have = false;
-                continue;
-            }
-            const x = coords.logicalToX(i);
-            const y = coords.priceToY(bar.close, pane.scale, pane.bounds);
-            if (have) b.seg(px, py, x, y, width, c);
-            b.circle(x, y, hw, c, segs); // round join at each vertex (round cap at run ends) — no faceted kinks
-            px = x;
-            py = y;
-            have = true;
+            if (!bar) line.end();
+            else line.point(coords.logicalToX(i), coords.priceToY(bar.close, pane.scale, pane.bounds), c);
         }
+        line.end();
     }
 
     /** Filled area under the close line: per-bar quads gradient `top` (at the line) →
@@ -989,33 +1146,35 @@ export class WebGL2Backend implements IRenderBackend {
 
     private emitPolyline(b: Batch, s: LineLikeSeries, pane: PaneNode, coords: CoordinateSystem, i0: number, i1: number, step: boolean, off = 0): void {
         const w = Math.max(1, s.style.width);
-        const hw = w / 2;
         const pattern = DASH[s.style.lineStyle] ?? null;
+        const base = parseColor(s.style.color);
         // Round joins/caps for solid straight lines only — the butt-capped segments otherwise leave a
-        // hard notch/kink at every vertex (visible when zoomed in). Dashed + step keep their corners.
-        const rounded = !pattern && !step;
-        const segs = joinSegments(hw);
-        let have = false;
+        // hard notch/kink at sharp vertices (visible when zoomed in). Dashed + step keep their corners.
+        if (!pattern && !step) {
+            const line = this.stroke.begin(b, w, coords.dpr, coords.pxPerBar());
+            for (let i = Math.max(0, i0 - 2); i <= i1; i += 1) {
+                const p = s.points[i - off];
+                if (!p || p.value === null) line.end();
+                else line.point(coords.logicalToX(i), coords.priceToY(p.value, pane.scale, pane.bounds), p.color != null ? parseColor(p.color) : base);
+            }
+            line.end();
+            return;
+        }
         for (let i = Math.max(1, i0 - 1); i <= i1; i += 1) {
             const p = s.points[i - off];
             const pv = s.points[i - 1 - off];
-            if (!p || p.value === null || !pv || pv.value === null) { have = false; continue; }
+            if (!p || p.value === null || !pv || pv.value === null) continue;
             const x = coords.logicalToX(i);
             const y = coords.priceToY(p.value, pane.scale, pane.bounds);
             const px = coords.logicalToX(i - 1);
             const py = coords.priceToY(pv.value, pane.scale, pane.bounds);
-            const c = parseColor(p.color ?? s.style.color);
+            const c = p.color != null ? parseColor(p.color) : base;
             if (step) {
                 b.dashedSeg(px, py, x, py, w, c, pattern);
                 b.dashedSeg(x, py, x, y, w, c, pattern);
             } else {
                 b.dashedSeg(px, py, x, y, w, c, pattern);
             }
-            if (rounded) {
-                if (!have) b.circle(px, py, hw, parseColor(pv.color ?? s.style.color), segs); // cap at a run's start
-                b.circle(x, y, hw, c, segs); // round join at this vertex (cap at a run's end)
-            }
-            have = true;
         }
     }
 
@@ -1171,18 +1330,12 @@ function findPoints(model: IndicatorModel, seriesId: string): LineLikeSeries['po
 
 const EMPTY_BARCOLORS: ReadonlyMap<number, string> = new Map();
 
-function mergeBarColors(indicators: Map<string, IndicatorModel>): ReadonlyMap<number, string> {
-    let any = false;
+/** The barcolor() entries timed within `[from, to]` (the visible bars), later models winning. */
+export function mergeBarColors(indicators: Map<string, IndicatorModel>, from: number, to: number): ReadonlyMap<number, string> {
+    let map: Map<number, string> | null = null;
     for (const m of indicators.values()) {
-        if (m.barColors && m.barColors.length > 0) {
-            any = true;
-            break;
-        }
+        if (!m.barColors) continue;
+        for (const bc of m.barColors) if (bc.time >= from && bc.time <= to) (map ??= new Map()).set(bc.time, bc.color);
     }
-    if (!any) return EMPTY_BARCOLORS;
-    const map = new Map<number, string>();
-    for (const m of indicators.values()) {
-        if (m.barColors) for (const bc of m.barColors) map.set(bc.time, bc.color);
-    }
-    return map;
+    return map ?? EMPTY_BARCOLORS;
 }

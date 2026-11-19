@@ -59,7 +59,7 @@ export class Canvas2dBackend implements IRenderBackend {
         // forward), so they paint through the visible right whitespace too.
         const s1 = Math.max(i1, Math.ceil(vr.to));
 
-        const barColorMap = mergeBarColors(scene.indicators);
+        const barColorMap = mergeBarColors(scene.indicators, scene.bars[i0]?.time ?? -Infinity, scene.bars[i1]?.time ?? Infinity);
         const panes = scene.orderedPanes();
 
         // Session highlights + the grid paint on the renderer's BACKDROP canvas, below
@@ -829,20 +829,14 @@ function findPoints(model: IndicatorModel, seriesId: string): LineLikeSeries['po
 
 const EMPTY_BARCOLORS: ReadonlyMap<number, string> = new Map();
 
-function mergeBarColors(indicators: Map<string, IndicatorModel>): ReadonlyMap<number, string> {
-    // Common case (no barcolor() anywhere) → shared empty map, no per-frame alloc.
-    let any = false;
+/** The barcolor() entries timed within `[from, to]` (the visible bars), later models winning. */
+function mergeBarColors(indicators: Map<string, IndicatorModel>, from: number, to: number): ReadonlyMap<number, string> {
+    // Common case (no barcolor() in view) → shared empty map, no per-frame alloc.
+    let map: Map<number, string> | null = null;
     for (const m of indicators.values()) {
-        if (m.barColors && m.barColors.length > 0) {
-            any = true;
-            break;
-        }
+        if (!m.barColors) continue;
+        for (const bc of m.barColors) if (bc.time >= from && bc.time <= to) (map ??= new Map()).set(bc.time, bc.color);
     }
-    if (!any) return EMPTY_BARCOLORS;
-    const map = new Map<number, string>();
-    for (const m of indicators.values()) {
-        if (m.barColors) for (const bc of m.barColors) map.set(bc.time, bc.color);
-    }
-    return map;
+    return map ?? EMPTY_BARCOLORS;
 }
 

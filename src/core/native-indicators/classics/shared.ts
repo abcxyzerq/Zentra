@@ -152,10 +152,26 @@ export function rampColors(
     levels: { low: number; mid: number; high: number },
     ink: { low: string; mid: string; high: string },
 ): Array<string | null> {
+    const lower = rampSteps(ink.low, ink.mid);
+    const upper = rampSteps(ink.mid, ink.high);
     return values.map((x) => {
         if (!Number.isFinite(x)) return null;
-        return x <= levels.mid ? gradient(x, levels.low, levels.mid, ink.low, ink.mid) : gradient(x, levels.mid, levels.high, ink.mid, ink.high);
+        return x <= levels.mid ? lower(x, levels.low, levels.mid) : upper(x, levels.mid, levels.high);
     });
+}
+
+/** One step per 8-bit channel level: a stepped ink sits within one level of the exact blend. */
+const RAMP_STEPS = 255;
+
+/** {@link gradient} on a fixed grid of steps, each step's ink built once — a per-bar blend
+ *  string dominated a live recompute over a long history. */
+function rampSteps(from: string, to: string): (value: number, low: number, high: number) => string {
+    const steps: string[] = [];
+    return (value, low, high) => {
+        const span = high - low;
+        const k = span === 0 ? 0 : Math.round(Math.max(0, Math.min(1, (value - low) / span)) * RAMP_STEPS);
+        return (steps[k] ??= gradient(k / RAMP_STEPS, 0, 1, from, to));
+    };
 }
 
 /**
@@ -169,15 +185,19 @@ export function baselineGradient(
     valueTransparency = 50,
     baseTransparency = 100,
 ): Array<FillGradientStop | null> {
+    // A handful of inks repeat over every bar: tint each once.
+    const tints = new Map<string, { value: string; base: string }>();
     return values.map((x, i) => {
         if (!Number.isFinite(x)) return null;
         const ink = inkOf(x, i);
+        let tint = tints.get(ink);
+        if (!tint) tints.set(ink, (tint = { value: transp(ink, valueTransparency), base: transp(ink, baseTransparency) }));
         const above = x > baseline;
         return {
             topValue: Math.max(x, baseline),
             bottomValue: Math.min(x, baseline),
-            topColor: transp(ink, above ? valueTransparency : baseTransparency),
-            bottomColor: transp(ink, above ? baseTransparency : valueTransparency),
+            topColor: above ? tint.value : tint.base,
+            bottomColor: above ? tint.base : tint.value,
         };
     });
 }

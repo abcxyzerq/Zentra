@@ -54,7 +54,8 @@ export interface PctScale {
  * prepainted plot-sized canvas the backend composites (drawImage / textured quad)
  * immediately BEFORE the series whose z key is `beforeZ` — so its drawings sit under
  * that series and every series above it, but over everything painted earlier (grid,
- * fills, lower series).
+ * fills, lower series). A backend uploads the canvas only for a slice object it has not
+ * seen: hand back the same object only while its pixels are unchanged.
  */
 export interface DrawingSlice {
     /** The z key of the series this layer paints in front of the grid but behind. */

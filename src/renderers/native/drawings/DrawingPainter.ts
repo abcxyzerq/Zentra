@@ -6,7 +6,7 @@ import { BEARISH, BULLISH, NEUTRAL, SLATE, SLATE_DEEP } from '../../../core/pale
 import { toHex6, withAlpha } from '../../../core/color';
 import { barTransformFor } from '../../../core/price-styles/BarTransform';
 import type { OHLCV } from '../../../core/model/ohlcv';
-import { valueDecimals } from '../chrome/ticks';
+import { tickDecimals, valueDecimals } from '../chrome/ticks';
 import { msg } from '../../../core/i18n/message';
 import { localizeNumberText, textOf } from '../../../core/i18n/text';
 import { englishTranslator } from '../../../core/i18n/translator';
@@ -1906,7 +1906,7 @@ export class DrawingPainter {
         const pct = a.price !== 0 ? (priceChange / a.price) * 100 : 0;
         const bars = proj.barsBetween ? Math.abs(Math.round(proj.barsBetween(a.time, b.time))) : 0;
         const sign = priceChange >= 0 ? '+' : '';
-        const txt = this.t(TEXT.infoLine, { change: this.num(`${sign}${priceChange.toFixed(2)}`), percent: this.num(`${sign}${pct.toFixed(2)}`), count: bars, bars: this.num(String(bars)) });
+        const txt = this.t(TEXT.infoLine, { change: this.num(`${sign}${priceChange.toFixed(tickDecimals(proj.tickSize ?? 0))}`), percent: this.num(`${sign}${pct.toFixed(2)}`), count: bars, bars: this.num(String(bars)) });
         const mx = (x1 + x2) / 2;
         const my = (y1 + y2) / 2;
         ctx.font = '11px monospace';

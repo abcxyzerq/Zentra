@@ -56,14 +56,22 @@ export class CachingDataFeed implements MarketDataFeed {
         // the tail from the last cached bar and merge.
         const lastCached = cached?.[cached.length - 1];
         if (cached && lastCached && cached.length >= n - 1 && this.inner.loadRange) {
-            const { bars: tail } = await this.fetchRange(cfg, { from: lastCached.time });
+            // A failed tail keeps the cached history on screen (a load never rejects); the
+            // live feed's gap healing fetches what is missing.
+            const tail = await this.fetchRange(cfg, { from: lastCached.time }).then(
+                (r) => r.bars,
+                (e: unknown) => {
+                    console.warn(`[vela] data fetch failed for ${symbol} ${cfg.timeframe ?? '60'} — ${e instanceof Error ? e.message : String(e)}`);
+                    return [];
+                },
+            );
             const closed = this.store.merge(key, dropForming(tail));
             return attachForming(closed, tail[tail.length - 1]).slice(-n);
         }
 
         // Cold path / requested more than cached: full fetch, cache the closed bars.
         const bars = await this.inner.load(cfg);
-        this.store.merge(key, dropForming(bars));
+        this.cacheNewest(key, cfg, bars);
         return bars;
     }
 
@@ -86,8 +94,21 @@ export class CachingDataFeed implements MarketDataFeed {
         this.store.retainSymbol(symbol);
         const bars = await this.inner.loadProgressive(cfg, onBatch, opts);
         if (bars == null) return null; // the resolved provider turned out incapable
-        this.store.merge(key, dropForming(bars));
+        this.cacheNewest(key, cfg, bars);
         return bars;
+    }
+
+    /**
+     * Cache the closed bars of a NEWEST-bars answer. Coverage is one unbroken stretch, so an
+     * answer that starts past the cached bars (an older block fetched by a ranged request)
+     * replaces them: merging would leave a hole that reads as covered.
+     */
+    private cacheNewest(key: string, cfg: MarketConfig, bars: OHLCV[]): void {
+        const closed = dropForming(bars);
+        const cached = this.store.get(key);
+        const last = cached?.[cached.length - 1];
+        if (last && closed.length > 0 && closed[0]!.time > last.time + timeframeToMs(cfg.timeframe ?? '60')) this.store.forget(key);
+        this.store.merge(key, closed);
     }
 
     /**

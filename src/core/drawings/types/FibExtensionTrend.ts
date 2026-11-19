@@ -2,6 +2,7 @@ import type { Projector } from '../geometry';
 import type { AnchorSlot } from '../Drawing';
 import { FibRatios, type FibEntryLine, type FibLevel } from './FibRatios';
 import { fibLevels, LEVEL_PURPLE } from '../levelPalette';
+import { tickDecimals } from '../../format/numbers';
 
 /** Trend-based ratios: the move plus projections for price targets. */
 const LEVELS = fibLevels([0, 0.382, 0.5, 0.618, 1, 1.618, { ratio: 2.618, color: LEVEL_PURPLE }]);
@@ -52,7 +53,7 @@ export class FibExtensionTrend extends FibRatios {
                 y1: y,
                 x2,
                 y2: y,
-                numberText: `${lv.ratio} (${price.toFixed(2)})`,
+                numberText: `${lv.ratio} (${price.toFixed(tickDecimals(proj.tickSize ?? 0))})`,
                 numberX: x1 + 4,
                 numberY: y - 7,
                 numberAlign: 'left',

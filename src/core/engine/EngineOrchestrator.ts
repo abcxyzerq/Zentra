@@ -125,6 +125,10 @@ const REPLAY_AHEAD_LOW = 200;
  *  ticks are folded into one update rather than painted faster than the screen refreshes. */
 const MIN_TICK_UPDATE_MS = 16;
 
+/** Window over which a forming bar's live ticks fold into one re-run of a whole-history
+ *  native (a classic study recomputes every bar); the window's last tick always lands. */
+const NATIVE_TICK_MS = 100;
+
 /**
  * Renderer- and engine-agnostic orchestration: owns market data (via the injected
  * `MarketDataFeed`), runs/streams indicators through registered `ScriptingEngine`s
@@ -339,6 +343,8 @@ export class EngineOrchestrator implements IndicatorController, PaneController, 
         // animation over the empty chart would promise otherwise.
         this.unresolvedUnsub =
             this.feed.onUnresolved?.((info) => {
+                // A superseded market's wait, or another chart's on a shared feed.
+                if (info.symbol !== (this.config.market.symbol ?? '')) return;
                 this.endLoad();
                 this.events.emit('data:unresolved', info);
             }) ?? null;
@@ -412,8 +418,15 @@ export class EngineOrchestrator implements IndicatorController, PaneController, 
      */
     private async fetchSeries(symbol: string, timeframe: string, range: BarRange): Promise<OHLCV[]> {
         const parsed = parseExtendedTicker(symbol);
-        const cfg: MarketConfig = { symbol: parsed.symbol, timeframe };
-        const bars = await (this.feed.loadRange ? this.feed.loadRange(cfg, range) : this.feed.load({ ...cfg, bars: range.limit }));
+        const cfg: MarketConfig = { symbol: parsed.symbol, timeframe, session: this.config.market.session };
+        let bars: OHLCV[];
+        try {
+            bars = await (this.feed.loadRange ? this.feed.loadRange(cfg, range) : this.feed.load({ ...cfg, bars: range.limit }));
+        } catch (e) {
+            // An engine fails the whole script on a rejected fetch; an empty series degrades it instead.
+            console.warn(`[vela] series ${parsed.symbol} ${timeframe} failed to load (${e instanceof Error ? e.message : String(e)})`);
+            return [];
+        }
         return parsed.transform ? parsed.transform.full(bars) : bars;
     }
 
@@ -1022,6 +1035,8 @@ export class EngineOrchestrator implements IndicatorController, PaneController, 
     /** Stop a running native instance, then revoke its context: the teardown inside `stop()`
      *  still reaches its layer, but work it left in flight (a fetch resolving later) does not. */
     private stopNativeInstance(native: NonNullable<IndicatorRecord['native']>): void {
+        clearTimeout(this.nativeTicks.get(native.instance)?.timer);
+        this.nativeTicks.delete(native.instance);
         if (native.started) native.instance.stop();
         native.started = false;
         native.revokeContext?.();
@@ -1866,7 +1881,7 @@ export class EngineOrchestrator implements IndicatorController, PaneController, 
         this.barTransform = transform;
         if (this.rawBars.length === 0) return;
         this.bars = transform ? transform.full(this.rawBars) : this.rawBars;
-        this.renderer.setBars(this.bars, { preserveView: true });
+        this.renderer.setBars(this.bars, { preserveView: true, barMs: this.barIntervalMs() });
         this.reexecuteIndicators();
         if (this.switchingMarket) return; // the restart after the load computes over the new view anyway
         for (const record of this.registry.all()) {
@@ -1938,7 +1953,7 @@ export class EngineOrchestrator implements IndicatorController, PaneController, 
         const symbol = this.config.market.symbol ?? null;
         const keepPriceScale = symbol !== null && symbol === this.seriesSymbol;
         this.seriesSymbol = symbol;
-        this.renderer.setBars(this.bars, { preserveView: opts?.preserveView, keepPriceScale });
+        this.renderer.setBars(this.bars, { preserveView: opts?.preserveView, keepPriceScale, barMs: this.barIntervalMs() });
         // The first PAINTED batch ends the loading state — on a deep history that is the quick
         // preview, well before the load pipeline completes. Only a non-empty series counts: the
         // switch-time CLEARING call says so explicitly, and an empty COMPLETED load is closed
@@ -1997,12 +2012,14 @@ export class EngineOrchestrator implements IndicatorController, PaneController, 
         // A backfill chunk (or the run released by its completion) is still the script's
         // FIRST look at the history, whichever bar arrived last.
         const cause: ScriptRunCause = reason ? 'history' : this.barCause;
+        // A replay steps the tape on purpose: each step lands at once.
+        const tick = cause === 'tick' && this.replayQueue === null;
         for (const record of this.registry.all()) {
             if (!record.renderHandle || record.hidden) continue;
             if (record.session) {
                 record.pendingCause = cause;
                 record.session.notifyBars(reason);
-            } else if (record.native) this.pokeNative(record);
+            } else if (record.native) this.pokeNative(record, tick);
         }
         if (this.activeEngineStyle) this.typeEngines.get(this.activeEngineStyle)?.onBars?.();
     }
@@ -2011,9 +2028,10 @@ export class EngineOrchestrator implements IndicatorController, PaneController, 
      * Tell a native its bars changed. A `waitsForHistory` native ignores every change while
      * the history is still loading — a backfill chunk, a deeper snapshot, a tick arriving
      * meanwhile — and its output stays on its bars through the anchor its emit carried.
-     * Once the history is complete, a held one starts and a running one re-runs.
+     * Once the history is complete, a held one starts and a running one re-runs — at once,
+     * except for a live `tick` on the forming bar, which {@link throttleNativeTick} folds.
      */
-    private pokeNative(record: IndicatorRecord): void {
+    private pokeNative(record: IndicatorRecord, tick = false): void {
         const native = record.native!;
         if (!native.descriptor.waitsForHistory) {
             native.instance.onBars();
@@ -2026,7 +2044,37 @@ export class EngineOrchestrator implements IndicatorController, PaneController, 
             if (handle) void this.startNativeIndicator(record.id, handle);
             return;
         }
-        if (native.started) native.instance.onBars();
+        if (!native.started) return;
+        if (tick) {
+            this.throttleNativeTick(record);
+            return;
+        }
+        const pending = this.nativeTicks.get(native.instance);
+        if (pending) pending.due = false; // this run covers the folded ticks
+        native.instance.onBars();
+    }
+
+    /** Open tick windows of running whole-history natives; `due` = a tick waits for the trailing run. */
+    private readonly nativeTicks = new Map<NonNullable<IndicatorRecord['native']>['instance'], { timer: ReturnType<typeof setTimeout>; due: boolean }>();
+
+    /** Re-run a whole-history native on a forming bar's tick at most once per {@link NATIVE_TICK_MS}:
+     *  the first tick runs at once, the rest of the window fold into one trailing run. */
+    private throttleNativeTick(record: IndicatorRecord): void {
+        const instance = record.native!.instance;
+        const open = this.nativeTicks.get(instance);
+        if (open) {
+            open.due = true;
+            return;
+        }
+        instance.onBars();
+        const entry = {
+            due: false,
+            timer: setTimeout(() => {
+                this.nativeTicks.delete(instance);
+                if (entry.due && record.native?.instance === instance && record.renderHandle && !record.hidden && !this.switchingMarket) this.pokeNative(record, true);
+            }, NATIVE_TICK_MS),
+        };
+        this.nativeTicks.set(instance, entry);
     }
 
     /** Start the natives still held for a history that has completed without poking them

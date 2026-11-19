@@ -5,6 +5,7 @@ import type { Projector } from '../geometry';
 import type { SettingsSchema } from '../schema';
 import { LINE_STYLE_OPTIONS } from '../schema';
 import { pointInPolygon, handleAt, distToSegment } from '../hittest';
+import { onScreenSpan } from '../onScreen';
 import { ACCENT, BEARISH, BULLISH, NEUTRAL } from '../../palette';
 
 /** One OHLCV bar the fixed-range profile buckets (estimation uses O/H/L/C + volume). */
@@ -304,6 +305,9 @@ export class FixedRangeVolumeProfile extends Drawing {
     private cachedRange: { min: number; max: number } | null = null;
     private cachedExtent: { min: number; max: number } | null = null;
 
+    private computeKey = '';
+    private computeValue: FrvpCompute | null = null;
+
     constructor(init: Partial<SerializedDrawing> & { paneId: string }) {
         super(init);
         if (!this.frvp) this.frvp = defaultFrvpStyle();
@@ -343,14 +347,17 @@ export class FixedRangeVolumeProfile extends Drawing {
         }));
     }
 
-    /** Compute the profile (+ developing series when enabled), caching the price span for autoscale. */
+    /** Compute the profile (+ developing series when enabled), caching the price span for autoscale.
+     *  Recomputed only when an anchor, a setting it depends on or the bars change. */
     compute(proj: Projector): FrvpCompute | null {
-        if (this.type === 'anchoredvolumeprofile') this.cachedExtent = null;
-        const bars = this.barsInSpan(proj);
-        if (!bars) return null;
         const s = this.frvp;
         const wantDev = s.showDevelopingPoc || s.showDevelopingVa;
-        const result = computeFixedRangeProfile(bars, s.rows, s.valueAreaPct / 100, wantDev);
+        const signature = proj.barsSignature?.();
+        const key = signature == null ? '' : `${this.anchors[0]?.time}|${this.anchors[1]?.time}|${s.rows}|${s.valueAreaPct}|${wantDev}|${signature}`;
+        if (key !== '' && key === this.computeKey) return this.computeValue;
+        if (this.type === 'anchoredvolumeprofile') this.cachedExtent = null;
+        const bars = this.barsInSpan(proj);
+        const result = bars ? computeFixedRangeProfile(bars, s.rows, s.valueAreaPct / 100, wantDev) : null;
         if (result) {
             const { profile } = result;
             this.cachedRange = {
@@ -358,6 +365,8 @@ export class FixedRangeVolumeProfile extends Drawing {
                 max: profile.min + profile.rowH * profile.rows.length,
             };
         }
+        this.computeValue = result;
+        this.computeKey = key;
         return result;
     }
 
@@ -393,9 +402,12 @@ export class FixedRangeVolumeProfile extends Drawing {
         const valPrice = profile.rows[profile.vaFrom]!.price;
         const pocPrice = profile.rows[profile.poc]!.price + profile.rowH / 2;
 
-        const toPoly = (pts: readonly FrvpDevelopingPoint[]): Array<[number, number]> => {
+        const toPoly = (pts: readonly FrvpDevelopingPoint[], style: LineStyle): Array<[number, number]> => {
             const out: Array<[number, number]> = [];
-            for (const p of pts) {
+            const [start, end] = onScreenSpan(pts.length, (i) => pts[i]!.time, proj);
+            // Dashes restart at a line's first point: drop the off-screen head only from a solid line.
+            for (let i = style === 'solid' ? start : 0; i < end; i += 1) {
+                const p = pts[i]!;
                 const y = yAt(p.price);
                 if (y == null) continue;
                 out.push([proj.xOf(p.time), y]);
@@ -414,9 +426,9 @@ export class FixedRangeVolumeProfile extends Drawing {
             vahY: yAt(vahPrice),
             valY: yAt(valPrice),
             pocY: yAt(pocPrice),
-            developingPoc: toPoly(computed.developingPoc),
-            developingVaHigh: toPoly(computed.developingVaHigh),
-            developingVaLow: toPoly(computed.developingVaLow),
+            developingPoc: toPoly(computed.developingPoc, this.frvp.developingPocStyle),
+            developingVaHigh: toPoly(computed.developingVaHigh, this.frvp.developingVaStyle),
+            developingVaLow: toPoly(computed.developingVaLow, this.frvp.developingVaStyle),
         };
     }
 

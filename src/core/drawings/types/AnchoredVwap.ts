@@ -4,6 +4,7 @@ import type { LineStyle } from '../../model/series';
 import type { Projector } from '../geometry';
 import type { SettingsSchema } from '../schema';
 import { distToSegment, pointInPolygon, handleAt } from '../hittest';
+import { onScreenSpan } from '../onScreen';
 import { INFO } from '../../palette';
 
 /** One OHLCV bar the VWAP accumulates over (typical price × volume). */
@@ -118,6 +119,9 @@ export class AnchoredVwap extends Drawing {
     /** Last computed time span (anchor bar … last bar), cached for `timeExtent()` culling. */
     private cachedExtent: { min: number; max: number } | null = null;
 
+    private seriesKey = '';
+    private seriesValue: VwapPoint[] | null = null;
+
     constructor(init: Partial<SerializedDrawing> & { paneId: string }) {
         super(init);
         if (!this.vwap) this.vwap = defaultVwapStyle();
@@ -129,13 +133,16 @@ export class AnchoredVwap extends Drawing {
         return { min: 1, max: 1, slots: [{ role: 'anchor', free: 'x' }] };
     }
 
-    /** Compute the VWAP samples from the anchor time forward, caching the price + time spans. */
+    /** Compute the VWAP samples from the anchor time forward, caching the price + time spans.
+     *  Recomputed only when the anchor, the multiplier or the bars change. */
     series(proj: Projector): VwapPoint[] | null {
         const a = this.anchors[0];
         if (!a) return null;
+        const signature = proj.barsSignature?.();
+        const key = signature == null ? '' : `${a.time}|${this.vwap.multiplier}|${signature}`;
+        if (key !== '' && key === this.seriesKey) return this.seriesValue;
         const bars = proj.barsInRange?.(a.time, Number.POSITIVE_INFINITY) ?? null;
-        if (!bars || bars.length < 1) return null;
-        const pts = computeVwap(
+        const pts = !bars || bars.length < 1 ? null : computeVwap(
             bars.map((b) => ({ time: b.time, high: b.high, low: b.low, close: b.close, volume: b.volume ?? 0 })),
             this.vwap.multiplier,
         );
@@ -149,17 +156,28 @@ export class AnchoredVwap extends Drawing {
             this.cachedRange = { min, max };
             this.cachedExtent = { min: pts[0]!.time, max: pts[pts.length - 1]!.time };
         }
+        this.seriesValue = pts;
+        this.seriesKey = key;
         return pts;
     }
 
-    /** Resolve the samples to pixel polylines for the painter + hit-test. */
+    /** Resolve the samples near the plot to pixel polylines for the painter + hit-test. */
     layout(proj: Projector): VwapLayout | null {
         const pts = this.series(proj);
         if (!pts) return null;
+        const s = this.vwap;
+        const [start, end] = onScreenSpan(pts.length, (i) => pts[i]!.time, proj);
+        // Dashes restart at a line's first point: drop the off-screen head only when every line is solid.
+        const solid = s.midStyle === 'solid' && s.upperStyle === 'solid' && s.lowerStyle === 'solid';
+        return this.project(pts, solid ? start : 0, end, proj);
+    }
+
+    private project(pts: readonly VwapPoint[], start: number, end: number, proj: Projector): VwapLayout | null {
         const mid: Array<[number, number]> = [];
         const upper: Array<[number, number]> = [];
         const lower: Array<[number, number]> = [];
-        for (const p of pts) {
+        for (let i = start; i < end; i += 1) {
+            const p = pts[i]!;
             const x = proj.xOf(p.time);
             const my = proj.yOf(p.mid, this.paneId);
             const uy = proj.yOf(p.upper, this.paneId);
@@ -180,13 +198,16 @@ export class AnchoredVwap extends Drawing {
     hitTest(px: number, py: number, proj: Projector, tol: number): boolean {
         const L = this.layout(proj);
         if (!L) return false;
+        const b = box([L.mid, L.upper, L.lower]);
+        if (px < b.x - tol || px > b.x + b.w + tol || py < b.y - tol || py > b.y + b.h + tol) return false;
         if (pointInPolygon(px, py, this.bandPolygon(L))) return true;
         return polylineHit(px, py, L.mid, tol) || polylineHit(px, py, L.upper, tol) || polylineHit(px, py, L.lower, tol);
     }
 
     handlePoints(proj: Projector): Array<[number, number]> {
-        const L = this.layout(proj);
-        if (L && L.mid.length > 0) return [L.mid[0]!]; // the grab handle sits on the curve's anchor end
+        const first = this.series(proj)?.[0];
+        const firstY = first ? proj.yOf(first.mid, this.paneId) : null;
+        if (first && firstY != null) return [[proj.xOf(first.time), firstY]]; // the grab handle sits on the curve's anchor end
         const a = this.anchors[0];
         if (!a) return [];
         const y = proj.yOf(a.price, this.paneId);
@@ -198,14 +219,9 @@ export class AnchoredVwap extends Drawing {
     }
 
     bounds(proj: Projector): { x: number; y: number; w: number; h: number } | null {
-        const L = this.layout(proj);
-        if (!L) return null;
-        const pts = [...L.upper, ...L.lower];
-        const xs = pts.map((p) => p[0]);
-        const ys = pts.map((p) => p[1]);
-        const x = Math.min(...xs);
-        const y = Math.min(...ys);
-        return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+        const pts = this.series(proj);
+        const L = pts && this.project(pts, 0, pts.length, proj);
+        return L ? box([L.upper, L.lower]) : null;
     }
 
     priceRange(): { min: number; max: number } | null {
@@ -240,6 +256,23 @@ export class AnchoredVwap extends Drawing {
     protected override readProps(props: Record<string, unknown>): void {
         this.vwap = { ...defaultVwapStyle(), ...(props as Partial<VwapStyle>) };
     }
+}
+
+/** Pixel box around every point of the given polylines. */
+function box(lines: ReadonlyArray<ReadonlyArray<[number, number]>>): { x: number; y: number; w: number; h: number } {
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (const line of lines) {
+        for (const [x, y] of line) {
+            if (x < x0) x0 = x;
+            if (x > x1) x1 = x;
+            if (y < y0) y0 = y;
+            if (y > y1) y1 = y;
+        }
+    }
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
 /** True when the pixel is within `tol` of any segment of a polyline. */

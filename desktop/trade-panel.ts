@@ -2,7 +2,7 @@ import { registerIcon, registerSidePanel } from '../src/plugin';
 import type { Vela } from '../src/Vela';
 import { kindFor, mirrorExit, pendingSeed } from './ticket';
 import { orderTypeFor, positionSize, type Mt5OrderType, type Mt5Snapshot, type Mt5SymbolSpec, type SizingMode, type SizingResult } from '../src/data/providers/mt5';
-import { chartSymbol } from './trading';
+import { chartSymbol, type TradeFeed } from './trading';
 import type { TradeRouter } from './trade-route';
 import { ticket as ticketLines, type TicketEdit, type TicketView } from './ticket';
 
@@ -208,7 +208,7 @@ export function registerTradePanel(router: TradeRouter): void {
             let drawingId: string | null = null;
             let offChart: Array<() => void> = [];
             /** The armed action and when it was armed (its drain bar resumes from there on re-render). */
-            let armed: { key: string; at: number; timer: ReturnType<typeof setTimeout> } | null = null;
+            let armed: { key: string; at: number; timer: ReturnType<typeof setTimeout>; feed: TradeFeed; login: string } | null = null;
             let busy: string | null = null;
             let result: { state: 'done' | 'fail'; text: string; timer: ReturnType<typeof setTimeout> } | null = null;
             const sizeValues: Record<SizingMode, number> = { 'risk-percent': SIZING['risk-percent'].initial, 'risk-money': SIZING['risk-money'].initial, lots: SIZING.lots.initial };
@@ -368,6 +368,13 @@ export function registerTradePanel(router: TradeRouter): void {
                 if (armed) clearTimeout(armed.timer);
                 armed = null;
             };
+            const loginNow = (): string => {
+                const a = feed.snapshot?.account;
+                return a ? `${a.login}@${a.server}` : '';
+            };
+            // A confirming click must reach the account the first click armed: a replay that ends, or a
+            // terminal that logs in elsewhere, in between would otherwise send it to another account.
+            const armedElsewhere = (): boolean => armed !== null && (armed.feed !== router.feedFor(ctx.host) || armed.login !== loginNow());
             const drain = (): HTMLElement => {
                 const bar = el('i', { className: 'vt-drain' });
                 if (armed) bar.style.animationDelay = `${-(Date.now() - armed.at)}ms`;
@@ -376,9 +383,9 @@ export function registerTradePanel(router: TradeRouter): void {
             /** First click arms `key`; a second click within the window runs `action`. */
             const confirmThen = (key: string, action: () => Promise<string>): void => {
                 if (busy) return;
-                if (armed?.key !== key) {
+                if (armed?.key !== key || armedElsewhere()) {
                     disarm();
-                    armed = { key, at: Date.now(), timer: setTimeout(() => { armed = null; render(); }, CONFIRM_MS) };
+                    armed = { key, at: Date.now(), timer: setTimeout(() => { armed = null; render(); }, CONFIRM_MS), feed: router.feedFor(ctx.host), login: loginNow() };
                     render();
                     return;
                 }
@@ -618,6 +625,7 @@ export function registerTradePanel(router: TradeRouter): void {
             // and not at all while the panel is closed (opening it draws).
             let frame = 0;
             const offFeed = feed.on(() => {
+                if (armedElsewhere()) disarm();
                 if (frame || !shown()) return;
                 frame = requestAnimationFrame(() => {
                     frame = 0;

@@ -1,6 +1,6 @@
 import type { Drawing, DrawingIntent, DrawingPoint, DrawingToolDefaults, DrawingTypeKey, Projector, SnapMode } from '../../../core/drawings';
 import { applyToolDefaults, createDrawing, deserializeDrawing } from '../../../core/drawings';
-import { topDrawingAt, HIT_TOLERANCE } from './DrawingHitTester';
+import { topDrawingAt, inOwnPane, HIT_TOLERANCE } from './DrawingHitTester';
 
 /** Pixels of motion before a press counts as a drag (vs a click → open settings). */
 const DRAG_SLOP = 3;
@@ -294,12 +294,12 @@ export class DrawingInteraction {
 
     /** The data-space delta a body drag from the press to (x, y) means on `paneId` — resolved per
      *  pane so drawings riding along on another pane move by the same PIXELS, not the same price. */
-    private bodyDelta(paneId: string, x: number, y: number): { dt: number; dp: number } {
-        if (this.state.kind !== 'pressed') return { dt: 0, dp: 0 };
+    private bodyDelta(paneId: string, x: number, y: number): { dt: number; dp: number; from: DrawingPoint } {
         const proj = this.deps.projector();
-        const from = proj.pxToPoint(this.state.px, this.state.py, paneId);
+        const press = this.state.kind === 'pressed' ? this.state : { px: x, py: y };
+        const from = proj.pxToPoint(press.px, press.py, paneId);
         const to = proj.pxToPoint(x, y, paneId);
-        return { dt: to.time - from.time, dp: to.price - from.price };
+        return { dt: to.time - from.time, dp: to.price - from.price, from };
     }
 
     /** The pressed drawing and its riders, each with its anchors at the press. */
@@ -328,16 +328,25 @@ export class DrawingInteraction {
         const proj = this.deps.projector();
         const dx = x - this.state.px;
         for (const t of this.state.clones ?? this.dragSources(d)) {
-            const { dt, dp } = this.bodyDelta(t.d.paneId, x, y);
+            const { dt, dp, from } = this.bodyDelta(t.d.paneId, x, y);
             const moved = t.d.translateBody(dt, dp, t.orig); // a callout pins its tip + moves only the box
-            // Time is not linear in pixels (a weekend or holiday gap is one bar wide), so a constant time
-            // shift would stretch a drawing whose anchors straddle one. Move each anchor that travelled by
-            // the same PIXELS instead, and keep the price the drawing's own translation chose.
+            // Time is not linear in pixels (a weekend or holiday gap is one bar wide), and neither is price
+            // on a log scale, so a constant shift would stretch the drawing. Move each anchor that travelled
+            // by the same PIXELS instead: the cursor's in time, and in price the pixels the drawing's own
+            // translation chose at the press (a position snaps its step to the tick).
+            const fromY = proj.yOf(from.price, t.d.paneId);
             t.d.anchors = moved.map((a, i) => {
                 const o = t.orig[i];
-                if (!o || a.time === o.time) return a;
-                const py = proj.yOf(a.price, t.d.paneId);
-                return py == null ? a : { time: proj.pxToPoint(proj.xOf(o.time) + dx, py, t.d.paneId).time, price: a.price };
+                const oy = o && proj.yOf(o.price, t.d.paneId);
+                if (!o || oy == null || fromY == null) return a;
+                let price = a.price;
+                if (a.price !== o.price) {
+                    const ay = oy + proj.yOf(from.price + a.price - o.price, t.d.paneId)! - fromY;
+                    // Already there on a linear scale: keep the exact price rather than a pixel round trip.
+                    if (Math.abs(proj.yOf(a.price, t.d.paneId)! - ay) > 1e-6) price = proj.pxToPoint(0, ay, t.d.paneId).price;
+                }
+                const time = a.time === o.time ? a.time : proj.pxToPoint(proj.xOf(o.time) + dx, oy, t.d.paneId).time;
+                return { time, price };
             });
         }
     }
@@ -579,7 +588,7 @@ export class DrawingInteraction {
     private hitAt(x: number, y: number): Drawing | null {
         const proj = this.deps.projector();
         for (const d of this.handleDrawings()) {
-            if (d.hitHandle(x, y, proj, HIT_TOLERANCE) >= 0) return d;
+            if (inOwnPane(d, y, proj) && d.hitHandle(x, y, proj, HIT_TOLERANCE) >= 0) return d;
         }
         return topDrawingAt(this.deps.drawings(), x, y, proj, HIT_TOLERANCE);
     }

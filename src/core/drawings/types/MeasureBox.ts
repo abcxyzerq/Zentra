@@ -7,6 +7,7 @@ import type { Projector } from '../geometry';
 import type { SettingsSchema } from '../schema';
 import { LINE_FIELDS, TEXT_SIZE_OPTIONS } from '../schema';
 import { pointInBox, handleAt } from '../hittest';
+import { tickDecimals } from '../../format/numbers';
 
 /** The measurement lines; numbers come formatted (`count` picks the plural form). */
 const MEASURE_TEXT = {
@@ -14,9 +15,9 @@ const MEASURE_TEXT = {
     barsAndDuration: msg('drawing.measure.barsAndDuration', '{count, plural, one {{bars} bar} other {{bars} bars}}, {duration}'),
 };
 
-/** Signed value with 2 decimals (e.g. "+523.45"). */
-function signed(n: number): string {
-    return `${n >= 0 ? '+' : ''}${n.toFixed(2)}`;
+/** Signed value with `decimals` decimals (e.g. "+523.45"). */
+function signed(n: number, decimals = 2): string {
+    return `${n >= 0 ? '+' : ''}${n.toFixed(decimals)}`;
 }
 
 /** A compact duration string for a millisecond span (e.g. "2d 4h", "3h 15m"). */
@@ -71,7 +72,7 @@ export abstract class MeasureBox extends Drawing {
      *  (English without one). */
     measureLabel(proj: Projector, i18n?: Translator): string[] {
         const lines: string[] = [];
-        if (this.showPrice) lines.push(this.priceLabel(i18n));
+        if (this.showPrice) lines.push(this.priceLabel(proj, i18n));
         if (this.showDate) lines.push(this.timeLabel(proj, i18n));
         return lines;
     }
@@ -84,13 +85,13 @@ export abstract class MeasureBox extends Drawing {
     }
 
     /** Formatted `Δprice (Δ%)` between the two anchors. */
-    protected priceLabel(i18n?: Translator): string {
+    protected priceLabel(proj: Projector, i18n?: Translator): string {
         const a = this.anchors[0];
         const b = this.anchors[1];
         if (!a || !b) return '';
         const delta = b.price - a.price;
         const percent = a.price !== 0 ? (delta / a.price) * 100 : 0;
-        return textOf(i18n, MEASURE_TEXT.priceChange, { change: localizeNumberText(signed(delta), i18n), percent: localizeNumberText(signed(percent), i18n) });
+        return textOf(i18n, MEASURE_TEXT.priceChange, { change: localizeNumberText(signed(delta, tickDecimals(proj.tickSize ?? 0)), i18n), percent: localizeNumberText(signed(percent), i18n) });
     }
 
     /** Formatted `N bars, duration` between the two anchors (bars only when the projector knows). */

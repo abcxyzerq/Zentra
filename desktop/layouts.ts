@@ -4,13 +4,15 @@ import { DropdownMenu, type MenuItemDescriptor } from '@luxalgo/vela-ui/dropdown
 import { Dialog } from '@luxalgo/vela-ui/dialog';
 import { createInput } from '@luxalgo/vela-ui/input';
 import { createButton } from '@luxalgo/vela-ui/button';
+import { ACCOUNT_STATE_KEY } from './replay-account';
 
 const ACTION_ID = 'desktop.layouts';
 const STATE_KEY = 'desktop.layout';
 const NAME_MAX = 60;
 
 /** A saved arrangement: the grid and every chart in it (timeframe, indicators with their inputs,
- *  style). Symbols and drawings stay with the tab: a preset neither saves nor replaces them. */
+ *  style), and the theme. Symbols, drawings and the tab's preferences (see {@link dropTabState})
+ *  stay with the tab: a preset neither saves nor replaces them. */
 interface LayoutPreset {
     name: string;
     state: unknown;
@@ -156,9 +158,11 @@ export async function registerLayoutPresets(storage: WorkspaceStorage, key: stri
     });
 }
 
-/** The workspace's document as a preset keeps it: a deep copy without any chart's symbol or drawings. */
-function snapshot(ws: VelaWorkspace): WorkspaceState {
+/** The workspace's document as a preset keeps it: a deep copy without any chart's symbol or
+ *  drawings, nor the tab's preferences. */
+export function snapshot(ws: VelaWorkspace): WorkspaceState {
     const state = JSON.parse(JSON.stringify(ws.getState())) as WorkspaceState;
+    dropTabState(state);
     for (const chart of state.charts) {
         delete chart.drawings;
         delete chart.symbol;
@@ -173,6 +177,7 @@ function snapshot(ws: VelaWorkspace): WorkspaceState {
  *  symbol of the tab's active chart. */
 export function onTabContent(ws: VelaWorkspace, state: unknown): unknown {
     const next = JSON.parse(JSON.stringify(state)) as Partial<WorkspaceState>;
+    dropTabState(next);
     if (!Array.isArray(next.charts)) return next;
     const live = ws.getState();
     const current = new Map(live.charts.map((c) => [c.id, c]));
@@ -187,6 +192,16 @@ export function onTabContent(ws: VelaWorkspace, state: unknown): unknown {
         else delete chart.drawings;
     }
     return next;
+}
+
+/** Removes what stays with the tab whatever preset it is on: the stars, timeframes and drawing
+ *  tool settings every tab shares, and its demo account's settings. Presets saved earlier carry them. */
+function dropTabState(state: Partial<WorkspaceState>): void {
+    delete state.favorites;
+    delete state.timeframeFavorites;
+    delete state.symbolFavorites;
+    delete state.drawingTools;
+    if (state.ext) delete state.ext[ACCOUNT_STATE_KEY];
 }
 
 /** A small modal with a body and Cancel / confirm buttons; torn down on close. */

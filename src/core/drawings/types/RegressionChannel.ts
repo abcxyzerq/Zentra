@@ -134,6 +134,9 @@ export class RegressionChannel extends Drawing {
      *  — which gets no projector — can fold the channel in without recomputing. */
     private cachedRange: { min: number; max: number } | null = null;
 
+    private fitKey = '';
+    private fitValue: RegressionFit | null = null;
+
     constructor(init: Partial<SerializedDrawing> & { paneId: string }) {
         super(init);
         if (!this.reg) this.reg = defaultRegressionStyle();
@@ -145,18 +148,24 @@ export class RegressionChannel extends Drawing {
         return { min: 2, max: 2, slots: [{ role: 'start', free: 'x' }, { role: 'end', free: 'x' }] };
     }
 
-    /** Fit against the bars in the anchor time-range, caching the price span for autoscale. */
+    /** Fit against the bars in the anchor time-range, caching the price span for autoscale.
+     *  Refitted only when an anchor or the bars change. */
     fit(proj: Projector): RegressionFit | null {
         const a = this.anchors[0];
         const b = this.anchors[1];
         if (!a || !b) return null;
         const from = Math.min(a.time, b.time);
         const to = Math.max(a.time, b.time);
+        const signature = proj.barsSignature?.();
+        const key = signature == null ? '' : `${from}|${to}|${signature}`;
+        if (key !== '' && key === this.fitKey) return this.fitValue;
         const bars = proj.barsInRange?.(from, to) ?? null;
         const f = bars ? computeRegressionFit(bars) : null;
         if (f) {
             this.cachedRange = { min: Math.min(f.mid0, f.mid1) - f.dev, max: Math.max(f.mid0, f.mid1) + f.dev };
         }
+        this.fitValue = f;
+        this.fitKey = key;
         return f;
     }
 

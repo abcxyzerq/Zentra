@@ -97,21 +97,28 @@ describe('drawings link across a layout switch', () => {
         expect(back[0]!.anchors).toEqual(moved);
     });
 
-    it('a returning chart whose linked copy was undone gets a fresh linked copy', () => {
+    it('undoing a linked copy removes its peers too, and a returning chart stays empty', () => {
         const ws = mountWorkspace({ layout: '2h', sync: { drawings: true } });
         const c1 = ws.cell('c1')!.chart.drawings;
-        const original = c1.add('trendline', { anchors: ANCHORS })!;
-        ws.cell('c2')!.history.undo(); // drops the copy without a removal event — the link goes stale
+        c1.add('trendline', { anchors: ANCHORS });
+        ws.cell('c2')!.history.undo();
         expect(ws.cell('c2')!.chart.drawings.all()).toHaveLength(0);
+        expect(c1.all()).toHaveLength(0);
 
         ws.setLayout('1');
         ws.setLayout('2h');
-        const c2 = ws.cell('c2')!.chart.drawings;
-        expect(c2.all()).toHaveLength(1);
+        expect(ws.cell('c2')!.chart.drawings.all()).toHaveLength(0);
+    });
 
-        const moved = [ANCHORS[0]!, { time: Date.UTC(2024, 0, 25), price: 70 }];
-        c1.update(original.id, { anchors: moved });
-        expect(c2.all()[0]!.anchors).toEqual(moved);
+    it('undoing a linked removal brings the drawing back on its peers', () => {
+        const ws = mountWorkspace({ layout: '2h', sync: { drawings: true } });
+        const c1 = ws.cell('c1')!.chart.drawings;
+        const original = c1.add('trendline', { anchors: ANCHORS })!;
+        c1.remove(original.id);
+        expect(ws.cell('c2')!.chart.drawings.all()).toHaveLength(0);
+        ws.cell('c1')!.history.undo();
+        expect(c1.all()).toHaveLength(1);
+        expect(ws.cell('c2')!.chart.drawings.all()).toHaveLength(1);
     });
 
     it("a returning chart keeps its own drawings and never sends them to the group", () => {

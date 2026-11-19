@@ -1,4 +1,4 @@
-import { iconMarkup, registerIcon, registerRendererLayer, registerWidgetAction, type RendererLayerArgs } from '../src/plugin';
+import { iconMarkup, registerIcon, registerRendererLayer, registerWidgetAction, registerWidgetAttachment, type RendererLayerArgs } from '../src/plugin';
 import type { WorkspaceWidgetContext } from '../src/workspace';
 import type { Vela } from '../src/Vela';
 import { timeframeMs } from '../src/widget/timeframe';
@@ -161,6 +161,8 @@ export function registerReplay(router: TradeRouter): void {
             openReplay(context as WorkspaceWidgetContext, router);
         },
     });
+    // A tab closing with its strip open: its demo account, quote watches and keys go with it.
+    registerWidgetAttachment({ id: ACTION_ID, mount: (ctx) => () => openReplays.get(ctx.host)?.() });
 }
 
 /** Glide `chart` so the bar at `time` moves to where the replay will show it last, while the

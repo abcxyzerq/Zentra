@@ -10,10 +10,11 @@ const TEXT = {
     barsAndDuration: msg('drawing.ruler.barsAndDuration', '{count, plural, one {{bars} bar} other {{bars} bars}}, {duration}'),
 };
 import { BEARISH, BULLISH } from '../../../core/palette';
+import { tickDecimals } from '../chrome/ticks';
 
-/** Signed value with 2 decimals (e.g. "+12.34"). */
-function signed(n: number): string {
-    return `${n >= 0 ? '+' : ''}${n.toFixed(2)}`;
+/** Signed value with `decimals` decimals (e.g. "+12.34"). */
+function signed(n: number, decimals = 2): string {
+    return `${n >= 0 ? '+' : ''}${n.toFixed(decimals)}`;
 }
 
 // The ruler's direction tint is fixed, not the theme's candle colors: it must stay readable
@@ -140,7 +141,7 @@ export class MeasureOverlay {
 
         const duration = i18n.format.duration(p2.time - p1.time, { style: 'span', surface: 'drawing' });
         this.paintLabel(ctx, proj, theme, midX, top, bot, color, [
-            i18n.t(TEXT.priceChange, { change: localizeNumberText(signed(priceDiff), i18n), percent: localizeNumberText(signed(pct), i18n) }),
+            i18n.t(TEXT.priceChange, { change: localizeNumberText(signed(priceDiff, tickDecimals(proj.tickSize ?? 0)), i18n), percent: localizeNumberText(signed(pct), i18n) }),
             bars != null ? i18n.t(TEXT.barsAndDuration, { count: bars, bars: localizeNumberText(String(bars), i18n), duration }) : duration,
         ]);
     }

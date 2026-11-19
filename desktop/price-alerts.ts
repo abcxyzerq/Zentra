@@ -55,6 +55,8 @@ export function registerPriceAlerts(workspace: VelaWorkspace, toast: VelaWorkspa
             toast(`Alert set: ${symbol} at ${price}.`, 'success');
         });
         chart.on('bar', (bar) => {
+            // A replayed bar is history, not the market crossing the alert now.
+            if (chart.replay.state.active) return;
             const symbol = chartSymbol(chart).toUpperCase();
             let fired = false;
             for (const a of alerts ?? []) {
@@ -74,4 +76,9 @@ export function registerPriceAlerts(workspace: VelaWorkspace, toast: VelaWorkspa
     const bindAll = (): void => workspace.cells().forEach((cell) => bind(cell.chart));
     bindAll();
     workspace.on('cell:active', bindAll);
+    // A layout change adds cells without changing the active one.
+    workspace.on('cell:created', ({ id }) => {
+        const cell = workspace.cell(id);
+        if (cell) bind(cell.chart);
+    });
 }

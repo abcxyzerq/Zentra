@@ -13,7 +13,7 @@ import { chartSymbol } from './trading';
 // starting balance set before the session began, optionally under prop firm rules. The
 // Account panel shows the session's balance, results and order history.
 
-const STATE_KEY = 'desktop.replay-account';
+export const ACCOUNT_STATE_KEY = 'desktop.replay-account';
 const DEFAULT_BALANCE = 1_000;
 
 interface Settings {
@@ -29,6 +29,10 @@ interface Session {
     stop: () => void;
     /** Start the session over on the tab's current settings (only before its first order). */
     reset: () => void;
+    /** Catch-ups still fetching, and the bars the replay revealed meanwhile: an account only moves
+     *  forward in time, so those play after the bars they skipped. */
+    catching: number;
+    held: Array<[symbol: string, bar: OHLCV]>;
 }
 
 /** A session that has not traded yet: its balance and rules can still change. */
@@ -91,16 +95,21 @@ export function followReplay(ctx: WorkspaceWidgetContext, router: TradeRouter): 
     /** Catch the account up to where every traded chart stands now. */
     const catchUp = async (s: Session): Promise<void> => {
         const charts = tradedCharts();
-        await Promise.all(
-            [...charts].map(async ([symbol, chart]) => {
-                const to = chart.replay.state.cursorTime;
-                if (to == null) return;
-                const last = s.account.lastBarTime(symbol);
-                // A fresh symbol needs only its latest price; a known one, every bar since.
-                const bars = last == null ? await barsOf(chart, { to, limit: 1 }) : to > last ? await barsOf(chart, { from: last + 1, to }) : [];
-                play(s.account, symbol, bars.filter((b) => b.time <= to));
-            }),
-        );
+        s.catching += 1;
+        try {
+            await Promise.all(
+                [...charts].map(async ([symbol, chart]) => {
+                    const to = chart.replay.state.cursorTime;
+                    if (to == null) return;
+                    const last = s.account.lastBarTime(symbol);
+                    // A fresh symbol needs only its latest price; a known one, every bar since.
+                    const bars = last == null ? await barsOf(chart, { to, limit: 1 }) : to > last ? await barsOf(chart, { from: last + 1, to }) : [];
+                    play(s.account, symbol, bars.filter((b) => b.time <= to));
+                }),
+            );
+        } finally {
+            if (--s.catching === 0) for (const [symbol, bar] of s.held.splice(0)) s.account.bar(symbol, bar);
+        }
         s.feed.changed();
     };
 
@@ -117,6 +126,7 @@ export function followReplay(ctx: WorkspaceWidgetContext, router: TradeRouter): 
                 // The chart's symbol now, and only its finest chart: it may have switched since.
                 const symbol = chartSymbol(chart);
                 if (tradedCharts().get(symbol) !== chart) return;
+                if (s.catching > 0) return void s.held.push([symbol, bar]);
                 s.account.bar(symbol, bar);
                 s.feed.changed();
             }),
@@ -155,7 +165,7 @@ export function followReplay(ctx: WorkspaceWidgetContext, router: TradeRouter): 
                     s.feed = createPaperFeed(s.account, router.live);
                     router.setPaper(host, s.feed);
                 };
-                const s = { live: true, stop: end } as Session;
+                const s = { live: true, stop: end, catching: 0, held: [] as Session['held'] } as Session;
                 s.reset = () => {
                     if (!s.live || !untouched(s)) return;
                     open(s);
@@ -251,7 +261,7 @@ function put(node: HTMLElement, text: string, className?: string): void {
 /** The Account panel and the replay settings each tab saves with its workspace. */
 export function registerReplayAccount(router: TradeRouter): void {
     registerStatePersistence({
-        key: STATE_KEY,
+        key: ACCOUNT_STATE_KEY,
         scope: 'global',
         serialize: (ctx) => settings.get(ctx.host),
         restore: (payload, ctx) => {

@@ -215,14 +215,21 @@ export class ProviderRegistry {
     /**
      * Resolve now if possible, else resolve later — re-attempting after each provider
      * settles. The promise stays pending until some registered provider can serve the
-     * symbol (a dev-console warning is emitted on each unsuccessful round).
+     * symbol (a dev-console warning is emitted on each unsuccessful round), or rejects with
+     * the reason once `opts.signal` aborts.
      */
-    whenResolvable(raw: string, opts: { default?: string | null } = {}): Promise<Resolved> {
-        const immediate = this.resolve(raw, { ...opts, lenient: true });
+    whenResolvable(raw: string, opts: { default?: string | null; signal?: AbortSignal } = {}): Promise<Resolved> {
+        const resolveOpts = { default: opts.default, lenient: true };
+        const immediate = this.resolve(raw, resolveOpts);
         if (immediate) return Promise.resolve(immediate);
-        return new Promise<Resolved>((resolve) => {
+        if (opts.signal?.aborted) return Promise.reject(opts.signal.reason);
+        return new Promise<Resolved>((resolve, reject) => {
+            const abort = (): void => {
+                stop();
+                reject(opts.signal!.reason);
+            };
             const off = this.onChange((settled) => {
-                const r = this.resolve(raw, { ...opts, lenient: true });
+                const r = this.resolve(raw, resolveOpts);
                 if (r) {
                     stop();
                     resolve(r);
@@ -239,9 +246,11 @@ export class ProviderRegistry {
             // unservable symbol would otherwise leave its listener behind for the page's life.
             const stop = (): void => {
                 off();
+                opts.signal?.removeEventListener('abort', abort);
                 this.waits.delete(stop);
             };
             this.waits.add(stop);
+            opts.signal?.addEventListener('abort', abort, { once: true });
         });
     }
 
