@@ -5,7 +5,7 @@ import { textOf } from '../core/i18n/text';
 import { englishTranslator } from '../core/i18n/translator';
 import type { Translator } from '../core/i18n/types';
 import type { Unsubscribe } from '../core/util/types';
-import { SecondClock, type WallClock } from '../core/util/wall-clock';
+import { SecondClock, clockCorrection, type WallClock } from '../core/util/wall-clock';
 import { DropdownMenu } from '@luxalgo/vela-ui/dropdown-menu';
 import { injectChromeStyles } from '../ui/chromeStyles';
 import { timezoneMenuRows, tzButtonLabel, resolveTimezone } from './timezones';
@@ -127,6 +127,6 @@ export class TimezoneClock {
     }
 
     private tick(): void {
-        this.clockEl.textContent = (this.i18n ?? englishTranslator()).format.clock(Date.now(), { timeZone: this.displayZone, surface: 'clock' });
+        this.clockEl.textContent = (this.i18n ?? englishTranslator()).format.clock(clockCorrection.now(), { timeZone: this.displayZone, surface: 'clock' });
     }
 }
