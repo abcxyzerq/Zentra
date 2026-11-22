@@ -10,6 +10,7 @@ import { TypedEventBus } from '../core/events/EventBus';
 import type { VelaEventMap } from '../core/events/types';
 import type { ReplayBounds, ReplayEndReason, ReplayState, ReplayTickSource } from '../core/ReplayControl';
 import { lowerTimeframeTicks } from '../core/replayTicks';
+import { ReplayPace } from '../core/replayPace';
 import { timeframeToMs } from '../data/timeframe';
 
 /** The workspace replay's events — the chart `replay:*` events, reported for the ACTIVE cell. */
@@ -64,6 +65,8 @@ export class WorkspaceReplay {
     private playing = false;
     private intervalMs = 1_000;
     private timer: ReturnType<typeof setTimeout> | null = null;
+    /** The group timer's clock: one step per `intervalMs`, however late the timer fires. */
+    private readonly pace = new ReplayPace();
     /** Cells whose replay a symbol switch ended — restarted at the shared time once their bars land. */
     private readonly rejoining = new Set<string>();
     private readonly cellSubs = new Map<string, () => void>();
@@ -317,19 +320,28 @@ export class WorkspaceReplay {
             this.muted -= 1;
         }
         if (!run || solo) this.clearTimer();
-        else if (this.timer == null) this.schedule();
+        else if (this.timer == null) {
+            this.pace.restart(this.intervalMs);
+            this.schedule();
+        }
     }
 
+    /** One beat: every step due on the clock. */
     private schedule(): void {
         this.timer = setTimeout(() => {
             this.timer = null;
             if (!this.playing || !this.session || this.solo()) return;
-            if (this.stepGroup() || this.rejoining.size > 0) {
-                if (this.playing && this.session && this.timer == null) this.schedule();
-            } else {
-                this.pause(); // nothing left to step on any chart
+            for (let due = this.pace.due(); due > 0; due -= 1) {
+                if (!this.stepGroup()) {
+                    if (this.rejoining.size > 0) break; // a cell rejoining may still have bars to step
+                    this.pause(); // nothing left to step on any chart
+                    return;
+                }
+                this.pace.advance(1);
+                if (!this.playing || !this.session) return; // the last bar ended the replay
             }
-        }, this.intervalMs);
+            if (this.playing && this.session && this.timer == null) this.schedule();
+        }, this.pace.nextDelay());
     }
 
     private clearTimer(): void {

@@ -112,6 +112,18 @@ export function chordKeyOf(ev: Pick<KeyboardEvent, 'key' | 'code'>): string {
     return m ? (m[1] ?? m[2]!).toLowerCase() : key;
 }
 
+/**
+ * The chord a keystroke spells, in the form bindings take (`'ctrl+alt+1'`, `'ctrl+space'`) —
+ * for a rebinding UI that records the next key pressed. Null for a modifier pressed alone,
+ * which only starts a chord.
+ */
+export function chordOfEvent(ev: Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>): string | null {
+    const key = chordKeyOf(ev);
+    if (key === '' || key === 'control' || key === 'alt' || key === 'shift' || key === 'meta' || key === 'altgraph') return null;
+    const mods = [ev.ctrlKey && 'ctrl', ev.altKey && 'alt', ev.shiftKey && 'shift', ev.metaKey && 'meta'].filter(Boolean);
+    return [...mods, key === ' ' ? 'space' : key === '+' ? 'plus' : key].join('+');
+}
+
 function eventMatches(ev: KeyboardEvent, c: Chord): boolean {
     return (
         ev.ctrlKey === c.ctrl &&

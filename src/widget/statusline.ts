@@ -18,6 +18,7 @@ import { decimalsFor } from './format';
 import { timeframeLabel } from './timeframe';
 import { tickerIconEl } from './symbol-icon';
 import { parseSymbol } from '../data/ProviderRegistry';
+import type { LegendStripProvider, LegendStripView } from './contributions';
 import { LEGEND_AT_TOP_ATTR } from '../renderers/shared/InputsUI';
 import { tickDecimals } from '../renderers/native/chrome/ticks';
 import { css } from '@luxalgo/vela-ui/css';
@@ -151,10 +152,63 @@ const CSS = css`@layer vela.chrome {
  * CARRY a status line (the marker class set by the Statusline constructor) — the
  * stylesheet is document-global, so a bare attribute selector here would shift every
  * chart on the page, including statusline-less ones. */
-.vela-has-statusline [${LEGEND_AT_TOP_ATTR}] { transform: translateY(26px); }
+.vela-has-statusline [${LEGEND_AT_TOP_ATTR}] { transform: translateY(calc(26px + var(--_sl-strip, 0px))); }
 /* A stacked chip is two lines tall — the legend shifts one more line. fit() flags the
  * host whenever the ladder lands on a stacked layout. */
-.vela-has-statusline.vela-sl-stacked-host [${LEGEND_AT_TOP_ATTR}] { transform: translateY(40px); }
+.vela-has-statusline.vela-sl-stacked-host [${LEGEND_AT_TOP_ATTR}] { transform: translateY(calc(40px + var(--_sl-strip, 0px))); }
+/* A contributed legend strip (registerLegendStrip): a row of controls under the chip, over the
+ * indicator legend, which the --_sl-strip shift above moves down by the strip's height. */
+.vela-sl-strip {
+    position: absolute;
+    align-items: stretch;
+    gap: 2px;
+    pointer-events: auto;
+    font-size: ${t.fontSize.sm};
+}
+.vela-sl-strip:where(:not([hidden])) { display: flex; }
+.vela-sl-strip-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 62px;
+    padding: 1px 6px;
+    border: 0;
+    border-radius: ${t.radius.sm};
+    background: var(--_fill, ${t.fg.muted});
+    color: ${t.fg.onFill};
+    font: inherit;
+    line-height: 1.15;
+    cursor: pointer;
+}
+.vela-sl-strip .vela-sl-strip-btn b { font-size: ${t.fontSize.md}; font-weight: 600; font-variant-numeric: tabular-nums; }
+.vela-sl-strip .vela-sl-strip-btn small { font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.9; }
+.vela-sl-strip-btn:disabled { opacity: 0.5; cursor: default; }
+.vela-sl-strip-btn:hover:not(:disabled) { filter: brightness(1.1); }
+.vela-sl-strip-num { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 1px; }
+.vela-sl-strip .vela-sl-strip-num small { font-size: 10px; color: ${t.fg.muted}; font-variant-numeric: tabular-nums; }
+.vela-sl-strip-field {
+    display: flex;
+    align-items: center;
+    border: 1px solid ${t.border.strong};
+    border-radius: ${t.radius.sm};
+    background: ${t.bg};
+    color: ${t.fg};
+}
+.vela-sl-strip-field input {
+    width: 4ch;
+    padding: 0 2px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    line-height: 16px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    appearance: textfield;
+}
+.vela-sl-strip-field input::-webkit-inner-spin-button, .vela-sl-strip-field input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.vela-sl-strip-field em { padding-inline-end: 3px; font-style: normal; color: ${t.fg.muted}; }
 /* Mobile: the same ladder at the phone's type scale — the width alone decides how much
  * of the readout fits, exactly as on a narrow desktop chart. */
 [data-layout='mobile'] .vela-statusline { font-size: ${t.fontSize.sm}; }
@@ -339,6 +393,12 @@ export class Statusline {
     private readonly onFontsLoaded = (): void => this.fit();
     /** The bound chart's translator (English until {@link onChart}). */
     private i18n: Translator | null = null;
+    /** The contributed legend strip under the chip (null until a strip has controls). */
+    private stripEl: HTMLElement | null = null;
+    private stripProvider: LegendStripProvider | null = null;
+    private stripOff: (() => void) | null = null;
+    /** Strip controls by id, updated in place so a focused field keeps its focus and text. */
+    private readonly stripControls = new Map<string, { root: HTMLElement; update(view: LegendStripView): void }>();
     private meta: { timeframe: string; provider: string } | null = null;
 
     private t(text: MessageDescriptor): string {
@@ -475,6 +535,70 @@ export class Statusline {
         this.el.classList.toggle('vela-sl-stacked', layout.stacked);
         this.host.classList.toggle('vela-sl-stacked-host', layout.stacked);
         this.renderValues();
+        this.placeStrip();
+    }
+
+    /** Show the chart's contributed legend strip (see `registerLegendStrip`), or none with null. */
+    setStrips(provider: LegendStripProvider | null): void {
+        this.stripOff?.();
+        this.stripOff = null;
+        this.stripProvider = provider;
+        if (provider) this.stripOff = provider.subscribe(() => this.renderStrip());
+        this.renderStrip();
+    }
+
+    private renderStrip(): void {
+        const views = this.stripProvider?.items() ?? [];
+        if (views.length === 0 && !this.stripEl) return;
+        const doc = this.host.ownerDocument;
+        if (!this.stripEl) {
+            this.stripEl = doc.createElement('div');
+            this.stripEl.className = 'vela-sl-strip';
+            this.el.after(this.stripEl);
+        }
+        const strip = this.stripEl;
+        const live = new Set<string>();
+        const order: HTMLElement[] = [];
+        for (const view of views) {
+            let control = this.stripControls.get(view.id);
+            if (control && control.root.dataset.type !== view.type) {
+                control.root.remove();
+                control = undefined;
+            }
+            if (!control) {
+                control = view.type === 'button' ? stripButton(doc) : stripNumber(doc);
+                control.root.dataset.type = view.type;
+                this.stripControls.set(view.id, control);
+            }
+            control.update(view);
+            live.add(view.id);
+            order.push(control.root);
+        }
+        for (const [id, control] of this.stripControls) {
+            if (live.has(id)) continue;
+            control.root.remove();
+            this.stripControls.delete(id);
+        }
+        if (strip.children.length !== order.length || order.some((node, i) => strip.children[i] !== node)) strip.replaceChildren(...order);
+        strip.hidden = order.length === 0;
+        this.placeStrip();
+    }
+
+    /** Sit the strip under the chip and move the indicator legend down by its height. */
+    private placeStrip(): void {
+        const strip = this.stripEl;
+        if (!strip || strip.hidden) {
+            this.host.style.removeProperty('--_sl-strip');
+            return;
+        }
+        const GAP = 4;
+        // The chip's own inline offset (toolbar gutter, writing direction) and layer: the strip lines up under it.
+        const chip = getComputedStyle(this.el);
+        strip.style.insetInlineStart = chip.insetInlineStart;
+        strip.style.marginInlineStart = chip.marginInlineStart;
+        strip.style.zIndex = chip.zIndex;
+        strip.style.top = `${this.el.offsetTop + this.el.offsetHeight + GAP}px`;
+        this.host.style.setProperty('--_sl-strip', `${strip.offsetHeight + GAP}px`);
     }
 
     /**
@@ -676,6 +800,8 @@ export class Statusline {
 
     destroy(): void {
         this.detach();
+        this.setStrips(null);
+        this.stripEl?.remove();
         this.fitRO?.disconnect();
         this.fitRO = null;
         this.el.ownerDocument.fonts?.removeEventListener('loadingdone', this.onFontsLoaded);
@@ -765,4 +891,77 @@ export class Statusline {
         this.changeEl.dataset.dir = up ? 'up' : 'down';
         this.changeEl.style.color = ink;
     }
+}
+
+/** A strip button: a large readout over a small caption, on its own fill. */
+function stripButton(doc: Document): { root: HTMLElement; update(view: LegendStripView): void } {
+    const root = doc.createElement('button');
+    root.type = 'button';
+    root.className = 'vela-sl-strip-btn';
+    const value = doc.createElement('b');
+    const label = doc.createElement('small');
+    root.append(value, label);
+    let run: () => void = () => {};
+    root.addEventListener('click', (e) => {
+        e.stopPropagation();
+        run();
+    });
+    return {
+        root,
+        update(view) {
+            if (view.type !== 'button') return;
+            run = view.run;
+            if (value.textContent !== (view.value ?? '')) value.textContent = view.value ?? '';
+            value.hidden = view.value === undefined;
+            if (label.textContent !== view.label) label.textContent = view.label;
+            root.style.setProperty('--_fill', view.color ?? '');
+            root.disabled = view.disabled ?? false;
+            root.title = view.tooltip ?? '';
+            root.setAttribute('aria-label', [view.label, view.value].filter(Boolean).join(' '));
+        },
+    };
+}
+
+/** A strip number field: an optional caption over a small input with its unit. */
+function stripNumber(doc: Document): { root: HTMLElement; update(view: LegendStripView): void } {
+    const root = doc.createElement('div');
+    root.className = 'vela-sl-strip-num';
+    const caption = doc.createElement('small');
+    const field = doc.createElement('label');
+    field.className = 'vela-sl-strip-field';
+    const input = doc.createElement('input');
+    input.type = 'number';
+    input.inputMode = 'decimal';
+    const unit = doc.createElement('em');
+    field.append(input, unit);
+    root.append(caption, field);
+    let change: (value: number) => void = () => {};
+    let shown = NaN;
+    const commit = (): void => {
+        const v = Number(input.value);
+        if (input.value.trim() !== '' && Number.isFinite(v) && v > 0) change(v);
+        else input.value = Number.isFinite(shown) ? String(shown) : '';
+    };
+    input.addEventListener('change', commit);
+    input.addEventListener('keydown', (e) => {
+        e.stopPropagation(); // typing here is not a chart shortcut
+        if (e.key === 'Enter') input.blur();
+    });
+    return {
+        root,
+        update(view) {
+            if (view.type !== 'number') return;
+            change = view.change;
+            shown = view.value;
+            // Never rewrite the field under the user's typing.
+            if (doc.activeElement !== input && input.value !== String(view.value)) input.value = String(view.value);
+            input.step = view.step !== undefined ? String(view.step) : 'any';
+            caption.textContent = view.caption ?? '';
+            caption.hidden = view.caption === undefined;
+            unit.textContent = view.unit ?? '';
+            unit.hidden = !view.unit;
+            root.title = view.tooltip ?? '';
+            input.setAttribute('aria-label', view.tooltip ?? '');
+        },
+    };
 }

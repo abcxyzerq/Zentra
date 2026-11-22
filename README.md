@@ -63,7 +63,7 @@ touching the rest.
 
 ## Desktop app
 
-To run or package the desktop workspace on Windows or Linux, see [Vela Desktop](desktop/README.md).
+To run or package the desktop workspace on Windows or Linux, see [Zentra](desktop/README.md).
 
 ## Installing
 

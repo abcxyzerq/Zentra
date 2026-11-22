@@ -1,23 +1,31 @@
 import { VelaWorkspace } from '../src/workspace';
-import { registerReplay } from './replay';
+import { registerReplay, replayShortcuts } from './replay';
+import { installShortcuts, registerShortcutSettings, routeStrayKeys, tabShortcuts } from './shortcuts';
 import { Mt5Provider } from '../src/data/providers/mt5';
 import { createTradeFeed, registerTradeLines } from './trading';
 import { registerTradePanel } from './trade-panel';
+import { registerOneClick } from './one-click';
+import { registerTradeSettings } from './trade-display';
 import { createTradeRouter } from './trade-route';
 import { registerReplayAccount } from './replay-account';
 import { registerTicketLines } from './ticket-lines';
 import { registerPriceAlerts } from './price-alerts';
+import { registerLiveSpread } from './live-spread';
 import { registerFillSound } from './fill-sound';
 import { loadPresetStorage, removePreset } from './preset';
 import { registerLayoutPresets } from './layouts';
 import { installEquity } from './equity';
+import { hideChartMark, installCredit } from './credit';
 import { installDesktopLook, installNotch, dropTerminalInks, nameSavedThemes, DESKTOP_THEME_ID } from './theme';
 import { installTabs, type Tabs } from './tabs';
 // Pine Script runs through the AGPL-3.0 PineTS addon; the library under src/ never imports it.
 import { PineWorkerEngine } from '@luxalgo/vela-pinets';
 import mainPine from './indicators/main.pine?raw';
+import { addSessionIndicators, registerDesktopIndicators } from './indicators';
+import { linkTab, registerPopOut } from './popout';
 
 await installDesktopLook();
+hideChartMark();
 const mt5 = new Mt5Provider();
 const trades = createTradeFeed(mt5);
 // Each tab trades on the terminal's account, or on its replay's demo account while it replays.
@@ -25,8 +33,10 @@ const router = createTradeRouter(trades);
 registerReplay(router);
 // Trade first: the rail's first button sits level with the top bar's tools.
 registerTradePanel(router);
+registerOneClick(router);
+registerTradeSettings();
 registerReplayAccount(router);
-registerFillSound(trades);
+registerFillSound(router);
 // The first frames paint while the tabs are still being built, before `tabs` is assigned.
 let tabs: Tabs | undefined;
 const toast: VelaWorkspace['toast'] = (...args) => tabs?.active().toast(...args);
@@ -37,6 +47,7 @@ const chartOf = (canvas: HTMLCanvasElement) => {
 };
 registerTradeLines(router, chartOf, (message, kind) => toast(message, kind));
 registerTicketLines(chartOf);
+registerDesktopIndicators((text) => toast(text, 'info', 4000));
 
 // Its own key: layouts saved for the earlier crypto providers name symbols MT5 cannot serve.
 const PRESET_KEY = 'vela-desktop-mt5';
@@ -45,11 +56,14 @@ const loadPreset = async (key: string) => {
     const storage = await loadPresetStorage(key);
     await dropTerminalInks(storage, key);
     await nameSavedThemes(storage, key);
+    // A layout that ran the full script gets the killzones and HTF candles it now leaves to natives.
+    await addSessionIndicators(storage, key);
     return storage;
 };
 // Named layouts the user saved, in a file of their own; they apply to the tab in front.
 const LAYOUTS_KEY = `${PRESET_KEY}-layouts`;
 await registerLayoutPresets(await loadPreset(LAYOUTS_KEY), LAYOUTS_KEY, () => tabs?.active());
+registerPopOut(() => tabs?.active());
 
 tabs = await installTabs({
     titlebar: document.getElementById('titlebar')!,
@@ -80,6 +94,7 @@ tabs = await installTabs({
         if (root) {
             installNotch(root);
             installEquity(root, router);
+            installCredit(root);
         }
         // One set of starred symbols for every tab: a new tab starts with it, a star pressed in any tab reaches the others.
         const shared = tabs?.active().symbolFavorites;
@@ -87,7 +102,16 @@ tabs = await installTabs({
         workspace.on('symbolFavorites:changed', ({ favorites }) => {
             for (const other of tabs?.all() ?? []) if (other !== workspace) other.setSymbolFavorites(favorites);
         });
+        // The indicator templates too: saved or deleted in one tab, the same list in every tab.
+        const templates = tabs?.active().indicatorTemplates;
+        if (templates?.length && !workspace.indicatorTemplates.length) workspace.setIndicatorTemplates(templates);
+        workspace.on('indicatorTemplates:changed', ({ templates }) => {
+            for (const other of tabs?.all() ?? []) if (other !== workspace) other.setIndicatorTemplates(templates);
+        });
         registerPriceAlerts(workspace, (...args) => (tabs ? toast(...args) : workspace.toast(...args)));
+        registerLiveSpread(workspace, router);
+        installShortcuts(workspace, [...replayShortcuts(workspace), ...tabShortcuts(() => tabs)]);
+        linkTab(workspace, key);
         return workspace;
     },
     async quote(ticker) {
@@ -102,6 +126,9 @@ tabs = await installTabs({
         }
     },
 });
+
+registerShortcutSettings(() => tabs?.all() ?? []);
+routeStrayKeys(() => tabs?.active());
 
 // A login to another account changes the symbols, prices and server clock: re-index the
 // provider (which drops its cached history) and reload every chart of every tab from it.
@@ -121,7 +148,7 @@ mt5.onStatusChange((status) => {
     } else if (terminalConnected) {
         toast('Lost the connection to MetaTrader 5.', 'error', 6000);
     } else if (status.bridge) {
-        toast('Waiting for MetaTrader 5. Attach the VelaBridge Expert Advisor to a chart in the terminal.', 'info', 8000);
+        toast('Waiting for MetaTrader 5. Attach the ZentraBridge Expert Advisor to a chart in the terminal.', 'info', 8000);
     }
     terminalConnected = status.terminal;
 });

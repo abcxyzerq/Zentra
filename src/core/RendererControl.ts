@@ -213,6 +213,16 @@ export class RendererControl {
     }
 
     /**
+     * Set the spread (price units) the ask line sits above the bid, from a host that streams
+     * live quotes — a symbol's own `spread` is only the one it had when it was looked up. Holds
+     * until the next symbol change; `null` clears it. Silent no-op without bid and ask lines.
+     */
+    setSpread(spread: number | null): this {
+        this.renderer.setPriceSpread?.(spread ?? undefined);
+        return this;
+    }
+
+    /**
      * Close any in-chart dialogs the active renderer owns (indicator settings, chart-settings
      * gear) — for keeping host dialogs mutually exclusive with the renderer's. Silent no-op if
      * the renderer has no such dialogs; safe to call speculatively.

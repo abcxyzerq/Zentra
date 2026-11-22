@@ -46,8 +46,14 @@ export interface TicketBridge {
     edit(change: TicketEdit): void;
     /** Press the panel's submit button (the first press arms it, the second sends). */
     place(): void;
-    /** Close the Trade panel: the lines go with it. */
+    /** Close the ticket: the Trade panel, or the lines a one-click Buy or Sell opened. */
     close(): void;
+    /** Open a fresh market ticket on `side` on the chart, without the panel (a one-click Buy or Sell). */
+    start(side: TicketSide): void;
+    /** How the panel sizes an order now: its mode, the value set for it and that value's unit. */
+    sizing(): { mode: 'risk-percent' | 'risk-money' | 'lots'; value: number; unit: string };
+    /** Set the value of the current sizing mode. */
+    setSize(value: number): void;
 }
 
 /** Every open Trade panel's ticket, newest last. Each tab's workspace has its own panel, and a

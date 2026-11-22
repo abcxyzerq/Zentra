@@ -1,4 +1,4 @@
 {
   "extends": "../tsconfig.json",
-  "include": ["app.ts", "env.d.ts"]
+  "include": ["app.ts", "popout-window.ts", "env.d.ts"]
 }

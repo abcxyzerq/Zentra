@@ -20,10 +20,12 @@ import {
     type SettingsValueRow,
 } from '../../../chart-types/registry';
 import { iconAt } from '../../../core/icons';
+import { chordOfEvent } from '../../../ui/keymap';
 import { TIMEZONES, tzMenuLabel, normalizeTimezone } from '../../../core/timezones';
 import { closeOpenPopovers } from '@luxalgo/vela-ui/popover';
 import { closeWidthPopover } from '@luxalgo/vela-ui/glyph-select';
 import { Dialog } from '@luxalgo/vela-ui/dialog';
+import { createSlider } from '@luxalgo/vela-ui/slider';
 import { overlayScrollbarCss } from '@luxalgo/vela-ui/styles';
 import {
     fieldGrid,
@@ -53,6 +55,9 @@ import { t } from '@luxalgo/vela-ui/t';
 
 const TEXT = {
     sections: msg('chart.settings.sections', 'Sections'),
+    shortcutNone: msg('chart.settings.shortcutNone', 'None'),
+    shortcutPress: msg('chart.settings.shortcutPress', 'Press keys…'),
+    shortcutReset: msg('chart.settings.shortcutReset', 'Reset'),
     chartSettings: msg('chart.settings.chartSettings', 'Chart settings'),
     resetDefaults: msg('chart.settings.resetDefaults', 'Reset defaults'),
     symbol: msg('chart.settings.symbol', 'Symbol'),
@@ -151,13 +156,34 @@ type ConfigPatch = Record<string, unknown>;
 /** A host-contributed settings row: callback-based (the host owns the state).
  *  `heading` opens a titled group inside the tab (an in-pane section title);
  *  `color` is a swatch opening the themed picker (any CSS color, alpha included).
+ *  `toggle` may carry a `slider` (a volume, say) in its control column, dimmed while off.
+ *  `shortcut` shows a key chord (`get`: its display text, '' for none) and records the next
+ *  one pressed: `set` takes a chord (`'ctrl+alt+1'`), '' to clear it (Backspace), or null to
+ *  reset it to its default; Escape cancels. Every shortcut row re-reads after any one changes.
  *  `id` is the row's stable visibility id (defaults to the label's slug) — hiding a
  *  heading's id hides its whole group (see `settings-visibility.ts`). */
 export type HostSettingsRow =
     | { kind: 'heading'; label: MessageLike; id?: string }
-    | { kind: 'toggle'; label: MessageLike; get: () => boolean; set: (v: boolean) => void; id?: string }
+    | { kind: 'toggle'; label: MessageLike; get: () => boolean; set: (v: boolean) => void; slider?: HostSettingsSlider; id?: string }
     | { kind: 'select'; label: MessageLike; options: readonly SettingsSelectOption[]; get: () => string; set: (v: string) => void; id?: string }
-    | { kind: 'color'; label: MessageLike; get: () => string; set: (v: string) => void; id?: string };
+    | { kind: 'color'; label: MessageLike; get: () => string; set: (v: string) => void; id?: string }
+    | { kind: 'shortcut'; label: MessageLike; get: () => string; set: (chord: string | null) => void; id?: string };
+
+/** A slider beside a host toggle. `set` runs once a move settles (the pointer lifted, a key
+ *  pressed), not on every step of a drag. `icon` is a registered icon id shown before it. */
+export interface HostSettingsSlider {
+    get: () => number;
+    set: (v: number) => void;
+    /** Default 0. */
+    min?: number;
+    /** Default 100. */
+    max?: number;
+    /** Default 1. */
+    step?: number;
+    /** Its accessible name. */
+    label?: MessageLike;
+    icon?: string;
+}
 
 /** A host-contributed settings tab (see `RendererControl.setSettingsSections`). */
 export interface HostSettingsSection {
@@ -190,7 +216,7 @@ const TEXT_STRIP = {
 };
 
 const SD_STYLE_ID = 'vela-settings-controls';
-const SD_STYLE_REV = '6';
+const SD_STYLE_REV = '7';
 
 /**
  * The dialog's surface palette. It follows the STABLE chrome surface (the tokens written on
@@ -221,6 +247,11 @@ ${overlayScrollbarCss('.vela-sd-pane')}
 .vela-sd-tab.on{background:${t.active};color:${t.fg.bright};}
 .vela-sd-btn{height:30px;padding:0 14px;font-size:${t.fontSize.md};color:${t.fg};background:${t.surface.sunken};border:1px solid ${t.border};border-radius:${t.radius.md};cursor:pointer;font-family:inherit;transition:background ${t.dur.fast} ease,border-color ${t.dur.fast} ease,color ${t.dur.fast} ease;}
 .vela-sd-btn:hover{background:${t.hover};border-color:${t.border.strong};color:${t.fg.bright};}
+.vela-sd-key{min-width:120px;padding:0 10px;font-variant-numeric:tabular-nums;}
+.vela-sd-key[aria-pressed="true"]{border-color:${t.accent};color:${t.accent};}
+/* A host toggle's slider: a fixed width beside its icon, so a volume reads the same in every row. */
+.vela-sd-slider{width:160px;flex:none;}
+.vela-sd-slider-icon{display:inline-flex;color:${t.fg.muted};}
 .vela-sd-close{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;color:${t.fg.muted};line-height:0;width:30px;height:30px;border-radius:${t.radius.sm};transition:background ${t.dur.fast} ease,color ${t.dur.fast} ease;}
 .vela-sd-close:hover{background:${t.hover};color:${t.fg.bright};}
 /* Rows/blocks gated away by chart-type conditions, TOC filters, or the instance strip.
@@ -658,8 +689,12 @@ export class SettingsDialog {
                 if (rows.length === 0) continue;
                 // Every placement but the two tab ones inlines rows into the CURRENT pane (a section title, no tab).
                 body.append(placement === 'after-symbol' || placement === 'end' ? this.section(hs.title) : this.sectionTitle(hs.title));
+                // A chord set on one row may come off another (the host keeps each chord on one action).
+                const keyRows: Array<() => void> = [];
                 for (const hr of rows) {
                     if (hr.kind === 'heading') body.append(this.sectionTitle(hr.label));
+                    else if (hr.kind === 'shortcut') body.append(this.shortcutRow(hr, keyRows));
+                    else if (hr.kind === 'toggle' && hr.slider) body.append(this.toggleRow(hr.label, hr.get(), (v) => hr.set(v), this.sliderControls(hr.slider)));
                     else if (hr.kind === 'toggle') body.append(this.boolRow(hr.label, hr.get(), (v) => hr.set(v)));
                     else if (hr.kind === 'color') body.append(this.colorRow(hr.label, hr.get(), (v) => hr.set(v)));
                     else body.append(this.selectRowLabeled(hr.label, hr.get(), normalizeSelectOptions(hr.options), (v) => hr.set(v)));
@@ -1443,6 +1478,56 @@ export class SettingsDialog {
         });
     }
 
+    /** A host shortcut row: the chord as a button that records the next one pressed, and a reset. */
+    private shortcutRow(row: Extract<HostSettingsRow, { kind: 'shortcut' }>, all: Array<() => void>): HTMLElement {
+        const key = document.createElement('button');
+        key.type = 'button';
+        key.className = 'vela-sd-btn vela-sd-key';
+        const win = key.ownerDocument.defaultView ?? window;
+        let recording = false;
+        const show = (): void => {
+            key.setAttribute('aria-pressed', String(recording));
+            key.textContent = recording ? this.t(TEXT.shortcutPress) : row.get() || this.t(TEXT.shortcutNone);
+        };
+        all.push(show);
+        // Taken on the window, ahead of every other listener: a recorded key is never acted on —
+        // not by the chart's shortcuts, nor by the dialog, which closes on Escape from the document.
+        const onKey = (e: KeyboardEvent): void => {
+            // The dialog went away mid-recording (no blur on removal): let the keys go.
+            if (!key.isConnected) return stop();
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.key === 'Escape') return stop();
+            if (e.key === 'Backspace' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) return commit('');
+            const chord = chordOfEvent(e);
+            if (chord) commit(chord);
+        };
+        const stop = (): void => {
+            recording = false;
+            win.removeEventListener('keydown', onKey, true);
+            show();
+        };
+        const commit = (chord: string | null): void => {
+            stop();
+            row.set(chord);
+            for (const f of all) f();
+        };
+        key.addEventListener('click', () => {
+            if (!recording) win.addEventListener('keydown', onKey, true);
+            recording = true;
+            key.focus();
+            show();
+        });
+        key.addEventListener('blur', stop);
+        show();
+        const reset = document.createElement('button');
+        reset.type = 'button';
+        reset.className = 'vela-sd-btn';
+        reset.textContent = this.t(TEXT.shortcutReset);
+        reset.addEventListener('click', () => commit(null));
+        return fieldRow({ label: this.t(row.label), labelSize: 'sm', className: 'vela-sd-row', control: [key, reset] });
+    }
+
     /** A toggle row: the checkbox sits to the LEFT of its label (never in the control area).
      *  `info` (see {@link hint}) rides after the label. */
     private boolRow(label: MessageLike, value: boolean, onChange: (v: boolean) => void, info?: HTMLElement): HTMLElement {
@@ -1462,6 +1547,25 @@ export class SettingsDialog {
             info,
             className: controls.length === 0 ? 'vela-sd-bool' : 'vela-sd-row',
         });
+    }
+
+    /** A host toggle's slider, with its icon before it. */
+    private sliderControls(s: HostSettingsSlider): HTMLElement[] {
+        const slider = createSlider({
+            min: s.min,
+            max: s.max,
+            step: s.step,
+            defaultValue: s.get(),
+            label: s.label ? this.t(s.label) : undefined,
+            className: 'vela-sd-slider',
+            onValueCommit: (v) => s.set(v),
+        });
+        if (!s.icon) return [slider.el];
+        const icon = document.createElement('span');
+        icon.className = 'vela-sd-slider-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = iconAt(s.icon, 16);
+        return [icon, slider.el];
     }
 
     /** The shared ⓘ hint after a row label (see {@link chromeHint}). Disposed with the dialog. */

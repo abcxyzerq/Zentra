@@ -128,7 +128,10 @@ export class DrawingInteraction {
     /** Resolve a pixel to a data point, snapping to a candle per the magnet `mode`. The snap ring
      *  marker is set only when a snap actually happened (so `weak` outside its radius shows nothing). */
     private resolve(x: number, y: number, paneId: string, mode: SnapMode): DrawingPoint {
-        const raw = this.deps.projector().pxToPoint(x, y, paneId);
+        const proj = this.deps.projector();
+        // In time an anchor always sits on a bar, as the crosshair line does: an edge placed
+        // under the crosshair then lines up with it instead of stopping short.
+        const raw = proj.pxToPoint(proj.barX?.(x) ?? x, y, paneId);
         if (mode === 'off') {
             this.snapAt = null;
             return raw;
@@ -191,8 +194,10 @@ export class DrawingInteraction {
         if (this.deps.activeTool() != null) return null; // armed → keep the crosshair
         const hit = this.hitAt(x, y);
         if (!hit) return null;
-        const handle = hit.hitHandle(x, y, this.deps.projector(), HIT_TOLERANCE);
-        return (handle >= 0 ? hit.handleCursor(handle) : null) ?? 'pointer';
+        if (hit.locked) return 'pointer'; // selectable, never dragged
+        const proj = this.deps.projector();
+        const handle = hit.hitHandle(x, y, proj, HIT_TOLERANCE);
+        return handle < 0 ? 'move' : (hit.handleCursor(handle) ?? resizeCursor(hit, handle, proj));
     }
 
     isPlacing(): boolean {
@@ -345,7 +350,8 @@ export class DrawingInteraction {
                     // Already there on a linear scale: keep the exact price rather than a pixel round trip.
                     if (Math.abs(proj.yOf(a.price, t.d.paneId)! - ay) > 1e-6) price = proj.pxToPoint(0, ay, t.d.paneId).price;
                 }
-                const time = a.time === o.time ? a.time : proj.pxToPoint(proj.xOf(o.time) + dx, oy, t.d.paneId).time;
+                const ox = proj.xOf(o.time) + dx;
+                const time = a.time === o.time ? a.time : proj.pxToPoint(proj.barX?.(ox) ?? ox, oy, t.d.paneId).time;
                 return { time, price };
             });
         }
@@ -609,6 +615,41 @@ export class DrawingInteraction {
     private byId(id: string): Drawing | null {
         return this.deps.drawings().find((d) => d.id === id) ?? null;
     }
+}
+
+/**
+ * The resize cursor of handle `index`, for a type that names none: an anchor free on one axis
+ * resizes along it; otherwise the handle's place on its drawing's handle box picks the arrow —
+ * a corner diagonal, an edge midpoint across that edge, the centre a move. A side far thinner
+ * than the other counts as flat, so the ends of a near-level line read as horizontal.
+ */
+export function resizeCursor(d: Drawing, index: number, proj: Projector): string {
+    if (index < d.anchors.length) {
+        const free = d.anchorSchema().slots[index]?.free;
+        if (free === 'x') return 'ew-resize';
+        if (free === 'y') return 'ns-resize';
+    }
+    const pts = d.handlePoints(proj);
+    const p = pts[index];
+    if (!p || pts.length < 2) return 'move';
+    let [x0, y0, x1, y1] = [p[0], p[1], p[0], p[1]];
+    for (const [x, y] of pts) {
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
+    }
+    const hw = (x1 - x0) / 2;
+    const hh = (y1 - y0) / 2;
+    const flat = 0.15 * Math.max(hw, hh);
+    const nx = hw > flat ? (p[0] - (x0 + hw)) / hw : 0;
+    const ny = hh > flat ? (p[1] - (y0 + hh)) / hh : 0;
+    const onX = Math.abs(nx) >= 0.5;
+    const onY = Math.abs(ny) >= 0.5;
+    if (onX && onY) return nx * ny > 0 ? 'nwse-resize' : 'nesw-resize';
+    if (onY) return 'ns-resize';
+    if (onX) return 'ew-resize';
+    return 'move';
 }
 
 function cloneAnchors(d: Drawing): DrawingPoint[] {

@@ -1,4 +1,4 @@
-//! Relay between the VelaBridge Expert Advisor and the charts in the webview.
+//! Relay between the ZentraBridge Expert Advisor and the charts in the webview.
 //!
 //! MQL5 sockets can only connect out, and a webview cannot open raw TCP, so this
 //! process listens on both sides: the terminal connects over TCP (newline-delimited
@@ -44,8 +44,8 @@ impl Config {
             std::env::var(var).ok().and_then(|v| v.parse().ok()).unwrap_or(default)
         };
         Config {
-            terminal_addr: SocketAddr::from(([127, 0, 0, 1], port("VELA_MT5_TERMINAL_PORT", DEFAULT_TERMINAL_PORT))),
-            chart_addr: SocketAddr::from(([127, 0, 0, 1], port("VELA_MT5_CHART_PORT", DEFAULT_CHART_PORT))),
+            terminal_addr: SocketAddr::from(([127, 0, 0, 1], port("ZENTRA_MT5_TERMINAL_PORT", DEFAULT_TERMINAL_PORT))),
+            chart_addr: SocketAddr::from(([127, 0, 0, 1], port("ZENTRA_MT5_CHART_PORT", DEFAULT_CHART_PORT))),
         }
     }
 }
@@ -159,9 +159,13 @@ async fn serve_terminal(state: Shared, stream: TcpStream) {
     let (tx, mut rx) = unbounded_channel::<String>();
     let conn = {
         let mut st = state.lock().unwrap();
+        // The first terminal keeps the relay. A second bridge EA (another chart, another
+        // terminal, an older build) taking over would be taken over back on its next retry,
+        // every few seconds: each swap failed every request and reloaded every chart.
+        if st.terminal.is_some() {
+            return;
+        }
         let conn = st.next();
-        // A newer terminal replaces the older one; requests sent there will never return.
-        st.fail_pending();
         // It may be logged in to another account, whose bars differ.
         st.last_bar.clear();
         for (symbol, tf) in st.subs.keys() {
@@ -358,7 +362,41 @@ fn origin_allowed(origin: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::origin_allowed;
+    use super::*;
+    use tokio::io::AsyncReadExt;
+
+    #[tokio::test]
+    async fn first_terminal_keeps_the_relay() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let state: Shared = Arc::default();
+        let s = state.clone();
+        tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                tokio::spawn(serve_terminal(s.clone(), stream));
+            }
+        });
+        let hello = |login: u32| format!("{{\"ev\":\"hello\",\"login\":{login}}}\n");
+        let login = |st: &Shared| st.lock().unwrap().terminal.as_ref().map(|t| t.hello["login"].clone());
+
+        let mut first = TcpStream::connect(addr).await.unwrap();
+        first.write_all(hello(1).as_bytes()).await.unwrap();
+        for _ in 0..200 {
+            if login(&state).is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(login(&state), Some(json!(1)));
+
+        let mut second = TcpStream::connect(addr).await.unwrap();
+        second.write_all(hello(2).as_bytes()).await.unwrap();
+        let mut buf = [0u8; 64];
+        let read = tokio::time::timeout(Duration::from_secs(2), second.read(&mut buf)).await.expect("the second terminal is closed");
+        assert!(matches!(read, Ok(0) | Err(_)), "the second terminal is turned away");
+        assert_eq!(login(&state), Some(json!(1)), "the first terminal keeps the relay");
+        drop(first);
+    }
 
     #[test]
     fn allows_local_and_app_origins() {

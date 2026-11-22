@@ -9,51 +9,78 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 
 afterEach(() => document.body.replaceChildren());
 
-describe('color picker custom "+" input', () => {
-    function mount(): { root: HTMLElement; input: HTMLInputElement; recentSwatches: HTMLElement; picked: string[] } {
+describe('color picker custom "+" chooser', () => {
+    function mount(color = '#089981', commit?: 'live' | 'release') {
         const picked: string[] = [];
-        const root = buildColorPicker('#089981', theme, (v) => picked.push(v));
+        const root = buildColorPicker(color, theme, (v) => picked.push(v), commit ? { commit } : {});
         document.body.append(root);
-        // root → [grid, recentRow, …]; recentRow → [swatches wrapper, "+" label → [input]].
+        // root → [grid, recentRow, hex, opacity label, opacity row, custom chooser]; recentRow → [swatches, "+"].
         const recentRow = root.children[1] as HTMLElement;
         const recentSwatches = recentRow.children[0] as HTMLElement;
-        const input = recentRow.children[1]!.children[0] as HTMLInputElement;
-        expect(input.type).toBe('color');
-        return { root, input, recentSwatches, picked };
+        const plus = root.querySelector<HTMLButtonElement>('[aria-label="Custom color"]')!;
+        const chooser = root.children[5] as HTMLElement;
+        const area = chooser.querySelector<HTMLElement>('[aria-label="Saturation and brightness"]')!;
+        const hue = chooser.querySelector<HTMLElement>('[aria-label="Hue"]')!;
+        const hex = chooser.querySelector<HTMLInputElement>('[aria-label="Hex color"]')!;
+        const addBtn = [...chooser.querySelectorAll('button')].find((b) => b.textContent === 'Add')!;
+        for (const el of [area, hue]) el.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100, x: 0, y: 0, toJSON: () => ({}) });
+        return { root, recentSwatches, plus, chooser, area, hue, hex, addBtn, picked };
     }
+    const press = (el: HTMLElement, type: string, x: number, y: number): boolean => el.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX: x, clientY: y }));
 
-    it('keeps the same native color input in the DOM while the chooser streams values', () => {
-        const { input, recentSwatches, picked } = mount();
-        const recentsBefore = recentSwatches.children.length;
-        for (const v of ['#aa0000', '#bb1111', '#cc2222']) {
-            input.value = v;
-            input.dispatchEvent(new Event('input'));
-            // The browser closes its chooser if the owning input is detached — it must stay put.
-            expect(input.isConnected).toBe(true);
-        }
-        expect(picked).toEqual(['#aa0000', '#bb1111', '#cc2222']);
-        expect(recentSwatches.children.length).toBe(recentsBefore);
+    it('"+" swaps the palette for the chooser, opened on the current color', () => {
+        const { root, plus, chooser, hex } = mount('#ff0000');
+        expect(chooser.style.display).toBe('none');
+        plus.click();
+        expect(chooser.style.display).toBe('');
+        expect((root.children[0] as HTMLElement).style.display).toBe('none');
+        expect(hex.value).toBe('#ff0000');
     });
 
-    it('adds the committed color to the recents only on change, keeping the input attached', () => {
-        const { input, recentSwatches } = mount();
-        const recentsBefore = recentSwatches.children.length;
-        input.value = '#cc2222';
-        input.dispatchEvent(new Event('input'));
-        input.dispatchEvent(new Event('change'));
-        expect(input.isConnected).toBe(true);
-        expect(recentSwatches.children.length).toBe(recentsBefore + 1);
+    it('dragging the area previews saturation and brightness; the hue strip picks the hue', () => {
+        const { plus, area, hue, hex, picked } = mount('#ff0000');
+        plus.click();
+        press(area, 'pointerdown', 0, 0); // no saturation: white
+        press(area, 'pointermove', 0, 100); // no brightness: black
+        press(area, 'pointerup', 0, 100); // where the drag ended: nothing new to send
+        expect(picked).toEqual(['#ffffff', '#000000']);
+        press(area, 'pointerdown', 200, 0);
+        press(area, 'pointerup', 200, 0);
+        press(hue, 'pointerdown', 0, 100 / 3); // a third down the strip: green
+        press(hue, 'pointerup', 0, 100 / 3);
+        expect(hex.value).toBe('#00ff00');
+        expect(picked[picked.length - 1]).toBe('#00ff00');
+    });
+
+    it("'release' previews the drag in the chooser and commits once on release", () => {
+        const { plus, area, hex, picked } = mount('#ff0000', 'release');
+        plus.click();
+        press(area, 'pointerdown', 200, 0);
+        press(area, 'pointermove', 0, 0);
+        expect(hex.value).toBe('#ffffff');
+        expect(picked).toEqual([]);
+        press(area, 'pointerup', 0, 0);
+        expect(picked).toEqual(['#ffffff']);
+    });
+
+    it('Add keeps the color first in the recents and returns to the palette', () => {
+        const { root, plus, chooser, hex, addBtn, recentSwatches } = mount();
+        plus.click();
+        hex.value = 'cc2222';
+        hex.dispatchEvent(new Event('change'));
+        addBtn.click();
+        expect(chooser.style.display).toBe('none');
+        expect((root.children[0] as HTMLElement).style.display).toBe('grid');
         expect(recentSwatches.children[0]!.getAttribute('aria-label')).toBe('#cc2222');
     });
 
-    it('syncs the native input to a swatch pick so the chooser opens on the current color', () => {
-        const { input, recentSwatches } = mount();
-        // Second recent: not the color the picker was opened with.
-        const swatch = recentSwatches.children[1] as HTMLElement;
-        const expected = swatch.getAttribute('aria-label')!;
-        expect(input.value).not.toBe(expected);
-        swatch.click();
-        expect(input.value).toBe(expected);
+    it('a press on the chooser stays inside the picker', () => {
+        const { plus, area } = mount();
+        plus.click();
+        let outer = 0;
+        document.body.addEventListener('pointerdown', () => outer++);
+        press(area, 'pointerdown', 10, 10);
+        expect(outer).toBe(0);
     });
 
     it('names every swatch by its color and marks the current one pressed', () => {

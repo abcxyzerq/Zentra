@@ -1,6 +1,6 @@
 // Public entry for the MetaTrader 5 data provider, published as the
-// `vela/providers/mt5` subpath. It reads from a terminal running the VelaBridge
-// Expert Advisor, through the bridge built into Vela Desktop. Mt5Trading places orders over
+// `vela/providers/mt5` subpath. It reads from a terminal running the ZentraBridge
+// Expert Advisor, through the bridge built into Zentra. Mt5Trading places orders over
 // the same connection:
 //   import { Mt5Provider } from 'vela/providers/mt5';
 //   chart.data.registerProvider('mt5', new Mt5Provider());

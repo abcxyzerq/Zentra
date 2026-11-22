@@ -40,6 +40,12 @@ export interface Tabs {
     all(): VelaWorkspace[];
     /** The workspace an element of the page belongs to. */
     owner(el: Element): VelaWorkspace | undefined;
+    /** Opens a tab on the market of the one in front, and brings it to front. */
+    add(): void;
+    /** Closes the tab in front; the last tab stays. */
+    close(): void;
+    /** Brings the next tab (`step` 1) or the previous one (-1) to front, wrapping around. */
+    cycle(step: 1 | -1): void;
 }
 
 interface Tab {
@@ -51,7 +57,7 @@ interface Tab {
     unbind(): void;
 }
 
-/** The first tab: its preset is the one Vela Desktop saved before it had tabs. */
+/** The first tab: its preset is the one Zentra saved before it had tabs. */
 const MAIN = 'main';
 
 const ICONS = {
@@ -108,7 +114,7 @@ interface TauriWindow {
     onResized(handler: () => void): Promise<() => void>;
 }
 
-/** The app window, when Vela Desktop runs in its shell (absent in a plain browser). */
+/** The app window, when Zentra runs in its shell (absent in a plain browser). */
 const appWindow = (): TauriWindow | undefined =>
     (globalThis as { __TAURI__?: { window?: { getCurrentWindow(): TauriWindow } } }).__TAURI__?.window?.getCurrentWindow();
 
@@ -332,23 +338,12 @@ export async function installTabs(opts: TabsOptions): Promise<Tabs> {
         return tab;
     };
 
-    add.addEventListener('click', () => {
+    const addTab = (): void => {
         const chart = current?.workspace.chart;
         const seed = chart ? { symbol: chart.market.symbol ?? '', timeframe: chart.market.timeframe ?? '' } : null;
         void open(Date.now().toString(36), seed?.symbol ? seed : null, true).then(activate);
-    });
-
-    // Ctrl+W (Cmd+W) closes the tab in front, wherever the focus is; the last tab stays.
-    document.addEventListener(
-        'keydown',
-        (e) => {
-            if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'w') return;
-            e.preventDefault();
-            e.stopPropagation();
-            if (current) void close(current);
-        },
-        true,
-    );
+    };
+    add.addEventListener('click', addTab);
 
     // The tab in front is built first, so the window shows it as soon as it can.
     const first = await open(saved.active, null, true);
@@ -361,5 +356,18 @@ export async function installTabs(opts: TabsOptions): Promise<Tabs> {
         active: () => (current ?? first).workspace,
         all: () => tabs.map((t) => t.workspace),
         owner: (el) => tabs.find((t) => t.host.contains(el))?.workspace,
+        add: addTab,
+        // The tab brought to front takes the focus, so the chart's keys reach it at once.
+        close: () => {
+            if (current) void close(current);
+            current?.workspace.root.focus({ preventScroll: true });
+        },
+        cycle: (step) => {
+            const at = current ? tabs.indexOf(current) : -1;
+            const next = tabs[(at + step + tabs.length) % tabs.length];
+            if (!next || next === current) return;
+            activate(next);
+            next.workspace.root.focus({ preventScroll: true });
+        },
     };
 }

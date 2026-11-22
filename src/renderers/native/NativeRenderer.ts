@@ -789,7 +789,7 @@ export class NativeRenderer implements IChartRenderer {
 
     /** Set the active symbol's spread (price units) the ask line sits above the bid. */
     setPriceSpread(spread: number | undefined): void {
-        const s = typeof spread === 'number' && spread > 0 ? spread : undefined;
+        const s = typeof spread === 'number' && spread >= 0 && Number.isFinite(spread) ? spread : undefined;
         if (s === this.scene.priceSpread) return;
         this.scene.priceSpread = s;
         this.scheduler?.invalidate(InvalidateLevel.Full);

@@ -17,6 +17,33 @@ const SIZING: Record<SizingMode, { label: string; presets: number[]; initial: nu
     lots: { label: 'Lots', presets: [0.01, 0.1, 0.5, 1], initial: 0.1 },
 };
 
+/** The sizing the user last set, per mode: a one-click ticket and the next start size by it. */
+const SIZING_KEY = 'vela-desktop-trade-sizing';
+
+export function loadSizing(): { mode: SizingMode; values: Record<SizingMode, number> } {
+    const values: Record<SizingMode, number> = { 'risk-percent': SIZING['risk-percent'].initial, 'risk-money': SIZING['risk-money'].initial, lots: SIZING.lots.initial };
+    let mode: SizingMode = 'risk-percent';
+    try {
+        const raw = JSON.parse(localStorage.getItem(SIZING_KEY) ?? 'null') as { mode?: unknown; values?: Record<string, unknown> } | null;
+        if (raw && typeof raw.mode === 'string' && raw.mode in SIZING) mode = raw.mode as SizingMode;
+        for (const m of Object.keys(values) as SizingMode[]) {
+            const v = raw?.values?.[m];
+            if (typeof v === 'number' && v > 0 && Number.isFinite(v)) values[m] = v;
+        }
+    } catch {
+        // unreadable: the defaults
+    }
+    return { mode, values };
+}
+
+function saveSizing(mode: SizingMode, values: Record<SizingMode, number>): void {
+    try {
+        localStorage.setItem(SIZING_KEY, JSON.stringify({ mode, values: Object.fromEntries(Object.entries(values).filter(([, v]) => v > 0)) }));
+    } catch {
+        // storage blocked: the settings hold until the app closes
+    }
+}
+
 const STYLE = `
 .vela-trade { display:flex; flex-direction:column; gap:12px; padding:12px; height:100%; box-sizing:border-box; overflow:auto; font:12px/1.4 var(--vela-font, sans-serif); color:var(--vela-fg); font-variant-numeric:tabular-nums; }
 :where(.vela-trade) button { font:inherit; color:inherit; cursor:pointer; }
@@ -62,7 +89,6 @@ const STYLE = `
 .vt-input input::-webkit-inner-spin-button, .vt-input input::-webkit-outer-spin-button { appearance:none; margin:0; }
 .vt-input input::placeholder { color:var(--vela-fg-faint); }
 .vt-input em { padding-right:9px; font-style:normal; font-size:11px; color:var(--vela-fg-faint); white-space:nowrap; }
-.vt-input[data-off] { opacity:.4; }
 .vt-input.vt-flash { animation:vt-flash .7s ease-out; }
 @keyframes vt-flash { from { border-color:var(--vela-accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--vela-accent) 35%, transparent); } }
 .vt-chips { display:flex; gap:4px; }
@@ -70,10 +96,6 @@ const STYLE = `
 .vt-chips button:hover { color:var(--vela-fg-bright); border-color:var(--vela-border-strong); }
 .vt-chips button[aria-pressed=true] { border-color:var(--vela-accent); color:var(--vela-fg-bright); background:color-mix(in srgb, var(--vela-accent) 15%, transparent); animation:vt-seg-in .32s var(--vd-spring, ease-out); }
 
-.vt-switch { position:relative; flex:none; width:26px; height:14px; padding:0; border:0; border-radius:7px; background:var(--vela-border-strong); transition:background-color .15s; }
-.vt-switch::after { content:''; position:absolute; top:2px; left:2px; width:10px; height:10px; border-radius:50%; background:var(--vela-fg-bright); transition:transform .32s var(--vd-spring, ease); }
-.vt-switch[aria-checked=true] { background:var(--vela-accent); }
-.vt-switch[aria-checked=true]::after { transform:translateX(12px); }
 .vt-exits { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
 
 .vt-stats { display:grid; grid-template-columns:repeat(3, 1fr); gap:1px; overflow:hidden; border:1px solid var(--vela-border); border-radius:var(--vela-radius-md, 6px); background:var(--vela-border); }
@@ -145,7 +167,7 @@ interface Ticket {
 export function readTicket(
     side: 'buy' | 'sell',
     kind: 'market' | 'limit' | 'stop',
-    values: { price: number; sl: number; tp: number; mode: SizingMode; size: number; slOn?: boolean; tpOn?: boolean },
+    values: { price: number; sl: number; tp: number; mode: SizingMode; size: number },
     snapshot: Mt5Snapshot | null,
     spec: Mt5SymbolSpec | undefined,
 ): Ticket {
@@ -163,9 +185,6 @@ export function readTicket(
         if (kind === 'limit' && below !== buy) return { ...ticket, error: `A ${side} limit must be ${buy ? 'below' : 'above'} the market (${fmt(market)}).` };
         if (kind === 'stop' && below === buy) return { ...ticket, error: `A ${side} stop must be ${buy ? 'above' : 'below'} the market (${fmt(market)}).` };
     }
-    // A switched-on exit left empty would otherwise go out as no exit at all.
-    if (values.slOn && !(values.sl > 0)) return { ...ticket, error: 'Enter the stop loss or switch it off.' };
-    if (values.tpOn && !(values.tp > 0)) return { ...ticket, error: 'Enter the take profit or switch it off.' };
     if (values.sl > 0 && (values.sl < entry) !== buy) return { ...ticket, error: `The stop loss must be ${buy ? 'below' : 'above'} the entry.` };
     if (values.tp > 0 && (values.tp > entry) !== buy) return { ...ticket, error: `The take profit must be ${buy ? 'above' : 'below'} the entry.` };
     const sizing = positionSize({ mode: values.mode, value: values.size, balance: snapshot.account.balance, entry, stop: values.sl, spec });
@@ -201,17 +220,18 @@ export function registerTradePanel(router: TradeRouter): void {
             // The user picks Market or Pending; `kind` is the pending type the price asks for.
             let pending = false;
             let kind: Kind = 'market';
-            let mode: SizingMode = 'risk-percent';
+            const saved = loadSizing();
+            let mode: SizingMode = saved.mode;
             let list: 'positions' | 'orders' = 'positions';
-            let slOn = true;
-            let tpOn = true;
+            /** The ticket shows on the chart without the panel: a one-click Buy or Sell opened it. */
+            let oneClick = false;
             let drawingId: string | null = null;
             let offChart: Array<() => void> = [];
             /** The armed action and when it was armed (its drain bar resumes from there on re-render). */
             let armed: { key: string; at: number; timer: ReturnType<typeof setTimeout>; feed: TradeFeed; login: string } | null = null;
             let busy: string | null = null;
             let result: { state: 'done' | 'fail'; text: string; timer: ReturnType<typeof setTimeout> } | null = null;
-            const sizeValues: Record<SizingMode, number> = { 'risk-percent': SIZING['risk-percent'].initial, 'risk-money': SIZING['risk-money'].initial, lots: SIZING.lots.initial };
+            const sizeValues = saved.values;
 
             // ── header: account ──
             const badge = el('span', { className: 'vt-badge' });
@@ -319,19 +339,16 @@ export function registerTradePanel(router: TradeRouter): void {
             const sizeUnit = el('em');
             const chips = el('div', { className: 'vt-chips' });
 
-            // ── exits ──
-            const exit = (label: string, isOn: () => boolean, toggle: () => void): { root: HTMLElement; input: HTMLInputElement; sw: HTMLButtonElement; hint: HTMLElement; box: HTMLElement } => {
+            // ── exits: a price sets one, an empty field (or × on its line) leaves it out ──
+            const exit = (label: string): { root: HTMLElement; input: HTMLInputElement; hint: HTMLElement; box: HTMLElement } => {
                 const input = numberInput(label);
-                const sw = el('button', { type: 'button', className: 'vt-switch' });
-                sw.setAttribute('role', 'switch');
-                sw.setAttribute('aria-label', label);
-                sw.onclick = () => { toggle(); edit(); if (isOn()) input.focus(); };
+                input.placeholder = 'None';
                 const hint = el('em');
                 const box = field(input, hint);
-                return { root: el('div', { className: 'vt-field' }, el('div', { className: 'vt-label' }, sw, el('span', { textContent: label })), box), input, sw, hint, box };
+                return { root: el('div', { className: 'vt-field' }, el('div', { className: 'vt-label' }, el('span', { textContent: label })), box), input, hint, box };
             };
-            const sl = exit('Stop loss', () => slOn, () => { slOn = !slOn; });
-            const tp = exit('Take profit', () => tpOn, () => { tpOn = !tpOn; });
+            const sl = exit('Stop loss');
+            const tp = exit('Take profit');
 
             // ── summary + submit ──
             const stat = (label: string): HTMLElement & { value: HTMLElement } => {
@@ -362,7 +379,7 @@ export function registerTradePanel(router: TradeRouter): void {
             ));
 
             const spec = (): Mt5SymbolSpec | undefined => (symbol ? feed.specOf(symbol) : undefined);
-            const ticket = (): Ticket => readTicket(side, kind, { price: num(price), sl: slOn ? num(sl.input) : 0, tp: tpOn ? num(tp.input) : 0, mode, size: num(size), slOn, tpOn }, feed.snapshot, spec());
+            const ticket = (): Ticket => readTicket(side, kind, { price: num(price), sl: num(sl.input), tp: num(tp.input), mode, size: num(size) }, feed.snapshot, spec());
 
             const disarm = (): void => {
                 if (armed) clearTimeout(armed.timer);
@@ -395,6 +412,7 @@ export function registerTradePanel(router: TradeRouter): void {
                 const finish = (state: 'done' | 'fail', text: string): void => {
                     busy = null;
                     if (key === 'place') {
+                        if (state === 'done') fresh(); // its order is out: the next ticket starts clean
                         if (result) clearTimeout(result.timer);
                         result = { state, text, timer: setTimeout(() => { result = null; render(); }, RESULT_MS) };
                     }
@@ -454,12 +472,9 @@ export function registerTradePanel(router: TradeRouter): void {
                 }
                 for (const b of chips.children) b.setAttribute('aria-pressed', String(num(size) === Number((b as HTMLElement).dataset.value)));
 
-                for (const [x, on] of [[sl, slOn], [tp, tpOn]] as const) {
-                    x.sw.setAttribute('aria-checked', String(on));
-                    x.input.disabled = !on;
-                    x.box.toggleAttribute('data-off', !on);
+                for (const x of [sl, tp]) {
                     const v = num(x.input);
-                    x.hint.textContent = on && v > 0 && t.entry > 0 && s ? `${v > t.entry ? '+' : '−'}${priceOf(Math.abs(v - t.entry), s.digits)}` : '';
+                    x.hint.textContent = v > 0 && t.entry > 0 && s ? `${v > t.entry ? '+' : '−'}${priceOf(Math.abs(v - t.entry), s.digits)}` : '';
                 }
 
                 const lots = t.sizing?.lots ?? 0;
@@ -566,6 +581,8 @@ export function registerTradePanel(router: TradeRouter): void {
 
             function edit(): void {
                 disarm();
+                sizeValues[mode] = num(size);
+                saveSizing(mode, sizeValues);
                 resolveKind();
                 renderTicket();
                 ticketLines.changed();
@@ -591,22 +608,37 @@ export function registerTradePanel(router: TradeRouter): void {
                 price.value = entry.price.toFixed(s.digits);
                 sl.input.value = stop.price.toFixed(s.digits);
                 tp.input.value = target.price.toFixed(s.digits);
-                slOn = tpOn = true;
                 edit();
                 flash(price.parentElement!, sl.box, tp.box);
             };
 
             /** Stops keeping the panel's symbol fresh in the trade feed. */
             let unwatch: (() => void) | null = null;
+            /** The ticket has been set up (a price, a stop, a target, or opened from a chart): it is kept. */
+            const setUp = (): boolean => oneClick || pending || num(sl.input) > 0 || num(tp.input) > 0;
+            const follow = (next: string): void => {
+                symbol = next;
+                unwatch?.();
+                unwatch = feed.watch(symbol);
+            };
+            /** Clear the ticket and take the active chart's symbol. */
+            const fresh = (): void => {
+                disarm();
+                pending = false;
+                oneClick = false;
+                price.value = sl.input.value = tp.input.value = '';
+                onSymbol();
+            };
             const onSymbol = (): void => {
                 if (!chart) return;
                 const next = chartSymbol(chart);
                 if (next === symbol) return;
-                symbol = next;
+                // A ticket set up on another chart stays on its symbol until it is cancelled or sent.
+                if (symbol && setUp()) return;
+                follow(next);
                 price.value = sl.input.value = tp.input.value = '';
+                oneClick = false;
                 disarm();
-                unwatch?.();
-                unwatch = feed.watch(symbol);
                 render();
             };
 
@@ -616,7 +648,7 @@ export function registerTradePanel(router: TradeRouter): void {
                 if (t.error || !(lots > 0)) return;
                 const waits = kind !== 'market';
                 confirmThen('place', () => feed.trading
-                    .placeOrder({ symbol, type: t.type, volume: lots, price: waits ? t.entry : undefined, sl: t.sl || undefined, tp: t.tp || undefined, comment: 'Vela' })
+                    .placeOrder({ symbol, type: t.type, volume: lots, price: waits ? t.entry : undefined, sl: t.sl || undefined, tp: t.tp || undefined, comment: 'Zentra' })
                     .then((r) => (waits ? `Order #${r.order} placed` : `Filled ${r.volume} @ ${r.price}`)));
             };
 
@@ -626,7 +658,7 @@ export function registerTradePanel(router: TradeRouter): void {
             let frame = 0;
             const offFeed = feed.on(() => {
                 if (armedElsewhere()) disarm();
-                if (frame || !shown()) return;
+                if (frame || !(shown() || oneClick)) return;
                 frame = requestAnimationFrame(() => {
                     frame = 0;
                     render();
@@ -640,7 +672,7 @@ export function registerTradePanel(router: TradeRouter): void {
                     if (!s) return null;
                     const t = ticket();
                     return {
-                        open: shown(), symbol, side, kind,
+                        open: shown() || oneClick, symbol, side, kind,
                         entry: t.entry, sl: t.sl, tp: t.tp, lots: t.sizing?.lots ?? 0,
                         digits: s.digits, tickSize: s.tickSize, tickValueProfit: s.tickValueProfit, tickValueLoss: s.tickValueLoss, bid: s.bid, ask: s.ask,
                         armed: armed?.key === 'place', busy: busy === 'place',
@@ -651,16 +683,36 @@ export function registerTradePanel(router: TradeRouter): void {
                     if (change.side) setSide(change.side);
                     if (change.kind) pending = change.kind !== 'market';
                     if (change.price != null) price.value = change.price.toFixed(digits);
-                    for (const [key, exit, set] of [['sl', sl, (on: boolean) => { slOn = on; }], ['tp', tp, (on: boolean) => { tpOn = on; }]] as const) {
+                    for (const [key, exit] of [['sl', sl], ['tp', tp]] as const) {
                         if (!(key in change)) continue;
                         const v = change[key];
-                        set(v != null);
-                        if (v != null) exit.input.value = v.toFixed(digits);
+                        exit.input.value = v != null ? v.toFixed(digits) : '';
                     }
                     edit();
                 },
                 place: () => submit.click(),
-                close: () => header.close(),
+                close: () => {
+                    header.close();
+                    fresh();
+                    ticketLines.changed();
+                },
+                start(next) {
+                    // A fresh market ticket on the chart, sized by the panel's last settings.
+                    if (chart && chartSymbol(chart) !== symbol) follow(chartSymbol(chart));
+                    disarm();
+                    pending = false;
+                    side = next;
+                    price.value = sl.input.value = tp.input.value = '';
+                    oneClick = true;
+                    feed.refresh();
+                    edit();
+                },
+                sizing: () => ({ mode, value: num(size), unit: mode === 'risk-percent' ? '%' : mode === 'risk-money' ? (feed.snapshot?.account.currency ?? '') : 'lots' }),
+                setSize(value) {
+                    if (!(value > 0)) return;
+                    size.value = String(value);
+                    edit();
+                },
             }, body);
             // The lines show only while the panel does: follow its width as it opens and closes.
             const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => ticketLines.changed());
@@ -669,7 +721,6 @@ export function registerTradePanel(router: TradeRouter): void {
                 onChart(next) {
                     for (const off of offChart) off();
                     chart = next;
-                    symbol = '';
                     drawingId = null;
                     offChart = [
                         next.on('market:changed', onSymbol),
@@ -687,11 +738,10 @@ export function registerTradePanel(router: TradeRouter): void {
                     onSymbol();
                 },
                 onOpen() {
-                    // Every opening starts a fresh market ticket at the current price. "Create limit
-                    // order" opens the panel first and fills the ticket from the position after.
-                    disarm();
-                    pending = false;
-                    price.value = sl.input.value = tp.input.value = '';
+                    // An opening starts a fresh market ticket at the current price, unless one is set up
+                    // already. "Create limit order" opens the panel first and fills the ticket from the
+                    // position after.
+                    if (!setUp()) fresh();
                     feed.refresh();
                     render();
                 },

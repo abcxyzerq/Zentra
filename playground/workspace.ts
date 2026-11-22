@@ -27,7 +27,7 @@ const ws = new VelaWorkspace("#workspace", {
     xauusd: { symbol: "XAUUSD", timeframe: "240" },
     usdjpy: { symbol: "USDJPY", timeframe: "D" },
   },
-  providers: { mt5: () => new Mt5Provider() }, // a terminal running the VelaBridge EA + Vela Desktop's bridge
+  providers: { mt5: () => new Mt5Provider() }, // a terminal running the ZentraBridge EA + Zentra's bridge
   engines: { demo: () => new DemoEngine() }, // ONE instance per cell (a worker engine would get a thread each)
   defaultLanguage: "demo", // scripts added without a `language` run on the engine above
   // No script manifest: the indicators dialog lists the built-in catalog only.

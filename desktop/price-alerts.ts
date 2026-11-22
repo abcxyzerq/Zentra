@@ -29,7 +29,7 @@ let alerts: PriceAlert[] | null = null;
  * it survives a restart.
  *
  * shortcut: fires only while the app is open, from live ticks; an alert needs the terminal (or a
- * server-side watcher) to ring while Vela Desktop is closed.
+ * server-side watcher) to ring while Zentra is closed.
  *
  * Every tab's workspace registers here and shares one list, so an alert fires once whichever tab
  * shows the symbol; `toast` shows on the tab in front.

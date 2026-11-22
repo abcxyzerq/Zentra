@@ -35,7 +35,7 @@ const ws = new VelaWorkspace('#chart', {
     autofocus: true, // the chart IS the page — shortcuts work from the first keystroke
     persist: 'vela-widget', // → 'vela-play:vela-widget' in devtools (the page's historical key)
     storage,
-    providers: { mt5: () => new Mt5Provider() }, // a terminal running the VelaBridge EA + Vela Desktop's bridge
+    providers: { mt5: () => new Mt5Provider() }, // a terminal running the ZentraBridge EA + Zentra's bridge
     engines: { demo: () => new DemoEngine() }, // swap for `pine: () => new PineWorkerEngine()` (see the header)
     defaultLanguage: 'demo', // scripts added without a `language` run on the engine above
     // No script manifest: the indicators dialog lists the built-in catalog only. Scripts

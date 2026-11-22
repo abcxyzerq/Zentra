@@ -104,6 +104,7 @@ registerIcon(
 );
 registerIcon('search', S('<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/>'));
 registerIcon('bell', S('<path d="M8 2a4 4 0 0 0-4 4v2.5L2.5 11v1h11v-1L12 8.5V6a4 4 0 0 0-4-4z"/><path d="M6.5 13.5a1.5 1.5 0 0 0 3 0"/>'));
+registerIcon('volume', S('<path d="M2 6h2.5L8 3v10l-3.5-3H2z"/><path d="M10.5 5.8a3 3 0 0 1 0 4.4"/>'));
 
 // ── market status (statusline badge): sun / sunrise / sunset / moon / holiday ──
 // 24-grid bodies at the tier-B stroke — 1.8/24 carries the same apparent weight as the

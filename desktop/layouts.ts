@@ -171,35 +171,43 @@ export function snapshot(ws: VelaWorkspace): WorkspaceState {
     return state;
 }
 
-/** `state` with each chart on the symbol and with the drawings the tab's chart of the same id has
- *  now, so applying a preset brings its indicators and looks without changing what the tab charts
- *  (presets saved earlier carried their own). A chart the tab does not have yet opens on the
- *  symbol of the tab's active chart. */
+/** `state` on the tab's own grid and charts: the tab keeps its layout, cell sizes, active chart and
+ *  links, and only its active chart takes the preset's settings (the preset's active chart, else
+ *  its first) while keeping its symbol and drawings; the other charts stay as they are. A preset
+ *  brings indicators and looks, never a different grid. */
 export function onTabContent(ws: VelaWorkspace, state: unknown): unknown {
     const next = JSON.parse(JSON.stringify(state)) as Partial<WorkspaceState>;
     dropTabState(next);
-    if (!Array.isArray(next.charts)) return next;
+    const saved = Array.isArray(next.charts) ? next.charts : [];
+    if (saved.length === 0) return next;
     const live = ws.getState();
-    const current = new Map(live.charts.map((c) => [c.id, c]));
-    const front = current.get(live.activeCellId ?? '') ?? live.charts[0];
-    for (const chart of next.charts) {
-        const mine = current.get(chart.id);
-        const market = mine ?? front;
-        if (market?.symbol) chart.symbol = market.symbol;
-        if (market?.provider) chart.provider = market.provider;
+    next.layout = live.layout;
+    next.trackSizes = live.trackSizes;
+    next.sync = live.sync;
+    const source = saved.find((c) => c.id === next.activeCellId) ?? saved[0]!;
+    const target = live.activeCellId ?? live.charts[0]?.id;
+    next.charts = live.charts.map((mine) => {
+        if (mine.id !== target) return mine;
+        const chart = { ...source, id: mine.id };
+        if (mine.symbol) chart.symbol = mine.symbol;
+        if (mine.provider) chart.provider = mine.provider;
         else delete chart.provider;
-        if (mine?.drawings != null) chart.drawings = mine.drawings;
+        if (mine.drawings != null) chart.drawings = mine.drawings;
         else delete chart.drawings;
-    }
+        return chart;
+    });
+    next.activeCellId = live.activeCellId;
     return next;
 }
 
-/** Removes what stays with the tab whatever preset it is on: the stars, timeframes and drawing
- *  tool settings every tab shares, and its demo account's settings. Presets saved earlier carry them. */
+/** Removes what stays with the tab whatever preset it is on: the stars, timeframes, drawing tool
+ *  settings and indicator templates every tab shares, and its demo account's settings. Presets
+ *  saved earlier carry some of them. */
 function dropTabState(state: Partial<WorkspaceState>): void {
     delete state.favorites;
     delete state.timeframeFavorites;
     delete state.symbolFavorites;
+    delete state.indicatorTemplates;
     delete state.drawingTools;
     if (state.ext) delete state.ext[ACCOUNT_STATE_KEY];
 }

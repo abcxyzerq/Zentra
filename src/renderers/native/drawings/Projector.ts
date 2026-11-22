@@ -49,6 +49,7 @@ export function createProjector(
             return { time, price };
         },
         paneIdAtY,
+        barX: (x: number): number => coords.logicalToX(Math.round(coords.xToLogical(x))),
         paneRect: (paneId: string): { top: number; height: number } | null => {
             const p = paneOf(paneId);
             if (!p) return null;

@@ -42,6 +42,11 @@ export class TrendLine extends Drawing {
         return p ? [[p[0], p[1]], [p[2], p[3]]] : [];
     }
 
+    /** The ends keep the plain arrow: a resize arrow there reads as a different tool. */
+    override handleCursor(): string {
+        return 'default';
+    }
+
     hitHandle(px: number, py: number, proj: Projector, tol: number): number {
         return handleAt(px, py, this.handlePoints(proj), tol + 3);
     }

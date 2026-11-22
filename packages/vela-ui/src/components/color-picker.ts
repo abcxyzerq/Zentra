@@ -1,5 +1,6 @@
-// ColorPicker: a swatch grid (grays, then hue × shade), a recents row with a custom "+"
-// chooser, and an opacity slider over a transparency checker; and ColorField, the swatch
+// ColorPicker: a swatch grid (grays, then hue × shade), a recents row whose "+" opens a
+// custom chooser (saturation/brightness area, hue strip, hex field), and an opacity slider
+// over a transparency checker; and ColorField, the swatch
 // button that opens it on a popover. Colors travel as `#RRGGBB` / `#RRGGBBAA`.
 import { ACCENT, ACCENT_BRIGHT, BEARISH, BULLISH, NEUTRAL, WARNING } from '../lib/palette';
 import { msg } from '../lib/i18n';
@@ -13,6 +14,7 @@ import { disposeWithin, ownTeardown } from '../lib/dispose';
 import { h } from '../lib/h';
 import { t } from '../lib/t';
 import { nextUid, normalizeProps, runMachine, spreadProps } from '../lib/zag';
+import { createButton } from './button';
 import { Popover, closeOpenPopovers, openPopoverTrigger, type PlacementProps, type PopoverBoundary, type PopoverOptions } from './popover';
 import * as zagSlider from '@zag-js/slider';
 
@@ -144,6 +146,10 @@ const TEXT = {
     opacity: msg('ui.colorPicker.opacity', 'Opacity'),
     opacityPercent: msg('ui.colorPicker.opacityPercent', 'Opacity (%)'),
     hex: msg('ui.colorPicker.hex', 'Hex color'),
+    custom: msg('ui.colorPicker.custom', 'Custom color'),
+    add: msg('ui.colorPicker.add', 'Add'),
+    shade: msg('ui.colorPicker.shade', 'Saturation and brightness'),
+    hue: msg('ui.colorPicker.hue', 'Hue'),
 };
 
 const PALETTE = buildPalette();
@@ -274,21 +280,17 @@ export function buildColorPicker(color: string, theme: ChartTheme, onChange: (v:
 
     const recentRow = document.createElement('div');
     recentRow.style.cssText = 'display:flex;align-items:center;gap:5px;flex-wrap:wrap;border-top:1px solid var(--vela-border);padding-top:9px;';
-    // Swatches get their own wrapper so re-rendering them never detaches the native
-    // color input — the browser closes its chooser the moment its input leaves the DOM.
     const recentSwatches = document.createElement('div');
     recentSwatches.style.cssText = 'display:contents;';
-    const add = document.createElement('label');
-    add.style.cssText = `width:17px;height:17px;border-radius:var(--vela-radius-sm);border:1px dashed var(--vela-border-strong);cursor:pointer;display:flex;align-items:center;justify-content:center;color:${theme.textColor};font:14px ${theme.fontFamily};position:relative;`;
-    add.textContent = '+';
-    const customInput = document.createElement('input');
-    customInput.type = 'color';
-    customInput.value = curHex;
-    customInput.style.cssText = 'position:absolute;inset:0;opacity:0;cursor:pointer;';
-    // `input` streams while the chooser is open (preview); `change` is the committed pick.
-    customInput.addEventListener('input', () => previewHex(customInput.value));
-    customInput.addEventListener('change', () => pickHex(customInput.value, true));
-    add.appendChild(customInput);
+    const add = h('button', {
+        attrs: { type: 'button', 'aria-label': textOf(i18n, TEXT.custom), title: textOf(i18n, TEXT.custom) },
+        style: `width:17px;height:17px;padding:0;border-radius:var(--vela-radius-sm);border:1px dashed var(--vela-border-strong);background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;color:${theme.textColor};font:14px ${theme.fontFamily};`,
+        text: '+',
+    });
+    add.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openCustom();
+    });
     recentRow.append(recentSwatches, add);
     const renderRecents = (): void => {
         recentSwatches.replaceChildren();
@@ -457,15 +459,224 @@ export function buildColorPicker(color: string, theme: ChartTheme, onChange: (v:
     function pickHex(hex: string, custom = false): void {
         previewHex(hex);
         addRecent(curHex);
-        customInput.value = curHex;
         if (custom) renderRecents();
+    }
+
+    // The "+" swaps the palette for a custom chooser; Add keeps its color and swaps back.
+    const palette = [grid, recentRow, hexInput, opLabel, opRow];
+    const displays = palette.map((el) => el.style.display);
+    const showCustom = (on: boolean): void => {
+        palette.forEach((el, i) => (el.style.display = on ? 'none' : displays[i]!));
+        custom.el.style.display = on ? '' : 'none';
+    };
+    const custom = buildCustomChooser(i18n, theme, commit, {
+        preview: previewHex,
+        add: (hex) => {
+            // The drag already sent this color: Add only keeps it.
+            if (hex !== curHex) previewHex(hex);
+            addRecent(curHex);
+            renderRecents();
+            showCustom(false);
+            add.focus({ preventScroll: true });
+        },
+    });
+    custom.el.style.display = 'none';
+    function openCustom(): void {
+        showCustom(true);
+        custom.open(curHex);
     }
 
     renderRecents();
     paintSelection();
     paintOpacity();
-    root.append(grid, recentRow, hexInput, opLabel, opRow);
+    root.append(...palette, custom.el);
     return root;
+}
+
+/** HSV (h 0-360, s/v 0..1) → `#rrggbb`. */
+function hsvHex(hue: number, s: number, v: number): string {
+    const f = (n: number): number => {
+        const k = (n + hue / 60) % 6;
+        return v - v * s * Math.max(0, Math.min(k, 4 - k, 1));
+    };
+    const to = (x: number): string => Math.round(x * 255).toString(16).padStart(2, '0');
+    return `#${to(f(5))}${to(f(3))}${to(f(1))}`;
+}
+
+/** `#rrggbb` → HSV; a gray has no hue of its own and keeps `hue`. */
+function hexHsv(hex6: string, hue: number): { h: number; s: number; v: number } {
+    const n = parseInt(hex6.slice(1), 16);
+    const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => c / 255) as [number, number, number];
+    const max = Math.max(r, g, b);
+    const d = max - Math.min(r, g, b);
+    let h = hue;
+    if (d > 0) {
+        if (max === r) h = 60 * (((g - b) / d + 6) % 6);
+        else if (max === g) h = 60 * ((b - r) / d + 2);
+        else h = 60 * ((r - g) / d + 4);
+    }
+    return { h, s: max === 0 ? 0 : d / max, v: max };
+}
+
+/**
+ * The custom chooser: a swatch, a hex field and an Add button over a saturation/brightness
+ * area beside a hue strip. Dragging previews the color (per `commit`, like the opacity slider);
+ * Add hands it back. Both pickers are sliders the arrow keys step.
+ */
+function buildCustomChooser(
+    i18n: Translator | null,
+    theme: ChartTheme,
+    commit: ColorCommit,
+    on: { preview: (hex: string) => void; add: (hex: string) => void },
+): { el: HTMLElement; open: (hex6: string) => void } {
+    let hsv = { h: 0, s: 0, v: 1 };
+    const hex = (): string => hsvHex(hsv.h, hsv.s, hsv.v);
+
+    const swatch = h('span', { style: 'flex:none;width:32px;height:32px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--vela-border-strong);' });
+    const hexField = h('input', {
+        attrs: { type: 'text', 'aria-label': textOf(i18n, TEXT.hex), spellcheck: 'false' },
+        style: `width:96px;box-sizing:border-box;font:var(--vela-font-size-md) ${theme.fontFamily};color:var(--vela-fg);background:transparent;border:1px solid var(--vela-border);border-radius:5px;padding:5px 8px;`,
+    });
+    const addBtn = createButton({
+        text: textOf(i18n, TEXT.add),
+        variant: 'secondary',
+        size: 'sm',
+        onClick: (e) => {
+            e.stopPropagation();
+            on.add(hex());
+        },
+    });
+    addBtn.el.style.marginInlineStart = 'auto';
+    const head = h('div', { style: 'display:flex;align-items:center;gap:8px;' }, swatch, hexField, addBtn.el);
+
+    const knob = 'position:absolute;pointer-events:none;box-sizing:border-box;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,0.35),0 1px 3px rgba(0,0,0,0.4);'; // palette-exempt: a ring readable over any color
+    const areaKnob = h('span', { style: `${knob}width:14px;height:14px;border-radius:50%;transform:translate(-50%,-50%);` });
+    const area = h(
+        'div',
+        { attrs: { role: 'slider', tabindex: 0, 'aria-label': textOf(i18n, TEXT.shade) }, style: 'position:relative;flex:1;height:184px;border-radius:4px;cursor:crosshair;touch-action:none;outline-offset:2px;' },
+        areaKnob,
+    );
+    const hueKnob = h('span', { style: `${knob}left:-2px;right:-2px;height:9px;border-radius:3px;transform:translateY(-50%);` });
+    const hueStrip = h(
+        'div',
+        {
+            attrs: { role: 'slider', tabindex: 0, 'aria-label': textOf(i18n, TEXT.hue), 'aria-valuemin': 0, 'aria-valuemax': 360, 'aria-orientation': 'vertical' },
+            style: 'position:relative;flex:none;width:14px;height:184px;border-radius:3px;cursor:pointer;touch-action:none;outline-offset:2px;background:linear-gradient(to bottom,#f00 0%,#ff0 17%,#0f0 33%,#0ff 50%,#00f 67%,#f0f 83%,#f00 100%);', // palette-exempt: the hue circle itself
+        },
+        hueKnob,
+    );
+    const body = h('div', { style: 'display:flex;gap:10px;' }, area, hueStrip);
+    const el = h('div', { style: 'display:flex;flex-direction:column;gap:12px;' }, head, body);
+
+    const paint = (): void => {
+        const c = hex();
+        swatch.style.background = c;
+        if (document.activeElement !== hexField) hexField.value = c;
+        area.style.background = `linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,${hsvHex(hsv.h, 1, 1)})`; // palette-exempt: the HSV square
+        areaKnob.style.left = `${hsv.s * 100}%`;
+        areaKnob.style.top = `${(1 - hsv.v) * 100}%`;
+        areaKnob.style.background = c;
+        area.setAttribute('aria-valuetext', `${Math.round(hsv.s * 100)}%, ${Math.round(hsv.v * 100)}%`);
+        hueKnob.style.top = `${(hsv.h / 360) * 100}%`;
+        hueKnob.style.background = hsvHex(hsv.h, 1, 1);
+        hueStrip.setAttribute('aria-valuenow', String(Math.round(hsv.h)));
+    };
+    let sent = '';
+    const changed = (final: boolean): void => {
+        paint();
+        const c = hex();
+        if ((final || commit === 'live') && c !== sent) on.preview((sent = c));
+    };
+
+    /** Drag on `target`: every move maps the pointer to the color; the release commits. */
+    const drag = (target: HTMLElement, apply: (fx: number, fy: number) => void): void => {
+        let active = false;
+        const at = (e: PointerEvent): void => {
+            const r = target.getBoundingClientRect();
+            const clamp = (v: number): number => Math.max(0, Math.min(1, v));
+            apply(clamp(r.width ? (e.clientX - r.left) / r.width : 0), clamp(r.height ? (e.clientY - r.top) / r.height : 0));
+        };
+        target.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0) return;
+            // The press belongs to the picker: an open popover or dialog must not read it as its own.
+            e.stopPropagation();
+            e.preventDefault();
+            target.focus({ preventScroll: true });
+            target.setPointerCapture?.(e.pointerId);
+            active = true;
+            at(e);
+            changed(false);
+        });
+        target.addEventListener('pointermove', (e) => {
+            if (!active) return;
+            at(e);
+            changed(false);
+        });
+        const end = (e: PointerEvent): void => {
+            if (!active) return;
+            active = false;
+            at(e);
+            changed(true);
+        };
+        target.addEventListener('pointerup', end);
+        target.addEventListener('pointercancel', end);
+    };
+    drag(area, (fx, fy) => {
+        hsv = { ...hsv, s: fx, v: 1 - fy };
+    });
+    drag(hueStrip, (_fx, fy) => {
+        hsv = { ...hsv, h: Math.min(359.9, fy * 360) };
+    });
+
+    const keys = (target: HTMLElement, step: (dx: number, dy: number) => void): void => {
+        target.addEventListener('keydown', (e) => {
+            const d = e.shiftKey ? 10 : 1;
+            const move: Record<string, [number, number]> = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] };
+            const m = move[e.key];
+            if (!m) return;
+            e.preventDefault();
+            e.stopPropagation();
+            step(m[0], m[1]);
+            changed(true);
+        });
+    };
+    keys(area, (dx, dy) => {
+        hsv = { ...hsv, s: Math.max(0, Math.min(1, hsv.s + dx / 100)), v: Math.max(0, Math.min(1, hsv.v - dy / 100)) };
+    });
+    keys(hueStrip, (dx, dy) => {
+        hsv = { ...hsv, h: Math.max(0, Math.min(359.9, hsv.h + dx + dy)) };
+    });
+
+    const commitHex = (): void => {
+        const value = hexField.value.trim();
+        if (/^#?(?:[\da-f]{3}|[\da-f]{6})$/i.test(value)) {
+            hsv = hexHsv(splitColor(value.startsWith('#') ? value : `#${value}`).hex6, hsv.h);
+            changed(true);
+        } else {
+            paint();
+        }
+    };
+    hexField.addEventListener('change', commitHex);
+    hexField.addEventListener('blur', paint);
+    hexField.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') return;
+        e.stopPropagation();
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            commitHex();
+            on.add(hex());
+        }
+    });
+
+    return {
+        el,
+        open(hex6: string) {
+            hsv = hexHsv(hex6, hsv.h);
+            sent = hex6;
+            paint();
+            area.focus({ preventScroll: true });
+        },
+    };
 }
 
 /** Where the picker opens beside the swatch (shadcn's placement props; default below and

@@ -21,6 +21,8 @@ and Vela projects them into its chrome; it never edits Vela's DOM.
 | Drawing on the chart canvas | `registerRendererLayer` |
 | A computed study without a script | `registerNativeIndicator` |
 | Buttons or badges on legend rows | `registerLegendAction`, `registerLegendCallout` |
+| A row of controls under the status line (one per chart) | `registerLegendStrip` |
+| Rows of your own in the chart settings dialog | `registerSettingsSection` |
 | State saved with the chart's document | `registerStatePersistence` |
 | A default for every shell (the sidebar on) | `registerShellDefaults` |
 | A scripting language for every chart | `registerDefaultEngine` |

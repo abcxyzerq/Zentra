@@ -100,7 +100,7 @@ describe('the ticket lines', () => {
     it('the lines follow the panel: attaching a bridge tells them, and the bridge goes away with the panel', () => {
         let changes = 0;
         const off = ticket.on(() => { changes += 1; });
-        const bridge: TicketBridge = { view: () => view(), edit: () => {}, place: () => {}, close: () => {} };
+        const bridge: TicketBridge = { view: () => view(), edit: () => {}, place: () => {}, close: () => {}, start: () => {}, sizing: () => ({ mode: 'lots', value: 0.1, unit: 'lots' }), setSize: () => {} };
         const detach = ticket.attach(bridge);
         expect(ticket.current()).toBe(bridge);
         detach();
@@ -121,7 +121,7 @@ describe('the ticket lines', () => {
         };
         const first = tab();
         const second = tab();
-        const bridge = (): TicketBridge => ({ view: () => view(), edit: () => {}, place: () => {}, close: () => {} });
+        const bridge = (): TicketBridge => ({ view: () => view(), edit: () => {}, place: () => {}, close: () => {}, start: () => {}, sizing: () => ({ mode: 'lots', value: 0.1, unit: 'lots' }), setSize: () => {} });
         const one = bridge();
         const two = bridge();
         const detachOne = ticket.attach(one, first.panel);
@@ -132,5 +132,39 @@ describe('the ticket lines', () => {
         expect(ticket.current(first.canvas)).toBe(one);
         expect(ticket.current(second.canvas)).toBeNull();
         detachOne();
+    });
+});
+
+describe('a ticket sized by risk on the chart', () => {
+    it('keeps its Buy from sending until a stop loss sizes it', async () => {
+        const { registerTicketLines } = await import('../desktop/ticket-lines');
+        const { rendererLayers } = await import('../src/renderers/native/layers');
+        registerTicketLines(() => ({ market: { symbol: 'mt5:XAUUSD' }, data: { resolve: () => ({ ticker: 'XAUUSD' }) } }) as never);
+        const layer = rendererLayers().find((l) => l.id === 'desktop.ticket-lines')!.create();
+        let lots = 0;
+        const edits: unknown[] = [];
+        const bridge: TicketBridge = {
+            view: () => view({ symbol: 'XAUUSD', open: true, kind: 'market', entry: 4100, lots }),
+            edit: (c) => edits.push(c),
+            place: () => {}, close: () => {}, start: () => {}, sizing: () => ({ mode: 'risk-percent', value: 1, unit: '%' }), setSize: () => {},
+        };
+        const detach = ticket.attach(bridge);
+        const canvas = document.createElement('canvas');
+        const plot = document.createElement('div');
+        plot.append(canvas);
+        document.body.append(plot);
+        layer.mount!(canvas as never);
+        const coords = { width: 400, priceToY: (p: number) => 200 - (p - 4000), yToPrice: (y: number) => 4000 + (200 - y) };
+        const paint = (): HTMLButtonElement => {
+            layer.render!({ coords, scale: {}, bounds: { top: 0, height: 200 } } as never);
+            return plot.querySelector<HTMLButtonElement>('[data-role=act]')!;
+        };
+        expect(paint().disabled).toBe(true);
+        expect(plot.textContent).toContain('SL'); // the chip to drag one out
+        expect(edits).toEqual([]); // no stop loss placed for the user
+        lots = 0.5;
+        expect(paint().disabled).toBe(false);
+        detach();
+        layer.destroy?.();
     });
 });

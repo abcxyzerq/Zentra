@@ -3,6 +3,7 @@ import type { Vela } from '../src/Vela';
 import { chartSymbol } from './trading';
 import { describeTicket, entryEdit, ticket, type TicketSide, type TicketView } from './ticket';
 import { stackTags, type StackRow } from './tag-stack';
+import { exitValue, tradeDisplay } from './trade-display';
 
 const SL_COLOR = '#ff9800';
 // Fixed, not the theme's up/down tokens: those follow the candle colors, which may be black or white.
@@ -82,6 +83,7 @@ export function registerTicketLines(chartOf: (canvas: HTMLCanvasElement) => Vela
     }
     const repaints = new Set<() => void>();
     ticket.on(() => { for (const r of repaints) r(); });
+    tradeDisplay.on(() => { for (const r of repaints) r(); });
 
     registerRendererLayer({
         id: 'desktop.ticket-lines',
@@ -150,6 +152,13 @@ export function registerTicketLines(chartOf: (canvas: HTMLCanvasElement) => Vela
                 s.className = className;
                 return s;
             };
+            /** The price range the plot shows now. */
+            const visibleRange = (): { min: number; max: number } | undefined => {
+                if (!geo) return undefined;
+                const { top, height } = geo.bounds;
+                const edges = [geo.coords.yToPrice(top, geo.scale, geo.bounds), geo.coords.yToPrice(top + height, geo.scale, geo.bounds)];
+                return { min: Math.min(...edges), max: Math.max(...edges) };
+            };
             const ghost = (role: 'tp' | 'sl'): HTMLElement => {
                 const chip = cell('vtk-ghost');
                 chip.textContent = role === 'tp' ? 'TP' : 'SL';
@@ -159,9 +168,7 @@ export function registerTicketLines(chartOf: (canvas: HTMLCanvasElement) => Vela
                     startDrag(e, role, () => {
                         const view = ticket.current(canvas)?.view();
                         if (!view || !geo) return;
-                        const { top, height } = geo.bounds;
-                        const edges = [geo.coords.yToPrice(top, geo.scale, geo.bounds), geo.coords.yToPrice(top + height, geo.scale, geo.bounds)];
-                        ticket.current(canvas)?.edit({ [role]: defaultExit(view, role, { min: Math.min(...edges), max: Math.max(...edges) }) });
+                        ticket.current(canvas)?.edit({ [role]: defaultExit(view, role, visibleRange()) });
                     });
                 });
                 return chip;
@@ -243,8 +250,14 @@ export function registerTicketLines(chartOf: (canvas: HTMLCanvasElement) => Vela
                     if (role === 'entry') {
                         set('type', text.type);
                         set('act', view.busy ? '…' : view.armed ? 'Confirm?' : view.side === 'buy' ? 'Buy' : 'Sell');
-                        v.tags.querySelector<HTMLElement>('[data-role=act]')?.toggleAttribute('data-armed', view.armed);
-                    } else set('worth', (role === 'tp' ? text.profit : text.loss) ?? '—');
+                        const act = v.tags.querySelector<HTMLButtonElement>('[data-role=act]');
+                        act?.toggleAttribute('data-armed', view.armed);
+                        // Nothing to send until the ticket sizes: sized by risk, that takes a stop loss.
+                        if (act) {
+                            act.disabled = !(view.lots > 0);
+                            act.title = act.disabled ? 'Drag the SL chip to set a stop loss' : '';
+                        }
+                    } else set('worth', exitValue(tradeDisplay.get().lineValues, view.side, view.entry, role === 'tp' ? view.tp : view.sl, view.sl) ?? (role === 'tp' ? text.profit : text.loss) ?? '—');
                 }
                 for (const [role, v] of lines) {
                     if (live.has(role)) continue;

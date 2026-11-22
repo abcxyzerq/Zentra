@@ -3,6 +3,7 @@ import { Mt5Trading, type Mt5Provider, type Mt5Snapshot, type Mt5SymbolSpec } fr
 import { exitText } from './ticket';
 import type { TradeRouter } from './trade-route';
 import { stackTags, type StackRow } from './tag-stack';
+import { entryValue, exitValue, initialStop, tradeDisplay } from './trade-display';
 import type { Vela } from '../src/Vela';
 
 const POLL_MS = 1_000;
@@ -244,6 +245,7 @@ export function registerTradeLines(
     const overrides = new Map<number, { price: number; sl: number; tp: number; settled: boolean }>();
     let armed: { key: string; timer: ReturnType<typeof setTimeout> } | null = null;
     const repaintAll = (): void => { for (const r of repaints) r(); };
+    tradeDisplay.on(repaintAll);
     const disarm = (): void => {
         if (armed) clearTimeout(armed.timer);
         armed = null;
@@ -459,9 +461,15 @@ export function registerTradeLines(
                     const profit = l.profit ?? 0;
                     // A stop loss / take profit tag says what the exit is worth, not its price (the axis has that).
                     const entryNow = levels.find((o) => o.ticket === l.ticket && o.role === 'entry')?.price ?? l.entry;
-                    const worth = l.role === 'entry' ? null : exitWorth(l, entryNow, chart ? feed().specOf(chartSymbol(chart)) : undefined, chart ? chartSymbol(chart) : '');
-                    const text = l.role !== 'entry' ? (worth ?? fmt(l.price, l.digits))
-                        : l.kind === 'position' ? `${profit >= 0 ? '+' : ''}${profit.toFixed(2)}`
+                    const spec = chart ? feed().specOf(chartSymbol(chart)) : undefined;
+                    const worth = l.role === 'entry' ? null : exitWorth(l, entryNow, spec, chart ? chartSymbol(chart) : '');
+                    // In R or percent, a value the trade cannot measure (no stop loss, no target) falls back to money.
+                    const mode = tradeDisplay.get().lineValues;
+                    const now = spec ? (l.side === 'buy' ? spec.bid : spec.ask) : 0;
+                    // An open position keeps the stop it started with as 1R: a stop moved to break-even still reads in R.
+                    const oneR = l.kind === 'position' ? initialStop(l.ticket, l.side, entryNow, l.sl) : l.sl;
+                    const text = l.role !== 'entry' ? (exitValue(mode, l.side, entryNow, l.price, oneR) ?? worth ?? fmt(l.price, l.digits))
+                        : l.kind === 'position' ? (entryValue(mode, l.side, l.entry, now, oneR, l.tp) ?? `${profit >= 0 ? '+' : ''}${profit.toFixed(2)}`)
                             : l.type.replace('_', ' ').replace(/^./, (c) => c.toUpperCase());
                     if (v.text.textContent !== text) v.text.textContent = text;
                     const x = v.tags.querySelector('.vtl-tag > button');

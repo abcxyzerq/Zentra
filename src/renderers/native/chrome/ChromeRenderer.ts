@@ -437,7 +437,8 @@ export class ChromeRenderer {
     private drawBidAsk(ctx: CanvasRenderingContext2D, scene: SceneGraph, coords: CoordinateSystem, dataW: number, pricePane: PaneNode | null): void {
         const spread = scene.priceSpread;
         const n = scene.bars.length;
-        if (!scene.showBidAsk || !spread || !pricePane || n === 0 || scene.candlesHidden || pricePane.collapsed || pricePane.bounds.height <= 0) return;
+        // A zero spread is a known one: the ask sits on the bid, and both still show.
+        if (!scene.showBidAsk || spread === undefined || !pricePane || n === 0 || scene.candlesHidden || pricePane.collapsed || pricePane.bounds.height <= 0) return;
         const bid = scene.bars[n - 1]!.close;
         const top = pricePane.bounds.top;
         const bottom = top + pricePane.bounds.height;

@@ -62,6 +62,8 @@ import { registerBuiltinChartTypes } from '../chart-types/builtins';
 import { parseSymbol } from '../data/ProviderRegistry';
 import { syncTargets, rangesWithin, styleConfigPatch, SYNC_KINDS, type SyncKind, type SyncOptions, type SyncSetting } from './sync';
 import { encodeState, decodeState, sanitizeState, type DrawingToolsState, type WorkspaceState, type WorkspaceStorage } from './persist';
+import { sanitizeIndicatorTemplates, type IndicatorTemplate } from '../state/document';
+import { askIndicatorTemplateName } from '../widget/indicator-templates';
 import { localStorageAdapter } from '../widget/persist';
 import { ChartCell, seedDefaults, cellChartDefaults, type CellSeed, type CellBoot, type PooledCellState } from './ChartCell';
 import { buildContext, type WorkspaceWidgetContext } from './context';
@@ -164,6 +166,9 @@ export interface WorkspaceEventMap extends Record<string, unknown> {
     /** The starred symbols changed — a star pressed in the symbol search, or
      *  `setSymbolFavorites`. */
     'symbolFavorites:changed': { favorites: string[] };
+    /** The saved indicator templates changed — one saved or deleted in the top bar's templates
+     *  menu, or `setIndicatorTemplates`. */
+    'indicatorTemplates:changed': { templates: IndicatorTemplate[] };
     /** The persistable state changed (debounced ~500ms) — re-pull `getState()` if you
      *  consume it. The signal custom persistence flows build on. */
     'state:changed': undefined;
@@ -431,6 +436,7 @@ export class VelaWorkspace {
     /** Favorite timeframes — the shared topbar's quick-switch chips, one set for the grid. */
     private tfFavs: string[] = [];
     private symbolFavs: string[] = [];
+    private indTemplates: IndicatorTemplate[] = [];
     /** Live sync configuration (mutable copy of the option). */
     private readonly syncOpts: SyncOptions = {};
     // ── persistence (state surface + adapter plumbing) ──
@@ -572,6 +578,7 @@ export class VelaWorkspace {
         if (boot?.favorites) this.favs = [...boot.favorites];
         if (boot?.timeframeFavorites) this.tfFavs = [...boot.timeframeFavorites];
         if (boot?.symbolFavorites) this.symbolFavs = [...boot.symbolFavorites];
+        if (boot?.indicatorTemplates) this.indTemplates = boot.indicatorTemplates;
         if (boot?.drawingTools) this.adoptDrawingTools(boot.drawingTools);
         // A stored document is the user's word: no `sync` in it means every link off (as applyState reads it).
         const sync = boot ? boot.sync : opts.sync;
@@ -667,7 +674,23 @@ export class VelaWorkspace {
             // side (list is law) from a default one (an override's `order` may flow).
             composition: opts.topbar,
             onSymbolClick: () => this.symbolPicker.open(),
-            ...(picker ? { onIndicatorsClick: () => picker.open() } : {}),
+            ...(picker
+                ? {
+                      onIndicatorsClick: () => picker.open(),
+                      indicatorTemplates: {
+                          onSave: () =>
+                              askIndicatorTemplateName({
+                                  host: this.root,
+                                  i18n: this.localeState,
+                                  existing: this.indTemplates.map((t) => t.name),
+                                  onSave: (name) => this.saveIndicatorTemplate(name),
+                                  onOpenChange: (open) => this.trackDialog(open),
+                              }),
+                          onApply: (name: string) => void this.applyIndicatorTemplate(name),
+                          onDelete: (name: string) => this.setIndicatorTemplates(this.indTemplates.filter((t) => t.name !== name)),
+                      },
+                  }
+                : {}),
             onUndoClick: () => this.active.history.undo(),
             onRedoClick: () => this.active.history.redo(),
             onScreenshotClick: () => this.downloadScreenshot(),
@@ -701,6 +724,7 @@ export class VelaWorkspace {
             },
             getContext: () => this.context(),
         });
+        this.topbar.setIndicatorTemplates(this.indTemplates.map((t) => t.name));
 
         // ── main row: the shared drawing toolbar + the grid + the docked side panels ──
         const main = doc.createElement('div');
@@ -847,7 +871,8 @@ export class VelaWorkspace {
             : null;
         this.favBar = this.drawToolbar
             ? new FavoritesBar(
-                  this.gridEl,
+                  // The whole shell, so it can be dragged over any bar; centered over the grid until then.
+                  this.root,
                   (type) => {
                       this.active.chart.drawings.setTool(type);
                       this.refocusActive();
@@ -855,6 +880,7 @@ export class VelaWorkspace {
                   () => this.localeState,
                   // The active cell's `drawing:favorites` carries the new order to every cell and the saved state.
                   (types) => this.active.chart.drawings.setFavorites(types),
+                  this.gridEl,
               )
             : null;
         this.favBar?.setDefinition(this.toolbarDef);
@@ -1246,6 +1272,7 @@ export class VelaWorkspace {
         // registerLegendCallout (or a callout's own state change) appears there too.
         for (const cell of this.cells()) {
             cell.chart.renderer.setLegendActions(legendActionsProviderFor(cell.chart, () => this.context()));
+            cell.refreshContributions();
             cell.chart.renderer.setLegendCallouts(legendCalloutsProviderFor(cell.chart, () => this.context()));
         }
     }
@@ -1290,6 +1317,7 @@ export class VelaWorkspace {
         if (this.favs.length > 0) state.favorites = [...this.favs];
         if (this.tfFavs.length > 0) state.timeframeFavorites = [...this.tfFavs];
         if (this.symbolFavs.length > 0) state.symbolFavorites = [...this.symbolFavs];
+        if (this.indTemplates.length > 0) state.indicatorTemplates = structuredClone(this.indTemplates);
         const tools = this.drawingToolsState();
         if (tools) state.drawingTools = tools;
         if (this.trackSizes.size > 0) state.trackSizes = Object.fromEntries([...this.trackSizes].map(([k, v]) => [k, { ...v }]));
@@ -1339,6 +1367,7 @@ export class VelaWorkspace {
             this.topbar.setTimeframeFavorites(this.tfFavs);
         }
         if (st.symbolFavorites) this.setSymbolFavorites(st.symbolFavorites);
+        if (st.indicatorTemplates) this.setIndicatorTemplates(st.indicatorTemplates);
         // Absent in documents written before the dock existed — those leave the column closed.
         this.dock.applyState(st.panels);
         for (const kind of SYNC_KINDS) this.applySyncSetting(kind, st.sync?.[kind]);
@@ -1480,6 +1509,46 @@ export class VelaWorkspace {
         this.symbolFavs = next;
         this.events.emit('symbolFavorites:changed', { favorites: [...next] });
         this.markStateDirty();
+    }
+
+    /** The saved indicator templates, in the order they were saved (see {@link setIndicatorTemplates}). */
+    get indicatorTemplates(): readonly IndicatorTemplate[] {
+        return structuredClone(this.indTemplates);
+    }
+
+    /**
+     * Replace the saved indicator templates — each a unique `name` and the `indicators` it applies,
+     * in the shape a chart's `indicators` takes in {@link getState}. Malformed entries are dropped.
+     * Emits `indicatorTemplates:changed` and saves with the workspace; the same list is a no-op.
+     */
+    setIndicatorTemplates(templates: readonly IndicatorTemplate[]): void {
+        if (this.destroyed) return;
+        const next = sanitizeIndicatorTemplates(templates);
+        if (JSON.stringify(next) === JSON.stringify(this.indTemplates)) return;
+        this.indTemplates = next;
+        this.topbar.setIndicatorTemplates(next.map((t) => t.name));
+        this.events.emit('indicatorTemplates:changed', { templates: structuredClone(next) });
+        this.markStateDirty();
+    }
+
+    /** Save the active chart's indicators, each with its inputs and style, as a template under
+     *  `name` (trimmed). A template of the same name is replaced in place. */
+    saveIndicatorTemplate(name: string): void {
+        const indicators = this.active.dehydrate().indicators;
+        if (!indicators) return;
+        const template = { name: name.trim(), indicators };
+        const at = this.indTemplates.findIndex((t) => t.name === template.name);
+        this.setIndicatorTemplates(at < 0 ? [...this.indTemplates, template] : this.indTemplates.map((t, i) => (i === at ? template : t)));
+    }
+
+    /** Replace the active chart's indicators with the template named `name`. False when there
+     *  is no such template. */
+    applyIndicatorTemplate(name: string): boolean {
+        const template = this.indTemplates.find((t) => t.name === name);
+        if (!template || this.destroyed) return false;
+        this.active.applyIndicatorLedger(structuredClone(template.indicators) as Parameters<ChartCell['applyIndicatorLedger']>[0]);
+        this.markStateDirty();
+        return true;
     }
 
     /**

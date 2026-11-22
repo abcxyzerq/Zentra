@@ -4,10 +4,12 @@
 // every color/space/radius to the same thing.
 
 import { applyTheme } from '@luxalgo/vela-ui/theme';
+import { toHex6 } from '@luxalgo/vela-ui/color';
 import type { VelaTheme } from '../../core/options';
 
 /** Theme a chrome host with every token. Floating chrome that portals out of the chart
- *  container must call this on its own root. */
+ *  container must call this on its own root. The chart background is taken without its alpha:
+ *  a see-through plot must not make the dialogs and panels over it see-through too. */
 export function applyChromeTokens(el: HTMLElement, theme: VelaTheme): void {
-    applyTheme(el, theme);
+    applyTheme(el, { ...theme, background: toHex6(theme.background, theme.background) });
 }

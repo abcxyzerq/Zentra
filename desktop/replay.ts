@@ -1,5 +1,6 @@
 import { iconMarkup, registerIcon, registerRendererLayer, registerWidgetAction, registerWidgetAttachment, type RendererLayerArgs } from '../src/plugin';
-import type { WorkspaceWidgetContext } from '../src/workspace';
+import type { VelaWorkspace, WorkspaceWidgetContext } from '../src/workspace';
+import type { KeyBindingDescriptor, KeymapManager } from '../src/ui/keymap';
 import type { Vela } from '../src/Vela';
 import { timeframeMs } from '../src/widget/timeframe';
 import { createButton, type ButtonHandle } from '@luxalgo/vela-ui/button';
@@ -9,18 +10,13 @@ import { Dialog } from '@luxalgo/vela-ui/dialog';
 import { createInput } from '@luxalgo/vela-ui/input';
 import { fromLocalInput, nextDay, nextSessionOpen, nextWeek, toLocalInput, type SessionId } from './sessions';
 import { followReplay } from './replay-account';
+import { REPLAYING_ATTR } from './theme';
 import type { TradeRouter } from './trade-route';
 
 const ACTION_ID = 'desktop.replay';
 
 /** Playback speeds: the label and the delay between two bars. */
-const SPEEDS: ReadonlyArray<readonly [string, number]> = [
-    ['0.1x', 10_000],
-    ['0.5x', 2_000],
-    ['1x', 1_000],
-    ['3x', 333],
-    ['10x', 100],
-];
+const SPEEDS: ReadonlyArray<readonly [string, number]> = [0.1, 0.25, 0.5, 1, 2, 3, 5, 10, 20, 50, 100].map((x) => [`${x}x`, Math.round(1000 / x)] as const);
 const DEFAULT_SPEED = 1_000;
 
 /** Update intervals: how much time one step of Play or Forward adds. A chart on a coarser
@@ -85,6 +81,41 @@ const STYLE = `
 
 /** The open replay of each workspace, by its host: every tab replays on its own. */
 const openReplays = new WeakMap<HTMLElement, () => void>();
+/** What a shortcut can do to the open replay of a workspace, by its host. */
+type ReplayCommand = 'play' | 'step' | 'select' | 'faster' | 'slower';
+const commands = new WeakMap<HTMLElement, (command: ReplayCommand) => void>();
+/** Each workspace's shortcuts, by its host: the strip's tooltips name the keys bound now. */
+const keymaps = new WeakMap<HTMLElement, KeymapManager>();
+let tradeRouter: TradeRouter | null = null;
+
+/** `label` with the keys bound to shortcut `id` in the workspace at `host`, as a tooltip shows them. */
+function keysHint(host: HTMLElement, id: string, label: string): string {
+    const keys = keymaps.get(host)?.bindings().find((b) => b.id === id)?.display ?? [];
+    return keys.length ? `${label} (${keys.join(', ')})` : label;
+}
+
+/** Opens or closes the replay of the workspace `ctx` acts on. */
+function toggleReplay(ctx: WorkspaceWidgetContext): void {
+    const close = openReplays.get(ctx.host);
+    if (close) close();
+    else if (tradeRouter) openReplay(ctx, tradeRouter);
+}
+
+/** The replay's shortcuts for `workspace`, each a binding its keymap takes and the user can rebind. */
+export function replayShortcuts(workspace: VelaWorkspace): KeyBindingDescriptor[] {
+    keymaps.set(workspace.root, workspace.keymap);
+    const category = 'Replay';
+    const open = (): boolean => commands.has(workspace.root);
+    const run = (command: ReplayCommand) => (): void => commands.get(workspace.root)?.(command);
+    return [
+        { id: 'desktop.replay.toggle', keys: 'alt+shift+r', label: 'Open or close replay', category, run: () => toggleReplay(workspace.context()) },
+        { id: 'desktop.replay.play', keys: ['alt+1', 'shift+arrowdown'], label: 'Play or pause', category, when: open, run: run('play') },
+        { id: 'desktop.replay.step', keys: ['ctrl+space', 'shift+arrowright'], label: 'Forward one update', category, when: open, run: run('step') },
+        { id: 'desktop.replay.select', keys: 'alt+2', label: 'Select bar', category, when: open, run: run('select') },
+        { id: 'desktop.replay.faster', keys: 'alt+arrowup', label: 'Faster', category, when: open, run: run('faster') },
+        { id: 'desktop.replay.slower', keys: 'alt+arrowdown', label: 'Slower', category, when: open, run: run('slower') },
+    ];
+}
 
 /**
  * Bar replay for the whole workspace, as a strip above the bottom bar: pick a start bar on
@@ -92,6 +123,7 @@ const openReplays = new WeakMap<HTMLElement, () => void>();
  * the layout replays on one clock.
  */
 export function registerReplay(router: TradeRouter): void {
+    tradeRouter = router;
     registerIcon('desktop-replay-select', S('<path d="M8 2v12"/><path d="M5 5 2.5 8 5 11"/><path d="M11 5l2.5 3L11 11"/>'));
     registerIcon('desktop-replay-play', S('<path d="M5 3.2v9.6L12.6 8z" fill="currentColor"/>'));
     registerIcon('desktop-replay-pause', S('<path d="M5.2 3.5v9M10.8 3.5v9" stroke-width="2"/>'));
@@ -152,14 +184,7 @@ export function registerReplay(router: TradeRouter): void {
         align: 'left',
         label: 'Replay',
         icon: 'replay',
-        run: (context) => {
-            const close = openReplays.get(context.host);
-            if (close) {
-                close();
-                return;
-            }
-            openReplay(context as WorkspaceWidgetContext, router);
-        },
+        run: (context) => toggleReplay(context as WorkspaceWidgetContext),
     });
     // A tab closing with its strip open: its demo account, quote watches and keys go with it.
     registerWidgetAttachment({ id: ACTION_ID, mount: (ctx) => () => openReplays.get(ctx.host)?.() });
@@ -253,8 +278,9 @@ function openReplay(ctx: WorkspaceWidgetContext, router: TradeRouter): void {
     const select = createButton({ icon: 'desktop-replay-select', text: 'Select bar', variant: 'ghost', size: 'sm', onClick: () => (picking ? stopPicking() : startPicking()) });
     select.el.classList.add('vr-select');
     select.el.title = 'Pick the bar to replay from (Esc cancels)';
-    const play = iconButton('desktop-replay-play', 'Play (Shift+↓)', () => togglePlay(), 'vr-play');
-    const step = iconButton('desktop-replay-step', 'Forward one update (Shift+→)', () => stepOnce());
+    const play = iconButton('desktop-replay-play', 'Play', () => togglePlay(), 'vr-play');
+    const step = iconButton('desktop-replay-step', 'Forward one update', () => stepOnce());
+    step.el.title = keysHint(ctx.host, 'desktop.replay.step', 'Forward one update');
     const intervalBtn = createButton({ text: intervalLabel(), iconEnd: 'chevron-up', variant: 'ghost', size: 'sm', onClick: () => openIntervalMenu() });
     intervalBtn.el.classList.add('vr-speed');
     intervalBtn.el.title = 'Update interval: the time each step of Play or Forward adds to the chart';
@@ -371,15 +397,23 @@ function openReplay(ctx: WorkspaceWidgetContext, router: TradeRouter): void {
             host: ctx.host,
             items: [],
             checkmarks: true,
-            onSelect: (id) => {
-                speed = Number(id);
-                speedBtn.setText(labelOf(speed));
-                if (replay.state.playing) replay.play(speed);
-            },
+            onSelect: (id) => setSpeed(Number(id)),
         });
         speedMenu.setItems(SPEEDS.map(([label, ms]) => ({ id: String(ms), label, checked: ms === speed })));
         const r = speedBtn.el.getBoundingClientRect();
         speedMenu.openAt(r.left, r.top - 4);
+    };
+
+    const setSpeed = (ms: number): void => {
+        speed = ms;
+        speedBtn.setText(labelOf(speed));
+        if (replay.state.playing) replay.play(speed);
+    };
+    /** One step along the speed list: `by` 1 is faster (a shorter delay). */
+    const nudgeSpeed = (by: 1 | -1): void => {
+        const at = SPEEDS.findIndex(([, ms]) => ms <= speed);
+        const i = Math.min(SPEEDS.length - 1, Math.max(0, (at < 0 ? SPEEDS.length - 1 : at) + by));
+        setSpeed(SPEEDS[i]![1]);
     };
 
     const seek = (from: number): void => {
@@ -435,9 +469,9 @@ function openReplay(ctx: WorkspaceWidgetContext, router: TradeRouter): void {
         select.el.setAttribute('aria-pressed', String(picking));
         if (play.el.dataset.playing !== String(s.playing)) {
             play.el.dataset.playing = String(s.playing);
-            const label = s.playing ? 'Pause (Shift+↓)' : 'Play (Shift+↓)';
+            const label = s.playing ? 'Pause' : 'Play';
             play.setText(label);
-            play.el.title = label;
+            play.el.title = keysHint(ctx.host, 'desktop.replay.play', label);
             const icon = iconMarkup(s.playing ? 'desktop-replay-pause' : 'desktop-replay-play');
             const svg = play.el.querySelector('svg');
             if (icon && svg) svg.outerHTML = icon;
@@ -465,20 +499,22 @@ function openReplay(ctx: WorkspaceWidgetContext, router: TradeRouter): void {
         if (e.key === 'Escape' && picking) {
             e.preventDefault();
             stopPicking();
-        } else if (e.shiftKey && e.key === 'ArrowRight' && replay.state.active) {
-            e.preventDefault();
-            stepOnce();
-        } else if (e.shiftKey && e.key === 'ArrowDown' && replay.state.active) {
-            e.preventDefault();
-            togglePlay();
         }
     };
     doc.addEventListener('keydown', keydown, true);
+    // Play, step, pick and speed keys are shortcuts the user can rebind (see `replayShortcuts`).
+    commands.set(ctx.host, (command) => {
+        if (command === 'play') togglePlay();
+        else if (command === 'step') stepOnce();
+        else if (command === 'select') (picking ? stopPicking : startPicking)();
+        else nudgeSpeed(command === 'faster' ? 1 : -1);
+    });
 
     const undock = ctx.dockStrip(bar);
     closeReplay = () => {
         closeReplay = null;
         openReplays.delete(ctx.host);
+        commands.delete(ctx.host);
         stopPicking();
         offs.forEach((off) => off());
         doc.removeEventListener('keydown', keydown, true);
@@ -491,8 +527,10 @@ function openReplay(ctx: WorkspaceWidgetContext, router: TradeRouter): void {
         paper.stop();
         replay.setUpdateInterval(null);
         undock();
+        ctx.host.removeAttribute(REPLAYING_ATTR);
     };
     openReplays.set(ctx.host, closeReplay);
+    ctx.host.setAttribute(REPLAYING_ATTR, '');
     applyInterval();
     refresh();
     startPicking();

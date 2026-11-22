@@ -7,7 +7,7 @@ import type { MessageArgs, MessageLike, Translator } from '../core/i18n/types';
 import { DropdownMenu, type MenuItemDescriptor } from '@luxalgo/vela-ui/dropdown-menu';
 import { Tooltip } from '@luxalgo/vela-ui/tooltip';
 import { LayoutPicker, type LayoutPickerShape } from './layout-picker';
-import { iconEl, iconMarkup, registerIcon } from '@luxalgo/vela-ui/icons';
+import { iconEl, iconMarkup, registerIcon, svg16 } from '@luxalgo/vela-ui/icons';
 import { injectChromeStyles } from '../ui/chromeStyles';
 import { chartType } from '../chart-types/registry';
 import { topbarActionOverride, widgetActions, type SidePanelButton, type WidgetContext } from './contributions';
@@ -17,6 +17,12 @@ import { favoriteTimeframeChips, timeframeLabel } from './timeframe';
 import { parseSymbol } from '../data/ProviderRegistry';
 import { css } from '@luxalgo/vela-ui/css';
 import { t } from '@luxalgo/vela-ui/t';
+import { indicatorTemplateItems, TEMPLATE_TEXT } from './indicator-templates';
+
+registerIcon(
+    'indicator-templates',
+    svg16('<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/>'),
+);
 
 // The component owns its stylesheet (id-guarded, injected at construction) so EVERY
 // host that mounts a Topbar — the widget, a multi-chart workspace — gets the same look.
@@ -208,6 +214,9 @@ export interface TopbarOptions {
         glyph?: () => string;
     };
     onIndicatorsClick?: () => void;
+    /** The indicator templates menu beside the Indicators button (shown only with it). Push
+     *  the saved names with {@link Topbar.setIndicatorTemplates}. */
+    indicatorTemplates?: { onSave: () => void; onApply: (name: string) => void; onDelete: (name: string) => void };
     /** Unified undo/redo (same stack as Ctrl+Z / Ctrl+Y). Enabled state is pushed with
      *  {@link Topbar.setHistoryState}. */
     onUndoClick?: () => void;
@@ -254,6 +263,8 @@ export class Topbar {
     private layoutId: string | null = null;
     private readonly tfMenu: DropdownMenu;
     private readonly styleMenu: DropdownMenu;
+    private templatesMenu: DropdownMenu | null = null;
+    private templateNames: string[] = [];
     private readonly tooltips: Tooltip[] = [];
     private readonly actionsHost: HTMLElement;
     /** Left-aligned contributed actions (`align: 'left'`) — right after the dropdowns. */
@@ -377,6 +388,7 @@ export class Topbar {
             this.redoBtn = doc.createElement('button');
         }
         this.setHistoryState(false, false);
+        const templatesBtn = indicatorsBtn && opts.indicatorTemplates ? tool('vela-widget-indicator-templates', 'indicator-templates', TEMPLATE_TEXT.menu) : null;
         const screenshotBtn = vis('screenshot') && !topbarActionOverride('screenshot') ? tool('vela-widget-screenshot', 'camera', TEXT.screenshot, opts.onScreenshotClick) : null;
         this.alertsBtn = vis('alerts') ? tool('vela-widget-alerts', 'bell', TEXT.alerts) : doc.createElement('button');
         this.alertsBtn.style.position = 'relative';
@@ -441,7 +453,7 @@ export class Topbar {
                 case 'layout':
                     return this.layoutButton ? [this.layoutButton] : [];
                 case 'indicators':
-                    return overridden(id, left) ?? (indicatorsBtn ? [indicatorsBtn] : []);
+                    return overridden(id, left) ?? (indicatorsBtn ? [indicatorsBtn, ...(templatesBtn ? [templatesBtn] : [])] : []);
                 case 'actions':
                     return left ? [this.leftActionsHost, this.leftActionsSep] : [this.actionsHost];
                 case 'undo-redo':
@@ -519,6 +531,29 @@ export class Topbar {
             onSelect: (id) => opts.onPriceStyle(id),
             iconBadges: true,
         });
+        if (templatesBtn && opts.indicatorTemplates) {
+            const on = opts.indicatorTemplates;
+            this.templatesMenu = new DropdownMenu({
+                trigger: templatesBtn,
+                triggerId: 'vela-tool-vela-widget-indicator-templates',
+                host,
+                i18n: opts.i18n ?? null,
+                items: indicatorTemplateItems(this.templateNames, this.i18n),
+                minWidth: '220px',
+                onSelect: (id) => {
+                    // After the menu has closed: it hands focus back to its button, which would take it from the name field.
+                    if (id === 'save') setTimeout(on.onSave);
+                    else if (id.startsWith('apply:')) on.onApply(id.slice('apply:'.length));
+                    else if (id.startsWith('delete:')) on.onDelete(id.slice('delete:'.length));
+                },
+            });
+        }
+    }
+
+    /** Reflect the saved indicator template names in the templates menu. */
+    setIndicatorTemplates(names: readonly string[]): void {
+        this.templateNames = [...names];
+        this.templatesMenu?.setItems(indicatorTemplateItems(this.templateNames, this.i18n));
     }
 
     setSymbol(symbol: string): void {
@@ -725,6 +760,7 @@ export class Topbar {
         if (this.hairlineRaf) win?.cancelAnimationFrame(this.hairlineRaf);
         this.tfMenu.destroy();
         this.styleMenu.destroy();
+        this.templatesMenu?.destroy();
         this.layoutPicker?.destroy();
         for (const t of [...this.tooltips, ...this.panelTooltips, ...this.actionTooltips]) t.destroy();
         this.el.remove();
@@ -765,6 +801,7 @@ export class Topbar {
         if (this.layoutButton) this.renderLayoutButton(this.layoutButton.ownerDocument);
         this.tfMenu.setItems(this.tfItems());
         this.styleMenu.setItems(this.styleItems());
+        this.templatesMenu?.setItems(indicatorTemplateItems(this.templateNames, this.i18n));
         this.layoutPicker?.relabel();
         this.renderActions();
     }

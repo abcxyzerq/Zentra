@@ -3721,18 +3721,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "vela-desktop"
-version = "0.1.0"
-dependencies = [
- "futures-util",
- "serde_json",
- "tauri",
- "tauri-build",
- "tokio",
- "tokio-tungstenite",
-]
-
-[[package]]
 name = "version-compare"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4342,6 +4330,18 @@ dependencies = [
  "quote",
  "syn 3.0.9",
  "synstructure",
+]
+
+[[package]]
+name = "zentra"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tokio",
+ "tokio-tungstenite",
 ]
 
 [[package]]

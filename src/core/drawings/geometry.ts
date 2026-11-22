@@ -55,6 +55,9 @@ export interface Projector {
     pxToPoint(x: number, y: number, paneId: string): DrawingPoint;
     /** Which pane owns a pixel y, or `null` outside every pane. */
     paneIdAtY(y: number): string | null;
+    /** The pixel x of the bar slot nearest `x` — where the crosshair's vertical line sits, so
+     *  an anchor placed there lines up with it; optional (absent ⇒ x stays as is). */
+    barX?(x: number): number;
     /**
      * A pane's vertical pixel extent, or `null` when the pane is gone. `height` is 0 while
      * the pane is hidden (collapsed to a legend strip, or zeroed by another pane's maximize) —

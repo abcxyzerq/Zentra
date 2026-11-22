@@ -105,13 +105,25 @@ export interface CellState {
      *  the bare NAME/TYPE when every value sits on its declaration default and the
      *  indicator is visible, else the name/type plus the input(/prop) DELTAS and a
      *  `hidden` flag (defaults are never frozen into documents). */
-    indicators?: { manifest: PersistedManifestEntry[]; natives: PersistedNativeEntry[] };
+    indicators?: IndicatorSet;
     /** Third-party per-chart state, by namespaced key (`'vendor.feature'`) — written and
      *  read by registered state-persistence handlers (`registerStatePersistence`, scope
      *  `'cell'`). Values are OPAQUE here: the codec preserves entries verbatim — a key
      *  whose handler is absent this session still round-trips — and each handler
      *  validates its own payload at restore. JSON-serializable values only. */
     ext?: Record<string, unknown>;
+}
+
+/** The indicator ledger of a chart (see `CellState.indicators`). */
+export interface IndicatorSet {
+    manifest: PersistedManifestEntry[];
+    natives: PersistedNativeEntry[];
+}
+
+/** A named indicator set: each indicator with the inputs and style it was saved with. */
+export interface IndicatorTemplate {
+    name: string;
+    indicators: IndicatorSet;
 }
 
 /** One persisted manifest-instance entry (see `CellState.indicators`). */
@@ -153,6 +165,9 @@ export interface WorkspaceState {
     /** Starred symbols (`VENUE:TICKER`, or a bare ticker), listed first in the symbol search,
      *  in the order they were starred — a SHARED preference. */
     symbolFavorites?: string[];
+    /** Saved indicator templates, by unique name, in the order they were saved — a SHARED
+     *  preference: each applies to any chart, replacing its indicators. */
+    indicatorTemplates?: IndicatorTemplate[];
     /** The drawing tools' remembered settings, magnet and stay mode — a SHARED preference. */
     drawingTools?: DrawingToolsState;
     /** The docked side panels: which one is open, and the widths the user dragged. */
@@ -226,6 +241,8 @@ export function sanitizeState(doc: unknown): WorkspaceState | null {
         const favs = [...new Set(d.symbolFavorites.filter((f): f is string => typeof f === 'string' && f.length > 0))];
         if (favs.length > 0) out.symbolFavorites = favs;
     }
+    const templates = sanitizeIndicatorTemplates(d.indicatorTemplates);
+    if (templates.length > 0) out.indicatorTemplates = templates;
     const tools = sanitizeDrawingTools(d.drawingTools);
     if (tools) out.drawingTools = tools;
     const sync = sanitizeSync(d.sync);
@@ -320,43 +337,63 @@ function sanitizeCell(raw: unknown): CellState | null {
     }
     if (c.rendererConfig != null && typeof c.rendererConfig === 'object') out.rendererConfig = c.rendererConfig;
     if (c.drawings != null && typeof c.drawings === 'object') out.drawings = c.drawings;
-    const ind = c.indicators as Record<string, unknown> | undefined;
-    if (ind != null && typeof ind === 'object') {
-        // Bare names pass as-is; object entries keep only a string name and plain-object
-        // value bags (the add path validates individual values against the schema).
-        const bag = (v: unknown): Record<string, unknown> | undefined => (v != null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined);
-        const manifest: PersistedManifestEntry[] = Array.isArray(ind.manifest)
-            ? ind.manifest.flatMap((n): PersistedManifestEntry[] => {
-                  if (typeof n === 'string') return [n];
-                  if (n != null && typeof n === 'object' && typeof (n as { name?: unknown }).name === 'string') {
-                      const e = n as { name: string; inputs?: unknown; props?: unknown; hidden?: unknown };
-                      const inputs = bag(e.inputs);
-                      const props = bag(e.props);
-                      const hidden = e.hidden === true;
-                      return [inputs || props || hidden ? { name: e.name, ...(inputs ? { inputs } : {}), ...(props ? { props } : {}), ...(hidden ? { hidden } : {}) } : e.name];
-                  }
-                  return [];
-              })
-            : [];
-        // Native entries mirror the manifest shape: bare types pass as-is; object entries
-        // keep only a string type, a plain-object input bag, and a true hidden flag.
-        const natives: PersistedNativeEntry[] = Array.isArray(ind.natives)
-            ? ind.natives.flatMap((n): PersistedNativeEntry[] => {
-                  if (typeof n === 'string') return [n];
-                  if (n != null && typeof n === 'object' && typeof (n as { type?: unknown }).type === 'string') {
-                      const e = n as { type: string; inputs?: unknown; hidden?: unknown };
-                      const inputs = bag(e.inputs);
-                      const hidden = e.hidden === true;
-                      return [inputs || hidden ? { type: e.type, ...(inputs ? { inputs } : {}), ...(hidden ? { hidden } : {}) } : e.type];
-                  }
-                  return [];
-              }).map(successorNative)
-            : [];
-        out.indicators = { manifest, natives };
-    }
+    const indicators = sanitizeIndicators(c.indicators);
+    if (indicators) out.indicators = indicators;
     const ext = sanitizeExt(c.ext);
     if (ext) out.ext = ext;
     return out;
+}
+
+/** A chart's indicator ledger, or null when `raw` is not an object. */
+function sanitizeIndicators(raw: unknown): IndicatorSet | null {
+    if (raw == null || typeof raw !== 'object') return null;
+    const ind = raw as Record<string, unknown>;
+    // Bare names pass as-is; object entries keep only a string name and plain-object
+    // value bags (the add path validates individual values against the schema).
+    const bag = (v: unknown): Record<string, unknown> | undefined => (v != null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined);
+    const manifest: PersistedManifestEntry[] = Array.isArray(ind.manifest)
+        ? ind.manifest.flatMap((n): PersistedManifestEntry[] => {
+              if (typeof n === 'string') return [n];
+              if (n != null && typeof n === 'object' && typeof (n as { name?: unknown }).name === 'string') {
+                  const e = n as { name: string; inputs?: unknown; props?: unknown; hidden?: unknown };
+                  const inputs = bag(e.inputs);
+                  const props = bag(e.props);
+                  const hidden = e.hidden === true;
+                  return [inputs || props || hidden ? { name: e.name, ...(inputs ? { inputs } : {}), ...(props ? { props } : {}), ...(hidden ? { hidden } : {}) } : e.name];
+              }
+              return [];
+          })
+        : [];
+    // Native entries mirror the manifest shape: bare types pass as-is; object entries
+    // keep only a string type, a plain-object input bag, and a true hidden flag.
+    const natives: PersistedNativeEntry[] = Array.isArray(ind.natives)
+        ? ind.natives.flatMap((n): PersistedNativeEntry[] => {
+              if (typeof n === 'string') return [n];
+              if (n != null && typeof n === 'object' && typeof (n as { type?: unknown }).type === 'string') {
+                  const e = n as { type: string; inputs?: unknown; hidden?: unknown };
+                  const inputs = bag(e.inputs);
+                  const hidden = e.hidden === true;
+                  return [inputs || hidden ? { type: e.type, ...(inputs ? { inputs } : {}), ...(hidden ? { hidden } : {}) } : e.type];
+              }
+              return [];
+          }).map(successorNative)
+        : [];
+    return { manifest, natives };
+}
+
+/** The valid templates of an untrusted list: a non-blank name (trimmed) and an indicator ledger
+ *  each. Of two with the same name, the last one's indicators win. */
+export function sanitizeIndicatorTemplates(raw: unknown): IndicatorTemplate[] {
+    if (!Array.isArray(raw)) return [];
+    const byName = new Map<string, IndicatorTemplate>();
+    for (const t of raw as unknown[]) {
+        if (t == null || typeof t !== 'object') continue;
+        const { name, indicators } = t as Record<string, unknown>;
+        const key = typeof name === 'string' ? name.trim() : '';
+        const set = sanitizeIndicators(indicators);
+        if (key && set) byName.set(key, { name: key, indicators: set });
+    }
+    return [...byName.values()];
 }
 
 function sanitizeSync(raw: unknown): SyncOptions | null {

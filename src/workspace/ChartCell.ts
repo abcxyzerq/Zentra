@@ -29,6 +29,8 @@ import { indicatorLedger, ledgerEntryName, ledgerNativeType, type LedgerManifest
 import { inputDeltas, type InputValue } from '../core/model/inputs';
 import {
     legendActionsProviderFor,
+    legendStripsProviderFor,
+    settingsSectionsFor,
     legendCalloutsProviderFor,
     resolveEngines,
     statePersistenceHandlers,
@@ -509,6 +511,7 @@ export class ChartCell {
         this.statusline?.setMeta(seed.timeframe ?? '60', this.venueOf(symbol ?? ''));
         for (const [part, visible] of statuslinePartEntries(seed.statuslineParts)) this.statusline?.setPartVisible(part, visible);
         this.statusline?.onChart(this.inner);
+        this.statusline?.setStrips(legendStripsProviderFor(this.inner, () => deps.context()));
         // The status line's right-click menu: part toggles route through the cell so the
         // style link mirrors them; the chart toggle is the object tree's same eye seam.
         this.statusline?.attachMenu({
@@ -951,6 +954,7 @@ export class ChartCell {
         if (this.sessionAvailableFlag) sections.push(sessionSection);
         // A shell built without the watermark has nothing for these toggles to show or hide.
         if (this.watermark) sections.push(watermarkSection);
+        sections.push(...settingsSectionsFor(chart));
         chart.renderer.setSettingsSections(sections);
     }
 
@@ -1201,7 +1205,7 @@ export class ChartCell {
      * resolves. Convergence is state application, not user edits — nothing enters the
      * undo timeline.
      */
-    private applyIndicatorLedger(led: { manifest: LedgerManifestEntry[]; natives: LedgerNativeEntry[] }): void {
+    applyIndicatorLedger(led: { manifest: LedgerManifestEntry[]; natives: LedgerNativeEntry[] }): void {
         const chart = this.inner;
         if (!chart) return;
         this.volumeIntent = led.natives.some((e) => ledgerNativeType(e) === 'volume');
@@ -1618,6 +1622,13 @@ export class ChartCell {
             }),
             ...(ext ? { ext } : {}),
         };
+    }
+
+    /** Re-resolve the contributions this cell shows itself: the legend strips under the status line
+     *  and the chart settings sections (a late `registerLegendStrip` / `registerSettingsSection`). */
+    refreshContributions(): void {
+        if (this.inner) this.statusline?.setStrips(legendStripsProviderFor(this.inner, () => this.deps.context()));
+        this.pushSettingsSections();
     }
 
     destroy(): void {

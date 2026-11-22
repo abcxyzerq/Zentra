@@ -1,8 +1,8 @@
 [package]
-name = "vela-desktop"
+name = "zentra"
 version = "0.1.0"
-description = "Vela desktop workspace"
-authors = ["Vela contributors"]
+description = "Zentra desktop workspace"
+authors = ["Zentra contributors"]
 edition = "2021"
 
 [build-dependencies]

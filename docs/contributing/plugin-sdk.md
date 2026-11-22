@@ -738,6 +738,86 @@ registerLegendCallout({
 - The seam degrades gracefully: a custom renderer without `setLegendCallouts` simply
   never shows contributed callouts.
 
+## Legend strips — `registerLegendStrip`
+
+A **legend strip** is a row of controls under a chart's status line and over its
+indicator legend, which moves down to make room. Each chart of a workspace shows its own
+strip, so a control can act on the symbol of the chart it sits on. The classic use: Sell
+and Buy buttons at the live quotes around an order size.
+
+```ts
+import { registerLegendStrip } from '@luxalgo/vela/plugin';
+
+registerLegendStrip({
+    id: 'mytool.trade',
+    items: (ctx, chart) => {
+        const q = quotes.get(chart.market.symbol);
+        if (!q) return null;                                  // no strip on this chart
+        return [
+            { type: 'button', id: 'sell', label: 'Sell', value: q.bid, color: '#f23645', run: (ctx, chart) => openTicket(chart, 'sell') },
+            { type: 'number', id: 'size', value: size, unit: 'lots', caption: q.spread, onChange: (ctx, chart, v) => setSize(v) },
+            { type: 'button', id: 'buy', label: 'Buy', value: q.ask, color: '#2962ff', run: (ctx, chart) => openTicket(chart, 'buy') },
+        ];
+    },
+    // Re-resolve the strip when your own state moves — here, on every quote.
+    subscribe: (ctx, chart, changed) => quotes.on(chart.market.symbol, changed),
+});
+```
+
+- Controls are **data, never DOM**: `button` items (a large `value` over a small
+  `label`, on an optional `color` fill) and `number` items (a field with an optional
+  `caption` over it and a `unit` after it). A control keeps its element while its `id`
+  stays, so a field the user is typing in keeps its focus and text when the strip updates.
+- `items(ctx, chart)` resolves per chart; return `null` or `[]` to show no strip there.
+  `ctx.host` is the shell's root, which tells several workspaces on one page apart.
+- `subscribe` is how live state reaches the strip without a full re-projection: call
+  `changed` whenever `items` would resolve differently, and return the unsubscribe.
+  A strip registered after the shell is built appears on `refreshActions()`.
+- A number item's `onChange` runs on a committed edit (Enter, or leaving the field) to
+  a finite value above zero; anything else puts the field back to `value`.
+
+## Chart settings sections — `registerSettingsSection`
+
+Rows of your own in the chart settings dialog: a tab of their own (`placement:
+'after-symbol'` or `'end'`), or a group inside a built-in tab (`'symbol'`, `'appearance'`,
+`'scales'`, `'advanced'`). Rows are data — `heading`, `toggle`, `select`, `color` and
+`shortcut` — and each reads and writes your state through `get` and `set`. A `toggle` can
+carry a `slider` beside it (`get`, `set`, optional `min`, `max`, `step`, `label` and `icon`),
+which dims while the toggle is off; its `set` runs once a move settles, not on every step of
+a drag.
+
+A `shortcut` row shows a key combination and records a new one: clicking it waits for the
+next keystroke. `get` returns the text the row shows (an empty string reads as none). `set`
+receives the chord as a keymap spec such as `'ctrl+space'` or `'alt+shift+r'`, an empty
+string when the user clears it with Backspace, or `null` from the row's **Reset** button.
+Escape cancels. Every shortcut row in the dialog reads its `get` again after any one changes,
+so moving a chord off another action shows at once. Rebinding your actions is yours to do in
+`set`, for example through `workspace.keymap.rebind`.
+
+```ts
+import { registerSettingsSection } from '@luxalgo/vela/plugin';
+
+registerSettingsSection({
+    id: 'mytool.trading',
+    title: 'Trading',
+    placement: 'end',
+    rows: (chart) => [
+        { kind: 'toggle', label: 'One-click trading', id: 'one-click', get: () => prefs.oneClick, set: (v) => setPrefs({ oneClick: v }) },
+        {
+            kind: 'toggle', label: 'Fill sound', id: 'sound', get: () => prefs.sound, set: (v) => setPrefs({ sound: v }),
+            slider: { label: 'Volume', icon: 'volume', get: () => prefs.volume, set: (v) => setPrefs({ volume: v }) },
+        },
+        { kind: 'select', label: 'Line values', id: 'values', options: [['money', 'Money'], ['r', 'R multiple']], get: () => prefs.values, set: (v) => setPrefs({ values: v }) },
+        { kind: 'shortcut', label: 'Buy at market', id: 'buy-key', get: () => prefs.buyKey, set: (chord) => setPrefs({ buyKey: chord ?? 'alt+b' }) },
+    ],
+});
+```
+
+- `rows(chart)` resolves per chart; return `null` or `[]` to leave a chart's dialog alone.
+- `get` runs when the dialog shows the row, so the row always reads your current value.
+- The section's `id` is its visibility id: `settings.hidden: ['mytool.trading']` hides it.
+- A section registered after the shell is built appears on `refreshActions()`.
+
 ## Side panels — `registerSidePanel`
 
 A **side panel** is a docked column on the chart's right edge — the object tree and the data

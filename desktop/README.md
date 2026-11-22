@@ -1,7 +1,7 @@
-# Vela Desktop
+# Zentra
 
-Vela Desktop uses the system webview and the Vela workspace to chart the market data of
-your MetaTrader 5 terminal. Drawings and workspace settings are saved locally. Vela
+Zentra uses the system webview to chart the market data of
+your MetaTrader 5 terminal. Drawings and workspace settings are saved locally. Zentra
 includes built-in indicators; Pine scripts need a separately configured scripting engine.
 
 Install Node.js 22 or later and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/),
@@ -19,21 +19,21 @@ The repository LICENSE and NOTICE apply.
 
 ## Connect MetaTrader 5
 
-The VelaBridge Expert Advisor in [`mt5/VelaBridge.mq5`](mt5/VelaBridge.mq5) sends the
-terminal's symbols, history and live bars to Vela Desktop, and places, closes and cancels
-the orders you confirm in Vela Desktop's **Trade** panel. It never trades on its own.
+The ZentraBridge Expert Advisor in [`mt5/ZentraBridge.mq5`](mt5/ZentraBridge.mq5) sends the
+terminal's symbols, history and live bars to Zentra, and places, closes and cancels
+the orders you confirm in Zentra's **Trade** panel. It never trades on its own.
 
-1. In MetaTrader 5, open **File > Open Data Folder** and copy `VelaBridge.mq5` into
+1. In MetaTrader 5, open **File > Open Data Folder** and copy `ZentraBridge.mq5` into
    `MQL5/Experts/`. In the Navigator, right-click **Expert Advisors** and choose
    **Refresh**, or open the file in MetaEditor and compile it.
 2. Open **Tools > Options > Expert Advisors**, select **Allow WebRequest for listed URL**,
    and add `127.0.0.1`. The terminal blocks the Expert Advisor's connection without it
    (error 4014 in the **Experts** log).
-3. Drag **VelaBridge** from the Navigator onto any chart and click **OK**. Charts need
-   nothing more. To trade from Vela Desktop, also select **Allow Algo Trading** on the
+3. Drag **ZentraBridge** from the Navigator onto any chart and click **OK**. Charts need
+   nothing more. To trade from Zentra, also select **Allow Algo Trading** on the
    Expert Advisor's **Common** tab and turn on **Algo Trading** in the terminal's toolbar.
-4. Start Vela Desktop. The chart's top-left corner shows `Vela Bridge … connected`, and
-   Vela Desktop shows **Connected to MetaTrader 5**.
+4. Start Zentra. The chart's top-left corner shows `Zentra Bridge … connected`, and
+   Zentra shows **Connected to MetaTrader 5**.
 
 The chart's symbol and timeframe do not matter: one attached Expert Advisor serves every
 symbol your broker lists. Keep it attached, and the terminal reconnects it whenever Vela
@@ -43,13 +43,13 @@ Desktop starts.
 
 | Input | Default | Use |
 | --- | --- | --- |
-| Vela Desktop port | `18765` | Change it together with `VELA_MT5_TERMINAL_PORT` when the port is taken. |
+| Zentra port | `18765` | Change it together with `ZENTRA_MT5_TERMINAL_PORT` when the port is taken. |
 | Server time conversion | Auto | Detects the broker's offset from UTC, including brokers that follow US daylight saving. Choose **Fixed** for a broker the detection gets wrong. |
 | Max bars per history request | `50000` | Caps one history request. The terminal's **Max bars in chart** setting also limits history. |
-| Magic number of Vela orders | `7701` | Marks the orders Vela Desktop places, so other Expert Advisors can tell them apart. |
+| Magic number of Zentra orders | `7701` | Marks the orders Zentra places, so other Expert Advisors can tell them apart. |
 | Max slippage for market orders | `20` | The most a market order may fill away from the quoted price, in points. |
 
-Charts connect to the bridge on `ws://127.0.0.1:18766`; set `VELA_MT5_CHART_PORT` to move
+Charts connect to the bridge on `ws://127.0.0.1:18766`; set `ZENTRA_MT5_CHART_PORT` to move
 it, and pass the same URL to `new Mt5Provider({ url })`. Both ports accept local
 connections only, and the chart port accepts pages served from this computer only.
 

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeAll } from 'vitest';
-import { registerReplay } from '../desktop/replay';
+import { registerReplay, replayShortcuts } from '../desktop/replay';
+import { KeymapManager } from '../src/ui/keymap';
 import { createTradeRouter } from '../desktop/trade-route';
 import type { TradeFeed } from '../desktop/trading';
 import { widgetActions, widgetAttachments } from '../src/widget/contributions';
-import type { WorkspaceWidgetContext } from '../src/workspace';
+import type { VelaWorkspace, WorkspaceWidgetContext } from '../src/workspace';
 
 beforeAll(() => {
     Element.prototype.checkVisibility ??= () => true;
@@ -79,6 +80,9 @@ describe('closing a tab while its replay strip is open', () => {
             },
         } as unknown as WorkspaceWidgetContext;
 
+        const keymap = new KeymapManager({ platform: 'other' });
+        for (const b of replayShortcuts({ root: host, keymap, context: () => ctx } as unknown as VelaWorkspace)) keymap.register(b);
+
         // What the workspace does: attachments mount when it is built and are disposed when it is destroyed.
         const disposers = widgetAttachments().map((att) => att.mount(ctx));
         widgetActions('topbar').find((a) => a.id === 'desktop.replay')!.run(ctx);
@@ -86,7 +90,7 @@ describe('closing a tab while its replay strip is open', () => {
         await Promise.resolve();
         expect(router.feedFor(host)).not.toBe(live);
         expect(watching).toBe(1);
-        const shiftDown = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', shiftKey: true, bubbles: true }));
+        const shiftDown = () => keymap.handleKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown', shiftKey: true, bubbles: true }));
         shiftDown();
         expect(replay.play).toHaveBeenCalledTimes(1);
 
@@ -95,7 +99,7 @@ describe('closing a tab while its replay strip is open', () => {
         expect(router.feedFor(host)).toBe(live);
         expect(watching).toBe(0);
         expect(host.querySelector('.vr-bar')).toBeNull();
-        shiftDown();
+        expect(shiftDown()).toBe(false); // the key is free again for whatever else uses it
         expect(replay.play).toHaveBeenCalledTimes(1);
     });
 });

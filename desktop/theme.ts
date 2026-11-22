@@ -4,7 +4,6 @@ import '@fontsource/ibm-plex-mono/500.css';
 import { registerTheme, registeredThemes, resolveTheme, type VelaTheme } from '../src';
 import type { WorkspaceStorage } from '../src/workspace';
 import { css } from '../src/ui';
-import { VELA_LETTERS_SVG, VELA_MARK_SVG } from '../src/renderers/native/chrome/vela-logos';
 
 // The desktop app's look: a registered theme (colors, type, corners, motion tokens) and the host
 // stylesheet for what a theme cannot say: the dark frame around the charts, how surfaces enter
@@ -79,18 +78,23 @@ export const DESKTOP_THEME: VelaTheme = {
 
 const svgUrl = (svg: string): string => `url("data:image/svg+xml,${encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))}")`;
 
-/** Height of the header's wordmark. The V is its first letter: the letters start where the mark
- *  ends, at the mark's width (both viewBoxes are 148 units tall, the mark 161.66 wide). */
-const BRAND_H = 15;
-const MARK_W = +((161.66 / 148) * BRAND_H).toFixed(2);
-const LETTERS_W = +((310.57 / 148) * BRAND_H).toFixed(2);
+/** Zentra's mark: a Z written in one stroke of even width with flat ends. Its stroke is heavier
+ *  than the artwork's 7 units so the bottom loop stays open at the header's size. */
+const ZENTRA_MARK_SVG =
+    '<svg viewBox="-4 -4 108 108"><path fill="none" stroke="#000" stroke-width="9" stroke-linecap="butt" stroke-linejoin="round" ' +
+    'd="M20 30C17 19 23 7 34 6C50 5 64 9 76 7C82 6 86 5 90 2C74 22 45 58 34 82C30 89 26 95 18 96C8 97 2 92 4 87C6 81 16 79 26 83C34 86 40 94 52 95C70 98 91 95 96 77"/></svg>';
+/** Side of the header's mark. */
+const BRAND_H = 20;
 /** The header's bulge into the chart card, as deep as `NOTCH_H` and as wide as the button it sits
  *  under plus `NOTCH_SPREAD` on each side. */
 const NOTCH_H = 12;
 const NOTCH_SPREAD = 24;
+/** The width a notch is drawn at; `scale` stretches it to its button. The outline is proportional
+ *  to the width, so a stretched notch is the notch drawn at that width. */
+const NOTCH_BASE_W = 100;
 
 /** The bulge's outline at width `w`: a bell curve, two S-curves that leave the header flat and meet
- *  flat at the bottom. One path drawn for the exact width, so nothing seams inside it. */
+ *  flat at the bottom. One path, so nothing seams inside it. */
 function notchMask(w: number): string {
     const h = NOTCH_H;
     const d = `M0 0C${w * 0.28} 0 ${w * 0.22} ${h} ${w * 0.5} ${h}C${w * 0.78} ${h} ${w * 0.72} 0 ${w} 0Z`;
@@ -121,17 +125,22 @@ ${SHELL} > .vela-widget-topbar { padding:8px 8px 8px 4px; }
 /* The rail's first button sits on the top bar's row, level with its alert and screenshot buttons. */
 ${SHELL} > .vela-ws-edge { padding-top:4px; }
 ${SHELL} > .vela-widget-topbar::before {
-    content:''; flex:none; width:${MARK_W + LETTERS_W}px; height:${BRAND_H}px; margin:0 18px 0 12px; background:#fff;
-    mask:${svgUrl(VELA_MARK_SVG)} 0 50% / auto 100% no-repeat, ${svgUrl(VELA_LETTERS_SVG)} ${MARK_W}px 50% / auto 100% no-repeat;
+    content:''; flex:none; width:${BRAND_H}px; height:${BRAND_H}px; margin:0 16px 0 10px; background:#fff;
+    mask:${svgUrl(ZENTRA_MARK_SVG)} center / contain no-repeat;
 }
 ${SHELL} > .vela-widget-topbar button, ${SHELL} .vela-sidebar-btn, ${SHELL} .vela-bb-range { border-radius:999px; }
-${SHELL}::after {
-    content:''; position:absolute; left:0; top:0; z-index:1; pointer-events:none;
-    width:var(--vd-notch-w, 0px); height:${NOTCH_H}px; translate:var(--vd-notch-x, 0px) var(--vd-notch-y, 0px);
-    background:${FRAME}; mask:var(--vd-notch-mask, none) 0 0 / 100% 100% no-repeat;
+/* Moved and sized by translate and scale alone: the compositor runs those transitions, so a notch
+   glides whole while opening a replay or loading a timeframe keeps the page busy. */
+${SHELL}::after, ${SHELL} > .vd-notch-replay {
+    position:absolute; left:0; top:0; z-index:1; pointer-events:none;
+    width:${NOTCH_BASE_W}px; height:${NOTCH_H}px; transform-origin:0 0;
+    background:${FRAME}; mask:${notchMask(NOTCH_BASE_W)} 0 0 / 100% 100% no-repeat;
 }
+${SHELL}::after { content:''; translate:var(--vd-notch-x, 0px) var(--vd-notch-y, 0px); scale:var(--vd-notch-s, 0) 1; }
+/* The replay's notch: it lies on the timeframe's notch, hidden in it, until a replay opens. */
+${SHELL} > .vd-notch-replay { translate:var(--vd-notch2-x, 0px) var(--vd-notch2-y, 0px); scale:var(--vd-notch2-s, 0) 1; }
 @media (prefers-reduced-motion: no-preference) {
-    ${SHELL}::after { transition:translate 460ms var(--vd-spring), width 460ms var(--vd-spring); }
+    ${SHELL}::after, ${SHELL} > .vd-notch-replay { transition:translate 460ms var(--vd-spring), scale 460ms var(--vd-spring); }
 }
 `;
 
@@ -160,6 +169,9 @@ const STYLE = `
 @keyframes vd-out { to { opacity:0; scale:.98; } }
 @keyframes vd-fade-out { to { opacity:0; } }
 @keyframes vd-slide-out { to { opacity:0; translate:10px 0; } }
+.vd-credit { padding:0 8px; font-size:12px; color:var(--vela-fg-muted); text-decoration:none; white-space:nowrap; }
+.vd-credit:hover { color:var(--vela-fg); }
+.vd-credit > span { opacity:.55; }
 `;
 
 const PRESSABLE = 'button, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="switch"]';
@@ -270,21 +282,49 @@ export async function nameSavedThemes(storage: WorkspaceStorage, key: string): P
  *  one open menu to another closes the first before the second opens. */
 const NOTCH_REST_DELAY_MS = 160;
 
+/** Set on the workspace root while its replay strip is open. */
+export const REPLAYING_ATTR = 'data-desktop-replay';
+
+interface NotchSpot {
+    w: number;
+    x: number;
+    y: number;
+}
+
 /** The header's notch rests under the chart's timeframe (its chip, or the timeframe button when
- *  no favorite is starred) and moves under a header menu's button while that menu is open. */
+ *  no favorite is starred) and moves under a header menu's button while that menu is open.
+ *  While a replay is open a second notch splits from it and sits under the Replay button; when
+ *  the replay closes it slides back into the first and the two are one again. */
 export function installNotch(shell: HTMLElement): void {
     const bar = shell.querySelector<HTMLElement>(':scope > .vela-widget-topbar');
     if (!bar) return;
+    const twin = document.createElement('div');
+    twin.className = 'vd-notch-replay';
+    twin.setAttribute('aria-hidden', 'true');
+    shell.append(twin);
     let menuOpen = false;
     let restTimer = 0;
-    const move = (at: HTMLElement): void => {
+    let spot: NotchSpot | null = null;
+    const spotOf = (at: HTMLElement): NotchSpot => {
         const box = shell.getBoundingClientRect();
         const r = at.getBoundingClientRect();
         const w = Math.round(r.width + 2 * NOTCH_SPREAD);
-        shell.style.setProperty('--vd-notch-w', `${w}px`);
-        shell.style.setProperty('--vd-notch-mask', notchMask(w));
-        shell.style.setProperty('--vd-notch-x', `${r.left + r.width / 2 - w / 2 - box.left}px`);
-        shell.style.setProperty('--vd-notch-y', `${bar.getBoundingClientRect().bottom - box.top}px`);
+        return { w, x: r.left + r.width / 2 - w / 2 - box.left, y: bar.getBoundingClientRect().bottom - box.top };
+    };
+    const put = (name: string, at: NotchSpot): void => {
+        shell.style.setProperty(`--${name}-s`, String(at.w / NOTCH_BASE_W));
+        shell.style.setProperty(`--${name}-x`, `${at.x}px`);
+        shell.style.setProperty(`--${name}-y`, `${at.y}px`);
+    };
+    const move = (at: HTMLElement): void => {
+        spot = spotOf(at);
+        put('vd-notch', spot);
+    };
+    // Split: from the first notch's spot it slides under Replay. Merge: back onto wherever the first one is.
+    const placeTwin = (): void => {
+        const replay = shell.hasAttribute(REPLAYING_ATTR) ? bar.querySelector<HTMLElement>('[data-action-id="desktop.replay"]') : null;
+        const at = replay ? spotOf(replay) : spot;
+        if (at) put('vd-notch2', at);
     };
     // A header menu opens flush under the bar and would hide the notch's far side, leaving only
     // its near shoulder in view: drop the menu below the notch so the notch shows whole.
@@ -298,7 +338,7 @@ export function installNotch(shell: HTMLElement): void {
         const overlap = bar.getBoundingClientRect().bottom + NOTCH_H + 2 - top;
         if (overlap > 0) menu.style.marginTop = `${overlap}px`;
     };
-    const place = (): void => {
+    const placeFirst = (): void => {
         clearTimeout(restTimer);
         const open = bar.querySelector<HTMLElement>('[aria-expanded="true"]');
         if (open) {
@@ -318,8 +358,13 @@ export function installNotch(shell: HTMLElement): void {
         const at = bar.querySelector<HTMLElement>(".vela-widget-tf[data-current='1'], .vela-widget-tf-caret[data-solo='1']") ?? bar.querySelector<HTMLElement>('.vela-widget-symbol');
         if (at) move(at);
     };
+    const place = (): void => {
+        placeFirst();
+        placeTwin();
+    };
     // The timeframe chips are rebuilt when the timeframe or the favorites change.
     new MutationObserver(place).observe(bar, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-expanded', 'data-current'] });
+    new MutationObserver(place).observe(shell, { attributes: true, attributeFilter: [REPLAYING_ATTR] });
     new ResizeObserver(place).observe(bar);
     place();
 }

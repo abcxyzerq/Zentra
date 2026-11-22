@@ -11,6 +11,7 @@ import type { IndicatorHandle } from '../core/IndicatorHandle';
 import type { MessageLike, Translator } from '../core/i18n/types';
 import { textOf } from '../core/i18n/text';
 import { TOPBAR_BUILTIN_IDS } from './topbar-composition';
+import type { HostSettingsRow, HostSettingsSection } from '../renderers/native/chrome/SettingsDialog';
 
 /** The runtime surface an action's `when`/`run` receives. */
 export interface WidgetContext {
@@ -653,6 +654,126 @@ export function legendCalloutsProviderFor(chart: Vela, context: () => WidgetCont
     };
 }
 
+// ── Legend strips ────────────────────────────────────────────────────────────────
+
+/** One control of a legend strip, descriptor-side. `id` is stable within the strip: a
+ *  control keeps its element (and a field its focus) while its id stays. */
+export type LegendStripItem =
+    | {
+          type: 'button';
+          id: string;
+          /** The small caption (e.g. "Sell"). A message follows the chart's language. */
+          label: MessageLike;
+          /** The large readout over the caption (e.g. a price). */
+          value?: string;
+          /** Fill — any CSS color; the text over it takes the theme's on-fill ink. */
+          color?: string;
+          tooltip?: MessageLike;
+          disabled?: boolean;
+          run(ctx: WidgetContext, chart: Vela): void;
+      }
+    | {
+          type: 'number';
+          id: string;
+          value: number;
+          /** Small text over the field (e.g. a spread). */
+          caption?: string;
+          /** Unit after the value (e.g. "%"). */
+          unit?: string;
+          tooltip?: MessageLike;
+          step?: number;
+          /** A committed edit (Enter, or leaving the field) to a finite value above zero. */
+          onChange(ctx: WidgetContext, chart: Vela, value: number): void;
+      };
+
+/**
+ * A contributed LEGEND STRIP: a row of controls under a chart's status line and over its
+ * indicator legend, which moves down to make room. Each chart of a workspace resolves its own
+ * strip through `items(ctx, chart)` (return null or [] for none); `subscribe` tells the shell when the
+ * items would resolve differently — a new quote, a changed setting — so the strip follows the
+ * host's state without a full re-projection. Late registrations appear on `refreshActions()`.
+ */
+export interface LegendStripDescriptor {
+    /** Stable id — re-registering an id replaces it. */
+    id: string;
+    /** Sort key within the strip (ascending; default 0). */
+    order?: number;
+    items(ctx: WidgetContext, chart: Vela): LegendStripItem[] | null | undefined;
+    /** Call `changed` whenever `items` would resolve differently; return the unsubscribe. */
+    subscribe?(ctx: WidgetContext, chart: Vela, changed: () => void): () => void;
+}
+
+const stripRegistry = new Map<string, LegendStripDescriptor>();
+
+/** Register (or replace) a legend strip. Returns an unregister disposer. */
+export function registerLegendStrip(desc: LegendStripDescriptor): () => void {
+    stripRegistry.set(desc.id, desc);
+    return () => {
+        if (stripRegistry.get(desc.id) === desc) stripRegistry.delete(desc.id);
+    };
+}
+
+export function unregisterLegendStrip(id: string): void {
+    stripRegistry.delete(id);
+}
+
+/** Every registered legend strip, `order`-sorted (registration order breaks ties). */
+export function legendStrips(): LegendStripDescriptor[] {
+    return [...stripRegistry.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+}
+
+/** A strip control as the shell paints it: messages resolved, callbacks bound to the chart. */
+export type LegendStripView =
+    | { type: 'button'; id: string; label: string; value?: string; color?: string; tooltip?: string; disabled?: boolean; run(): void }
+    | { type: 'number'; id: string; value: number; caption?: string; unit?: string; tooltip?: string; step?: number; change(value: number): void };
+
+/** What a shell hands a chart's status line: the strip's controls, and when to read them again. */
+export interface LegendStripProvider {
+    items(): LegendStripView[];
+    subscribe(changed: () => void): () => void;
+}
+
+/** The provider for `chart`'s strip — every descriptor's controls in order, each bound to a fresh
+ *  context per action (the widget context rule) and to THAT chart. */
+export function legendStripsProviderFor(chart: Vela, context: () => WidgetContext): LegendStripProvider {
+    const t = (m: MessageLike): string => textOf(chart.i18n, m);
+    const opt = <K extends string, V>(key: K, v: V | undefined): Partial<Record<K, V>> => (v === undefined ? {} : ({ [key]: v } as Record<K, V>));
+    return {
+        items: () =>
+            legendStrips().flatMap((d) =>
+                (d.items(context(), chart) ?? []).map((item): LegendStripView =>
+                    item.type === 'button'
+                        ? {
+                              type: 'button',
+                              id: `${d.id}:${item.id}`,
+                              label: t(item.label),
+                              ...opt('value', item.value),
+                              ...opt('color', item.color),
+                              ...opt('tooltip', item.tooltip === undefined ? undefined : t(item.tooltip)),
+                              ...opt('disabled', item.disabled),
+                              run: () => item.run(context(), chart),
+                          }
+                        : {
+                              type: 'number',
+                              id: `${d.id}:${item.id}`,
+                              value: item.value,
+                              ...opt('caption', item.caption),
+                              ...opt('unit', item.unit),
+                              ...opt('tooltip', item.tooltip === undefined ? undefined : t(item.tooltip)),
+                              ...opt('step', item.step),
+                              change: (value: number) => item.onChange(context(), chart, value),
+                          },
+                ),
+            ),
+        subscribe(changed) {
+            const offs = legendStrips().flatMap((d) => (d.subscribe ? [d.subscribe(context(), chart, changed)] : []));
+            return () => {
+                for (const off of offs) off();
+            };
+        },
+    };
+}
+
 // ── State persistence (the `ext` seam) ─────────────────────────────────────────────
 
 /**
@@ -793,4 +914,54 @@ export function unregisterDefaultEngine(language: string): void {
  *  language. The shell layers (widget, workspace cell) register exactly this result. */
 export function resolveEngines(overrides?: Record<string, EngineFactory>): Record<string, EngineFactory> {
     return { ...Object.fromEntries(defaultEngines), ...overrides };
+}
+
+// ── Chart settings sections ─────────────────────────────────────────────────────
+
+/** A row of a contributed chart settings section — a heading, a toggle, a select, a color or a
+ *  key shortcut, each reading (`get`) and writing (`set`) the host's own state. */
+export type SettingsSectionRow = HostSettingsRow;
+
+/**
+ * A contributed CHART SETTINGS section: rows in the chart settings dialog, in a tab of their
+ * own (`placement: 'after-symbol'` or `'end'`) or inside a built-in tab (`'symbol'`,
+ * `'appearance'`, `'scales'`, `'advanced'`). `rows(chart)` resolves the rows for each chart's
+ * dialog (null or [] for none); every row reads its value through `get` when the dialog shows
+ * it. Late registrations appear on `refreshActions()`.
+ */
+export interface SettingsSectionDescriptor {
+    /** Stable id — re-registering an id replaces it. Also the section's visibility id (`settings.hidden`). */
+    id: string;
+    title: MessageLike;
+    placement?: HostSettingsSection['placement'];
+    /** Sort key among contributed sections (ascending; default 0). */
+    order?: number;
+    rows(chart: Vela): readonly SettingsSectionRow[] | null | undefined;
+}
+
+const settingsRegistry = new Map<string, SettingsSectionDescriptor>();
+
+/** Register (or replace) a chart settings section. Returns an unregister disposer. */
+export function registerSettingsSection(desc: SettingsSectionDescriptor): () => void {
+    settingsRegistry.set(desc.id, desc);
+    return () => {
+        if (settingsRegistry.get(desc.id) === desc) settingsRegistry.delete(desc.id);
+    };
+}
+
+export function unregisterSettingsSection(id: string): void {
+    settingsRegistry.delete(id);
+}
+
+/** Every registered chart settings section, `order`-sorted (registration order breaks ties). */
+export function settingsSections(): SettingsSectionDescriptor[] {
+    return [...settingsRegistry.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+}
+
+/** The contributed sections for `chart`'s settings dialog, as the renderer takes them. */
+export function settingsSectionsFor(chart: Vela): HostSettingsSection[] {
+    return settingsSections().flatMap((d) => {
+        const rows = d.rows(chart);
+        return rows?.length ? [{ title: d.title, id: d.id, rows, ...(d.placement ? { placement: d.placement } : {}) }] : [];
+    });
 }

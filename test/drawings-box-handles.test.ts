@@ -89,6 +89,77 @@ describe('rectangle handles', () => {
     });
 });
 
+describe('drawing hover cursors', () => {
+    function interaction(d: Drawing, proj: () => Projector = fakeProjector): DrawingInteraction {
+        return new DrawingInteraction({
+            projector: proj,
+            activeTool: () => null,
+            drawings: () => [d],
+            hoveredId: () => d.id,
+            selectedIds: () => new Set(),
+            emit: () => {},
+            changed: () => {},
+            openSettings: () => {},
+            snap: (pt) => pt,
+            toolDefaults: () => undefined,
+        });
+    }
+
+    it('a rectangle shows a resize arrow on each handle and a move cursor on its border only', () => {
+        const d = box();
+        d.style = { ...d.style, fillColor: '#2962ff33' };
+        const ia = interaction(d);
+        // Screen y grows downward: (10, 90) is the bottom-left corner, (50, 50) the top-right.
+        expect(ia.cursorAt(10, 90)).toBe('nesw-resize');
+        expect(ia.cursorAt(50, 50)).toBe('nesw-resize');
+        expect(ia.cursorAt(10, 50)).toBe('nwse-resize');
+        expect(ia.cursorAt(50, 90)).toBe('nwse-resize');
+        expect(ia.cursorAt(30, 50)).toBe('ns-resize');
+        expect(ia.cursorAt(30, 90)).toBe('ns-resize');
+        expect(ia.cursorAt(10, 70)).toBe('ew-resize');
+        expect(ia.cursorAt(50, 70)).toBe('ew-resize');
+        expect(ia.cursorAt(20, 50)).toBe('move'); // on the top side, between two handles
+        expect(ia.cursorAt(25, 65)).toBeNull(); // inside, filled: the chart's own cursor
+        expect(ia.cursorAt(150, 20)).toBeNull();
+    });
+
+    it('a trend line keeps the plain arrow on its ends and moves on its body', () => {
+        const d = createDrawing('trendline', { id: 'dw-3', paneId: 'price', anchors: [{ time: 10, price: 10 }, { time: 50, price: 50 }] })!;
+        const ia = interaction(d);
+        expect(ia.cursorAt(10, 90)).toBe('default');
+        expect(ia.cursorAt(50, 50)).toBe('default');
+        expect(ia.cursorAt(30, 70)).toBe('move');
+    });
+
+    it('a locked drawing keeps the plain pointer', () => {
+        const d = box();
+        d.locked = true;
+        expect(interaction(d).cursorAt(10, 90)).toBe('pointer');
+    });
+
+    it('a horizontal line resizes vertically', () => {
+        const d = createDrawing('hline', { id: 'dw-2', paneId: 'price', anchors: [{ time: 30, price: 40 }] })!;
+        const [hx, hy] = d.handlePoints(fakeProjector())[0]!;
+        expect(interaction(d).cursorAt(hx, hy)).toBe('ns-resize');
+    });
+
+    it('a dragged handle lands on the bar slot the crosshair snaps to', () => {
+        // Bars every 10 px: the crosshair line stands at x = 40 for any pointer from 35 to 45.
+        const proj = (): Projector => ({ ...fakeProjector(), barX: (x) => Math.round(x / 10) * 10 });
+        const d = box();
+        const intents: DrawingIntent[] = [];
+        const ia = new DrawingInteraction({
+            projector: proj, activeTool: () => null, drawings: () => [d], hoveredId: () => d.id, selectedIds: () => new Set([d.id]),
+            emit: (i) => intents.push(i), changed: () => {}, openSettings: () => {}, snap: (pt) => pt, toolDefaults: () => undefined,
+        });
+        ia.down(50, 70);
+        ia.move(43, 70);
+        ia.up(43, 70);
+        const edit = intents.find((i) => i.kind === 'edit');
+        expect(edit?.kind === 'edit' ? edit.doc.anchors[1]!.time : null).toBe(40);
+    });
+});
+
 describe('rectangle settings', () => {
     it('defaults to a visible middle line and round-trips extensions through props', () => {
         const fresh = createDrawing('box', { paneId: 'price' }) as Box;
@@ -116,6 +187,6 @@ describe('rectangle settings', () => {
         expect(d.bounds(fakeProjector())).toEqual({ x: 0, y: 50, w: 50, h: 40 });
         expect(d.handlePoints(fakeProjector())[0]).toEqual([10, 90]);
         expect(d.timeExtent()).toBeNull();
-        expect(d.hitTest(5, 70, fakeProjector(), 2)).toBe(true);
+        expect(d.hitTest(5, 50, fakeProjector(), 2)).toBe(true); // the top side, run on to the left edge
     });
 });

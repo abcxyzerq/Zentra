@@ -57,6 +57,14 @@ describe('bid and ask lines', () => {
         expect(chips.map((c) => c.color)).toEqual([INFO, BEARISH]);
     });
 
+    it('show at a zero spread, the ask on the bid', () => {
+        const { lines } = paint((s) => {
+            s.showBidAsk = true;
+            s.priceSpread = 0;
+        });
+        expect(lines.map((l) => l.color)).toEqual(expect.arrayContaining([INFO, BEARISH]));
+    });
+
     it('stay off without a spread, or when switched off', () => {
         const colors = (r: ReturnType<typeof paint>) => r.lines.map((l) => l.color);
         expect(colors(paint((s) => (s.showBidAsk = true)))).not.toContain(BEARISH);

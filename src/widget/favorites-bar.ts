@@ -24,11 +24,13 @@ const DRAG_SLOP_PX = 4;
 const CLICK_AFTER_DRAG_MS = 250;
 
 /** Where the user last dragged the bar (host pixels), shared by every chart and kept across restarts. */
-const POSITION_KEY = 'vela.favoritesBar.position';
+const POSITION_KEY = 'vela.favoritesBar.shellPosition';
+/** The same, saved while the bar lived inside the chart grid: anchor pixels. */
+const ANCHOR_POSITION_KEY = 'vela.favoritesBar.position';
 
-function readPosition(): { left: number; top: number } | null {
+function readPosition(key: string): { left: number; top: number } | null {
     try {
-        const p = JSON.parse(localStorage.getItem(POSITION_KEY) ?? 'null') as { left?: unknown; top?: unknown } | null;
+        const p = JSON.parse(localStorage.getItem(key) ?? 'null') as { left?: unknown; top?: unknown } | null;
         return p && typeof p.left === 'number' && typeof p.top === 'number' ? { left: p.left, top: p.top } : null;
     } catch {
         return null;
@@ -40,12 +42,10 @@ const CSS = css`@layer vela.chrome {
 
 .vela-favbar {
     position: absolute;
-    inset-inline-start: 50%;
-    top: 8px;
-    transform: translateX(-50%);
     display: flex;
     align-items: center;
     gap: 2px;
+    width: max-content;
     max-width: calc(100% - 96px);
     padding: 3px;
     box-sizing: border-box;
@@ -108,18 +108,25 @@ export class FavoritesBar {
     private active: DrawingTypeKey | null = null;
     private readonly grip: HTMLButtonElement;
     private dragEndedAt = -Infinity;
+    private readonly resizeObserver: ResizeObserver | null = null;
 
+    /**
+     * @param host   Where the bar can be dragged — the whole shell, so it can sit over any bar.
+     * @param anchor The area it centers over until the user drags it (the chart grid).
+     */
     constructor(
-        host: HTMLElement,
+        private readonly host: HTMLElement,
         private readonly onArm: (type: DrawingTypeKey | null) => void,
         private readonly i18n: (() => Translator) | null = null,
         private readonly onReorder: ((types: DrawingTypeKey[]) => void) | null = null,
+        private readonly anchor: HTMLElement = host,
     ) {
         const doc = host.ownerDocument;
         injectChromeStyles(STYLE_ID, CSS, doc);
         this.el = doc.createElement('div');
         this.el.className = 'vela-favbar';
-        // Over the chart canvases, under the drawing toolbar's flyouts (z 21+).
+        // Over the chart canvases and the shell's bars; under the drawing toolbar's flyouts (z 21+),
+        // the overlay panels and the kit's menus and dialogs.
         this.el.style.zIndex = '12';
         this.el.setAttribute('role', 'toolbar');
         this.el.hidden = true;
@@ -128,27 +135,26 @@ export class FavoritesBar {
         this.grip.className = 'vela-favbar-grip';
         this.grip.setAttribute('aria-label', textOf(this.i18n?.() ?? null, TEXT.move));
         this.grip.appendChild(iconEl('grip', doc));
-        this.grip.addEventListener('pointerdown', (e) => this.startDrag(e, host));
+        this.grip.addEventListener('pointerdown', (e) => this.startDrag(e));
         host.appendChild(this.el);
+        // The shell resizing (the window, a panel opening) or the bar growing must not leave it off-screen.
+        if (typeof ResizeObserver !== 'undefined') {
+            this.resizeObserver = new ResizeObserver(() => this.place());
+            for (const el of new Set([host, anchor, this.el])) this.resizeObserver.observe(el);
+        }
         this.render();
     }
 
     /** Press the grip and drag: the bar leaves its centered default and follows the pointer, kept inside the host. */
-    private startDrag(e: PointerEvent, host: HTMLElement): void {
+    private startDrag(e: PointerEvent): void {
         if (e.button !== 0) return;
         e.preventDefault();
-        const hostRect = host.getBoundingClientRect();
+        const hostRect = this.host.getBoundingClientRect();
         const rect = this.el.getBoundingClientRect();
         const grabX = e.clientX - rect.left;
         const grabY = e.clientY - rect.top;
-        this.el.style.transform = 'none';
         this.el.dataset.dragging = '1';
-        const place = (clientX: number, clientY: number): void => {
-            const left = Math.min(Math.max(clientX - grabX - hostRect.left, 0), Math.max(0, hostRect.width - rect.width));
-            const top = Math.min(Math.max(clientY - grabY - hostRect.top, 0), Math.max(0, hostRect.height - rect.height));
-            this.el.style.left = `${left}px`;
-            this.el.style.top = `${top}px`;
-        };
+        const place = (clientX: number, clientY: number): void => this.moveTo(clientX - grabX - hostRect.left, clientY - grabY - hostRect.top);
         place(e.clientX, e.clientY);
         const move = (ev: PointerEvent): void => place(ev.clientX, ev.clientY);
         const up = (): void => {
@@ -250,6 +256,7 @@ export class FavoritesBar {
     }
 
     destroy(): void {
+        this.resizeObserver?.disconnect();
         this.el.remove();
     }
 
@@ -287,19 +294,26 @@ export class FavoritesBar {
         }
         const wasHidden = this.el.hidden;
         this.el.hidden = this.el.childElementCount <= 1; // the grip alone is not a bar
-        if (wasHidden && !this.el.hidden) this.restorePosition();
+        if (wasHidden && !this.el.hidden) this.place();
     }
 
-    /** Back where the user last dragged it, kept inside the host. */
-    private restorePosition(): void {
-        const saved = readPosition();
-        const host = this.el.parentElement;
-        if (!saved || !host) return;
-        // A host not laid out yet (the chart still being built) has no size to clamp to.
-        const maxLeft = host.clientWidth ? host.clientWidth - this.el.offsetWidth : Infinity;
-        const maxTop = host.clientHeight ? host.clientHeight - this.el.offsetHeight : Infinity;
-        this.el.style.transform = 'none';
-        this.el.style.left = `${Math.max(0, Math.min(saved.left, maxLeft))}px`;
-        this.el.style.top = `${Math.max(0, Math.min(saved.top, maxTop))}px`;
+    /** Back where the user last dragged it, else centered near the top of the anchor. */
+    private place(): void {
+        if (this.el.hidden || this.el.dataset.dragging) return;
+        const saved = readPosition(POSITION_KEY);
+        if (saved) return this.moveTo(saved.left, saved.top);
+        const hostRect = this.host.getBoundingClientRect();
+        const anchorRect = this.anchor.getBoundingClientRect();
+        const inAnchor = readPosition(ANCHOR_POSITION_KEY) ?? { left: (anchorRect.width - this.el.offsetWidth) / 2, top: 8 };
+        this.moveTo(anchorRect.left - hostRect.left + inAnchor.left, anchorRect.top - hostRect.top + inAnchor.top);
+    }
+
+    /** Host pixels, kept inside the host. */
+    private moveTo(left: number, top: number): void {
+        // A host not laid out yet (the shell still being built, a hidden tab) has no size to clamp to.
+        const maxLeft = this.host.clientWidth ? this.host.clientWidth - this.el.offsetWidth : Infinity;
+        const maxTop = this.host.clientHeight ? this.host.clientHeight - this.el.offsetHeight : Infinity;
+        this.el.style.left = `${Math.max(0, Math.min(left, maxLeft))}px`;
+        this.el.style.top = `${Math.max(0, Math.min(top, maxTop))}px`;
     }
 }

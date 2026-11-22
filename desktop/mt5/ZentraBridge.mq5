@@ -1,45 +1,45 @@
 //+------------------------------------------------------------------+
-//| VelaBridge.mq5                                                   |
-//| Streams MetaTrader 5 market data to Vela Desktop over a local    |
-//| TCP connection, and places the orders Vela Desktop asks for.     |
+//| ZentraBridge.mq5                                                   |
+//| Streams MetaTrader 5 market data to Zentra over a local    |
+//| TCP connection, and places the orders Zentra asks for.     |
 //|                                                                  |
 //| Protocol: newline-delimited JSON (UTF-8). The EA is the TCP      |
-//| client because MQL5 sockets cannot listen; Vela Desktop runs the |
+//| client because MQL5 sockets cannot listen; Zentra runs the |
 //| listener and relays requests from the chart.                     |
 //+------------------------------------------------------------------+
-#property copyright "Vela contributors"
+#property copyright "Zentra contributors"
 #property version   "1.11"
-#property description "Streams symbols, history and live bars to Vela Desktop,"
+#property description "Streams symbols, history and live bars to Zentra,"
 #property description "and places, closes and cancels the orders you confirm there."
 
 #include <Trade\Trade.mqh>
 
-enum ENUM_VELA_TIME_MODE
+enum ENUM_ZENTRA_TIME_MODE
   {
-   VELA_TIME_AUTO  = 0, // Auto-detect the server offset
-   VELA_TIME_FIXED = 1  // Use the fixed offset below
+   ZENTRA_TIME_AUTO  = 0, // Auto-detect the server offset
+   ZENTRA_TIME_FIXED = 1  // Use the fixed offset below
   };
 
-input string              InpHost               = "127.0.0.1";    // Vela Desktop host
-input uint                InpPort               = 18765;          // Vela Desktop port
+input string              InpHost               = "127.0.0.1";    // Zentra host
+input uint                InpPort               = 18765;          // Zentra port
 input uint                InpTimerMs            = 100;            // Live polling interval (ms)
-input ENUM_VELA_TIME_MODE InpTimeMode           = VELA_TIME_AUTO; // Server time conversion
+input ENUM_ZENTRA_TIME_MODE InpTimeMode           = ZENTRA_TIME_AUTO; // Server time conversion
 input int                 InpFixedOffsetMinutes = 120;            // Fixed server offset from UTC (minutes)
 input int                 InpMaxBars            = 50000;          // Max bars per history request
 input uint                InpHistoryWaitMs      = 4000;           // Wait for history download (ms)
-input ulong               InpMagic              = 7701;           // Magic number of Vela orders
+input ulong               InpMagic              = 7701;           // Magic number of Zentra orders
 input uint                InpDeviationPoints    = 20;             // Max slippage for market orders (points)
 
-#define VELA_PROTOCOL       2
-#define VELA_RETRY_MS       3000
-#define VELA_PING_MS        5000
-#define VELA_DETECT_MS      60000
-#define VELA_DEFAULT_BARS   2000
-#define VELA_CHUNK_BYTES    32768
-#define VELA_SEND_STALLS    500
-#define VELA_BARS_PER_SEND  1000
+#define ZENTRA_PROTOCOL       2
+#define ZENTRA_RETRY_MS       3000
+#define ZENTRA_PING_MS        5000
+#define ZENTRA_DETECT_MS      60000
+#define ZENTRA_DEFAULT_BARS   2000
+#define ZENTRA_CHUNK_BYTES    32768
+#define ZENTRA_SEND_STALLS    500
+#define ZENTRA_BARS_PER_SEND  1000
 
-struct VelaSub
+struct ZentraSub
   {
    string            symbol;
    string            tfKey;
@@ -57,7 +57,7 @@ ulong   g_lastDetect = 0;
 int     g_lastErr    = 0;
 bool    g_nyClose    = false;
 int     g_offset     = 0;
-VelaSub g_subs[];
+ZentraSub g_subs[];
 CTrade  g_trade;
 // The account the last hello described: a change is announced with a new hello.
 string  g_helloAccount = "";
@@ -96,7 +96,7 @@ void OnTimer()
    PumpRead();
    if(g_socket == INVALID_HANDLE)
       return;
-   // A login to another account keeps this connection open; tell Vela Desktop so it reloads.
+   // A login to another account keeps this connection open; tell Zentra so it reloads.
    if(AccountKey() != g_helloAccount)
      {
       DetectServerTime();
@@ -105,12 +105,12 @@ void OnTimer()
    for(int i = 0; i < ArraySize(g_subs); i++)
       PollSub(i);
    ulong now = GetTickCount64();
-   if(now - g_lastPing >= VELA_PING_MS)
+   if(now - g_lastPing >= ZENTRA_PING_MS)
      {
       g_lastPing = now;
       SendLine("{\"ev\":\"ping\"}");
      }
-   if(now - g_lastDetect >= VELA_DETECT_MS)
+   if(now - g_lastDetect >= ZENTRA_DETECT_MS)
       DetectServerTime();
   }
 
@@ -122,7 +122,7 @@ void TryConnect()
    ulong now = GetTickCount64();
    if(now < g_nextTry)
       return;
-   g_nextTry = now + VELA_RETRY_MS;
+   g_nextTry = now + ZENTRA_RETRY_MS;
    int s = SocketCreate();
    if(s == INVALID_HANDLE)
      {
@@ -145,7 +145,7 @@ void TryConnect()
    DetectServerTime();
    SendHello();
    g_lastPing = GetTickCount64();
-   PrintFormat("Vela Bridge: connected to %s:%u", InpHost, InpPort);
+   PrintFormat("Zentra Bridge: connected to %s:%u", InpHost, InpPort);
    ShowStatus();
   }
 
@@ -156,11 +156,11 @@ void Disconnect(const string why)
       SocketClose(g_socket);
       g_socket = INVALID_HANDLE;
       if(why != "")
-         PrintFormat("Vela Bridge: disconnected (%s)", why);
+         PrintFormat("Zentra Bridge: disconnected (%s)", why);
      }
    ArrayFree(g_rx);
    ArrayFree(g_subs);
-   g_nextTry = GetTickCount64() + VELA_RETRY_MS;
+   g_nextTry = GetTickCount64() + ZENTRA_RETRY_MS;
    ShowStatus();
   }
 
@@ -169,7 +169,7 @@ void ReportError(const int err, const string where)
    if(err == g_lastErr)
       return;
    g_lastErr = err;
-   PrintFormat("Vela Bridge: %s failed (error %d). Start Vela Desktop, and add %s to "
+   PrintFormat("Zentra Bridge: %s failed (error %d). Start Zentra, and add %s to "
                "Tools > Options > Expert Advisors > Allow WebRequest for listed URL.",
                where, err, InpHost);
    ShowStatus();
@@ -177,8 +177,8 @@ void ReportError(const int err, const string where)
 
 void ShowStatus()
   {
-   string state = g_socket != INVALID_HANDLE ? "connected" : "waiting for Vela Desktop";
-   Comment(StringFormat("Vela Bridge %s:%u - %s - %d live stream(s)\nServer offset: UTC%+.1f%s",
+   string state = g_socket != INVALID_HANDLE ? "connected" : "waiting for Zentra";
+   Comment(StringFormat("Zentra Bridge %s:%u - %s - %d live stream(s)\nServer offset: UTC%+.1f%s",
                         InpHost, InpPort, state, ArraySize(g_subs), g_offset / 3600.0,
                         g_nyClose ? " (follows US daylight saving)" : ""));
   }
@@ -202,7 +202,7 @@ bool SendRaw(const string text)
    uchar chunk[];
    while(sent < len)
      {
-      int size = MathMin(VELA_CHUNK_BYTES, len - sent);
+      int size = MathMin(ZENTRA_CHUNK_BYTES, len - sent);
       ArrayCopy(chunk, buf, 0, sent, size);
       int n = SocketSend(g_socket, chunk, size);
       if(n > 0)
@@ -211,7 +211,7 @@ bool SendRaw(const string text)
          stalls = 0;
          continue;
         }
-      if(!SocketIsConnected(g_socket) || ++stalls > VELA_SEND_STALLS)
+      if(!SocketIsConnected(g_socket) || ++stalls > ZENTRA_SEND_STALLS)
         {
          Disconnect("send failed");
          return(false);
@@ -227,7 +227,7 @@ void PumpRead()
      {
       if(!SocketIsConnected(g_socket))
         {
-         Disconnect("closed by Vela Desktop");
+         Disconnect("closed by Zentra");
          return;
         }
       uint avail = SocketIsReadable(g_socket);
@@ -327,7 +327,7 @@ string AccountKey()
 void SendHello()
   {
    g_helloAccount = AccountKey();
-   string s = "{\"ev\":\"hello\",\"protocol\":" + IntegerToString(VELA_PROTOCOL)
+   string s = "{\"ev\":\"hello\",\"protocol\":" + IntegerToString(ZENTRA_PROTOCOL)
               + ",\"login\":" + IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))
               + ",\"connected\":" + (TerminalInfoInteger(TERMINAL_CONNECTED) ? "true" : "false")
               + ",\"server\":\"" + JsonEscape(AccountInfoString(ACCOUNT_SERVER))
@@ -411,7 +411,7 @@ void OpBars(const long id, const string &line)
       limit = InpMaxBars;
    datetime stop = toMs > 0 ? ToServer(toMs, tf) : TimeTradeServer() + 7 * 86400;
 
-   int want = limit > 0 ? limit : VELA_DEFAULT_BARS;
+   int want = limit > 0 ? limit : ZENTRA_DEFAULT_BARS;
    MqlRates r[];
    int n = -1;
    ulong deadline = GetTickCount64() + InpHistoryWaitMs;
@@ -458,7 +458,7 @@ void OpBars(const long id, const string &line)
       if(i > first)
          StringAdd(out, ",");
       StringAdd(out, BarJson(r[i], tf, digits));
-      if((i - first + 1) % VELA_BARS_PER_SEND == 0)
+      if((i - first + 1) % ZENTRA_BARS_PER_SEND == 0)
         {
          if(!SendRaw(out))
             return;
@@ -483,7 +483,7 @@ bool TradingAllowed(string &why)
       why = "Algo Trading is off in the terminal";
    else
       if(!MQLInfoInteger(MQL_TRADE_ALLOWED))
-         why = "Allow Algo Trading in the VelaBridge Expert Advisor settings";
+         why = "Allow Algo Trading in the ZentraBridge Expert Advisor settings";
       else
          if(!AccountInfoInteger(ACCOUNT_TRADE_ALLOWED))
             why = "Trading is not allowed on this account";
@@ -943,7 +943,7 @@ int OffsetAt(const datetime utc)
 void DetectServerTime()
   {
    g_lastDetect = GetTickCount64();
-   if(InpTimeMode == VELA_TIME_FIXED)
+   if(InpTimeMode == ZENTRA_TIME_FIXED)
      {
       g_nyClose = false;
       g_offset = InpFixedOffsetMinutes * 60;

@@ -54,5 +54,5 @@ fn main() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("failed to run Vela");
+        .expect("failed to run Zentra");
 }

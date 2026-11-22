@@ -3,7 +3,7 @@ import type { BarRange, SymbolInfo } from '../../../core/ports/MarketDataFeed';
 import type { DataProvider, ProviderInfo, SymbolDescriptor } from '../../../core/ports/DataProvider';
 import type { Unsubscribe } from '../../../core/util/types';
 
-/** Where Vela Desktop's bridge accepts chart connections. */
+/** Where Zentra's bridge accepts chart connections. */
 export const DEFAULT_MT5_BRIDGE_URL = 'ws://127.0.0.1:18766';
 
 /** Timeframes the terminal serves natively (canonical keys). */
@@ -30,9 +30,9 @@ export type Mt5BarRow = [number, number, number, number, number, number];
 
 /** Bridge connection state, for hosts that show it. */
 export interface Mt5Status {
-    /** The bridge in Vela Desktop is reachable. */
+    /** The bridge in Zentra is reachable. */
     bridge: boolean;
-    /** A terminal running the VelaBridge Expert Advisor is connected to the bridge. */
+    /** A terminal running the ZentraBridge Expert Advisor is connected to the bridge. */
     terminal: boolean;
     /** The trade server the terminal is logged in to. */
     server?: string;
@@ -122,8 +122,8 @@ const streamKey = (symbol: string, tf: string): string => `${symbol}\u0000${tf}`
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /**
- * MetaTrader 5 market data, through the VelaBridge Expert Advisor and the bridge
- * built into Vela Desktop. Serves every symbol the terminal's broker lists, history
+ * MetaTrader 5 market data, through the ZentraBridge Expert Advisor and the bridge
+ * built into Zentra. Serves every symbol the terminal's broker lists, history
  * from the terminal's own database, and live bars as the terminal receives ticks.
  *
  *   chart.data.registerProvider('mt5', new Mt5Provider());
@@ -335,7 +335,7 @@ export class Mt5Provider implements DataProvider {
             if (!this.send({ id, op, ...params })) {
                 clearTimeout(timer);
                 this.pending.delete(id);
-                reject(new Mt5Error('bridge-offline', 'Vela Desktop’s MetaTrader 5 bridge is not reachable'));
+                reject(new Mt5Error('bridge-offline', 'Zentra’s MetaTrader 5 bridge is not reachable'));
             }
         });
     }
@@ -351,7 +351,7 @@ export class Mt5Provider implements DataProvider {
             };
             const timer = setTimeout(() => {
                 this.terminalWaiters.delete(done);
-                reject(new Mt5Error('terminal-offline', 'MetaTrader 5 is not connected. Attach the VelaBridge Expert Advisor to a chart in the terminal.'));
+                reject(new Mt5Error('terminal-offline', 'MetaTrader 5 is not connected. Attach the ZentraBridge Expert Advisor to a chart in the terminal.'));
             }, this.terminalWaitMs);
             this.terminalWaiters.add(done);
         });
@@ -385,7 +385,7 @@ export class Mt5Provider implements DataProvider {
         ws.onclose = () => {
             if (this.ws !== ws) return;
             this.ws = null;
-            this.failPending(new Mt5Error('bridge-offline', 'Lost the connection to Vela Desktop’s MetaTrader 5 bridge'));
+            this.failPending(new Mt5Error('bridge-offline', 'Lost the connection to Zentra’s MetaTrader 5 bridge'));
             this.setStatus({ bridge: false, terminal: false });
             this.scheduleReconnect();
         };

@@ -106,7 +106,11 @@ ws.maximizedCell;        //  the other cells keep everything; layout/state chang
 ws.swapCells('btc', 'eth'); // the two cells trade SLOTS (arrangement only — cells untouched)
 ws.setSymbolFavorites(['NASDAQ:AAPL', 'binance:BTCUSDT']); // the starred symbols, listed first in the symbol search
 ws.symbolFavorites;      //  (a star on a search row adds or removes one; saved with the state)
-ws.on('cell:active' | 'layout:changed' | 'cell:maximized' | 'cell:created' | 'cell:destroyed' | 'cell:priceStyle' | 'symbolFavorites:changed' | 'state:changed' | 'locale:changed', cb);
+ws.saveIndicatorTemplate('Trend'); // the active chart's indicators, with their inputs and style, under a name
+ws.applyIndicatorTemplate('Trend'); // replaces the active chart's indicators with the template's (false: no such name)
+ws.indicatorTemplates;   // [{ name, indicators }] — also the top bar's templates menu, beside Indicators
+ws.setIndicatorTemplates([]); // replace the list (delete = set it without one); saved with the state
+ws.on('cell:active' | 'layout:changed' | 'cell:maximized' | 'cell:created' | 'cell:destroyed' | 'cell:priceStyle' | 'symbolFavorites:changed' | 'indicatorTemplates:changed' | 'state:changed' | 'locale:changed', cb);
 ```
 
 **Rule of thumb:** hold the cell (or its identity), read `cell.chart` at the point of
@@ -309,10 +313,12 @@ The state SURFACE is the product; persistence is an adapter on top of it.
 ```ts
 const state = ws.getState();
 // → { version: 1, layout, trackSizes?, activeCellId?, sync?, timezone?, theme?, favorites?,
-//     timeframeFavorites?, symbolFavorites?, drawingTools?, charts: […], ext? }
+//     timeframeFavorites?, symbolFavorites?, indicatorTemplates?, drawingTools?, charts: […], ext? }
 // `theme` = the color theme by id ('dark', 'light' or a registered theme's id; a custom
 // theme object has none and is not saved). It applies before the charts, so each chart's
 // own saved colors stay on top of it. `symbolFavorites` = the starred symbols, in order.
+// `indicatorTemplates` = [{ name, indicators }], each `indicators` in a chart's own shape
+// below — shared by every chart, applied to one at a time.
 // `drawingTools` = { defaults?, templates?, magnet?, stay? }: each drawing tool's remembered
 // settings (what its next drawing starts from), its saved styles, the magnet and
 // stay-in-drawing-mode — shared by every chart of the workspace, like the favorite stars.
@@ -658,7 +664,7 @@ Entries come from one shared vocabulary:
 | `'timeframes'` | The favorite chips + timeframe dropdown group. |
 | `'style'` | The chart-style dropdown. |
 | `'layout'` | The layout dropdown (renders on multi-chart shells only). |
-| `'indicators'` | The Indicators slot — the built-in button, or a plugin's [slot override](../contributing/plugin-sdk.md#replacing-a-built-in-button--slot-overrides). Omitting it removes the button, the mobile stop, the `/` shortcut, and skips the picker dialog. |
+| `'indicators'` | The Indicators slot — the built-in button with the indicator templates menu beside it, or a plugin's [slot override](../contributing/plugin-sdk.md#replacing-a-built-in-button--slot-overrides) (which replaces both). Omitting it removes the buttons, the mobile stop, the `/` shortcut, and skips the picker dialog. |
 | `'undo-redo'` | The undo/redo pair. |
 | `'alerts'` | The alerts bell (badge included). |
 | `'panels'` | The side-panel toggle group (object tree, data window, contributed panels). |

@@ -45,7 +45,7 @@ export interface Mt5PendingOrder {
     ticket: number;
     symbol: string;
     digits: number;
-    /** An {@link Mt5OrderType}, or a type Vela does not place (`buy_stop_limit`, …). */
+    /** An {@link Mt5OrderType}, or a type Zentra does not place (`buy_stop_limit`, …). */
     type: string;
     volume: number;
     price: number;
@@ -101,7 +101,7 @@ export interface Mt5TradeResult {
 }
 
 /**
- * Trading through the VelaBridge Expert Advisor, over an {@link Mt5Provider}'s connection.
+ * Trading through the ZentraBridge Expert Advisor, over an {@link Mt5Provider}'s connection.
  * A rejected request throws an `Mt5Error` whose message is the terminal's reason. A
  * timed-out request may still have reached the broker: re-read the snapshot before retrying.
  *

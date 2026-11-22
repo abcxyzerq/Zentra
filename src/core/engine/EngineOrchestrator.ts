@@ -44,6 +44,7 @@ import { textOf } from '../i18n/text';
 import type { Translator } from '../i18n/types';
 import { messageOnly } from '../native-indicators/localize';
 import type { ReplayBounds, ReplayController, ReplayEndReason, ReplayStartOptions, ReplayState, ReplayTick, ReplayTickSource } from '../ReplayControl';
+import { ReplayPace } from '../replayPace';
 
 export interface ResolvedConfig {
     market: MarketConfig;
@@ -121,9 +122,9 @@ const REPLAY_DEEPEN_MAX_BARS = 5_000;
 const REPLAY_AHEAD_BARS = 1_000;
 const REPLAY_AHEAD_LOW = 200;
 
-/** Floor between two intrabar updates of a replayed bar (~one frame) — at a faster pace,
- *  ticks are folded into one update rather than painted faster than the screen refreshes. */
-const MIN_TICK_UPDATE_MS = 16;
+/** Hidden bars whose ticks are requested ahead: one request per bar, so a fast pace over a
+ *  source slower than one bar's playback needs several in flight to keep up. */
+const TICK_PREFETCH_BARS = 8;
 
 /** Window over which a forming bar's live ticks fold into one re-run of a whole-history
  *  native (a classic study recomputes every bar); the window's last tick always lands. */
@@ -221,19 +222,19 @@ export class EngineOrchestrator implements IndicatorController, PaneController, 
     /** Intrabar prices for the bars replay reveals — null ≡ whole bars. */
     private replayTickSource: ReplayTickSource | null = null;
     /** The bar being revealed tick by tick: its stored form (what it settles on), its ticks,
-     *  the next tick to apply, the candle built so far, the volume each tick adds when the
-     *  ticks carry none, and its pacing (ticks per update, ms between updates — one play
-     *  interval per tick — and the clock time tick 0 is due at, so late timers catch up). */
+     *  the next tick to apply, the candle built so far, and the volume each tick adds when
+     *  the ticks carry none. */
     private replayForming: {
         bar: OHLCV;
         ticks: readonly ReplayTick[];
         next: number;
         candle: OHLCV | null;
         volumeEach: number | null;
-        batch: number;
-        delayMs: number;
-        origin: number;
     } | null = null;
+    /** Timed playback's clock: one update (a tick, or a whole bar) per play interval. */
+    private readonly replayPace = new ReplayPace();
+    /** Timed playback is held on ticks or bars still loading. */
+    private replayWaiting = false;
     /** Tick requests by bar time, shared by prefetch and playback; `ticks` once they landed. */
     private replayTickFetches = new Map<number, { ticks: readonly ReplayTick[] | null; done: Promise<void> }>();
     /** Aborts the tick requests in flight — renewed whenever the replay moves on. */
@@ -791,7 +792,7 @@ export class EngineOrchestrator implements IndicatorController, PaneController, 
         }
         const replayCarry =
             this.replayQueue && sameClock && this.rawBars.length > 0
-                ? { revealedEnd: this.rawBars[this.rawBars.length - 1]!.time + this.barIntervalMs(), playing: this.replayPlaying, cancelled: false }
+                ? { revealedEnd: this.replayRevealedEnd(), playing: this.replayPlaying, cancelled: false }
                 : pending && sameClock
                   ? { revealedEnd: pending.revealedEnd, playing: pending.playing, cancelled: false }
                   : null;
@@ -1207,6 +1208,13 @@ export class EngineOrchestrator implements IndicatorController, PaneController, 
         const tape = this.replayQueue ? [...this.rawBars, ...this.replayQueue] : this.rawBars;
         let cut = 0;
         while (cut < tape.length && tape[cut]!.time <= opts.from) cut += 1;
+        // The point predates the source's history (a capped source, a fine timeframe): start at
+        // its oldest bars with the chart's own depth on screen, not on a lone first bar.
+        // The depth from before any deepening (unset is the feed's default), as a window starts with.
+        if (cut === 0) {
+            const depth = (this.replayDepth ? this.replayDepth.bars : this.config.market.bars) ?? 500;
+            cut = Math.min(depth, REPLAY_DEEPEN_MAX_BARS, tape.length - 1);
+        }
         cut = Math.max(1, cut);
         if (cut >= tape.length) {
             console.warn('[vela] chart.replay.start() ignored — no bar opens after the requested time');
@@ -1362,11 +1370,13 @@ export class EngineOrchestrator implements IndicatorController, PaneController, 
      * market switch would. Returns whether the replay is back already — a start with no
      * history to wait for cuts synchronously (an async function runs up to its first await).
      */
-    private resumeCarriedReplay(start: Promise<void>, carry: { playing: boolean; cancelled: boolean }, held = false): boolean {
+    private resumeCarriedReplay(start: Promise<void>, carry: { revealedEnd: number; playing: boolean; cancelled: boolean }, held = false): boolean {
         if (this.replayQueue && this.replayCarrying === carry) this.replayCarrying = null; // back already
         const gen = this.generation;
         void start.then(() => {
             if (this.replayCarrying === carry) this.replayCarrying = null;
+            // The bar still open at the carried time forms up to it, when its ticks can say how far.
+            if (!carry.cancelled && this.generation === gen) this.replayFormTo(carry.revealedEnd);
             if (held && this.generation === gen) {
                 this.endLoad();
                 // The switch held the new market's bars and consumers back for the window: without
@@ -1382,6 +1392,14 @@ export class EngineOrchestrator implements IndicatorController, PaneController, 
             else if (carry.playing) this.replayPlay();
         });
         return this.replayQueue !== null;
+    }
+
+    /** The time the replay has revealed up to: the close of the last bar on screen, or — for a
+     *  bar still forming tick by tick — the time its last applied tick had traded by. */
+    private replayRevealedEnd(): number {
+        const f = this.replayForming;
+        const end = f && f.next > 0 ? f.ticks[f.next - 1]!.end : undefined;
+        return end ?? this.rawBars[this.rawBars.length - 1]!.time + this.barIntervalMs();
     }
 
     replayStepUpdate(): boolean {
@@ -1452,8 +1470,9 @@ export class EngineOrchestrator implements IndicatorController, PaneController, 
         }
         this.clearReplayTimer();
         this.replayPlaying = true;
-        if (this.replayForming) this.paceFormingBar(this.replayForming);
-        this.scheduleReplayStep(this.replayForming?.delayMs);
+        this.replayWaiting = false;
+        this.replayPace.restart(this.replayIntervalMs);
+        this.scheduleReplayStep();
         this.events.emit('replay:play', { intervalMs: this.replayIntervalMs });
     }
 
@@ -1517,64 +1536,70 @@ export class EngineOrchestrator implements IndicatorController, PaneController, 
         return first && last ? { first: first.time, last: Math.max(last.time, this.replayAhead?.horizon ?? 0) } : null;
     }
 
-    private scheduleReplayStep(delayMs = this.replayIntervalMs): void {
+    private scheduleReplayStep(): void {
         this.replayTimer = setTimeout(() => {
             this.replayTimer = null;
             this.replayAdvance();
-        }, delayMs);
+        }, this.replayPace.nextDelay());
     }
 
-    /** One beat of timed playback: the forming bar's next ticks, else the next bar — whole,
-     *  or opened from its ticks (waiting for them when they have not landed yet). */
+    /** One beat of timed playback: every update due on the clock, one tick or one whole bar
+     *  each. A bar whose ticks have not landed, or a windowed replay at the end of its
+     *  stretch, holds playback; it resumes with an update at once when they land. */
     private replayAdvance(): void {
         if (!this.replayPlaying || !this.replayQueue) return;
+        const pace = this.replayPace;
+        if (this.replayWaiting) pace.restart(this.replayIntervalMs, true);
+        this.replayWaiting = false;
+        for (let due = pace.due(); due > 0 && this.replayPlaying && this.replayQueue; ) {
+            const applied = this.replayUpdate(due);
+            if (applied === 0) {
+                this.replayWaiting = true;
+                return;
+            }
+            pace.advance(applied);
+            due -= applied;
+        }
+        if (this.replayPlaying && this.replayQueue) this.scheduleReplayStep();
+    }
+
+    /** Up to `count` updates: the forming bar's next ticks, else the next bar — whole, or
+     *  opened from its ticks. Returns how many it applied: 0 while it waits for the bar's
+     *  ticks or for the next stretch of bars. */
+    private replayUpdate(count: number): number {
         const forming = this.replayForming;
         if (forming) {
-            // Every tick due by the clock — a timer that fired late (throttling, a busy
-            // frame) catches up instead of stretching the bar past its interval.
-            const due = Math.floor((now() - forming.origin) / this.replayIntervalMs) + 1;
-            this.applyReplayTicks(Math.max(forming.batch, due - forming.next));
-            if (this.replayPlaying) this.scheduleReplayStep(forming.delayMs);
-            return;
+            const n = Math.min(count, forming.ticks.length - forming.next);
+            this.applyReplayTicks(n);
+            return n;
         }
-        const bar = this.replayQueue[0];
-        if (!bar) return void this.refillAhead(); // a windowed replay: playback resumes when the next stretch lands
+        const bar = this.replayQueue![0];
+        if (!bar) {
+            this.refillAhead(); // a windowed replay: playback resumes when the next stretch lands
+            return 0;
+        }
         const entry = this.replayTickSource ? this.requestTicks(bar) : null;
         if (entry && !entry.ticks) {
             const epoch = this.replayTickAbort;
             void entry.done.then(() => {
                 if (this.replayPlaying && this.replayTimer == null && this.replayTickAbort === epoch && this.replayQueue?.[0] === bar) this.replayAdvance();
             });
-            return;
+            return 0;
         }
-        if (!entry?.ticks?.length) {
-            if (this.replayStep() && this.replayPlaying) this.scheduleReplayStep();
-            return;
-        }
-        this.openFormingBar(entry.ticks);
-        if (this.replayPlaying) this.scheduleReplayStep(this.replayForming?.delayMs);
+        if (!entry?.ticks?.length) return this.replayStep() ? 1 : 0;
+        const n = Math.min(count, entry.ticks.length);
+        this.openFormingBar(entry.ticks, n);
+        return n;
     }
 
-    /** Take the next queued bar off the tape and open it at its first tick (the first
-     *  `count` ticks — default: one timed update's worth). */
-    private openFormingBar(ticks: readonly ReplayTick[], count?: number): void {
+    /** Take the next queued bar off the tape and open it with its first `count` ticks. */
+    private openFormingBar(ticks: readonly ReplayTick[], count: number): void {
         const bar = this.replayQueue!.shift()!;
         const volumeEach = ticks.every((t) => t.volume === undefined) ? (bar.volume ?? 0) / ticks.length : null;
-        const forming = { bar, ticks, next: 0, candle: null, volumeEach, batch: 1, delayMs: this.replayIntervalMs, origin: 0 };
-        this.paceFormingBar(forming);
-        this.replayForming = forming;
-        this.applyReplayTicks(count ?? forming.batch);
+        this.replayForming = { bar, ticks, next: 0, candle: null, volumeEach };
+        this.applyReplayTicks(count);
         this.prefetchTicks();
         this.refillAhead();
-    }
-
-    /** One tick per interval, batched when the interval is shorter than a frame; the clock
-     *  is anchored on the ticks already applied (a resume or a pace change carries on from
-     *  there, never jumps). */
-    private paceFormingBar(f: NonNullable<EngineOrchestrator['replayForming']>): void {
-        f.batch = Math.max(1, Math.ceil(MIN_TICK_UPDATE_MS / this.replayIntervalMs));
-        f.delayMs = this.replayIntervalMs * f.batch;
-        f.origin = now() - Math.max(0, f.next - 1) * this.replayIntervalMs;
     }
 
     /** Fold the next `count` ticks into the forming candle; the last one settles the bar. */
@@ -1654,10 +1679,11 @@ export class EngineOrchestrator implements IndicatorController, PaneController, 
         else this.refillAhead();
     }
 
-    /** Ask for the ticks of the next hidden bar ahead of time. */
+    /** Ask for the ticks of the next hidden bars ahead of time. */
     private prefetchTicks(): void {
-        const next = this.replayQueue?.[0];
-        if (next && this.replayTickSource) this.requestTicks(next);
+        const queue = this.replayQueue;
+        if (!queue || !this.replayTickSource) return;
+        for (const bar of queue.slice(0, TICK_PREFETCH_BARS)) this.requestTicks(bar);
     }
 
     /** The (shared) tick request of a queued bar — the source runs once per bar. */
@@ -3472,16 +3498,6 @@ export class EngineOrchestrator implements IndicatorController, PaneController, 
     }
 }
 
-/**
- * Yield long enough for the renderer to paint one frame before the engine's
- * synchronous transpile + execution locks the main thread. Double-rAF guarantees a
- * paint in the browser (the first callback runs pre-paint, the second resumes the
- * frame after); falls back to a macrotask where rAF is unavailable (tests/headless).
- */
-function now(): number {
-    return typeof performance !== 'undefined' ? performance.now() : Date.now();
-}
-
 /** A tick source's answer, kept to the ticks whose price (and optional fields) are finite. */
 function usableTicks(value: unknown): readonly ReplayTick[] {
     if (!Array.isArray(value)) return [];
@@ -3491,6 +3507,12 @@ function usableTicks(value: unknown): readonly ReplayTick[] {
     );
 }
 
+/**
+ * Yield long enough for the renderer to paint one frame before the engine's
+ * synchronous transpile + execution locks the main thread. Double-rAF guarantees a
+ * paint in the browser (the first callback runs pre-paint, the second resumes the
+ * frame after); falls back to a macrotask where rAF is unavailable (tests/headless).
+ */
 function yieldToPaint(): Promise<void> {
     if (typeof requestAnimationFrame === 'function') {
         return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));

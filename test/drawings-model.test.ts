@@ -118,10 +118,12 @@ describe('drawings/Ray Box TextLabel', () => {
         expect(r.hitTest(100, 0, proj, 5)).toBe(true); // on the extended ray (y = 100 - x)
         expect(r.priceRange()).toEqual({ min: 0, max: 50 });
     });
-    it('Box is grabbable inside when filled + reports its price span', () => {
+    it('Box is grabbable on its border only, even when filled + reports its price span', () => {
         const b = createDrawing('box', { paneId: 'price', anchors: [{ time: 0, price: 0 }, { time: 50, price: 50 }] })!;
         expect(b.style.fillColor).toBeTruthy(); // default fill
-        expect(b.hitTest(25, 75, proj, 5)).toBe(true); // inside the filled rect
+        expect(b.hitTest(25, 75, proj, 5)).toBe(false); // inside the filled rect: the chart under it stays reachable
+        expect(b.hitTest(25, 52, proj, 5)).toBe(true); // near the top edge
+        expect(b.hitTest(48, 75, proj, 5)).toBe(true); // near the right edge
         expect(b.priceRange()).toEqual({ min: 0, max: 50 });
         const handles = b.handlePoints(proj);
         expect(handles).toHaveLength(8); // four corners + four edge midpoints

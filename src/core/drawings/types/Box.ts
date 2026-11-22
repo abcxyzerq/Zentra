@@ -4,7 +4,7 @@ import type { DrawingPoint, Projector } from '../geometry';
 import type { SettingsSchema } from '../schema';
 import { TEXT_ALIGN_FIELDS, TEXT_FIELDS, BORDER_FIELDS, LINE_STYLE_OPTIONS } from '../schema';
 import type { LineStyle } from '../../model/series';
-import { distToSegment, handleAt, pointInBox } from '../hittest';
+import { distToSegment, handleAt } from '../hittest';
 
 /**
  * A rectangle defined by two opposite corners. Optional fill + border.
@@ -59,8 +59,8 @@ export class Box extends Drawing {
     hitTest(px: number, py: number, proj: Projector, tol: number): boolean {
         const r = this.visualRect(proj);
         if (!r) return false;
-        // A filled box is grabbable anywhere inside; otherwise only near its border.
-        if (this.style.fillColor && pointInBox(px, py, r.x1, r.y1, r.x2, r.y2)) return true;
+        // Only near its border, filled or not: a box often covers a large part of the chart, and
+        // grabbing it anywhere inside would get in the way of everything drawn or clicked there.
         const edges: Array<[number, number, number, number]> = [
             [r.x1, r.y1, r.x2, r.y1],
             [r.x2, r.y1, r.x2, r.y2],

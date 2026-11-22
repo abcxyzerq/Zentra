@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window draws its own title bar: it moves, resizes, minimizes, maximizes and closes the window.",
+  "description": "The main window draws its own title bar: it moves, resizes, minimizes, maximizes and closes the window. It also opens the windows charts pop out into.",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -10,6 +10,7 @@
     "core:window:allow-internal-toggle-maximize",
     "core:window:allow-minimize",
     "core:window:allow-toggle-maximize",
-    "core:window:allow-close"
+    "core:window:allow-close",
+    "core:webview:allow-create-webview-window"
   ]
 }

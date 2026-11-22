@@ -37,7 +37,6 @@ function mount(live: ReturnType<typeof feedOf>) {
     const handle = desc.mount({ host: ws, toast() {}, togglePanel() {} } as never, body, { slot: document.createElement('div'), close() {} } as never)!;
     handle.onChart!({ market: { symbol: 'mt5:XAUUSD' }, data: { resolve: () => ({ ticker: 'XAUUSD' }) }, drawings: { all: () => [] }, on: () => () => {} } as never);
     body.querySelectorAll<HTMLButtonElement>('.vt-seg button')[4]!.click(); // size in lots: no stop loss needed
-    for (const sw of body.querySelectorAll<HTMLButtonElement>('.vt-switch')) sw.click(); // stop loss and take profit off
     return { router, ws, submit: body.querySelector<HTMLButtonElement>('.vt-submit')! };
 }
 
