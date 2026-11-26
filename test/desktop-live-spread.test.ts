@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
-import { registerLiveSpread } from '../desktop/live-spread';
-import { createTradeRouter } from '../desktop/trade-route';
-import type { TradeFeed } from '../desktop/trading';
+import { registerLiveSpread } from '../desktop/trading/live-spread';
+import { createTradeRouter } from '../desktop/trading/trade-route';
+import type { TradeFeed } from '../desktop/trading/trade-feed';
 
 function chart(symbol: string) {
     const handlers = new Map<string, () => void>();

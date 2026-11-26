@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { loadPresetStorage } from '../desktop/preset';
+import { loadPresetStorage } from '../desktop/shell/preset';
 
 type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
 const withTauri = (invoke: Invoke): void => {

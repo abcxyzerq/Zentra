@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fromLocalInput, nextDay, nextSessionOpen, nextWeek, toLocalInput, zonedTime } from '../desktop/sessions';
+import { fromLocalInput, nextDay, nextSessionOpen, nextWeek, toLocalInput, zonedTime } from '../desktop/replay/sessions';
 
 const utc = (y: number, m: number, d: number, h = 0, min = 0) => Date.UTC(y, m - 1, d, h, min);
 

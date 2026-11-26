@@ -31,7 +31,7 @@ const TERMINAL_IDLE: Duration = Duration::from_secs(120);
 /// (its own timeout defaults to 120 s), and the terminal may stay connected for days.
 const PENDING_TTL: Duration = Duration::from_secs(600);
 /// Operations a chart may forward to the terminal. Everything else is dropped.
-const FORWARDED_OPS: [&str; 8] = ["bars", "symbols", "info", "snapshot", "order", "close", "cancel", "modify"];
+const FORWARDED_OPS: [&str; 9] = ["bars", "symbols", "info", "snapshot", "deals", "order", "close", "cancel", "modify"];
 
 pub struct Config {
     pub terminal_addr: SocketAddr,
@@ -81,8 +81,9 @@ impl State {
 
     fn status(&self) -> String {
         match &self.terminal {
-            Some(t) => json!({ "ev": "status", "terminal": true, "hello": t.hello }).to_string(),
-            None => json!({ "ev": "status", "terminal": false }).to_string(),
+            // "ops" lets other local readers see what this relay forwards before asking.
+            Some(t) => json!({ "ev": "status", "terminal": true, "hello": t.hello, "ops": FORWARDED_OPS }).to_string(),
+            None => json!({ "ev": "status", "terminal": false, "ops": FORWARDED_OPS }).to_string(),
         }
     }
 

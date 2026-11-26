@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fillKind, registerFillSound } from '../desktop/fill-sound';
-import { audibleRange, playSound } from '../desktop/sounds';
-import { createTradeRouter } from '../desktop/trade-route';
-import type { TradeFeed } from '../desktop/trading';
+import { fillKind, registerFillSound } from '../desktop/trading/fill-sound';
+import { audibleRange, playSound } from '../desktop/trading/sounds';
+import { createTradeRouter } from '../desktop/trading/trade-route';
+import type { TradeFeed } from '../desktop/trading/trade-feed';
 import type { Mt5Position, Mt5Snapshot } from '../src/data/providers/mt5';
 
-vi.mock('../desktop/sounds', async (load) => ({ ...(await load<typeof import('../desktop/sounds')>()), playSound: vi.fn(), preloadSound: vi.fn() }));
+vi.mock('../desktop/trading/sounds', async (load) => ({ ...(await load<typeof import('../desktop/trading/sounds')>()), playSound: vi.fn(), preloadSound: vi.fn() }));
 
 type Pos = Partial<Mt5Position> & { ticket: number };
 

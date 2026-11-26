@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readTicket } from '../desktop/trade-panel';
+import { readTicket } from '../desktop/trading/trade-panel';
 import type { Mt5Snapshot, Mt5SymbolSpec } from '../src/data/providers/mt5';
 
 const spec: Mt5SymbolSpec = {

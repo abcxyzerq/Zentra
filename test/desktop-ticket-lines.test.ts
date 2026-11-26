@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
-import { describeTicket, entryEdit, estimate, kindFor, mirrorExit, pendingSeed, ticket, type TicketBridge, type TicketView } from '../desktop/ticket';
-import { defaultExit } from '../desktop/ticket-lines';
-import { exitWorth, type TradeLevel } from '../desktop/trading';
+import { describeTicket, entryEdit, estimate, kindFor, mirrorExit, pendingSeed, ticket, type TicketBridge, type TicketView } from '../desktop/trading/ticket';
+import { defaultExit } from '../desktop/trading/ticket-lines';
+import { exitWorth, type TradeLevel } from '../desktop/trading/trade-lines';
 import type { Mt5SymbolSpec } from '../src/data/providers/mt5';
 
 const view = (over: Partial<TicketView> = {}): TicketView => ({
@@ -137,7 +137,7 @@ describe('the ticket lines', () => {
 
 describe('a ticket sized by risk on the chart', () => {
     it('keeps its Buy from sending until a stop loss sizes it', async () => {
-        const { registerTicketLines } = await import('../desktop/ticket-lines');
+        const { registerTicketLines } = await import('../desktop/trading/ticket-lines');
         const { rendererLayers } = await import('../src/renderers/native/layers');
         registerTicketLines(() => ({ market: { symbol: 'mt5:XAUUSD' }, data: { resolve: () => ({ ticker: 'XAUUSD' }) } }) as never);
         const layer = rendererLayers().find((l) => l.id === 'desktop.ticket-lines')!.create();

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
-import { linkWindow, type WindowPort } from '../desktop/window-sync';
+import { linkWindow, type WindowPort } from '../desktop/shell/window-sync';
 
 /** Channels on one name: a message reaches every other port, never its sender, as BroadcastChannel does. */
 function hub() {

@@ -326,6 +326,8 @@ export class NativeRenderer implements IChartRenderer {
     /** A data-tier paint has happened (scales + drawing resolvers are real) — gates the
      *  cheap chrome-only repaint so it never draws over placeholder state. */
     private paintedData = false;
+    /** Frames were dropped while the chart could not be seen; the next visible frame paints in full. */
+    private skippedHidden = false;
 
     private skeletonClockMs = 0; // monotonic clock for the loading-skeleton pulse (advanced per animator frame)
     private candleBodyAlpha = 1; // candle body-fill opacity (constant; style layers may modulate later)
@@ -3469,6 +3471,16 @@ export class NativeRenderer implements IChartRenderer {
         // Scheduler invalidation (live tick, hover) must NOT also paint — else both run
         // each frame. The animTick will reflect the change on its next frame.
         if (this.animator.active) return;
+        // A chart under a `visibility: hidden` or `display: none` ancestor (a background tab)
+        // still takes live ticks; painting them is wasted work, so frames wait until it shows.
+        if (this.wrapper?.checkVisibility?.({ visibilityProperty: true }) === false) {
+            this.skippedHidden = true;
+            return;
+        }
+        if (this.skippedHidden) {
+            this.skippedHidden = false;
+            level = InvalidateLevel.Full;
+        }
         if (repaintsData(level)) {
             this.computeScales();
             this.paintData();

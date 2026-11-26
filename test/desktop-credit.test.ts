@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach } from 'vitest';
-import { hideChartMark, installCredit } from '../desktop/credit';
+import { hideChartMark, installCredit } from '../desktop/shell/credit';
 import { rendererDefaults, unregisterRendererDefaults } from '../src/plugin';
 import { ATTRIBUTION_URL } from '../src/renderers/native/chrome/AttributionMark';
 

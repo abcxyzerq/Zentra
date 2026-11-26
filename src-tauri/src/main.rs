@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod journal;
 mod mt5_bridge;
 
 use std::{fs, io::ErrorKind, path::PathBuf};
@@ -47,12 +48,19 @@ fn remove_preset(app: tauri::AppHandle, key: String) -> Result<(), String> {
 }
 
 fn main() {
-    tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![read_preset, write_preset, remove_preset])
+    let app = tauri::Builder::default()
+        .manage(journal::JournalServer::default())
+        .invoke_handler(tauri::generate_handler![read_preset, write_preset, remove_preset, journal::journal_url])
         .setup(|_app| {
             tauri::async_runtime::spawn(mt5_bridge::run(mt5_bridge::Config::from_env()));
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("failed to run Zentra");
+    app.run(|handle, event| {
+        // The journal's server must not outlive the app, or it keeps its port and database open.
+        if let tauri::RunEvent::Exit = event {
+            handle.state::<journal::JournalServer>().stop();
+        }
+    });
 }

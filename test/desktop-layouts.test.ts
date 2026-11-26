@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { onTabContent } from '../desktop/layouts';
+import { onTabContent } from '../desktop/shell/layouts';
 import type { VelaWorkspace, WorkspaceState } from '../src/workspace';
 
 const tab = (state: Partial<WorkspaceState>) => ({ getState: () => ({ version: 1, layout: '1', charts: [], ...state }) }) as unknown as VelaWorkspace;

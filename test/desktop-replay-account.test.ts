@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
-import { followReplay } from '../desktop/replay-account';
-import { createTradeRouter } from '../desktop/trade-route';
-import type { TradeFeed } from '../desktop/trading';
+import { followReplay } from '../desktop/replay/replay-account';
+import { createTradeRouter } from '../desktop/trading/trade-route';
+import type { TradeFeed } from '../desktop/trading/trade-feed';
 import type { WorkspaceWidgetContext } from '../src/workspace';
 import type { OHLCV } from '../src/core/model/ohlcv';
 

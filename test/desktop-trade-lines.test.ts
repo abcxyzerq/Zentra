@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { moveLevel, tradeLevels } from '../desktop/trading';
+import { moveLevel, tradeLevels } from '../desktop/trading/trade-lines';
 import type { Mt5Snapshot } from '../src/data/providers/mt5';
 
 const snapshot = {

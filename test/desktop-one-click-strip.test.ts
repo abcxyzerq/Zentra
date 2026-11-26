@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { legendStripsProviderFor, sidePanels, type LegendStripView, type WidgetContext } from '../src/widget/contributions';
-import { registerTradePanel } from '../desktop/trade-panel';
-import { registerOneClick } from '../desktop/one-click';
-import type { TradeFeed } from '../desktop/trading';
-import { createTradeRouter } from '../desktop/trade-route';
-import { ticket } from '../desktop/ticket';
+import { registerTradePanel } from '../desktop/trading/trade-panel';
+import { registerOneClick } from '../desktop/trading/one-click';
+import type { TradeFeed } from '../desktop/trading/trade-feed';
+import { createTradeRouter } from '../desktop/trading/trade-route';
+import { ticket } from '../desktop/trading/ticket';
 
 const spec = {
     symbol: 'XAUUSD', digits: 2, tickSize: 0.01, tickValueLoss: 0.01, tickValueProfit: 0.01,

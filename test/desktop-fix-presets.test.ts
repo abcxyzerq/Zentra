@@ -11,7 +11,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 
 import { VelaWorkspace } from '../src/workspace/VelaWorkspace';
 import type { WorkspaceState } from '../src/workspace';
-import { onTabContent, snapshot } from '../desktop/layouts';
+import { onTabContent, snapshot } from '../desktop/shell/layouts';
 
 beforeAll(() => {
     Element.prototype.animate ??= (() => ({ cancel() {}, finish() {}, addEventListener() {} })) as unknown as Element['animate'];

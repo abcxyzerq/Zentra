@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from 'vitest';
-import { registerPriceAlerts } from '../desktop/price-alerts';
+import { registerPriceAlerts } from '../desktop/trading/price-alerts';
 
 type Handler = (payload: never) => void;
 

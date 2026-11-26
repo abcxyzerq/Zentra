@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeAll } from 'vitest';
-import { registerReplay, replayShortcuts } from '../desktop/replay';
+import { registerReplay, replayShortcuts } from '../desktop/replay/replay';
 import { KeymapManager } from '../src/ui/keymap';
-import { createTradeRouter } from '../desktop/trade-route';
-import type { TradeFeed } from '../desktop/trading';
+import { createTradeRouter } from '../desktop/trading/trade-route';
+import type { TradeFeed } from '../desktop/trading/trade-feed';
 import { widgetActions, widgetAttachments } from '../src/widget/contributions';
 import type { VelaWorkspace, WorkspaceWidgetContext } from '../src/workspace';
 

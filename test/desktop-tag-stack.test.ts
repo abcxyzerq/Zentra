@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
-import { stackTags, type StackRow } from '../desktop/tag-stack';
+import { stackTags, type StackRow } from '../desktop/trading/tag-stack';
 
 /** A tag strip of a fixed width (jsdom lays nothing out, so the width is declared). */
 function tag(width: number): HTMLElement {
@@ -34,6 +34,24 @@ describe('price-line tag stacking', () => {
         stackTags([sl, far, tp, entry]);
         expect([entry, tp, sl].map((r) => r.el.style.right)).toEqual(['12px', '65px', '108px']);
         expect(far.el.style.right).toBe('');
+    });
+
+    it('reads every width before writing any offset, and leaves unchanged offsets alone', () => {
+        // Each frame runs this: a write between two reads forces a layout per stacked tag.
+        const log: string[] = [];
+        const spy = (width: number): HTMLElement => {
+            const el = document.createElement('div');
+            let right = '';
+            Object.defineProperty(el, 'offsetWidth', { get: () => (log.push('read'), width) });
+            Object.defineProperty(el, 'style', { value: { get right() { return right; }, set right(v: string) { log.push('write'); right = v; } } });
+            return el;
+        };
+        const rows: StackRow[] = [{ el: spy(50), y: 200, rank: 0 }, { el: spy(40), y: 205, rank: 1 }, { el: spy(30), y: 210, rank: 2 }];
+        stackTags(rows);
+        expect(log.lastIndexOf('read')).toBeLessThan(log.indexOf('write'));
+        log.length = 0;
+        stackTags(rows);
+        expect(log.filter((e) => e === 'write')).toEqual([]);
     });
 
     it('clears an offset once the lines move apart again', () => {

@@ -12,16 +12,30 @@ npm ci
 npm run desktop
 ```
 
-Build on the target operating system with `npm run desktop:package`. Installers are
-written under `src-tauri/target/release/bundle/`. On Windows this needs Microsoft C++
+Build on the target operating system with `npm run desktop:package`. It first builds
+Zentra Journal and stages its server and Node runtime in `src-tauri/journal/`
+(`npm run desktop:journal`; the journal's repository sits next to this one, or set
+`ZENTRA_JOURNAL_DIR` to it). Installers are written under `src-tauri/target/release/bundle/`. On Windows this needs Microsoft C++
 Build Tools and WebView2; Linux needs WebKitGTK and the other Tauri system packages.
 The repository LICENSE and NOTICE apply.
+
+## Journal
+
+The **Journal** button in the right sidebar opens Zentra Journal over the charts; the
+header's restore button docks it as a column instead. Zentra starts the journal the first
+time you open it, on `127.0.0.1` only, keeps its data in Zentra's data folder under
+`journal/`, and stops it when Zentra closes. The journal reads your MetaTrader 5 deals
+through the same bridge as the charts. To try the panel in the browser preview
+(`npm run desktop:web:dev`), run the journal yourself and set `VITE_JOURNAL_URL` to its
+address in `desktop/.env.local`.
 
 ## Connect MetaTrader 5
 
 The ZentraBridge Expert Advisor in [`mt5/ZentraBridge.mq5`](mt5/ZentraBridge.mq5) sends the
 terminal's symbols, history and live bars to Zentra, and places, closes and cancels
-the orders you confirm in Zentra's **Trade** panel. It never trades on its own.
+the orders you confirm in Zentra's **Trade** panel. It never trades on its own. It also
+reads the account's closed deals for local apps that ask Zentra for them, such as a trade
+journal on this computer; those requests only read.
 
 1. In MetaTrader 5, open **File > Open Data Folder** and copy `ZentraBridge.mq5` into
    `MQL5/Experts/`. In the Navigator, right-click **Expert Advisors** and choose
@@ -110,3 +124,19 @@ the terminal is logged in to, demo or real, and shows which one at the top.
   history from its minute data the first time they are asked for; later loads are fast.
 - **Bars are missing after a disconnect.** Live updates resume when the terminal
   reconnects. Switch the timeframe or reload to fetch the bars that closed in between.
+
+## Code layout
+
+`app.ts` builds the main window and `popout-window.ts` a chart popped out of it; both only
+wire the modules below together.
+
+- `trading/` — the account feed and which account each tab trades on, the Trade panel and
+  its ticket, the price lines of positions, orders and the ticket, one-click Buy and Sell,
+  fill sounds and price alerts.
+- `replay/` — the bar replay strip, its demo account and session times.
+- `shell/` — the window around the charts: tabs, theme, presets and layouts, shortcuts,
+  pop-out windows and the Journal panel.
+- `lib/` — small helpers every module shares: element building, change listeners, stored
+  settings, number formats and the bridge to the app shell.
+- `indicators/` — the built-in Killzones and HTF Candles; `mt5/` — the ZentraBridge Expert
+  Advisor.

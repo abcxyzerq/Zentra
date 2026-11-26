@@ -66,6 +66,12 @@ describe('legend strips', () => {
         changed();
         expect(strip()!.children[0]).toBe(button);
         expect(button.textContent).toBe('1.0855Sell');
+        // A quote-only change keeps the strip where it is: placing it measures layout.
+        const measure = vi.spyOn(window, 'getComputedStyle');
+        price = '1.0860';
+        changed();
+        expect(measure).not.toHaveBeenCalled();
+        measure.mockRestore();
 
         input.focus();
         input.value = '2.5';

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from 'vitest';
-import { entryValue, exitValue, initialStop, registerTradeSettings, tradeDisplay } from '../desktop/trade-display';
+import { entryValue, exitValue, initialStop, registerTradeSettings, tradeDisplay } from '../desktop/trading/trade-display';
 import { settingsSectionsFor } from '../src/widget/contributions';
 import type { Vela } from '../src/Vela';
 

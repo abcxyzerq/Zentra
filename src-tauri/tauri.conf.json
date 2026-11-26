@@ -13,5 +13,5 @@
     "withGlobalTauri": true,
     "windows": [{ "title": "Zentra", "width": 1440, "height": 900, "minWidth": 640, "minHeight": 480, "decorations": false }]
   },
-  "bundle": { "active": true, "targets": "all", "icon": ["icons/icon.ico", "icons/icon.png"] }
+  "bundle": { "active": true, "targets": "all", "icon": ["icons/icon.ico", "icons/icon.png"], "resources": { "journal/": "journal/" } }
 }

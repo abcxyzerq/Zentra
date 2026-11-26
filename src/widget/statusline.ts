@@ -579,8 +579,13 @@ export class Statusline {
             control.root.remove();
             this.stripControls.delete(id);
         }
-        if (strip.children.length !== order.length || order.some((node, i) => strip.children[i] !== node)) strip.replaceChildren(...order);
-        strip.hidden = order.length === 0;
+        const reordered = strip.children.length !== order.length || order.some((node, i) => strip.children[i] !== node);
+        if (reordered) strip.replaceChildren(...order);
+        const hidden = order.length === 0;
+        // Live values (a quote on every refresh) pass through here; placing measures layout, and
+        // the strip's place depends on which controls it holds, not on their text.
+        if (!reordered && strip.hidden === hidden) return;
+        strip.hidden = hidden;
         this.placeStrip();
     }
 

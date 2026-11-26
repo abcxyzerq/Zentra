@@ -3,14 +3,15 @@ import { Mt5Provider } from '../src/data/providers/mt5';
 import { PineWorkerEngine } from '@luxalgo/vela-pinets';
 import mainPine from './indicators/main.pine?raw';
 import { registerDesktopIndicators } from './indicators';
-import { installDesktopLook, DESKTOP_THEME_ID } from './theme';
-import { hideChartMark, installCredit } from './credit';
-import { linkWindow } from './window-sync';
-import { GEOMETRY_KEY, handoffKey, type PopOutChart, type PopOutHandoff } from './popout';
+import { installDesktopLook, DESKTOP_THEME_ID } from './shell/theme';
+import { hideChartMark, installCredit } from './shell/credit';
+import { linkWindow } from './shell/window-sync';
+import { GEOMETRY_KEY, handoffKey, type PopOutChart, type PopOutHandoff } from './shell/popout';
+import { readJson, writeJson } from './lib/storage';
 
 // One chart popped out of a tab: its own data connection, no trading.
 const id = new URLSearchParams(location.search).get('id') ?? '';
-const handoff = JSON.parse(localStorage.getItem(handoffKey(id)) ?? 'null') as PopOutHandoff | null;
+const handoff = readJson(handoffKey(id)) as PopOutHandoff | null;
 const stage = document.getElementById('workspace')!;
 
 if (!handoff) {
@@ -46,6 +47,6 @@ if (!handoff) {
         if (chart) channel.postMessage({ kind: 'chart', id, chart } satisfies PopOutChart);
     });
     addEventListener('pagehide', () => {
-        localStorage.setItem(GEOMETRY_KEY, JSON.stringify({ x: screenX, y: screenY, width: innerWidth, height: innerHeight }));
+        writeJson(GEOMETRY_KEY, { x: screenX, y: screenY, width: innerWidth, height: innerHeight });
     });
 }

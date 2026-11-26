@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
 import { KeymapManager, chordOfEvent } from '../src/ui/keymap';
-import { installShortcuts, setShortcut } from '../desktop/shortcuts';
+import { installShortcuts, setShortcut } from '../desktop/shell/shortcuts';
 import type { VelaWorkspace } from '../src/workspace';
 
 const press = (key: string, mods: { ctrl?: boolean; alt?: boolean; shift?: boolean } = {}): KeyboardEvent =>

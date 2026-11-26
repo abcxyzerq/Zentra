@@ -9,3 +9,6 @@ packages/vela-ui/registry/
 
 release/
 src-tauri/target/
+# The journal server and Node runtime staged by `npm run desktop:journal`.
+src-tauri/journal/*
+!src-tauri/journal/README.md

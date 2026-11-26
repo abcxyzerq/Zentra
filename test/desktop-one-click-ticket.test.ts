@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { sidePanels } from '../src/widget/contributions';
-import { registerTradePanel, loadSizing } from '../desktop/trade-panel';
-import type { TradeFeed } from '../desktop/trading';
-import { createTradeRouter } from '../desktop/trade-route';
-import { ticket } from '../desktop/ticket';
+import { registerTradePanel, loadSizing } from '../desktop/trading/trade-panel';
+import type { TradeFeed } from '../desktop/trading/trade-feed';
+import { createTradeRouter } from '../desktop/trading/trade-route';
+import { ticket } from '../desktop/trading/ticket';
 
 const spec = {
     symbol: 'XAUUSD', digits: 2, tickSize: 0.01, tickValueLoss: 0.01, tickValueProfit: 0.01,

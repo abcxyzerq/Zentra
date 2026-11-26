@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { createTradeFeed } from '../desktop/trading';
+import { createTradeFeed } from '../desktop/trading/trade-feed';
 import type { Mt5Provider } from '../src/data/providers/mt5';
 
 /** A terminal that answers every snapshot with the asked symbol's quote. */

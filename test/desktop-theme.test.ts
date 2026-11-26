@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dropTerminalInks, nameSavedThemes, spring, DESKTOP_THEME } from '../desktop/theme';
+import { dropTerminalInks, nameSavedThemes, spring, DESKTOP_THEME } from '../desktop/shell/theme';
 import { DARK_THEME } from '../src';
 import { checkTheme } from '../src/ui';
 

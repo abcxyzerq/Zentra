@@ -8,8 +8,8 @@
 //| listener and relays requests from the chart.                     |
 //+------------------------------------------------------------------+
 #property copyright "Zentra contributors"
-#property version   "1.11"
-#property description "Streams symbols, history and live bars to Zentra,"
+#property version   "1.12"
+#property description "Streams symbols, history, live bars and closed deals to Zentra,"
 #property description "and places, closes and cancels the orders you confirm there."
 
 #include <Trade\Trade.mqh>
@@ -38,6 +38,7 @@ input uint                InpDeviationPoints    = 20;             // Max slippag
 #define ZENTRA_CHUNK_BYTES    32768
 #define ZENTRA_SEND_STALLS    500
 #define ZENTRA_BARS_PER_SEND  1000
+#define ZENTRA_DEALS_PER_PAGE 2000
 
 struct ZentraSub
   {
@@ -313,6 +314,9 @@ void HandleLine(const string &line)
                                  if(op == "modify")
                                     OpModify(id, line);
                                  else
+                                    if(op == "deals")
+                                       OpDeals(id, line);
+                                    else
                      if(id >= 0)
                         SendError(id, "unknown-op", "Unknown operation: " + op);
   }
@@ -334,7 +338,8 @@ void SendHello()
               + "\",\"company\":\"" + JsonEscape(AccountInfoString(ACCOUNT_COMPANY))
               + "\",\"build\":" + IntegerToString(TerminalInfoInteger(TERMINAL_BUILD))
               + ",\"offset\":" + IntegerToString(g_offset)
-              + ",\"usDst\":" + (g_nyClose ? "true" : "false") + "}";
+              + ",\"usDst\":" + (g_nyClose ? "true" : "false")
+              + ",\"deals\":true}";
    SendLine(s);
   }
 
@@ -634,6 +639,108 @@ void OpSnapshot(const long id, const string &line)
       StringAdd(out, ",\"spec\":" + SpecJson(sym));
    StringAdd(out, "}}");
    SendLine(out);
+  }
+
+string DealTypeKey(const ENUM_DEAL_TYPE t)
+  {
+   switch(t)
+     {
+      case DEAL_TYPE_BUY:
+         return("buy");
+      case DEAL_TYPE_SELL:
+         return("sell");
+      case DEAL_TYPE_BALANCE:
+         return("balance");
+      case DEAL_TYPE_CREDIT:
+         return("credit");
+      case DEAL_TYPE_BONUS:
+         return("bonus");
+      case DEAL_TYPE_CORRECTION:
+         return("correction");
+      default:
+         return("other");
+     }
+  }
+
+string DealEntryKey(const ENUM_DEAL_ENTRY e)
+  {
+   switch(e)
+     {
+      case DEAL_ENTRY_IN:
+         return("in");
+      case DEAL_ENTRY_OUT:
+         return("out");
+      case DEAL_ENTRY_INOUT:
+         return("inout");
+      case DEAL_ENTRY_OUT_BY:
+         return("out_by");
+      default:
+         return("other");
+     }
+  }
+
+// The account's closed deals, oldest first, a page at a time: a long history would
+// otherwise become one line of tens of megabytes. "total" counts the whole range.
+void OpDeals(const long id, const string &line)
+  {
+   long fromMs = (long)JsonGetNumber(line, "from", 0);
+   long toMs   = (long)JsonGetNumber(line, "to", 0);
+   int  offset = (int)MathMax(0, JsonGetNumber(line, "offset", 0));
+   int  limit  = (int)JsonGetNumber(line, "limit", ZENTRA_DEALS_PER_PAGE);
+   if(limit <= 0 || limit > ZENTRA_DEALS_PER_PAGE)
+      limit = ZENTRA_DEALS_PER_PAGE;
+   datetime from = fromMs > 0 ? ToServer(fromMs, PERIOD_M1) : 0;
+   datetime to   = toMs > 0 ? ToServer(toMs, PERIOD_M1) : TimeTradeServer() + 86400;
+   if(!HistorySelect(from, to))
+     {
+      SendError(id, "history-unavailable", "The terminal could not load the trade history");
+      return;
+     }
+   int total = HistoryDealsTotal();
+   int last = MathMin(total, offset + limit);
+   string out = "{\"id\":" + IntegerToString(id) + ",\"ok\":true,\"data\":{\"total\":" + IntegerToString(total)
+                + ",\"deals\":[";
+   bool first = true;
+   for(int i = offset; i < last; i++)
+     {
+      ulong ticket = HistoryDealGetTicket(i);
+      if(ticket == 0)
+         continue;
+      string sym = HistoryDealGetString(ticket, DEAL_SYMBOL);
+      int digits = sym != "" ? (int)SymbolInfoInteger(sym, SYMBOL_DIGITS) : 2;
+      long msc = HistoryDealGetInteger(ticket, DEAL_TIME_MSC);
+      // Deal times are server clock; convert like M1 bars so both line up on the chart.
+      long utcMs = msc - (long)OffsetAt((datetime)(msc / 1000) - 7200) * 1000;
+      if(!first)
+         StringAdd(out, ",");
+      first = false;
+      StringAdd(out, "{\"ticket\":" + IntegerToString(ticket)
+                + ",\"order\":" + IntegerToString(HistoryDealGetInteger(ticket, DEAL_ORDER))
+                + ",\"position\":" + IntegerToString(HistoryDealGetInteger(ticket, DEAL_POSITION_ID))
+                + ",\"time\":" + IntegerToString(utcMs)
+                + ",\"type\":\"" + DealTypeKey((ENUM_DEAL_TYPE)HistoryDealGetInteger(ticket, DEAL_TYPE))
+                + "\",\"entry\":\"" + DealEntryKey((ENUM_DEAL_ENTRY)HistoryDealGetInteger(ticket, DEAL_ENTRY))
+                + "\",\"symbol\":\"" + JsonEscape(sym)
+                + "\",\"volume\":" + Num(HistoryDealGetDouble(ticket, DEAL_VOLUME), 8)
+                + ",\"price\":" + Num(HistoryDealGetDouble(ticket, DEAL_PRICE), digits)
+                + ",\"sl\":" + Num(HistoryDealGetDouble(ticket, DEAL_SL), digits)
+                + ",\"tp\":" + Num(HistoryDealGetDouble(ticket, DEAL_TP), digits)
+                + ",\"commission\":" + Num(HistoryDealGetDouble(ticket, DEAL_COMMISSION), 2)
+                + ",\"swap\":" + Num(HistoryDealGetDouble(ticket, DEAL_SWAP), 2)
+                + ",\"fee\":" + Num(HistoryDealGetDouble(ticket, DEAL_FEE), 2)
+                + ",\"profit\":" + Num(HistoryDealGetDouble(ticket, DEAL_PROFIT), 2)
+                + ",\"contractSize\":" + Num(sym != "" ? SymbolInfoDouble(sym, SYMBOL_TRADE_CONTRACT_SIZE) : 0, 2)
+                + ",\"magic\":" + IntegerToString(HistoryDealGetInteger(ticket, DEAL_MAGIC))
+                + ",\"comment\":\"" + JsonEscape(HistoryDealGetString(ticket, DEAL_COMMENT)) + "\"}");
+      if((i - offset + 1) % ZENTRA_BARS_PER_SEND == 0)
+        {
+         if(!SendRaw(out))
+            return;
+         out = "";
+        }
+     }
+   StringAdd(out, "]}}\n");
+   SendRaw(out);
   }
 
 double SnapTo(const double price, const double tick, const int digits)

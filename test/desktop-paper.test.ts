@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PaperAccount, serverDay, type PaperSpec } from '../desktop/paper';
+import { PaperAccount, serverDay, type PaperSpec } from '../desktop/replay/paper';
 import type { OHLCV } from '../src/core/model/ohlcv';
 
 // EURUSD-like: a 0.00001 tick is worth 1 USD per lot, so 100 pips on 1 lot is 1000 USD.
