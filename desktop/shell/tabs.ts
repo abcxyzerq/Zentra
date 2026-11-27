@@ -1,6 +1,7 @@
 import type { Vela } from '../../src/Vela';
 import type { VelaWorkspace, WorkspaceStorage } from '../../src/workspace';
 import { tickerIconEl } from '../../src/widget/symbol-icon';
+import { timeframeLabel } from '../../src/widget/timeframe';
 import { DESKTOP_THEME, FRAME, SANS } from './theme';
 import { chartSymbol } from '../trading/trade-feed';
 import { injectStyles } from '../../src/ui';
@@ -67,6 +68,7 @@ const MAIN = 'main';
 const ICONS = {
     add: '<svg viewBox="0 0 10 10" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M5 1v8M1 5h8"/></svg>',
     close: '<svg viewBox="0 0 10 10" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg>',
+    charts: '<svg viewBox="0 0 10 10" width="9" height="9" fill="none" stroke="currentColor" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" rx="1.5"/><path d="M5 .5v9M.5 5h9"/></svg>',
     minimize: '<svg viewBox="0 0 10 10" width="10" height="10" fill="none" stroke="currentColor"><path d="M0 5.5h10"/></svg>',
     maximize: '<svg viewBox="0 0 10 10" width="10" height="10" fill="none" stroke="currentColor"><rect x=".5" y=".5" width="9" height="9" rx="1"/></svg>',
     restore: '<svg viewBox="0 0 10 10" width="10" height="10" fill="none" stroke="currentColor"><rect x=".5" y="2.5" width="7" height="7" rx="1"/><path d="M2.5 2.5v-1a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-1"/></svg>',
@@ -84,6 +86,9 @@ const STYLE = `
 .vd-tab-icon { flex:none; display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; border-radius:50%; overflow:hidden; color:#fff; font-size:7px; font-weight:700; }
 /* A narrow tab gives up the change first, then the price; the symbol goes last. */
 .vd-tab-sym { flex:0 0 auto; max-width:110px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* The interval and chart count are quieter than the symbol by weight, and never shrink. */
+.vd-tab-tf, .vd-tab-n { flex:none; white-space:nowrap; font-weight:500; }
+.vd-tab-n:where(:not([hidden])) { display:inline-flex; align-items:center; gap:3px; font-variant-numeric:tabular-nums; }
 .vd-tab-px, .vd-tab-chg { min-width:0; overflow:hidden; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .vd-tab-px { flex:0 1 auto; }
 .vd-tab-chg { flex:0 1000 auto; }
@@ -170,7 +175,7 @@ export async function installTabs(opts: TabsOptions): Promise<Tabs> {
     };
 
     /** Follow the tab's active chart: its symbol, last price and change since the previous close. */
-    const bindQuote = (tab: Tab, parts: { icon: HTMLElement; sym: HTMLElement; px: HTMLElement; chg: HTMLElement }): (() => void) => {
+    const bindQuote = (tab: Tab, parts: { icon: HTMLElement; sym: HTMLElement; tf: HTMLElement; n: HTMLElement; px: HTMLElement; chg: HTMLElement }): (() => void) => {
         let offs: Array<() => void> = [];
         let ticker = '';
         let quote: TabQuote | null = null;
@@ -180,20 +185,30 @@ export async function installTabs(opts: TabsOptions): Promise<Tabs> {
             parts.px.textContent = quote ? formatPrice(quote.last, quote.digits) : '';
             parts.chg.textContent = change == null ? '' : `${change > 0 ? '+' : ''}${change.toFixed(2)}%`;
         };
+        // The interval and, past one chart, the chart count tell apart tabs on the same symbol.
+        const describe = (): void => {
+            const tf = timeframeLabel(tab.workspace.chart.market.timeframe ?? '');
+            const charts = tab.workspace.cells().length;
+            parts.tf.textContent = tf;
+            parts.n.hidden = charts < 2;
+            parts.n.lastChild!.textContent = String(charts);
+            tab.el.title = [ticker, tf, charts > 1 ? `${charts} charts` : ''].filter(Boolean).join(' · ');
+        };
         const follow = (chart: Vela): void => {
             const next = chartSymbol(chart);
-            if (next === ticker) return;
-            ticker = next;
-            quote = null;
-            parts.sym.textContent = next;
-            tab.el.title = next;
-            parts.icon.replaceWith((parts.icon = tickerIconEl(document, next, next, 'vd-tab-icon')));
-            paint();
-            void opts.quote(next).then((q) => {
-                if (ticker !== next || !q) return;
-                quote = { ...q, last: quote?.last ?? q.last };
+            if (next !== ticker) {
+                ticker = next;
+                quote = null;
+                parts.sym.textContent = next;
+                parts.icon.replaceWith((parts.icon = tickerIconEl(document, next, next, 'vd-tab-icon')));
                 paint();
-            });
+                void opts.quote(next).then((q) => {
+                    if (ticker !== next || !q) return;
+                    quote = { ...q, last: quote?.last ?? q.last };
+                    paint();
+                });
+            }
+            describe();
         };
         const rebind = (): void => {
             offs.forEach((off) => off());
@@ -211,9 +226,13 @@ export async function installTabs(opts: TabsOptions): Promise<Tabs> {
             follow(chart);
         };
         const offActive = tab.workspace.on('cell:active', rebind);
+        // A layout change or a pop-out changes the count; read it once the workspace has settled.
+        const recount = (): void => queueMicrotask(describe);
+        const offCells = [tab.workspace.on('layout:changed', recount), tab.workspace.on('cell:created', recount), tab.workspace.on('cell:destroyed', recount)];
         rebind();
         return () => {
             offActive();
+            offCells.forEach((off) => off());
             offs.forEach((off) => off());
         };
     };
@@ -295,10 +314,11 @@ export async function installTabs(opts: TabsOptions): Promise<Tabs> {
         const workspace = opts.build(host, await opts.load(key), key, seed, front);
 
         const tabEl = attrs(el('div', 'vd-tab'), { role: 'tab', 'aria-selected': 'false' });
-        const parts = { icon: el('span', 'vd-tab-icon'), sym: el('span', 'vd-tab-sym'), px: el('span', 'vd-tab-px'), chg: el('span', 'vd-tab-chg') };
+        const parts = { icon: el('span', 'vd-tab-icon'), sym: el('span', 'vd-tab-sym'), tf: el('span', 'vd-tab-tf'), n: el('span', 'vd-tab-n'), px: el('span', 'vd-tab-px'), chg: el('span', 'vd-tab-chg') };
+        parts.n.innerHTML = `${ICONS.charts}<span></span>`;
         const x = attrs(el('button', 'vd-tab-x'), { type: 'button', tabindex: '-1', title: 'Close tab', 'aria-label': 'Close tab' });
         x.innerHTML = ICONS.close;
-        tabEl.append(parts.icon, parts.sym, parts.px, parts.chg, x);
+        tabEl.append(parts.icon, parts.sym, parts.tf, parts.n, parts.px, parts.chg, x);
         strip.insertBefore(tabEl, add);
 
         const tab: Tab = { id, key, host, el: tabEl, workspace, unbind: () => undefined };
