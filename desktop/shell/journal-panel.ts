@@ -4,6 +4,8 @@ import { attrs, el } from '../lib/dom';
 import { tauri } from '../lib/tauri';
 
 const STYLE = `
+/* The journal fills its panel edge to edge: it draws its own header and controls. */
+.vela-panel-body:has(> .vela-journal) { padding:0; overflow:hidden; }
 .vela-journal { position:relative; height:100%; background:var(--vela-surface); }
 .vela-journal iframe { display:block; width:100%; height:100%; border:0; background:#1e1e1e; }
 .vela-journal-note { position:absolute; inset:0; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:24px; text-align:center; font:13px/1.5 var(--vela-font, sans-serif); color:var(--vela-fg-muted); }
@@ -25,9 +27,10 @@ async function journalUrl(): Promise<string> {
 }
 
 /**
- * Zentra Journal in the right rail: its button opens the journal over the charts, and the
- * header's restore button docks it as a column beside them. The journal loads the first time
- * the panel opens and stays loaded, so reopening it is instant.
+ * Zentra Journal in the right rail: its button opens the journal over the charts. The panel has
+ * no header of its own; the journal draws dock, maximize and close in its top row and asks for
+ * them by message, so it opens with one header. The journal loads the first time the panel
+ * opens and stays loaded, so reopening it is instant.
  */
 export function registerJournalPanel(): void {
     registerIcon(
@@ -40,6 +43,7 @@ export function registerJournalPanel(): void {
         icon: 'desktop-journal',
         placement: 'column',
         maximizable: true,
+        header: 'none',
         width: 960,
         resizable: true,
         minWidth: 420,
@@ -49,7 +53,20 @@ export function registerJournalPanel(): void {
             const root = el('div', 'vela-journal', note);
             body.append(root);
             let frame: HTMLIFrameElement | null = null;
+            let origin = '';
             let loading = false;
+
+            // The journal's controls stand in for the header: it asks, the panel answers with its state.
+            const tell = (): void => frame?.contentWindow?.postMessage({ source: 'zentra', maximized: header.maximized }, origin);
+            const listen = (event: MessageEvent): void => {
+                if (!frame || event.source !== frame.contentWindow) return;
+                const data = event.data as { source?: unknown; action?: unknown } | null;
+                if (data?.source !== 'zentra-journal') return;
+                if (data.action === 'close') header.close();
+                else if (data.action === 'maximize' || data.action === 'dock') header.setMaximized(data.action === 'maximize');
+                tell();
+            };
+            window.addEventListener('message', listen);
 
             const show = (text: string, retry = false): void => {
                 note.hidden = false;
@@ -66,6 +83,7 @@ export function registerJournalPanel(): void {
                 show('Starting the journal…');
                 try {
                     const url = await journalUrl();
+                    origin = new URL(url).origin;
                     frame = el('iframe', { title: 'Zentra Journal', src: url });
                     frame.addEventListener('load', () => (note.hidden = true), { once: true });
                     root.prepend(frame);
@@ -80,9 +98,11 @@ export function registerJournalPanel(): void {
                 onOpen() {
                     // The journal is a full screen of its own: it opens over the charts.
                     if (!header.maximized) header.setMaximized(true);
+                    tell();
                     void load();
                 },
                 destroy() {
+                    window.removeEventListener('message', listen);
                     frame?.remove();
                     root.remove();
                 },
