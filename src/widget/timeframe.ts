@@ -156,6 +156,14 @@ export function favoriteTimeframeChips(favorites: readonly string[]): string[] {
     });
 }
 
+/** The menu group a timeframe value belongs to: seconds, minutes, hours, or days and longer
+ *  ('D'); null when it does not parse. */
+export function timeframeGroup(value: string): 'S' | 'MIN' | 'H' | 'D' | null {
+    const ms = timeframeMs(value);
+    if (!Number.isFinite(ms)) return null;
+    return ms < UNIT_MS.MIN ? 'S' : ms < UNIT_MS.H ? 'MIN' : ms < UNIT_MS.D ? 'H' : 'D';
+}
+
 /** Compact display label for any timeframe value ("60" → "1h", "D" → "1D"), in `i18n`'s
  *  language (English without one). */
 export function timeframeLabel(value: string, i18n?: Translator | null): string {

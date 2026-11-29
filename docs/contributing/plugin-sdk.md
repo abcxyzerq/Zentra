@@ -327,7 +327,7 @@ registerWidgetAttachment({
 ```
 
 The ids are the built-in composition ids: `'symbol'`, `'timeframes'`, `'style'`,
-`'layout'`, `'indicators'`, `'undo-redo'`, `'alerts'`, `'panels'` and `'screenshot'`.
+`'layout'`, `'indicators'`, `'undo-redo'`, `'alerts'`, `'panels'`, `'screenshot'` and `'clock'`.
 Runtime visibility narrows the host's `topbar` composition and follows its rule: hiding an
 item removes its other entry points with it — its row in the mobile three-dots menu, its
 bottom-bar stop, its keyboard chord (`mod+alt+S` for `'screenshot'`). Hiding `'panels'`
@@ -454,7 +454,7 @@ action under the built-in id, and the override owns the slot's **whole surface**
   picker dialog, for `'indicators'`).
 
 The composite slots (`symbol`, `timeframes`, `style`, `layout`, `undo-redo`, `alerts`,
-`panels`) are stateful controls the shell pushes state into — a `{label, icon, run}`
+`panels`, `clock`) are stateful controls the shell pushes state into — a `{label, icon, run}`
 descriptor cannot stand in for them, so registering under those ids is refused with a
 console warning.
 

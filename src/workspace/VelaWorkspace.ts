@@ -25,6 +25,7 @@ import { msg } from '../core/i18n/message';
 import { eventTimeText, sliceGraphemes, textOf } from '../core/i18n/text';
 import { Topbar, priceStyleLabel, priceStyleIcon } from '../widget/topbar';
 import { Bottombar, RANGE_PRESETS } from '../widget/bottombar';
+import { TimezoneClock } from '../widget/timezone-clock';
 import { SecondClock } from '../core/util/wall-clock';
 import { ObjectTree, OBJECT_TREE_TITLE } from '../widget/object-tree';
 import { DataWindow, DATA_WINDOW_TITLE } from '../widget/data-window';
@@ -166,6 +167,11 @@ export interface WorkspaceEventMap extends Record<string, unknown> {
     /** The starred symbols changed — a star pressed in the symbol search, or
      *  `setSymbolFavorites`. */
     'symbolFavorites:changed': { favorites: string[] };
+    /** The starred timeframes changed — a star pressed in the timeframe menu, or
+     *  `setTimeframeFavorites`. */
+    'timeframeFavorites:changed': { favorites: string[] };
+    /** The starred drawing tools changed — a star pressed in a toolbar, or `setDrawingFavorites`. */
+    'drawingFavorites:changed': { favorites: string[] };
     /** The saved indicator templates changed — one saved or deleted in the top bar's templates
      *  menu, or `setIndicatorTemplates`. */
     'indicatorTemplates:changed': { templates: IndicatorTemplate[] };
@@ -404,6 +410,8 @@ export class VelaWorkspace {
     // ── shared chrome ──
     private readonly topbar: Topbar;
     private readonly bottombar: Bottombar | null;
+    /** The clock the top bar carries when its composition lists `'clock'`. */
+    private readonly topClock: TimezoneClock | null;
     private readonly objectTree: ObjectTree;
     private readonly dataWindow: DataWindow;
     /** The side-panel column, shared by the whole grid. */
@@ -666,8 +674,12 @@ export class VelaWorkspace {
             onOpenChange: (open) => this.trackDialog(open),
         });
 
+        this.topClock = topbarHas(this.topbarComp, 'clock')
+            ? new TimezoneClock({ host: this.root, side: 'bottom', timezone: this.timezone, clock: this.clock, i18n: this.localeState, onTimezone: (zone) => this.setTimezone(zone) })
+            : null;
         // ── topbar (shared) — reflects the active cell; the layout dropdown reads the registry live ──
         this.topbar = new Topbar(this.root, {
+            ...(this.topClock ? { clock: this.topClock.el } : {}),
             symbol: '',
             i18n: this.localeState,
             // RAW option, not the resolved lists — the bar distinguishes a host-declared
@@ -1150,6 +1162,7 @@ export class VelaWorkspace {
         this.tfQuick.relabel();
         this.topbar.relocalize();
         this.bottombar?.relocalize();
+        this.topClock?.relocalize();
         this.mobileBar?.relocalize();
         this.dock.relocalize();
         this.sidebar?.relocalize();
@@ -1427,6 +1440,7 @@ export class VelaWorkspace {
         if (st.timezone) {
             this.timezone = st.timezone;
             this.bottombar?.setTimezone(st.timezone);
+            this.topClock?.setTimezone(st.timezone);
         }
         // Full rebuild from the document — every current slot is replaced by the restored one.
         for (const [id, cell] of [...this.cellsById]) {
@@ -1486,10 +1500,11 @@ export class VelaWorkspace {
         this.markStateDirty();
     }
 
-    /** Bottom bar ⇐ the stored choice + the ACTIVE cell's market zone (labels the exchange row). */
+    /** The clocks ⇐ the stored choice + the ACTIVE cell's market zone (labels the exchange row). */
     private projectTimezone(): void {
         const active = this.activeId ? this.cellsById.get(this.activeId) : undefined;
         this.bottombar?.setTimezone(this.timezone, active?.exchangeTimezone);
+        this.topClock?.setTimezone(this.timezone, active?.exchangeTimezone);
     }
 
     /** The starred symbols, listed first in the symbol search (see {@link setSymbolFavorites}). */
@@ -1509,6 +1524,39 @@ export class VelaWorkspace {
         this.symbolFavs = next;
         this.events.emit('symbolFavorites:changed', { favorites: [...next] });
         this.markStateDirty();
+    }
+
+    /** The starred timeframes, newest first: the top bar's quick-switch chips (see {@link setTimeframeFavorites}). */
+    get timeframeFavorites(): readonly string[] {
+        return this.tfFavs;
+    }
+
+    /**
+     * Replace the starred timeframes — timeframe values as the chart takes them (`'60'`, `'D'`).
+     * Emits `timeframeFavorites:changed` and saves with the workspace; the same list is a no-op.
+     */
+    setTimeframeFavorites(favorites: readonly string[]): void {
+        if (this.destroyed) return;
+        const next = [...new Set(favorites.filter((f) => typeof f === 'string' && f.length > 0))];
+        if (next.length === this.tfFavs.length && next.every((f, i) => f === this.tfFavs[i])) return;
+        this.tfFavs = next;
+        this.topbar.setTimeframeFavorites(this.tfFavs);
+        this.events.emit('timeframeFavorites:changed', { favorites: [...next] });
+        this.markStateDirty();
+    }
+
+    /** The starred drawing tools, one set for every chart (see {@link setDrawingFavorites}). */
+    get drawingFavorites(): readonly string[] {
+        return this.favs;
+    }
+
+    /**
+     * Replace the starred drawing tools — drawing type keys; unknown ones are dropped. Every chart,
+     * the toolbar and the favorites bar follow. Emits `drawingFavorites:changed`; the same list is a no-op.
+     */
+    setDrawingFavorites(favorites: readonly string[]): void {
+        if (this.destroyed || !this.activeId) return;
+        this.active.chart.drawings.setFavorites(favorites as never[]);
     }
 
     /** The saved indicator templates, in the order they were saved (see {@link setIndicatorTemplates}). */
@@ -1745,6 +1793,7 @@ export class VelaWorkspace {
         this.favBar?.destroy();
         this.topbar.destroy();
         this.bottombar?.destroy();
+        this.topClock?.destroy();
         this.mobileBar?.destroy();
         this.drawingPill?.destroy();
         this.tfDrawer?.destroy();
@@ -2161,6 +2210,7 @@ export class VelaWorkspace {
             }
             this.drawToolbar?.setFavorites(favorites as never[]);
             this.favBar?.setFavorites(favorites as never[]);
+            this.events.emit('drawingFavorites:changed', { favorites: [...favorites] });
             this.markStateDirty();
         });
         // The tools' remembered settings are a WORKSPACE preference too: styling a drawing in
@@ -2628,9 +2678,7 @@ export class VelaWorkspace {
      *  active cell); the topbar follows and the set persists with the document. */
     private setTimeframeFavorite(tf: string, on: boolean): void {
         if (on === this.tfFavs.includes(tf)) return;
-        this.tfFavs = on ? [tf, ...this.tfFavs] : this.tfFavs.filter((f) => f !== tf);
-        this.topbar.setTimeframeFavorites(this.tfFavs);
-        this.markStateDirty();
+        this.setTimeframeFavorites(on ? [tf, ...this.tfFavs] : this.tfFavs.filter((f) => f !== tf));
     }
 
     /** The mode flipped (container resized across the breakpoint, or a coarse-pointer

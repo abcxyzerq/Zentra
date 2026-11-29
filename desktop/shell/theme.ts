@@ -110,7 +110,6 @@ ${SHELL} { background:${FRAME}; padding:0 0 8px 8px; }
 ${SHELL}::before { content:''; grid-area:2 / 1 / 6 / 3; border-radius:var(--vela-radius-lg); background:var(--vela-bg); }
 ${SHELL} > .vela-ws-toolbar { margin-top:${NOTCH_H + 4}px; }
 ${SHELL} > .vela-ws-main { margin:${NOTCH_H + 4}px 8px 0 0; }
-${SHELL} > .vela-widget-bottombar { margin-right:8px; border-top-color:transparent; }
 ${SHELL} .vela-dtb { background:transparent !important; border-right-color:transparent !important; }
 ${SHELL} > .vela-ws-main > .vela-panel { margin:0 0 6px 8px; border:0; border-radius:var(--vela-radius-lg); background:var(--vela-surface-sunken); }
 ${SHELL} > .vela-ws-main > .vela-panel .vela-panel-header { border-bottom-color:transparent; }
@@ -128,7 +127,7 @@ ${SHELL} > .vela-widget-topbar::before {
     content:''; flex:none; width:${BRAND_H}px; height:${BRAND_H}px; margin:0 16px 0 10px; background:#fff;
     mask:${svgUrl(ZENTRA_MARK_SVG)} center / contain no-repeat;
 }
-${SHELL} > .vela-widget-topbar button, ${SHELL} .vela-sidebar-btn, ${SHELL} .vela-bb-range { border-radius:999px; }
+${SHELL} > .vela-widget-topbar button, ${SHELL} .vela-sidebar-btn { border-radius:999px; }
 /* Moved and sized by translate and scale alone: the compositor runs those transitions, so a notch
    glides whole while opening a replay or loading a timeframe keeps the page busy. */
 ${SHELL}::after, ${SHELL} > .vd-notch-replay {
@@ -169,9 +168,13 @@ const STYLE = `
 @keyframes vd-out { to { opacity:0; scale:.98; } }
 @keyframes vd-fade-out { to { opacity:0; } }
 @keyframes vd-slide-out { to { opacity:0; translate:10px 0; } }
-.vd-credit { padding:0 8px; font-size:12px; color:var(--vela-fg-muted); text-decoration:none; white-space:nowrap; }
+/* The credit fills the corner square under the price axis and right of the time axis; the
+   renderer places a host mark on the plot, so its inline position is overridden here. */
+.vela-attribution-custom { left:auto !important; right:0; bottom:0 !important; width:var(--vela-scale-gutter, 56px); height:22px; justify-content:center; }
+.vd-credit { font-size:11px; font-weight:600; color:var(--vela-fg-muted); text-decoration:none; white-space:nowrap; }
 .vd-credit:hover { color:var(--vela-fg); }
 .vd-credit > span { opacity:.55; }
+.vd-equity { padding:0 6px; font-size:12px; font-weight:600; color:var(--vela-fg); font-variant-numeric:tabular-nums; white-space:nowrap; }
 `;
 
 const PRESSABLE = 'button, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="switch"]';
@@ -287,6 +290,25 @@ interface NotchSpot {
     w: number;
     x: number;
     y: number;
+}
+
+/**
+ * Keep the header's right end inside the bar: while its content is wider than the bar, the equity
+ * goes first, then the clock. Returns the check, for content that grows without the bar resizing.
+ */
+export function installTopbarFit(shell: HTMLElement): () => void {
+    const bar = shell.querySelector<HTMLElement>(':scope > .vela-widget-topbar');
+    if (!bar) return () => undefined;
+    const fit = (): void => {
+        const parts = [bar.querySelector<HTMLElement>('.vd-equity'), bar.querySelector<HTMLElement>('.vela-bb-tz')];
+        for (const part of parts) if (part) part.style.display = '';
+        for (const part of parts) {
+            if (bar.scrollWidth <= bar.clientWidth) break;
+            if (part) part.style.display = 'none';
+        }
+    };
+    new ResizeObserver(fit).observe(bar);
+    return fit;
 }
 
 /** The header's notch rests under the chart's timeframe (its chip, or the timeframe button when

@@ -1,51 +1,43 @@
-import { VelaWorkspace } from '../src/workspace';
-import { Mt5Provider } from '../src/data/providers/mt5';
-import { PineWorkerEngine } from '@luxalgo/vela-pinets';
-import mainPine from './indicators/main.pine?raw';
-import { registerDesktopIndicators } from './indicators';
-import { installDesktopLook, DESKTOP_THEME_ID } from './shell/theme';
-import { hideChartMark, installCredit } from './shell/credit';
+import type { VelaWorkspace } from '../src/workspace';
+import { buildDesktopWorkspace, installChartWindow } from './shell/workspace';
+import { registerShortcutSettings, routeStrayKeys } from './shell/shortcuts';
 import { linkWindow } from './shell/window-sync';
 import { GEOMETRY_KEY, handoffKey, type PopOutChart, type PopOutHandoff } from './shell/popout';
 import { readJson, writeJson } from './lib/storage';
 
-// One chart popped out of a tab: its own data connection, no trading.
+// One chart popped out of a tab: every tool, panel and trading control a tab has, on its own
+// bridge connection. Its starred tools, timeframes and symbols and its indicator templates stay
+// in step with the tab it came from.
 const id = new URLSearchParams(location.search).get('id') ?? '';
 const handoff = readJson(handoffKey(id)) as PopOutHandoff | null;
 const stage = document.getElementById('workspace')!;
 
-if (!handoff) {
+if (!handoff || typeof handoff.state !== 'string') {
     stage.textContent = 'This window lost its chart. Close it and pop the chart out again.';
 } else {
-    await installDesktopLook();
-    hideChartMark();
-    const mt5 = new Mt5Provider();
-    const ws = new VelaWorkspace(stage, {
-        layout: false,
-        live: true,
-        theme: DESKTOP_THEME_ID,
-        animations: false,
-        // Indicator labels read a quarter smaller than the sizes they ask for.
-        indicatorTextSize: 75,
-        watermark: false,
-        persist: false,
-        providers: { mt5: () => mt5 },
-        engines: { pine: () => new PineWorkerEngine() },
-        indicators: [{ name: 'indexlibraryy', script: mainPine, language: 'pine', enabled: false }],
+    let ws: VelaWorkspace | undefined;
+    const toast: VelaWorkspace['toast'] = (...args) => ws?.toast(...args);
+    const win = await installChartWindow({ toast, workspaces: () => (ws ? [ws] : []) });
+    // The chart lives in this window only while it is open; closing it hands the chart back to the tab.
+    let saved = handoff.state;
+    const workspace = buildDesktopWorkspace(stage, win, {
+        storage: { get: () => saved, set: (_key, value) => void (saved = value) },
+        key: 'popout',
+        focus: true,
+        single: true,
     });
-    const root = stage.querySelector<HTMLElement>(':scope > .vela-workspace');
-    if (root) installCredit(root);
-    registerDesktopIndicators((text) => ws.toast(text, 'info', 4000));
-    ws.applyState({ version: 1, layout: '1', charts: [handoff.chart] });
+    ws = workspace;
+    registerShortcutSettings(() => [workspace]);
+    routeStrayKeys(() => workspace);
     const channel = new BroadcastChannel(handoff.channel);
-    linkWindow(ws, channel, 'popout');
+    linkWindow(workspace, channel, 'popout');
     const title = (): void => {
-        document.title = `${ws.active.symbol} · ${ws.active.timeframe}`;
+        document.title = `${workspace.active.symbol} · ${workspace.active.timeframe}`;
     };
     title();
-    ws.on('state:changed', () => {
+    workspace.on('state:changed', () => {
         title();
-        const chart = ws.getState().charts[0];
+        const chart = workspace.getState().charts[0];
         if (chart) channel.postMessage({ kind: 'chart', id, chart } satisfies PopOutChart);
     });
     addEventListener('pagehide', () => {

@@ -28,12 +28,13 @@ export interface TopbarComposition {
  *  indicator surface exists — the built-in picker (the deprecated `indicatorPicker:
  *  false` still removes it) or a slot OVERRIDE replacing it — so listing them is
  *  necessary but not sufficient. */
-export const TOPBAR_BUILTIN_IDS = ['symbol', 'timeframes', 'style', 'layout', 'indicators', 'actions', 'undo-redo', 'alerts', 'panels', 'screenshot'] as const;
+export const TOPBAR_BUILTIN_IDS = ['symbol', 'timeframes', 'style', 'layout', 'indicators', 'actions', 'undo-redo', 'alerts', 'panels', 'screenshot', 'clock'] as const;
 
 /** The default left side — the current shell composition, verbatim. */
 export const TOPBAR_DEFAULT_LEFT: readonly string[] = ['symbol', 'timeframes', 'style', 'layout', 'indicators', 'actions', 'undo-redo'];
 
-/** The default right side (the `margin-left: auto` cluster). */
+/** The default right side (the `margin-left: auto` cluster). The live clock (`'clock'`) is not
+ *  in it: it sits in the bottom bar unless a host lists it here. */
 export const TOPBAR_DEFAULT_RIGHT: readonly string[] = ['actions', 'alerts', 'panels', 'screenshot'];
 
 /** A composition with both sides resolved (defaults applied, duplicates dropped). */

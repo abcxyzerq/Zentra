@@ -128,14 +128,15 @@ the terminal is logged in to, demo or real, and shows which one at the top.
 ## Code layout
 
 `app.ts` builds the main window and `popout-window.ts` a chart popped out of it; both only
-wire the modules below together.
+wire the modules below together, and build their charts with `shell/workspace.ts`, so a
+popped-out chart has every tool and trading control a tab has.
 
 - `trading/` — the account feed and which account each tab trades on, the Trade panel and
   its ticket, the price lines of positions, orders and the ticket, one-click Buy and Sell,
   fill sounds and price alerts.
 - `replay/` — the bar replay strip, its demo account and session times.
-- `shell/` — the window around the charts: tabs, theme, presets and layouts, shortcuts,
-  pop-out windows and the Journal panel.
+- `shell/` — the window around the charts: tabs, theme, presets and layouts, shortcuts, the
+  quick wheel (hold Alt over a chart), pop-out windows and the Journal panel.
 - `lib/` — small helpers every module shares: element building, change listeners, stored
   settings, number formats and the bridge to the app shell.
 - `indicators/` — the built-in Killzones and HTF Candles; `mt5/` — the ZentraBridge Expert

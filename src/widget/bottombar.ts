@@ -3,16 +3,13 @@
 // owns the rebuild, so the bar only reports the chosen preset upward.
 import { msg } from '../core/i18n/message';
 import { textOf } from '../core/i18n/text';
-import { englishTranslator } from '../core/i18n/translator';
 import type { MessageLike, Translator } from '../core/i18n/types';
 import type { VisibleRangePreset } from '../core/visible-range';
-import type { Unsubscribe } from '../core/util/types';
-import { SecondClock, type WallClock } from '../core/util/wall-clock';
-import { DropdownMenu } from '@luxalgo/vela-ui/dropdown-menu';
+import type { WallClock } from '../core/util/wall-clock';
 import { Tooltip } from '@luxalgo/vela-ui/tooltip';
 import { iconEl } from '@luxalgo/vela-ui/icons';
 import { injectChromeStyles } from '../ui/chromeStyles';
-import { timezoneMenuRows, tzButtonLabel, resolveTimezone } from './timezones';
+import { TimezoneClock } from './timezone-clock';
 import { css } from '@luxalgo/vela-ui/css';
 import { t } from '@luxalgo/vela-ui/t';
 
@@ -77,21 +74,6 @@ const CSS = css`@layer vela.chrome {
 .vela-bb-range:hover { background: ${t.hover}; color: ${t.fg.bright}; }
 .vela-bb-range[data-active='1'] { color: ${t.fg.bright}; background: ${t.hover}; }
 .vela-bb-spacer { flex: 1 1 auto; }
-.vela-bb-clock { font-variant-numeric: tabular-nums; color: ${t.fg.bright}; font-weight: 600; }
-.vela-bb-tz {
-    all: unset;
-    box-sizing: border-box;
-    height: 26px;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 0 8px;
-    border-radius: ${t.radius.sm};
-    font-weight: 600;
-    color: ${t.fg.bright};
-    cursor: pointer;
-}
-.vela-bb-tz:hover { background: ${t.hover}; }
 .vela-bb-session { display: inline-flex; border: 1px solid ${t.border.strong}; border-radius: ${t.radius.sm}; overflow: hidden; margin-inline-start: 6px; }
 .vela-bb-session-btn {
     all: unset;
@@ -146,7 +128,6 @@ export interface BottombarOptions {
 }
 
 const TEXT = {
-    timeZone: msg('widget.bottombar.timeZone', 'Time zone'),
     session: msg('widget.bottombar.session', 'Session — regular (RTH) vs extended (ETH) hours'),
     regular: msg('widget.bottombar.regular', 'RTH'),
     extended: msg('widget.bottombar.extended', 'ETH'),
@@ -173,24 +154,16 @@ export function rangeLabel(id: string, i18n?: Translator | null): string {
 
 export class Bottombar {
     readonly el: HTMLElement;
-    private readonly clockEl: HTMLElement;
-    private readonly tzLabelEl: HTMLElement;
-    private readonly tzButton: HTMLElement;
-    private readonly tzMenu: DropdownMenu;
+    private readonly tz: TimezoneClock;
     private readonly settingsTip: Tooltip | null = null;
     private readonly rangeButtons = new Map<string, HTMLButtonElement>();
     private readonly sessionButtons = new Map<'regular' | 'extended', HTMLButtonElement>();
     private sessionEl: HTMLElement | null = null;
-    private timezone: string;
-    private exchangeTimezone: string | undefined;
-    private readonly unsubClock: Unsubscribe;
     private readonly i18n: Translator | null;
     private readonly settingsBtn: HTMLButtonElement;
 
     constructor(host: HTMLElement, opts: BottombarOptions) {
         this.i18n = opts.i18n ?? null;
-        this.timezone = opts.timezone;
-        this.exchangeTimezone = opts.exchangeTimezone;
         const doc = host.ownerDocument;
         injectChromeStyles(STYLE_ID, CSS, doc);
 
@@ -211,14 +184,15 @@ export class Bottombar {
         spacer.className = 'vela-bb-spacer';
         // The clock lives INSIDE the timezone trigger: clicking the time opens the same
         // zone dropdown as clicking the zone label (one affordance, reference behavior).
-        this.tzButton = doc.createElement('button');
-        this.tzButton.className = 'vela-bb-tz';
-        this.tzButton.setAttribute('aria-label', this.t(TEXT.timeZone));
-        this.clockEl = doc.createElement('span');
-        this.clockEl.className = 'vela-bb-clock';
-        this.tzLabelEl = doc.createElement('span');
-        this.tzLabelEl.textContent = tzButtonLabel(this.displayZone);
-        this.tzButton.append(this.clockEl, this.tzLabelEl);
+        this.tz = new TimezoneClock({
+            host,
+            side: 'top',
+            timezone: opts.timezone,
+            ...(opts.exchangeTimezone !== undefined ? { exchangeTimezone: opts.exchangeTimezone } : {}),
+            ...(opts.clock ? { clock: opts.clock } : {}),
+            onTimezone: opts.onTimezone,
+            ...(opts.i18n ? { i18n: opts.i18n } : {}),
+        });
         const session = doc.createElement('span');
         session.className = 'vela-bb-session';
         this.sessionEl = session;
@@ -246,23 +220,8 @@ export class Bottombar {
         settingsBtn.setAttribute('aria-label', this.t(TEXT.chartSettings));
         if (opts.onSettingsClick) settingsBtn.addEventListener('click', opts.onSettingsClick);
         this.settingsTip = new Tooltip(settingsBtn, { content: this.t(TEXT.chartSettings), triggerId: 'vela-bb-settings', host });
-        this.el.append(spacer, this.tzButton, session, settingsBtn);
+        this.el.append(spacer, this.tz.el, session, settingsBtn);
         host.appendChild(this.el);
-
-        this.tzMenu = new DropdownMenu({
-            trigger: this.tzButton,
-            triggerId: 'vela-bb-tz',
-            host,
-            side: 'top', align: 'end',
-            items: this.tzItems(),
-            onSelect: (zone) => {
-                this.setTimezone(zone, this.exchangeTimezone);
-                opts.onTimezone(zone);
-            },
-        });
-
-        this.tick();
-        this.unsubClock = (opts.clock ?? new SecondClock()).onTick(() => this.tick());
     }
 
     /**
@@ -272,18 +231,7 @@ export class Bottombar {
      * both. Idempotent: unchanged inputs leave the menu alone.
      */
     setTimezone(zone: string, exchangeTimezone?: string): void {
-        if (zone === this.timezone && exchangeTimezone === this.exchangeTimezone) return;
-        const choiceChanged = zone !== this.timezone;
-        this.timezone = zone;
-        this.exchangeTimezone = exchangeTimezone;
-        this.tzLabelEl.textContent = tzButtonLabel(this.displayZone);
-        if (choiceChanged) this.tzMenu.setItems(this.tzItems()); // the rows only depend on the choice
-        this.tick();
-    }
-
-    /** The zone the bar's clock and label render in. */
-    private get displayZone(): string {
-        return resolveTimezone(this.timezone, this.exchangeTimezone);
+        this.tz.setTimezone(zone, exchangeTimezone);
     }
 
     /** Highlight (or clear with null) the active range chip — cleared on manual tf changes. */
@@ -309,14 +257,9 @@ export class Bottombar {
     }
 
     destroy(): void {
-        this.unsubClock();
-        this.tzMenu.destroy();
+        this.tz.destroy();
         this.settingsTip?.destroy();
         this.el.remove();
-    }
-
-    private tzItems() {
-        return timezoneMenuRows(this.timezone, this.i18n).map((r) => ({ id: r.value, label: r.label, checked: r.checked }));
     }
 
     private t(m: MessageLike): string {
@@ -326,17 +269,11 @@ export class Bottombar {
     /** Re-read every label, the zone menu and the clock in the current language. */
     relocalize(): void {
         for (const [id, b] of this.rangeButtons) b.textContent = this.t(RANGE_LABELS[id] ?? id);
-        this.tzButton.setAttribute('aria-label', this.t(TEXT.timeZone));
         if (this.sessionEl) this.sessionEl.title = this.t(TEXT.session);
         this.sessionButtons.get('regular')!.textContent = this.t(TEXT.regular);
         this.sessionButtons.get('extended')!.textContent = this.t(TEXT.extended);
         this.settingsBtn.setAttribute('aria-label', this.t(TEXT.chartSettings));
         this.settingsTip?.setContent(this.t(TEXT.chartSettings));
-        this.tzMenu.setItems(this.tzItems());
-        this.tick();
-    }
-
-    private tick(): void {
-        this.clockEl.textContent = (this.i18n ?? englishTranslator()).format.clock(Date.now(), { timeZone: this.displayZone, surface: 'clock' });
+        this.tz.relocalize();
     }
 }

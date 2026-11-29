@@ -13,7 +13,7 @@ import { chartType } from '../chart-types/registry';
 import { topbarActionOverride, widgetActions, type SidePanelButton, type WidgetContext } from './contributions';
 import { resolveTopbarComposition, topbarHas, TOPBAR_BUILTIN_IDS, type ResolvedTopbarComposition, type TopbarComposition } from './topbar-composition';
 import { BUILTIN_PRICE_STYLES, priceStyleIds } from '../renderers/native/core/chartConfig';
-import { favoriteTimeframeChips, timeframeLabel } from './timeframe';
+import { favoriteTimeframeChips, timeframeGroup, timeframeLabel } from './timeframe';
 import { parseSymbol } from '../data/ProviderRegistry';
 import { css } from '@luxalgo/vela-ui/css';
 import { t } from '@luxalgo/vela-ui/t';
@@ -232,6 +232,8 @@ export interface TopbarOptions {
     composition?: TopbarComposition;
     /** The shell's translator (labels, tooltips, menus). Absent: English. */
     i18n?: Translator;
+    /** The live clock button the shell renders at the composition's `'clock'` entry. */
+    clock?: HTMLElement;
 }
 
 const TEXT = {
@@ -464,6 +466,8 @@ export class Topbar {
                     return [this.panelsHost];
                 case 'screenshot':
                     return overridden(id, left) ?? (screenshotBtn ? [screenshotBtn] : []);
+                case 'clock':
+                    return opts.clock ? [opts.clock] : [];
                 default:
                     return pinSlot(id, left);
             }
@@ -823,10 +827,12 @@ export class Topbar {
     private tfItems(): MenuItemDescriptor[] {
         // Stars only when the host handles the toggle — a starless dropdown otherwise.
         const stars = this.opts.onTimeframeFavorite !== undefined;
-        return this.opts.timeframes.map((tf) => ({
+        // A line between units (seconds, minutes, hours, days) keeps a long list scannable.
+        return this.opts.timeframes.map((tf, i, all) => ({
             id: tf,
             label: timeframeLabel(tf, this.i18n),
             checked: tf === this.timeframe,
+            ...(i > 0 && timeframeGroup(tf) !== timeframeGroup(all[i - 1]!) ? { separatorBefore: true } : {}),
             ...(stars ? { favorite: this.tfFavs.includes(tf) } : {}),
         }));
     }

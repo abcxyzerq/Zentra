@@ -106,11 +106,13 @@ ws.maximizedCell;        //  the other cells keep everything; layout/state chang
 ws.swapCells('btc', 'eth'); // the two cells trade SLOTS (arrangement only — cells untouched)
 ws.setSymbolFavorites(['NASDAQ:AAPL', 'binance:BTCUSDT']); // the starred symbols, listed first in the symbol search
 ws.symbolFavorites;      //  (a star on a search row adds or removes one; saved with the state)
+ws.setTimeframeFavorites(['15', '60', 'D']); // the starred timeframes: the top bar's quick-switch chips
+ws.setDrawingFavorites(['trendline', 'hline']); // the starred drawing tools: every chart's toolbar stars and the favorites bar
 ws.saveIndicatorTemplate('Trend'); // the active chart's indicators, with their inputs and style, under a name
 ws.applyIndicatorTemplate('Trend'); // replaces the active chart's indicators with the template's (false: no such name)
 ws.indicatorTemplates;   // [{ name, indicators }] — also the top bar's templates menu, beside Indicators
 ws.setIndicatorTemplates([]); // replace the list (delete = set it without one); saved with the state
-ws.on('cell:active' | 'layout:changed' | 'cell:maximized' | 'cell:created' | 'cell:destroyed' | 'cell:priceStyle' | 'symbolFavorites:changed' | 'indicatorTemplates:changed' | 'state:changed' | 'locale:changed', cb);
+ws.on('cell:active' | 'layout:changed' | 'cell:maximized' | 'cell:created' | 'cell:destroyed' | 'cell:priceStyle' | 'symbolFavorites:changed' | 'timeframeFavorites:changed' | 'drawingFavorites:changed' | 'indicatorTemplates:changed' | 'state:changed' | 'locale:changed', cb);
 ```
 
 **Rule of thumb:** hold the cell (or its identity), read `cell.chart` at the point of
@@ -669,6 +671,7 @@ Entries come from one shared vocabulary:
 | `'alerts'` | The alerts bell (badge included). |
 | `'panels'` | The side-panel toggle group (object tree, data window, contributed panels). |
 | `'screenshot'` | The screenshot slot — the built-in download button, or a plugin's override (which then also owns `mod+alt+S` and the mobile drawer button). |
+| `'clock'` | The live clock with its time zone menu. No default list holds it: it sits in the bottom bar, so list it for a shell with `bottombar: false`. |
 | `'actions'` | The FLOW slot: where contributed actions not named in the lists land, per their declared `align` (may appear once per side). |
 | any other id | A [contributed action](../contributing/plugin-sdk.md#widget-actions--registerwidgetaction)'s `id` — naming it PINS the action at that list position, overriding its declared `align`/`order`. |
 

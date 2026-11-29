@@ -43,6 +43,14 @@ function workspace(symbol: string, links: Record<string, boolean> = {}) {
         },
     };
     const root = document.body.appendChild(document.createElement('div'));
+    // The favorites lists, each with its setter: a new list raises its change event, the same one is a no-op.
+    const lists: Record<string, unknown[]> = { drawingFavorites: [], timeframeFavorites: [], symbolFavorites: [], indicatorTemplates: [] };
+    const setter = (name: string) =>
+        vi.fn((next: unknown[]) => {
+            if (JSON.stringify(next) === JSON.stringify(lists[name])) return;
+            lists[name] = structuredClone(next);
+            wsEvents.get(`${name}:changed`)?.();
+        });
     const ws = {
         root,
         active: cell,
@@ -50,9 +58,19 @@ function workspace(symbol: string, links: Record<string, boolean> = {}) {
         cell: () => cell,
         on: (e: string, h: () => void) => { wsEvents.set(e, h); return () => wsEvents.delete(e); },
         sync: { get: (k: string) => links[k] },
+        get drawingFavorites() { return lists.drawingFavorites; },
+        get timeframeFavorites() { return lists.timeframeFavorites; },
+        get symbolFavorites() { return lists.symbolFavorites; },
+        get indicatorTemplates() { return lists.indicatorTemplates; },
+        setDrawingFavorites: setter('drawingFavorites'),
+        setTimeframeFavorites: setter('timeframeFavorites'),
+        setSymbolFavorites: setter('symbolFavorites'),
+        setIndicatorTemplates: setter('indicatorTemplates'),
     };
     return {
         ws: ws as never,
+        fake: ws,
+        lists,
         cell,
         changed: () => wsEvents.get('state:changed')?.(),
         point: (time: number | null, price: number) => crosshair?.({ time, price, paneKind: 'price' }),
@@ -61,6 +79,31 @@ function workspace(symbol: string, links: Record<string, boolean> = {}) {
 }
 
 describe('charts popped out of Zentra', () => {
+    it("start with the tab's starred lists and keep them in step both ways, without echoing", () => {
+        const open = hub();
+        const main = workspace('EURUSD');
+        main.lists.drawingFavorites = ['trendline', 'box'];
+        main.lists.timeframeFavorites = ['60', 'D'];
+        const pop = workspace('EURUSD');
+        linkWindow(main.ws, open(), 'main');
+        linkWindow(pop.ws, open(), 'popout');
+        // The pop-out's hello brings the tab's lists.
+        expect(pop.lists.drawingFavorites).toEqual(['trendline', 'box']);
+        expect(pop.lists.timeframeFavorites).toEqual(['60', 'D']);
+
+        // A star pressed in the pop-out reaches the tab, once.
+        pop.fake.setTimeframeFavorites(['15', '60', 'D']);
+        expect(main.lists.timeframeFavorites).toEqual(['15', '60', 'D']);
+        expect(main.fake.setTimeframeFavorites).toHaveBeenCalledTimes(1);
+        // Applying it in the tab sends nothing back: the pop-out's setter ran for the hello and the star only.
+        expect(pop.fake.setTimeframeFavorites).toHaveBeenCalledTimes(2);
+        // And a template saved in the tab reaches the pop-out.
+        main.fake.setIndicatorTemplates([{ name: 'Sessions', indicators: [] }]);
+        expect(pop.lists.indicatorTemplates).toEqual([{ name: 'Sessions', indicators: [] }]);
+        main.fake.setSymbolFavorites(['XAUUSD']);
+        expect(pop.lists.symbolFavorites).toEqual(['XAUUSD']);
+    });
+
     it('follow the main window\'s symbol and interval once, without sending them back', () => {
         const open = hub();
         const main = workspace('EURUSD', { symbol: true, timeframe: true });

@@ -138,6 +138,13 @@ describe('icon conventions', () => {
         expect(line.match(/<circle /g)).toHaveLength(2);
     });
 
+    it('draws every tool in one ink: outlines only, no faded strokes', () => {
+        for (const [id, svg] of toolIcons) {
+            expect(svg, `${id} fills a shape`).not.toMatch(/fill="currentColor"|fill-opacity/);
+            expect(svg, `${id} fades a stroke`).not.toMatch(/\bopacity=/);
+        }
+    });
+
     it('keeps the stroke weight at its tier value', () => {
         for (const [id, svg] of all) {
             const grid = attr(svg, 'viewBox') === '0 0 16 16' ? 16 : 24;

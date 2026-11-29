@@ -40,7 +40,7 @@ export interface VelaShellOptions {
     /** Declarative topbar composition: `{ left, right }` lists of the VISIBLE entries,
      *  in render order — built-in ids (`'symbol'`, `'timeframes'`, `'style'`,
      *  `'layout'`, `'indicators'`, `'actions'`, `'undo-redo'`, `'alerts'`, `'panels'`,
-     *  `'screenshot'`) and/or contributed-action ids (naming one PINS it there,
+     *  `'screenshot'`, and `'clock'`, which no default list holds) and/or contributed-action ids (naming one PINS it there,
      *  overriding its `align`/`order`; `'actions'` is where the unlisted ones flow).
      *  An undeclared side keeps its default. An explicit list is that side's complete
      *  contract — it also FREEZES it: chrome a future release adds will not appear.

@@ -1,5 +1,5 @@
 import { registerIcon, registerWidgetAction } from '../../src/plugin';
-import { layouts, type ChartState, type VelaWorkspace } from '../../src/workspace';
+import { encodeState, layouts, type ChartState, type VelaWorkspace } from '../../src/workspace';
 import { linkWindow } from './window-sync';
 import { readJson, writeJson } from '../lib/storage';
 import { tauri } from '../lib/tauri';
@@ -7,7 +7,9 @@ import { tauri } from '../lib/tauri';
 /** What the main window leaves for a pop-out to read on load, under {@link handoffKey}. */
 export interface PopOutHandoff {
     channel: string;
-    chart: ChartState;
+    /** The tab's saved document with the one chart in it: the pop-out opens in the tab's theme,
+     *  time zone, starred tools, timeframes and symbols, templates and tool settings. */
+    state: string;
 }
 /** The pop-out's latest chart, sent whenever its state changes, so closing it hands the chart back. */
 export interface PopOutChart {
@@ -34,7 +36,7 @@ export const openWindow: OpenWindow = (url, id, onClosed) => {
     const g = geometry();
     const Ctor = tauri()?.webviewWindow?.WebviewWindow;
     if (Ctor) {
-        // At 640 and up the workspace keeps its desktop layout, whose bottom bar carries the Vela credit.
+        // At 640 and up the workspace keeps its desktop layout.
         const win = new Ctor(id, { url, title: 'Zentra', ...g, minWidth: 640, minHeight: 320 });
         void win.once('tauri://error', () => onClosed());
         void win.once('tauri://destroyed', () => onClosed());
@@ -73,8 +75,11 @@ export function linkTab(ws: VelaWorkspace, tabKey: string): void {
  */
 export function popOut(ws: VelaWorkspace, tabKey: string, open: OpenWindow = openWindow): void {
     const cell = ws.active;
-    const chart = ws.getState().charts.find((c) => c.id === cell.id);
+    const state = ws.getState();
+    const chart = state.charts.find((c) => c.id === cell.id);
     if (!chart) return;
+    // The tab's open side panel stays with the tab.
+    const handed = encodeState({ ...state, layout: '1', activeCellId: chart.id, charts: [chart], panels: undefined });
     const id = `popout-${Date.now().toString(36)}`;
     const popped: Popped = { cellId: cell.id, chart };
     const cells = ws.cells();
@@ -94,7 +99,7 @@ export function popOut(ws: VelaWorkspace, tabKey: string, open: OpenWindow = ope
     channel.addEventListener('message', (e: MessageEvent<PopOutChart | { kind: string }>) => {
         if (e.data.kind === 'chart' && (e.data as PopOutChart).id === id) popped.chart = (e.data as PopOutChart).chart;
     });
-    writeJson(handoffKey(id), { channel: channelOf(tabKey), chart } satisfies PopOutHandoff);
+    writeJson(handoffKey(id), { channel: channelOf(tabKey), state: handed } satisfies PopOutHandoff);
     open(`./popout.html?id=${id}`, id, () => {
         channel.close();
         localStorage.removeItem(handoffKey(id));

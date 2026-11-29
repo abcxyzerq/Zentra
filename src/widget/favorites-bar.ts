@@ -54,7 +54,7 @@ const CSS = css`@layer vela.chrome {
     border-radius: ${t.radius.lg};
     background: ${t.surface};
     box-shadow: ${t.shadow.dialog};
-    color: ${t.fg.muted};
+    color: ${t.fg};
 }
 .vela-favbar[hidden] { display: none; }
 .vela-favbar-btn {
@@ -71,9 +71,9 @@ const CSS = css`@layer vela.chrome {
     transition: background ${t.dur.fast} ease, color ${t.dur.fast} ease;
 }
 .vela-favbar-btn:hover { background: ${t.hover}; color: ${t.fg.bright}; }
-.vela-favbar-btn[data-active='1'] { background: ${t.active}; color: ${t.fg.bright}; }
+.vela-favbar-btn[data-active='1'] { background: color-mix(in srgb, ${t.accent} 16%, transparent); color: ${t.accent}; }
 .vela-favbar-btn:focus-visible { outline: 2px solid ${t.accent}; outline-offset: -2px; }
-.vela-favbar-btn svg { width: 18px; height: 18px; stroke-width: 1.4; }
+.vela-favbar-btn svg { width: 20px; height: 20px; stroke-width: 1.5; }
 .vela-favbar[data-reordering='1'] .vela-favbar-btn { cursor: grabbing; }
 .vela-favbar-btn[data-reordering='1'] {
     background: ${t.active};

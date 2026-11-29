@@ -1,12 +1,21 @@
-import type { ChartCell, VelaWorkspace } from '../../src/workspace';
+import type { ChartCell, IndicatorTemplate, VelaWorkspace } from '../../src/workspace';
 import { styleConfigPatch } from '../../src/workspace/sync';
 
 /** The links that reach across windows: the main window's own switches for them decide. */
 export const WINDOW_LINKS = ['symbol', 'timeframe', 'crosshair', 'style'] as const;
 export type WindowLink = (typeof WINDOW_LINKS)[number];
 
+/** What a pop-out shares with the tab it came from, both ways, whatever the sync switches say. */
+export interface WindowPrefs {
+    drawingFavorites: string[];
+    timeframeFavorites: string[];
+    symbolFavorites: string[];
+    indicatorTemplates: IndicatorTemplate[];
+}
+
 export type WindowMessage =
     | { kind: 'hello' }
+    | { kind: 'prefs'; prefs: WindowPrefs }
     | { kind: 'links'; links: WindowLink[] }
     | { kind: 'symbol' | 'timeframe'; value: string }
     | { kind: 'style'; config: unknown }
@@ -15,8 +24,10 @@ export type WindowMessage =
 export type WindowPort = Pick<BroadcastChannel, 'postMessage' | 'addEventListener' | 'removeEventListener' | 'close'>;
 
 /**
- * Link a workspace to the other windows on `port`. The main window's sync switches decide what
- * travels: it answers a pop-out's hello with them and sends them again when its state changes.
+ * Link a workspace to the other windows on `port`. The starred drawing tools, timeframes and
+ * symbols and the indicator templates always travel, both ways. The main window's sync switches
+ * decide what else does: it answers a pop-out's hello with them and sends them again when its
+ * state changes.
  * Symbol, interval and style apply to the active chart (the main window's own links take them on
  * to its other charts); a crosshair shows as a ghost on every chart. A change applied from another
  * window is never sent back.
@@ -32,6 +43,20 @@ export function linkWindow(ws: VelaWorkspace, port: WindowPort, role: 'main' | '
         }
     };
     const sendLinks = (): void => post({ kind: 'links', links: WINDOW_LINKS.filter(on) });
+    /** Set while applying another window's lists, so the change events they raise are not sent back. */
+    let applyingPrefs = false;
+    const sendPrefs = (): void => {
+        if (applyingPrefs) return;
+        post({
+            kind: 'prefs',
+            prefs: {
+                drawingFavorites: [...ws.drawingFavorites],
+                timeframeFavorites: [...ws.timeframeFavorites],
+                symbolFavorites: [...ws.symbolFavorites],
+                indicatorTemplates: [...ws.indicatorTemplates],
+            },
+        });
+    };
     // The market last sent or taken from another window: the active chart showing it is nothing new.
     const known = { symbol: ws.active.symbol, timeframe: ws.active.timeframe };
     let applyingStyle = false;
@@ -49,6 +74,10 @@ export function linkWindow(ws: VelaWorkspace, port: WindowPort, role: 'main' | '
     };
     for (const cell of ws.cells()) watch(cell);
     offs.push(
+        ws.on('drawingFavorites:changed', sendPrefs),
+        ws.on('timeframeFavorites:changed', sendPrefs),
+        ws.on('symbolFavorites:changed', sendPrefs),
+        ws.on('indicatorTemplates:changed', sendPrefs),
         ws.on('cell:created', ({ id }) => {
             const cell = ws.cell(id);
             if (cell) watch(cell);
@@ -73,7 +102,22 @@ export function linkWindow(ws: VelaWorkspace, port: WindowPort, role: 'main' | '
         if (!ws.root.isConnected) return dispose();
         const m = event.data;
         if (m.kind === 'hello') {
-            if (role === 'main') sendLinks();
+            if (role === 'main') {
+                sendLinks();
+                sendPrefs();
+            }
+            return;
+        }
+        if (m.kind === 'prefs') {
+            applyingPrefs = true;
+            try {
+                ws.setDrawingFavorites(m.prefs.drawingFavorites);
+                ws.setTimeframeFavorites(m.prefs.timeframeFavorites);
+                ws.setSymbolFavorites(m.prefs.symbolFavorites);
+                ws.setIndicatorTemplates(m.prefs.indicatorTemplates);
+            } finally {
+                applyingPrefs = false;
+            }
             return;
         }
         if (m.kind === 'links') {

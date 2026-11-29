@@ -1,56 +1,22 @@
-import { VelaWorkspace } from '../src/workspace';
-import { registerReplay, replayShortcuts } from './replay/replay';
-import { installShortcuts, registerShortcutSettings, routeStrayKeys, tabShortcuts } from './shell/shortcuts';
-import { Mt5Provider } from '../src/data/providers/mt5';
-import { createTradeFeed } from './trading/trade-feed';
-import { registerTradeLines } from './trading/trade-lines';
-import { registerTradePanel } from './trading/trade-panel';
+import type { VelaWorkspace } from '../src/workspace';
+import { registerShortcutSettings, routeStrayKeys, tabShortcuts } from './shell/shortcuts';
 import { registerJournalPanel } from './shell/journal-panel';
-import { registerOneClick } from './trading/one-click';
-import { registerTradeSettings } from './trading/trade-display';
-import { createTradeRouter } from './trading/trade-route';
-import { registerReplayAccount } from './replay/replay-account';
-import { registerTicketLines } from './trading/ticket-lines';
-import { registerPriceAlerts } from './trading/price-alerts';
-import { registerLiveSpread } from './trading/live-spread';
 import { registerFillSound } from './trading/fill-sound';
 import { loadPresetStorage, removePreset } from './shell/preset';
 import { registerLayoutPresets } from './shell/layouts';
-import { installEquity } from './trading/equity';
-import { hideChartMark, installCredit } from './shell/credit';
-import { installDesktopLook, installNotch, dropTerminalInks, nameSavedThemes, DESKTOP_THEME_ID } from './shell/theme';
+import { dropTerminalInks, nameSavedThemes } from './shell/theme';
 import { installTabs, type Tabs } from './shell/tabs';
-// Pine Script runs through the AGPL-3.0 PineTS addon; the library under src/ never imports it.
-import { PineWorkerEngine } from '@luxalgo/vela-pinets';
-import mainPine from './indicators/main.pine?raw';
-import { addSessionIndicators, registerDesktopIndicators } from './indicators';
+import { addSessionIndicators } from './indicators';
 import { linkTab, registerPopOut } from './shell/popout';
+import { buildDesktopWorkspace, installChartWindow } from './shell/workspace';
 
-await installDesktopLook();
-hideChartMark();
-const mt5 = new Mt5Provider();
-const trades = createTradeFeed(mt5);
-// Each tab trades on the terminal's account, or on its replay's demo account while it replays.
-const router = createTradeRouter(trades);
-registerReplay(router);
-// Trade first: the rail's first button sits level with the top bar's tools.
-registerTradePanel(router);
-registerJournalPanel();
-registerOneClick(router);
-registerTradeSettings();
-registerReplayAccount(router);
-registerFillSound(router);
 // The first frames paint while the tabs are still being built, before `tabs` is assigned.
 let tabs: Tabs | undefined;
 const toast: VelaWorkspace['toast'] = (...args) => tabs?.active().toast(...args);
-/** The chart a canvas draws: cell ids repeat from tab to tab, so the tab it sits in decides. */
-const chartOf = (canvas: HTMLCanvasElement) => {
-    const cell = canvas.closest<HTMLElement>('[data-cell-id]')?.dataset.cellId;
-    return cell ? tabs?.owner(canvas)?.cell(cell)?.chart : undefined;
-};
-registerTradeLines(router, chartOf, (message, kind) => toast(message, kind));
-registerTicketLines(chartOf);
-registerDesktopIndicators((text) => toast(text, 'info', 4000));
+const { mt5, router } = await installChartWindow({ toast, workspaces: () => tabs?.all() ?? [] });
+// Only the main window: one journal, and one fill sound however many windows show the account.
+registerJournalPanel();
+registerFillSound(router);
 
 // Its own key: layouts saved for the earlier crypto providers name symbols MT5 cannot serve.
 const PRESET_KEY = 'vela-desktop-mt5';
@@ -75,32 +41,14 @@ tabs = await installTabs({
     load: loadPreset,
     remove: removePreset,
     build(host, storage, key, seed, focus) {
-        const workspace = new VelaWorkspace(host, {
-            layout: '1',
-            symbol: seed?.symbol ?? 'EURUSD',
-            timeframe: seed?.timeframe ?? '60',
-            live: true,
-            theme: DESKTOP_THEME_ID,
-            animations: false,
-            // Indicator labels read a quarter smaller than the sizes they ask for.
-            indicatorTextSize: 75,
-            autofocus: focus,
-            sidebar: true,
-            // The top bar and each chart's legend already name the market.
-            watermark: false,
-            persist: key,
+        const workspace = buildDesktopWorkspace(host, { mt5, router }, {
             storage,
-            providers: { mt5: () => mt5 },
-            engines: { pine: () => new PineWorkerEngine() },
-            // Listed in the indicator picker; nothing is added to the chart until it is picked.
-            indicators: [{ name: 'indexlibraryy', script: mainPine, language: 'pine', enabled: false }],
+            key,
+            seed,
+            focus,
+            shortcuts: tabShortcuts(() => tabs),
+            toastOn: () => tabs?.active(),
         });
-        const root = host.querySelector<HTMLElement>(':scope > .vela-workspace');
-        if (root) {
-            installNotch(root);
-            installEquity(root, router);
-            installCredit(root);
-        }
         // One set of starred symbols for every tab: a new tab starts with it, a star pressed in any tab reaches the others.
         const shared = tabs?.active().symbolFavorites;
         if (shared?.length && !workspace.symbolFavorites.length) workspace.setSymbolFavorites(shared);
@@ -113,9 +61,6 @@ tabs = await installTabs({
         workspace.on('indicatorTemplates:changed', ({ templates }) => {
             for (const other of tabs?.all() ?? []) if (other !== workspace) other.setIndicatorTemplates(templates);
         });
-        registerPriceAlerts(workspace, (...args) => (tabs ? toast(...args) : workspace.toast(...args)));
-        registerLiveSpread(workspace, router);
-        installShortcuts(workspace, [...replayShortcuts(workspace), ...tabShortcuts(() => tabs)]);
         linkTab(workspace, key);
         return workspace;
     },
@@ -134,17 +79,6 @@ tabs = await installTabs({
 
 registerShortcutSettings(() => tabs?.all() ?? []);
 routeStrayKeys(() => tabs?.active());
-
-// A login to another account changes the symbols, prices and server clock: re-index the
-// provider (which drops its cached history) and reload every chart of every tab from it.
-mt5.onAccountChange((status) => {
-    const who = [status.login, status.server].filter(Boolean).join(' · ');
-    toast(`Switched to account ${who}. Reloading charts.`, 'info', 4000);
-    for (const workspace of tabs?.all() ?? []) {
-        workspace.chart.data.registerProvider('mt5', mt5);
-        for (const cell of workspace.cells()) void cell.chart.setMarket({ reload: true });
-    }
-});
 
 let terminalConnected = false;
 mt5.onStatusChange((status) => {

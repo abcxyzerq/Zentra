@@ -1,7 +1,7 @@
 // The widget's pure modules: the timeframe grammar (src/widget/timeframe.ts) and the
 // indicator-manifest resolution (src/widget/indicators.ts). DOM-free — node env.
 import { describe, it, expect, vi } from 'vitest';
-import { parseTimeframe, timeframeMs, timeframeLabel, favoriteTimeframeChips } from '../src/widget/timeframe';
+import { parseTimeframe, timeframeMs, timeframeLabel, favoriteTimeframeChips, timeframeGroup } from '../src/widget/timeframe';
 import { inputDeltas } from '../src/core/model/inputs';
 import { indicatorLedger, resolveIndicators } from '../src/widget/indicators';
 import { fmtPrice, fmtChange, decimalsFor } from '../src/widget/format';
@@ -57,6 +57,10 @@ describe('parseTimeframe', () => {
         expect(favoriteTimeframeChips([])).toEqual([]);
         expect(favoriteTimeframeChips(['15'])).toEqual(['15']);
         expect(favoriteTimeframeChips(['nope', '60', 'also'])).toEqual(['60', 'nope', 'also']);
+    });
+
+    it('timeframeGroup files each interval under its menu heading', () => {
+        expect(['30S', '1', '45', '60', '720', 'D', 'W', 'M', 'nope'].map(timeframeGroup)).toEqual(['S', 'MIN', 'MIN', 'H', 'H', 'D', 'D', 'D', null]);
     });
 });
 

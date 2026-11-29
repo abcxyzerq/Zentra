@@ -33,7 +33,14 @@ let alerts: PriceAlert[] | null = null;
  */
 export function registerPriceAlerts(workspace: VelaWorkspace, toast: VelaWorkspace['toast'] = (...args) => workspace.toast(...args)): void {
     const save = (): void => writeJson(STORAGE_KEY, alerts);
-    alerts ??= load();
+    if (!alerts) {
+        alerts = load();
+        // A pop-out window keeps its own copy of the list: take the other window's every change,
+        // so neither writes back a list that lost an alert the other one set or fired.
+        addEventListener('storage', (e) => {
+            if (e.key === STORAGE_KEY) alerts = load();
+        });
+    }
     const bound = new WeakSet<Vela>();
     const bind = (chart: Vela): void => {
         if (bound.has(chart)) return;
