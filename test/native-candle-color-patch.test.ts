@@ -45,8 +45,8 @@ function candleModel(from: number, to: number): IndicatorModel {
 /** Mounts the bars [0, 5) with their colors, applies one value patch, returns the series. */
 function patchCandles(delta: Extract<SeriesValueDelta, { kind: 'bars' }>): CandleSeries | undefined {
     const r = new NativeRenderer();
-    const internals = r as unknown as { scene: SceneGraph; scheduler: { invalidate(): void } };
-    internals.scheduler = { invalidate: () => {} }; // unmounted: there is no frame to schedule
+    const internals = r as unknown as { scene: SceneGraph; scheduler: { invalidate(): void; invalidateLive(): void } };
+    internals.scheduler = { invalidate: () => {}, invalidateLive: () => {} }; // unmounted: there is no frame to schedule
     // The scene half of `mountIndicator`, without its DOM (legend, panes, tables).
     internals.scene.indicators.set('trend', candleModel(0, 5));
 

@@ -86,7 +86,7 @@ import { MARK_PULSE_MS } from './chrome/marks/paint';
 import type { MarkClickEvent, MarkGroup, TimelineMark } from '../../core/marks/types';
 import { rescaleAround, shiftScale } from './core/manualScale';
 import { resizeSplit, type PaneSplit } from './core/paneResize';
-import { type ChartConfig, CHART_CONFIG_VERSION, factoryResetConfig, followThemeColors, themeColorFollower, mergeConfig, BASELINE_TOP_LINE, BASELINE_BOTTOM_LINE, BASELINE_FILL_ALPHA, BASELINE_FILL_ALPHA_FAR, withAlpha, priceStyleIds, basePaintingOf, candleOverrideFor, effectiveCandlePaint, sanitizeCrosshairOverride } from './core/chartConfig';
+import { type ChartConfig, CHART_CONFIG_VERSION, factoryResetConfig, followThemeColors, themeColorFollower, mergeConfig, BASELINE_TOP_LINE, BASELINE_BOTTOM_LINE, BASELINE_FILL_ALPHA, BASELINE_FILL_ALPHA_FAR, withAlpha, priceStyleIds, basePaintingOf, candleOverrideFor, effectiveCandlePaint, sanitizeCrosshairOverride, clampIndicatorTextSize } from './core/chartConfig';
 import { BackdropRenderer } from './backdrop/BackdropRenderer';
 import { VolumeRenderer, VOLUME_PANE_FILL_FRAC } from './volume/VolumeRenderer';
 import { rendererLayers, foldBaseModulation, type RendererLayerArgs, type RendererLayerDefinition, type RendererLayerInstance, type BasePaintingModulation } from './layers';
@@ -328,6 +328,9 @@ export class NativeRenderer implements IChartRenderer {
     private paintedData = false;
     /** Frames were dropped while the chart could not be seen; the next visible frame paints in full. */
     private skippedHidden = false;
+    /** The backing size the layer canvases gave up while the chart could not be seen; each
+     *  holds a device-sized GPU bitmap, so several hidden charts held hundreds of MB. */
+    private releasedSize: [number, number] | null = null;
 
     private skeletonClockMs = 0; // monotonic clock for the loading-skeleton pulse (advanced per animator frame)
     private candleBodyAlpha = 1; // candle body-fill opacity (constant; style layers may modulate later)
@@ -430,6 +433,7 @@ export class NativeRenderer implements IChartRenderer {
             this.animLiveBar.set(opts.animLiveBar);
             this.setIntro(opts.animIntro);
             this.glowAmount = opts.glow;
+            if (opts.indicatorTextSize !== undefined && Number.isFinite(opts.indicatorTextSize)) this.scene.style.indicatorTextSize = clampIndicatorTextSize(opts.indicatorTextSize);
             this.candleUp = opts.upColor;
             this.candleDown = opts.downColor;
             this.scene.priceStyle = opts.priceStyle;
@@ -794,7 +798,7 @@ export class NativeRenderer implements IChartRenderer {
         const s = typeof spread === 'number' && spread >= 0 && Number.isFinite(spread) ? spread : undefined;
         if (s === this.scene.priceSpread) return;
         this.scene.priceSpread = s;
-        this.scheduler?.invalidate(InvalidateLevel.Full);
+        this.scheduler?.invalidateLive(InvalidateLevel.Full);
     }
 
     // ── rich serializable config (templates / persisted user settings — item 15) ──
@@ -815,6 +819,7 @@ export class NativeRenderer implements IChartRenderer {
                 textColor: t.textColor,
                 fontFamily: t.fontFamily,
                 fontSize: s.fontSize,
+                indicatorTextSize: s.indicatorTextSize,
             },
             grid: {
                 vertLines: { visible: s.gridVert.visible, color: s.gridVert.color ?? t.gridColor },
@@ -950,6 +955,7 @@ export class NativeRenderer implements IChartRenderer {
         }
         this.theme = { ...this.theme, background: next.layout.background, textColor: inks.textColor, gridColor: inks.gridColor, borderColor: inks.borderColor, fontFamily: next.layout.fontFamily };
         s.fontSize = next.layout.fontSize;
+        s.indicatorTextSize = next.layout.indicatorTextSize;
         // `mergeConfig` runs over the RESOLVED getConfig(), so a live "inherit the theme"
         // sentinel (null) comes back as its concrete value even when the patch never named
         // the field. Writing that back would pin the old theme's color forever; keep the
@@ -1338,6 +1344,7 @@ export class NativeRenderer implements IChartRenderer {
      */
     screenshotCanvas(): HTMLCanvasElement | null {
         if (!this.dataCanvas) return null;
+        this.restoreCanvases(); // a hidden chart's next frame releases them again
         this.computeScales();
         this.paintData();
         const out = document.createElement('canvas');
@@ -1718,7 +1725,7 @@ export class NativeRenderer implements IChartRenderer {
         });
         this.setKeyboardEnabled(this.keyboardEnabled); // accessible by default; wires focus + ARIA
 
-        this.inputsUI = new InputsUI(this.plot, theme, (paneId) => this.paneBoundsFor(paneId));
+        this.inputsUI = new InputsUI(this.plot, theme, (paneId) => this.paneBoundsFor(paneId), () => this.chromeTheme());
         this.inputsUI.setI18n(this.i18n);
         this.inputsUI.setLayoutMode(this.layoutMode);
         this.inputsUI.setTitlesVisible(this.indicatorTitlesOn); // a remount keeps the toggle state
@@ -2147,7 +2154,8 @@ export class NativeRenderer implements IChartRenderer {
     updateBar(bar: OHLCV): void {
         const n = this.bars.length;
         const last = this.bars[n - 1];
-        if (last && bar.time === last.time) {
+        const forming = !!last && bar.time === last.time;
+        if (forming) {
             this.bars[n - 1] = bar; // actual forming bar — the ease target
             if (!this.animLiveBar.on || this.liveEaseTime !== bar.time) {
                 this.syncLiveEase(bar); // glide off, or the first tick of this bar: snap
@@ -2171,7 +2179,9 @@ export class NativeRenderer implements IChartRenderer {
             return;
         }
         this.scene.bars = this.bars;
-        this.scheduler.invalidate(InvalidateLevel.Full);
+        // A new bar moves the time axis the crosshair follows at once; a tick can wait its turn.
+        if (forming) this.scheduler.invalidateLive(InvalidateLevel.Full);
+        else this.scheduler.invalidate(InvalidateLevel.Full);
     }
 
     /** Set the reveal (style + duration). A non-off style is also remembered as what the
@@ -2406,7 +2416,7 @@ export class NativeRenderer implements IChartRenderer {
             }
         }
         applyPatch(model, patch);
-        this.scheduler.invalidate(InvalidateLevel.Light);
+        this.scheduler.invalidateLive(InvalidateLevel.Light);
     }
 
     removeIndicator(handle: IndicatorRenderHandle): void {
@@ -3475,10 +3485,12 @@ export class NativeRenderer implements IChartRenderer {
         // still takes live ticks; painting them is wasted work, so frames wait until it shows.
         if (this.wrapper?.checkVisibility?.({ visibilityProperty: true }) === false) {
             this.skippedHidden = true;
+            this.releaseCanvases();
             return;
         }
         if (this.skippedHidden) {
             this.skippedHidden = false;
+            this.restoreCanvases();
             level = InvalidateLevel.Full;
         }
         if (repaintsData(level)) {
@@ -3500,6 +3512,34 @@ export class NativeRenderer implements IChartRenderer {
         // Legend values follow the same tiers (hover moves the read bar, data changes the
         // value); the push diffs per row, so an unchanged frame touches no DOM.
         this.updateLegendValues();
+    }
+
+    private layerCanvases(): HTMLCanvasElement[] {
+        return [...this.canvasPile(), this.chromeCanvas, this.drawingsCanvas, this.cursorCanvas];
+    }
+
+    /** Hand the layer bitmaps back while hidden. Their CSS size stays, so the layout does not move;
+     *  a resize meanwhile sizes them again and the next hidden frame releases that size instead. */
+    private releaseCanvases(): void {
+        const { width, height } = this.dataCanvas ?? { width: 0, height: 0 };
+        if (width === 0 && height === 0) return;
+        this.releasedSize = [width, height];
+        for (const c of this.layerCanvases()) {
+            c.width = 0;
+            c.height = 0;
+        }
+    }
+
+    private restoreCanvases(): void {
+        if (!this.releasedSize) return;
+        const [width, height] = this.releasedSize;
+        this.releasedSize = null;
+        // A canvas sized since (a resize, a layer added meanwhile at size 0) is left as it is.
+        for (const c of this.layerCanvases()) {
+            if (c.width !== 0 || c.height !== 0) continue;
+            c.width = width;
+            c.height = height;
+        }
     }
 
     /** Repaint the L2 crosshair canvas and keep the `.vela-shade-right` element on the veil it painted. */

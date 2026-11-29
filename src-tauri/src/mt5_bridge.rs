@@ -163,8 +163,14 @@ async fn serve_terminal(state: Shared, stream: TcpStream) {
         // The first terminal keeps the relay. A second bridge EA (another chart, another
         // terminal, an older build) taking over would be taken over back on its next retry,
         // every few seconds: each swap failed every request and reloaded every chart.
-        if st.terminal.is_some() {
-            return;
+        // The one exception: a bridge that reads closed deals replaces one that cannot, so
+        // an old EA left on a chart cannot keep trade history from the journal. It cannot
+        // take the relay back, so there is at most one swap.
+        if let Some(current) = &st.terminal {
+            if !(reads_deals(&hello) && !reads_deals(&current.hello)) {
+                return;
+            }
+            st.fail_pending();
         }
         let conn = st.next();
         // It may be logged in to another account, whose bars differ.
@@ -196,6 +202,11 @@ async fn serve_terminal(state: Shared, stream: TcpStream) {
         st.fail_pending();
         st.broadcast_status();
     }
+}
+
+/// ZentraBridge 1.12 and later announce that they serve the account's closed deals.
+fn reads_deals(hello: &Value) -> bool {
+    hello.get("deals").and_then(Value::as_bool) == Some(true)
 }
 
 /// Routes one line from the terminal. Returns false once this connection was replaced.
@@ -366,8 +377,8 @@ mod tests {
     use super::*;
     use tokio::io::AsyncReadExt;
 
-    #[tokio::test]
-    async fn first_terminal_keeps_the_relay() {
+    /// A relay's terminal side on a free port.
+    async fn terminal_relay() -> (SocketAddr, Shared) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let state: Shared = Arc::default();
@@ -377,26 +388,59 @@ mod tests {
                 tokio::spawn(serve_terminal(s.clone(), stream));
             }
         });
-        let hello = |login: u32| format!("{{\"ev\":\"hello\",\"login\":{login}}}\n");
-        let login = |st: &Shared| st.lock().unwrap().terminal.as_ref().map(|t| t.hello["login"].clone());
+        (addr, state)
+    }
 
-        let mut first = TcpStream::connect(addr).await.unwrap();
-        first.write_all(hello(1).as_bytes()).await.unwrap();
+    fn login(st: &Shared) -> Option<Value> {
+        st.lock().unwrap().terminal.as_ref().map(|t| t.hello["login"].clone())
+    }
+
+    async fn connect(addr: SocketAddr, hello: Value) -> TcpStream {
+        let mut stream = TcpStream::connect(addr).await.unwrap();
+        stream.write_all(format!("{hello}\n").as_bytes()).await.unwrap();
+        stream
+    }
+
+    async fn wait_for_login(state: &Shared, expected: Value) {
         for _ in 0..200 {
-            if login(&state).is_some() {
-                break;
+            if login(state).as_ref() == Some(&expected) {
+                return;
             }
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
-        assert_eq!(login(&state), Some(json!(1)));
+        assert_eq!(login(state), Some(expected));
+    }
 
-        let mut second = TcpStream::connect(addr).await.unwrap();
-        second.write_all(hello(2).as_bytes()).await.unwrap();
+    async fn assert_turned_away(mut stream: TcpStream) {
         let mut buf = [0u8; 64];
-        let read = tokio::time::timeout(Duration::from_secs(2), second.read(&mut buf)).await.expect("the second terminal is closed");
-        assert!(matches!(read, Ok(0) | Err(_)), "the second terminal is turned away");
+        let read = tokio::time::timeout(Duration::from_secs(2), stream.read(&mut buf)).await.expect("the terminal is closed");
+        assert!(matches!(read, Ok(0) | Err(_)), "the terminal is turned away");
+    }
+
+    #[tokio::test]
+    async fn first_terminal_keeps_the_relay() {
+        let (addr, state) = terminal_relay().await;
+        let first = connect(addr, json!({ "ev": "hello", "login": 1 })).await;
+        wait_for_login(&state, json!(1)).await;
+
+        assert_turned_away(connect(addr, json!({ "ev": "hello", "login": 2 })).await).await;
         assert_eq!(login(&state), Some(json!(1)), "the first terminal keeps the relay");
         drop(first);
+    }
+
+    #[tokio::test]
+    async fn a_bridge_that_reads_deals_replaces_one_that_cannot() {
+        let (addr, state) = terminal_relay().await;
+        let old = connect(addr, json!({ "ev": "hello", "login": 1 })).await;
+        wait_for_login(&state, json!(1)).await;
+
+        let new = connect(addr, json!({ "ev": "hello", "login": 2, "deals": true })).await;
+        wait_for_login(&state, json!(2)).await;
+        assert_turned_away(old).await;
+
+        assert_turned_away(connect(addr, json!({ "ev": "hello", "login": 3 })).await).await;
+        assert_eq!(login(&state), Some(json!(2)), "the old bridge cannot take the relay back");
+        drop(new);
     }
 
     #[test]

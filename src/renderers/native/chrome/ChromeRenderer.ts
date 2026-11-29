@@ -96,6 +96,7 @@ export class ChromeRenderer {
                 return b ? { high: b.high, low: b.low } : null;
             },
             theme,
+            textScale: scene.style.indicatorTextSize / 100,
         });
     }
 

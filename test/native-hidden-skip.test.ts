@@ -54,3 +54,44 @@ describe('a hidden chart skips painting', () => {
         expect(paints()).toBe(1);
     });
 });
+
+describe('a hidden chart hands back its canvas bitmaps', () => {
+    function withCanvases() {
+        const t = setup();
+        const canvas = () => ({ width: 1336, height: 753 });
+        const data = canvas();
+        const pile = [canvas(), data, canvas()];
+        Object.assign(t.r, { dataCanvas: data, chromeCanvas: canvas(), drawingsCanvas: canvas(), cursorCanvas: canvas(), canvasPile: () => pile });
+        const all = (): Array<{ width: number; height: number }> => t.r.layerCanvases();
+        return { ...t, all, pile };
+    }
+
+    it('sizes every layer canvas to 0 while hidden and back on the first visible frame', () => {
+        const { r, paints, setVisible, all } = withCanvases();
+        setVisible(false);
+        r.renderFrame(InvalidateLevel.Full);
+        expect(all().every((c) => c.width === 0 && c.height === 0)).toBe(true);
+        setVisible(true);
+        r.renderFrame(InvalidateLevel.Cursor);
+        expect(all().every((c) => c.width === 1336 && c.height === 753)).toBe(true);
+        expect(paints()).toBe(1);
+    });
+
+    it('keeps a size set while hidden, and gives a layer added meanwhile the chart size', () => {
+        const { r, setVisible, all, pile } = withCanvases();
+        setVisible(false);
+        r.renderFrame(InvalidateLevel.Full);
+        for (const c of all()) Object.assign(c, { width: 900, height: 500 }); // a resize while hidden
+        r.renderFrame(InvalidateLevel.Full); // releases the new size
+        pile.push({ width: 0, height: 0 }); // a layer mounted while released
+        setVisible(true);
+        r.renderFrame(InvalidateLevel.Full);
+        expect(all().every((c) => c.width === 900 && c.height === 500)).toBe(true);
+    });
+
+    it('a visible chart keeps its canvases', () => {
+        const { r, all } = withCanvases();
+        r.renderFrame(InvalidateLevel.Full);
+        expect(all().every((c) => c.width === 1336)).toBe(true);
+    });
+});

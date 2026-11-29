@@ -121,6 +121,27 @@ describe('Mt5Provider requests', () => {
         p.dispose();
     });
 
+    it('asks for a minute-timeframe window as the bars from its start, and cuts the answer at its end', async () => {
+        // A window before the terminal's oldest bar would hold the bridge for seconds; one from its start answers at once.
+        const { p, socket } = provider();
+        const bars = p.getBars('NAS100', '5', { from: 60 * MIN, to: 75 * MIN - 1 });
+        await flush();
+        socket().open();
+        await flush();
+        const sent = lastSent(socket())!;
+        expect(sent).toMatchObject({ op: 'bars', tf: '5', from: 60 * MIN, limit: 4 });
+        expect(sent.to).toBeUndefined();
+        socket().reply('bars', [60, 65, 70, 75].map((m) => [m * MIN, 1, 2, 0, 1, 1]));
+        expect((await bars).map((b) => b.time)).toEqual([60 * MIN, 65 * MIN, 70 * MIN]);
+
+        const daily = p.getBars('NAS100', 'D', { from: 60 * MIN, to: 75 * MIN });
+        await flush();
+        expect(lastSent(socket())).toMatchObject({ tf: 'D', from: 60 * MIN, to: 75 * MIN });
+        socket().reply('bars', []);
+        await daily;
+        p.dispose();
+    });
+
     it('surfaces terminal errors with their code, and an unknown symbol has no info', async () => {
         const { p, socket } = provider();
         const bars = p.getBars('NOPE', '60', { limit: 1 });

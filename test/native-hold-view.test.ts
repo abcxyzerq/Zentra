@@ -11,7 +11,7 @@ function makeRenderer() {
     const r = new NativeRenderer();
     const anyR = r as any;
     anyR.coords.setSize(800, 200, 1); // unmounted, but sized — the viewport math is pure
-    anyR.scheduler = { invalidate: () => {} };
+    anyR.scheduler = { invalidate: () => {}, invalidateLive: () => {} };
     anyR.animator = { active: false, start: () => {}, stop: () => {} };
     anyR.introPlayed = true;
     r.setBars(Array.from({ length: 200 }, (_, i) => bar(i)));
@@ -48,5 +48,16 @@ describe('a new bar while reading history', () => {
         anyR.scrollTargetRO = 5;
         r.updateBar(bar(200));
         expect(viewport().rightOffset).toBe(-40);
+    });
+});
+
+describe('which bar updates wait for the live frame window', () => {
+    it('a tick on the forming bar waits its turn; a new bar, which moves the time axis, paints at once', () => {
+        const { r, anyR } = makeRenderer();
+        const calls: string[] = [];
+        anyR.scheduler = { invalidate: () => calls.push('now'), invalidateLive: () => calls.push('live') };
+        r.updateBar({ ...bar(199), close: 1.8 });
+        r.updateBar(bar(200));
+        expect(calls).toEqual(['live', 'now']);
     });
 });

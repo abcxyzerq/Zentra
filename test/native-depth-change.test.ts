@@ -47,7 +47,7 @@ function makeRenderer() {
     const r = new NativeRenderer();
     const anyR = r as any;
     anyR.coords.setSize(800, 200, 1); // unmounted but sized — the index math is pure
-    if (!anyR.scheduler) anyR.scheduler = { invalidate: () => {} };
+    if (!anyR.scheduler) anyR.scheduler = { invalidate: () => {}, invalidateLive: () => {} };
     if (!anyR.animator) anyR.animator = { active: false, start: () => {}, stop: () => {} };
     anyR.introPlayed = true;
     anyR.syncTables = () => {}; // mount-owned DOM overlay, irrelevant to index math

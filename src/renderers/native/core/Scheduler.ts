@@ -40,6 +40,11 @@ type FrameFn = (level: InvalidateLevel) => void;
 type RafScheduler = (cb: () => void) => number;
 type RafCanceller = (handle: number) => void;
 
+/** Least time between two data frames that only live data asked for. A feed can tick
+ *  10+ times a second and each re-run indicator lands in a frame of its own, while a data
+ *  frame repaints every layer; faster than this, nobody reads the difference. */
+export const LIVE_FRAME_MS = 100;
+
 /**
  * A re-armable single-rAF scheduler: many `invalidate()` calls within a frame
  * coalesce into one repaint at the highest requested level. Static charts cost
@@ -50,6 +55,10 @@ export class Scheduler {
     private handle: number | null = null;
     private readonly raf: RafScheduler;
     private readonly cancel: RafCanceller;
+    /** Live data waiting for {@link LIVE_FRAME_MS} to pass since the last data frame. */
+    private liveLevel = InvalidateLevel.None;
+    private liveTimer: ReturnType<typeof setTimeout> | null = null;
+    private lastDataAt = -Infinity;
 
     constructor(
         private readonly onFrame: FrameFn,
@@ -66,6 +75,36 @@ export class Scheduler {
         if (this.handle === null) this.handle = this.raf(() => this.flush());
     }
 
+    /** Invalidate for live data (a tick, a re-run indicator): it paints at most once per
+     *  {@link LIVE_FRAME_MS}, and a data frame painted meanwhile carries it. Only for changes
+     *  that leave the viewport alone, since cursor frames keep painting over the old data. */
+    invalidateLive(level: InvalidateLevel): void {
+        if (level <= InvalidateLevel.None) return;
+        if (level > this.liveLevel) this.liveLevel = level;
+        if (this.liveTimer !== null) return;
+        const wait = this.lastDataAt + LIVE_FRAME_MS - performance.now();
+        if (wait <= 0) {
+            this.releaseLive();
+            return;
+        }
+        this.liveTimer = setTimeout(() => {
+            this.liveTimer = null;
+            this.releaseLive();
+        }, wait);
+    }
+
+    private releaseLive(): void {
+        const level = this.liveLevel;
+        this.liveLevel = InvalidateLevel.None;
+        this.invalidate(level);
+    }
+
+    private dropLive(): void {
+        if (this.liveTimer !== null) clearTimeout(this.liveTimer);
+        this.liveTimer = null;
+        this.liveLevel = InvalidateLevel.None;
+    }
+
     /** Force a synchronous repaint now (used by resize so layout is immediate). */
     flushNow(level: InvalidateLevel): void {
         if (this.handle !== null) {
@@ -78,8 +117,15 @@ export class Scheduler {
 
     private flush(): void {
         this.handle = null;
-        const level = this.level;
+        let level = this.level;
         this.level = InvalidateLevel.None;
+        // A data frame (a pan, a resize) carries the live data waiting for its turn; a hover
+        // frame stays cheap and leaves it waiting.
+        if (repaintsData(level)) {
+            level = Math.max(level, this.liveLevel) as InvalidateLevel;
+            this.dropLive();
+            this.lastDataAt = performance.now();
+        }
         if (level !== InvalidateLevel.None) this.onFrame(level);
     }
 
@@ -89,5 +135,6 @@ export class Scheduler {
             this.handle = null;
         }
         this.level = InvalidateLevel.None;
+        this.dropLive();
     }
 }

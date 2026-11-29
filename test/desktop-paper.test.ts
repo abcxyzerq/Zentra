@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { PaperAccount, serverDay, type PaperSpec } from '../desktop/replay/paper';
 import type { OHLCV } from '../src/core/model/ohlcv';
+import { createPaperFeed } from '../desktop/trading/trade-route';
+import type { TradeFeed } from '../desktop/trading/trade-feed';
 
 // EURUSD-like: a 0.00001 tick is worth 1 USD per lot, so 100 pips on 1 lot is 1000 USD.
 const SPEC: PaperSpec = { symbol: 'EURUSD', digits: 5, tickSize: 0.00001, tickValueProfit: 1, tickValueLoss: 1, volumeMin: 0.01, volumeMax: 100, volumeStep: 0.01, currencyProfit: 'USD', spread: 0.0001 };
@@ -149,5 +151,20 @@ describe('the prop firm rules', () => {
         expect(serverDay(Date.UTC(2026, 6, 1, 20, 59))).toBe('2026-07-01'); // 16:59 EDT
         expect(serverDay(Date.UTC(2026, 6, 1, 21, 0))).toBe('2026-07-02'); // 17:00 EDT
         expect(serverDay(Date.UTC(2026, 0, 6, 22, 0))).toBe('2026-01-07'); // 17:00 EST
+    });
+});
+
+describe('the replay spread', () => {
+    it('prices quotes and fills at the spread set for a symbol, and at the terminal’s once cleared', async () => {
+        // Out of trading hours the terminal quotes NAS100 500 points wide.
+        const live = { specOf: (symbol: string) => ({ symbol, digits: 2, tickSize: 0.01, tickValueLoss: 0.01, tickValueProfit: 0.01, volumeMin: 0.1, volumeMax: 100, volumeStep: 0.1, stopsLevel: 0, bid: 100, ask: 105, currencyProfit: 'USD' }) } as unknown as TradeFeed;
+        let custom: number | undefined = 0.3;
+        const a = new PaperAccount({ balance: 10_000, prop: false });
+        const feed = createPaperFeed(a, live, (symbol) => (symbol === 'NAS100' ? custom : undefined));
+        a.bar('NAS100', bar(0, 200, 200, 200, 200));
+        expect(feed.specOf('NAS100')!.ask).toBeCloseTo(200.3, 9);
+        expect((await feed.trading.placeOrder({ symbol: 'NAS100', type: 'buy', volume: 1 })).price).toBeCloseTo(200.3, 9);
+        custom = undefined;
+        expect(feed.specOf('NAS100')!.ask).toBeCloseTo(205, 9);
     });
 });

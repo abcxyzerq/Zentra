@@ -105,6 +105,7 @@ export interface VelaCoreMessageCatalog {
     'chart.settings.grid': string;
     'chart.settings.horizontal': string;
     'chart.settings.indexedTo100': string;
+    'chart.settings.indicatorTextSize': string;
     'chart.settings.invertScale': string;
     'chart.settings.lastPriceLabel': string;
     'chart.settings.lastPriceLine': string;

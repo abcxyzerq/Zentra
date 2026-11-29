@@ -1,7 +1,7 @@
 import type { DrawingTable, TableCell, TablePosition } from '../../core/model/drawings';
 import type { VelaTheme } from '../../core/options';
 import { fontPxOf, tableHasContent, mergeRenderPlan } from './TableOverlay';
-import type { LabelTipRegion } from './DrawingSceneRenderer';
+import { scaledFontPx, type LabelTipRegion } from './DrawingSceneRenderer';
 
 // Mirrors the DOM TableOverlay's box model: 2px 6px cell padding, a 6px anchor
 // margin, and the browser's default ~1.2 line height for `white-space: pre` text.
@@ -17,6 +17,8 @@ export interface TablePaintArgs {
     /** Plot-area width (excludes the right price-axis strip) — Pine cell widths are percents of it. */
     plotWidth: number;
     theme: VelaTheme;
+    /** Multiplier on the cells' text sizes (the chart's indicator text size); absent = 1. */
+    textScale?: number;
 }
 
 interface CellBox {
@@ -86,7 +88,7 @@ export function paintTable(ctx: CanvasRenderingContext2D, t: DrawingTable, args:
         }
         const text = cell.text ?? '';
         if (text.length > 0) {
-            const px = fontPxOf(cell.textSize);
+            const px = scaledFontPx(fontPxOf(cell.textSize), args.textScale);
             ctx.font = cellFont(cell, px, args.theme);
             ctx.fillStyle = cell.textColor ?? args.theme.textColor;
             const lines = text.split('\n');
@@ -149,7 +151,7 @@ function layoutTable(ctx: CanvasRenderingContext2D, t: DrawingTable, args: Table
     if (boxes.length === 0) return null;
 
     const sizeOf = (cell: TableCell): { w: number; h: number } => {
-        const px = fontPxOf(cell.textSize);
+        const px = scaledFontPx(fontPxOf(cell.textSize), args.textScale);
         ctx.font = cellFont(cell, px, args.theme);
         const lines = (cell.text ?? '').split('\n');
         let maxW = 0;

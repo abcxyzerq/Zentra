@@ -156,6 +156,8 @@ export interface ChartStyle {
     chartTypes: Record<string, Record<string, unknown>>;
     /** Axis/label font size in CSS px (the family stays on the theme). */
     fontSize: number;
+    /** Size of the text indicators draw (labels, boxes, tables), in percent of the sizes they ask for. */
+    indicatorTextSize: number;
     margins: ChartMargins;
     gridVert: GridLineStyle;
     gridHorz: GridLineStyle;
@@ -177,6 +179,7 @@ export function defaultChartStyle(): ChartStyle {
     return {
         chartTypes: {},
         fontSize: 11,
+        indicatorTextSize: 100,
         margins: { ...DEFAULT_MARGINS },
         gridVert: { visible: true, color: null },
         gridHorz: { visible: true, color: null },
@@ -217,6 +220,8 @@ export interface ChartConfig {
         textColor: string;
         fontFamily: string;
         fontSize: number;
+        /** Size of the text indicators draw, in percent of the sizes they ask for (50–200). */
+        indicatorTextSize: number;
     };
     grid: {
         vertLines: { visible: boolean; color: string };
@@ -505,6 +510,11 @@ function isColor(v: unknown): v is string {
 function isBool(v: unknown): v is boolean {
     return typeof v === 'boolean';
 }
+/** An indicator text size kept to the range the settings offer, in percent. */
+export function clampIndicatorTextSize(v: number): number {
+    return Math.max(50, Math.min(200, Math.round(v)));
+}
+
 function isNum(v: unknown): v is number {
     return typeof v === 'number' && Number.isFinite(v);
 }
@@ -703,6 +713,7 @@ export function mergeConfig(base: ChartConfig, patch: unknown): ChartConfig {
             textColor: isColor(layout.textColor) ? layout.textColor : base.layout.textColor,
             fontFamily: isColor(layout.fontFamily) ? layout.fontFamily : base.layout.fontFamily,
             fontSize: isNum(layout.fontSize) ? Math.max(6, Math.min(32, layout.fontSize)) : base.layout.fontSize,
+            indicatorTextSize: isNum(layout.indicatorTextSize) ? clampIndicatorTextSize(layout.indicatorTextSize) : base.layout.indicatorTextSize,
         },
         grid: {
             vertLines: {

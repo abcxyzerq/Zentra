@@ -62,8 +62,13 @@ export function createTradeRouter(live: TradeFeed): TradeRouter {
 }
 
 /** A trade feed over a replay's demo account. Symbol details (tick value, volume limits, spread)
- *  come from the terminal, prices from the replayed bars. */
-export function createPaperFeed(account: PaperAccount, live: TradeFeed): TradeFeed & { changed(): void } {
+ *  come from the terminal, prices from the replayed bars. `spreadOf` sets a symbol's spread
+ *  (price units) in place of the terminal's current one, which widens out of trading hours. */
+export function createPaperFeed(
+    account: PaperAccount,
+    live: TradeFeed,
+    spreadOf: (symbol: string, digits: number) => number | undefined = () => undefined,
+): TradeFeed & { changed(): void } {
     const changes = createEmitter<[Mt5Snapshot | null]>();
     let snapshot = account.snapshot();
     const changed = (): void => {
@@ -73,7 +78,7 @@ export function createPaperFeed(account: PaperAccount, live: TradeFeed): TradeFe
     /** The terminal's details of `symbol`, kept on the account, with the replay's prices. */
     const specOf = (symbol: string): Mt5SymbolSpec | undefined => {
         const s = live.specOf(symbol);
-        if (s) account.setSpec({ ...s, spread: Math.max(0, s.ask - s.bid) });
+        if (s) account.setSpec({ ...s, spread: spreadOf(symbol, s.digits) ?? Math.max(0, s.ask - s.bid) });
         const q = account.quote(symbol);
         return s && q ? { ...s, bid: q.bid, ask: q.ask } : undefined;
     };

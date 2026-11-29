@@ -25,6 +25,8 @@ if (!handoff) {
         live: true,
         theme: DESKTOP_THEME_ID,
         animations: false,
+        // Indicator labels read a quarter smaller than the sizes they ask for.
+        indicatorTextSize: 75,
         watermark: false,
         persist: false,
         providers: { mt5: () => mt5 },

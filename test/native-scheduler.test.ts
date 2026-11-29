@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { Scheduler, InvalidateLevel, repaintsData, repaintsChrome } from '../src/renderers/native/core/Scheduler';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { Scheduler, InvalidateLevel, LIVE_FRAME_MS, repaintsData, repaintsChrome } from '../src/renderers/native/core/Scheduler';
 
 /** Controllable rAF: capture the pending callback so the test can fire frames. */
 function harness() {
@@ -107,5 +107,66 @@ describe('native Scheduler · Chrome tier', () => {
         expect(h.isArmed()).toBe(true);
         h.fire();
         expect(h.frames).toEqual([InvalidateLevel.Chrome]);
+    });
+});
+
+describe('native Scheduler · live data', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('paints a burst of live updates at most once per LIVE_FRAME_MS', () => {
+        vi.useFakeTimers();
+        const h = harness();
+        h.scheduler.invalidateLive(InvalidateLevel.Full); // nothing painted yet: arms at once
+        expect(h.isArmed()).toBe(true);
+        h.fire();
+        // Ten ticks and indicator re-runs inside one window fold into a single trailing frame.
+        for (let i = 0; i < 10; i += 1) {
+            vi.advanceTimersByTime(LIVE_FRAME_MS / 10 - 1);
+            h.scheduler.invalidateLive(i % 2 ? InvalidateLevel.Light : InvalidateLevel.Full);
+            expect(h.isArmed()).toBe(false);
+        }
+        vi.advanceTimersByTime(10);
+        expect(h.isArmed()).toBe(true);
+        h.fire();
+        expect(h.frames).toEqual([InvalidateLevel.Full, InvalidateLevel.Full]);
+    });
+
+    it('rides along with a data frame armed meanwhile, then waits a full window again', () => {
+        vi.useFakeTimers();
+        const h = harness();
+        h.scheduler.invalidate(InvalidateLevel.Full);
+        h.fire();
+        h.scheduler.invalidateLive(InvalidateLevel.Full);
+        expect(h.isArmed()).toBe(false);
+        h.scheduler.invalidate(InvalidateLevel.Light); // a pan takes the waiting tick along
+        h.fire();
+        expect(h.frames).toEqual([InvalidateLevel.Full, InvalidateLevel.Full]);
+        vi.advanceTimersByTime(LIVE_FRAME_MS);
+        expect(h.isArmed()).toBe(false); // the pending timer was dropped with it
+    });
+
+    it('a hover frame meanwhile stays a cursor frame, and the tick keeps its turn', () => {
+        vi.useFakeTimers();
+        const h = harness();
+        h.scheduler.invalidate(InvalidateLevel.Full);
+        h.fire();
+        h.scheduler.invalidateLive(InvalidateLevel.Full);
+        h.scheduler.invalidate(InvalidateLevel.Cursor);
+        h.fire();
+        expect(h.frames).toEqual([InvalidateLevel.Full, InvalidateLevel.Cursor]);
+        vi.advanceTimersByTime(LIVE_FRAME_MS);
+        h.fire();
+        expect(h.frames).toEqual([InvalidateLevel.Full, InvalidateLevel.Cursor, InvalidateLevel.Full]);
+    });
+
+    it('destroy drops waiting live data', () => {
+        vi.useFakeTimers();
+        const h = harness();
+        h.scheduler.flushNow(InvalidateLevel.Full);
+        h.scheduler.invalidateLive(InvalidateLevel.Full);
+        h.scheduler.destroy();
+        vi.advanceTimersByTime(LIVE_FRAME_MS);
+        expect(h.isArmed()).toBe(false);
+        expect(h.frames).toEqual([InvalidateLevel.Full]);
     });
 });

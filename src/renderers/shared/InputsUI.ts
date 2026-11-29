@@ -308,13 +308,16 @@ export class InputsUI {
         private theme: VelaTheme,
         /** `rightAxis` is the full price-scale width (merged scale columns included) — the legend never extends under it. */
         private readonly paneBoundsOf?: (paneId: string) => { top: number; height: number; rightAxis?: number },
+        /** The stable app-chrome theme. The inputs dialog follows it, not the plot background,
+         *  so a recolored plot never repaints the dialog (the chart settings dialog does the same). */
+        private readonly chromeThemeOf?: () => VelaTheme,
     ) {
         if (!container.style.position) container.style.position = 'relative';
         if (typeof document !== 'undefined') document.addEventListener('click', this.onDocClick);
         ensureDialogStyles();
         this.inputsDialog = new IndicatorInputsDialog({
             container,
-            theme: () => this.theme,
+            theme: () => this.chromeThemeOf?.() ?? this.theme,
             mobile: () => this.mobileLayout,
             dialogHost: () => this.dialogHost,
             symbolPicker: () => this.symbolPicker,

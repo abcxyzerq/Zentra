@@ -27,6 +27,8 @@ export interface LayerDeps {
     /** Bar high/low at a (rounded) logical index, for label yloc above/below. */
     barAt: (logical: number) => { high: number; low: number } | null;
     theme: VelaTheme;
+    /** Multiplier on every text size the drawings ask for (the chart's indicator text size); absent = 1. */
+    textScale?: number;
 }
 
 /** Drawing price range over the visible bar window (backend-neutral autoscale geometry). */
@@ -76,8 +78,13 @@ export interface LabelTipRegion {
     text: string;
 }
 
-function fontSizePx(size: BoxTextSize): number {
-    return size === 'auto' ? 12 : namedFontSize(size);
+function fontSizePx(size: BoxTextSize, scale: number | undefined): number {
+    return scaledFontPx(size === 'auto' ? 12 : namedFontSize(size), scale);
+}
+
+/** A font size times the indicator text scale, never below 6px. */
+export function scaledFontPx(px: number, scale: number | undefined): number {
+    return scale === undefined || scale === 1 ? px : Math.max(6, Math.round(px * scale));
 }
 
 /**
@@ -224,7 +231,7 @@ export class DrawingSceneRenderer {
             const bar = this.deps.barAt(lx);
             if (!bar) continue;
             fold(lb.yloc === 'abovebar' ? bar.high : bar.low);
-            const fontPx = fontSizePx(lb.size);
+            const fontPx = fontSizePx(lb.size, this.deps.textScale);
             const lineCount = Math.max(1, (lb.text ?? '').split('\n').length);
             const ext = this.isPointShape(lb.style)
                 ? 14 + Math.max(4, fontPx * 0.6) + 2
@@ -450,7 +457,7 @@ export class DrawingSceneRenderer {
         const variant = `${bx.italic ? 'italic ' : ''}${bx.bold ? 'bold ' : ''}`;
         const pad = 4;
 
-        let size = namedFontSize(bx.textSize);
+        let size = scaledFontPx(namedFontSize(bx.textSize), this.deps.textScale);
         let lines: string[];
         if (size === 0) {
             const initial = `${variant}14px ${family}`;
@@ -513,7 +520,7 @@ export class DrawingSceneRenderer {
             if (py === null) continue;
 
             const color = lb.color ?? this.deps.theme.textColor;
-            const fontPx = fontSizePx(lb.size);
+            const fontPx = fontSizePx(lb.size, this.deps.textScale);
 
             if (this.isPointShape(lb.style)) {
                 if (!lb.noFill) this.drawLabelShape(ctx, lb.style, px, py, fontPx, color);

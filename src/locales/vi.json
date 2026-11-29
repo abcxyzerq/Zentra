@@ -136,6 +136,7 @@
     "chart.settings.symbol": "Mã",
     "chart.settings.textColor": "Màu chữ",
     "chart.settings.textSize": "Cỡ chữ",
+    "chart.settings.indicatorTextSize": "Cỡ chữ chỉ báo",
     "chart.settings.theme": "Giao diện",
     "chart.settings.themeDark": "Tối",
     "chart.settings.themeLight": "Sáng",

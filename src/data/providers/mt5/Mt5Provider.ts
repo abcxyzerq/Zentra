@@ -2,6 +2,7 @@ import type { OHLCV } from '../../../core/model/ohlcv';
 import type { BarRange, SymbolInfo } from '../../../core/ports/MarketDataFeed';
 import type { DataProvider, ProviderInfo, SymbolDescriptor } from '../../../core/ports/DataProvider';
 import type { Unsubscribe } from '../../../core/util/types';
+import { mt5SymbolIcon } from './symbol-icons';
 
 /** Where Zentra's bridge accepts chart connections. */
 export const DEFAULT_MT5_BRIDGE_URL = 'ws://127.0.0.1:18766';
@@ -118,6 +119,26 @@ function subTimeframe(minutes: number): number | null {
     return null;
 }
 
+/** The longest `from`–`to` window {@link windowParams} sends as a forward request. */
+const FORWARD_WINDOW_BARS = 10_000;
+
+/**
+ * The request for a range. A `from`–`to` window on a minute timeframe goes out as "the first
+ * bars from `from`", and `to` is applied to the answer: the terminal answers a window that lies
+ * before its oldest bar only after waiting out a history download that never comes (seconds,
+ * and the bridge serves one request at a time), while the bars from `from` on reach the
+ * present, so that answer comes at once.
+ */
+function windowParams(tf: string, range: BarRange): { from?: number; to?: number; limit?: number } {
+    const minutes = Number(tf);
+    if (range.from != null && range.from > 0 && range.to != null && Number.isInteger(minutes)) {
+        // One spare bar: a daylight-saving shift of the broker's clock can bring two bars closer.
+        const fit = Math.floor((range.to - range.from) / (minutes * 60_000)) + 2;
+        if (fit <= FORWARD_WINDOW_BARS) return { from: range.from, limit: Math.min(fit, range.limit ?? fit) };
+    }
+    return { from: range.from, to: range.to, limit: range.limit };
+}
+
 const streamKey = (symbol: string, tf: string): string => `${symbol}\u0000${tf}`;
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
@@ -223,6 +244,10 @@ export class Mt5Provider implements DataProvider {
         return this.symbolsPromise;
     }
 
+    resolveSymbolIcon(symbol: SymbolDescriptor): string | undefined {
+        return mt5SymbolIcon(symbol);
+    }
+
     async getSymbolInfo(ticker: string): Promise<SymbolInfo | undefined> {
         let info: RawInfo;
         try {
@@ -291,10 +316,12 @@ export class Mt5Provider implements DataProvider {
     }
 
     private async fetchBars(symbol: string, tf: string, range: BarRange): Promise<OHLCV[]> {
+        const params = windowParams(tf, range);
         for (let attempt = 0; ; attempt++) {
             try {
-                const rows = await this.request<Mt5BarRow[]>('bars', { symbol, tf, from: range.from, to: range.to, limit: range.limit });
-                return dedupeSorted(rows.map(rowToBar));
+                const rows = await this.request<Mt5BarRow[]>('bars', { symbol, tf, ...params });
+                const bars = dedupeSorted(rows.map(rowToBar));
+                return params.to == null && range.to != null ? bars.filter((b) => b.time <= range.to!) : bars;
             } catch (err) {
                 if (!(err instanceof Mt5Error) || err.code !== 'history-loading' || attempt >= HISTORY_RETRIES) throw err;
                 await sleep(HISTORY_RETRY_MS);

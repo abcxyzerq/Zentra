@@ -173,8 +173,8 @@ describe('canvas2d — a candle series draws nothing for a gap', () => {
 describe('native renderer — anchor offset over a candle series with empty slots', () => {
     it('counts the slots before the chart head, gaps included', () => {
         const r = new NativeRenderer();
-        const internals = r as unknown as { scene: SceneGraph; scheduler: { invalidate(): void }; bars: OHLCV[] };
-        internals.scheduler = { invalidate: () => {} }; // unmounted: there is no frame to schedule
+        const internals = r as unknown as { scene: SceneGraph; scheduler: { invalidate(): void; invalidateLive(): void }; bars: OHLCV[] };
+        internals.scheduler = { invalidate: () => {}, invalidateLive: () => {} }; // unmounted: there is no frame to schedule
         // The chart now starts at bar 5; the model ran over bars 0..9.
         internals.bars = Array.from({ length: 5 }, (_, i) => bar(5 + i));
         const candles: CandleSeries = { id: 'm:candle', title: 'M', paneId: 'price', kind: 'candle', bars: gapped(10, [5]) };

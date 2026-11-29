@@ -84,6 +84,7 @@ export class Vela {
             nativeBackend: options.nativeBackend ?? 'auto',
             ...resolveAnimations(options.animations),
             glow: options.glow ?? 0,
+            indicatorTextSize: options.indicatorTextSize ?? 100,
             upColor: options.upColor ?? theme.upColor,
             downColor: options.downColor ?? theme.downColor,
             priceStyle: options.priceStyle ?? 'candles',

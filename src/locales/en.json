@@ -101,6 +101,7 @@
     "chart.settings.grid": "Grid",
     "chart.settings.horizontal": "Horizontal",
     "chart.settings.indexedTo100": "Indexed to 100",
+    "chart.settings.indicatorTextSize": "Indicator text size",
     "chart.settings.invertScale": "Invert scale",
     "chart.settings.lastPriceLabel": "Last price label",
     "chart.settings.lastPriceLine": "Last price line",

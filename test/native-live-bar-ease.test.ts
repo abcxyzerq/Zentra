@@ -18,7 +18,7 @@ function makeRenderer(animLiveBar: number) {
     const anyR = r as any;
     anyR.coords.setSize(800, 200, 1); // unmounted, but sized — the bar/ease math is pure
     let starts = 0;
-    anyR.scheduler = { invalidate: () => {} }; // mount-owned; stubbed for the unmounted path
+    anyR.scheduler = { invalidate: () => {}, invalidateLive: () => {} }; // mount-owned; stubbed for the unmounted path
     anyR.animator = { active: false, start: () => { starts += 1; }, stop: () => {} };
     anyR.introPlayed = true;
     return { r, anyR, starts: () => starts };

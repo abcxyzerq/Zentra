@@ -143,6 +143,10 @@ export interface VelaOptions extends MarketConfig, LocalizationOptions {
     /** Neon glow/bloom intensity for line series (0 = off, ~0.6 = strong). WebGL2 only
      *  — the canvas2d backend ignores it. Default 0. */
     glow?: number;
+    /** Size of the text indicators draw on the chart (labels, boxes, tables), in percent of the
+     *  sizes they ask for: 75 draws it a quarter smaller. 50–200, default 100. The chart's
+     *  settings dialog changes it per chart (Appearance → Indicator text size). */
+    indicatorTextSize?: number;
     /** Bullish candle body/wick color (native renderer). Defaults to the theme's up color (the
      *  palette's bullish green in the built-in themes), which a theme switch then follows. */
     upColor?: string;
@@ -386,6 +390,8 @@ export interface RendererDisplayOptions {
     animLiveBar: number;
     animIntro: IntroAnimation;
     glow: number;
+    /** Indicator text size in percent (`VelaOptions.indicatorTextSize`); absent = 100. */
+    indicatorTextSize?: number;
     upColor: string;
     downColor: string;
     priceStyle: PriceStyle;

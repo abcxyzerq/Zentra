@@ -386,7 +386,8 @@ export class IndicatorInputsDialog {
                     id: idOf(d),
                     control: this.buildControl(row, d, idOf(d)),
                     toggleFirst: d.type === 'bool',
-                    fit: d.type === 'color' || d.type === 'bool',
+                    // Session and time controls are two fixed-width fields — a 100px cell crushes them.
+                    fit: d.type === 'color' || d.type === 'bool' || d.type === 'session' || d.type === 'time',
                 })),
                 info: [...decls].reverse().find((d) => d.tooltip)?.tooltip
                     ? this.infoButton(this.tooltipOf([...decls].reverse().find((d) => d.tooltip)!))

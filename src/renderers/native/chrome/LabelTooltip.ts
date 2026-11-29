@@ -65,7 +65,7 @@ export class LabelTooltip {
             'position:absolute;z-index:var(--vela-z-tooltip);pointer-events:none;' +
             'background:var(--vela-bg);border:1px solid var(--vela-border);color:var(--vela-fg);' +
             'border-radius:var(--vela-radius-md);padding:4px 9px;box-shadow:var(--vela-shadow);' +
-            'font:var(--vela-font-size-md) var(--vela-font);max-width:260px;';
+            'font:var(--vela-font-size-md) var(--vela-font);max-width:260px;white-space:pre-line;';
         applyChromeTokens(tip, this.deps.theme());
         this.plot.appendChild(tip);
         // Below-right of the cursor, clamped so the tip never spills out of the plot.

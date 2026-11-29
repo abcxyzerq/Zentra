@@ -194,13 +194,23 @@ export async function installTabs(opts: TabsOptions): Promise<Tabs> {
             parts.n.lastChild!.textContent = String(charts);
             tab.el.title = [ticker, tf, charts > 1 ? `${charts} charts` : ''].filter(Boolean).join(' · ');
         };
+        let icon: string | undefined;
+        // The provider tells broker-specific names apart by the symbol list, which may arrive
+        // after the first load: each load reads the icon again and redraws only when it changed.
+        const showIcon = (chart: Vela, redraw: boolean): void => {
+            const url = chart.data.symbolIcon(ticker);
+            if (!redraw && url === icon) return;
+            icon = url;
+            parts.icon.replaceWith((parts.icon = tickerIconEl(document, ticker, ticker, 'vd-tab-icon', url)));
+        };
         const follow = (chart: Vela): void => {
             const next = chartSymbol(chart);
-            if (next !== ticker) {
+            if (next === ticker) showIcon(chart, false);
+            else {
                 ticker = next;
                 quote = null;
                 parts.sym.textContent = next;
-                parts.icon.replaceWith((parts.icon = tickerIconEl(document, next, next, 'vd-tab-icon')));
+                showIcon(chart, true);
                 paint();
                 void opts.quote(next).then((q) => {
                     if (ticker !== next || !q) return;

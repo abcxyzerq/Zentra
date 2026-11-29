@@ -45,6 +45,8 @@ interface SliceEntry {
  * painting moved off the chrome canvas / DOM, so the tooltip lookup lives here now.
  */
 export class IndicatorDrawingSlices {
+    /** The chart's indicator text size as a multiplier, read each frame. */
+    private textScale = 1;
     private readonly drawScene = new DrawingSceneRenderer({ timeToLogical: () => 0, barAt: () => null, theme: {} as VelaTheme });
     /** Slice canvas cache, keyed `paneId|beforeZ` — same lifecycle as the user-drawing cache. */
     private readonly sliceCache = new Map<string, HTMLCanvasElement>();
@@ -58,6 +60,7 @@ export class IndicatorDrawingSlices {
      */
     prepare(scene: SceneGraph, coords: CoordinateSystem, theme: VelaTheme, ref: HTMLCanvasElement): Map<string, DrawingSlice[]> {
         this.tips = [];
+        this.textScale = scene.style.indicatorTextSize / 100;
         const out = new Map<string, DrawingSlice[]>();
         if (ref.width === 0 || ref.height === 0) {
             this.sliceCache.clear();
@@ -70,6 +73,7 @@ export class IndicatorDrawingSlices {
                 return b ? { high: b.high, low: b.low } : null;
             },
             theme,
+            textScale: this.textScale,
         });
         const dpr = coords.dpr;
         const dataW = coords.width;
@@ -150,7 +154,7 @@ export class IndicatorDrawingSlices {
         paneTips.push(...this.drawScene.labelTipRegions());
         // Tables paint over the model's other drawings — the pane-corner dashboard reads
         // above its own lines/labels, as the DOM overlay used to.
-        for (const t of e.tables) paintTable(ctx, t, { paneHeight: pane.bounds.height, plotWidth: dataW, theme }, paneTips);
+        for (const t of e.tables) paintTable(ctx, t, { paneHeight: pane.bounds.height, plotWidth: dataW, theme, textScale: this.textScale }, paneTips);
         ctx.restore();
         // Collect this entry's tooltip rects, shifted from pane space into plot space.
         for (const r of paneTips) {

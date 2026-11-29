@@ -23,6 +23,8 @@ const DEFAULT_BALANCE = 1_000;
 interface Settings {
     balance: number;
     prop: boolean;
+    /** Spread in points by symbol (upper case), in place of the terminal's current one. */
+    spreads: Record<string, number>;
 }
 
 interface Session {
@@ -48,7 +50,21 @@ const sessions = new WeakMap<Element, Session>();
 const changes = createEmitter();
 const changed = changes.emit;
 
-const settingsOf = (host: Element): Settings => settings.get(host) ?? { balance: DEFAULT_BALANCE, prop: false };
+const settingsOf = (host: Element): Settings => settings.get(host) ?? { balance: DEFAULT_BALANCE, prop: false, spreads: {} };
+
+/** `symbol`'s spread set for `host`'s tab, in price units; undefined follows the terminal. */
+const customSpread = (host: Element, symbol: string, digits: number): number | undefined => {
+    const points = settingsOf(host).spreads[symbol.toUpperCase()];
+    return points == null ? undefined : points / 10 ** digits;
+};
+
+/** Spreads that a saved workspace holds: whole points, zero or more. */
+function readSpreads(raw: unknown): Record<string, number> {
+    const out: Record<string, number> = {};
+    if (!raw || typeof raw !== 'object') return out;
+    for (const [symbol, v] of Object.entries(raw)) if (typeof v === 'number' && Number.isInteger(v) && v >= 0) out[symbol.toUpperCase()] = v;
+    return out;
+}
 
 /** Bars of `chart`'s market from its provider, oldest first (the replay hides them from the chart). */
 async function barsOf(chart: Vela, range: { from?: number; to: number; limit?: number }): Promise<OHLCV[]> {
@@ -164,7 +180,7 @@ export function followReplay(ctx: WorkspaceWidgetContext, router: TradeRouter): 
                 const open = (s: Session): void => {
                     const cfg = settingsOf(host);
                     s.account = new PaperAccount({ balance: cfg.balance, prop: cfg.prop });
-                    s.feed = createPaperFeed(s.account, router.live);
+                    s.feed = createPaperFeed(s.account, router.live, (symbol, digits) => customSpread(host, symbol, digits));
                     router.setPaper(host, s.feed);
                 };
                 const s = { live: true, stop: end, catching: 0, held: [] as Session['held'] } as Session;
@@ -261,7 +277,7 @@ export function registerReplayAccount(router: TradeRouter): void {
         restore: (payload, ctx) => {
             const p = payload as Partial<Settings> | null;
             if (!p || typeof p !== 'object') return;
-            settings.set(ctx.host, { balance: Number(p.balance) > 0 ? Number(p.balance) : DEFAULT_BALANCE, prop: p.prop === true });
+            settings.set(ctx.host, { balance: Number(p.balance) > 0 ? Number(p.balance) : DEFAULT_BALANCE, prop: p.prop === true, spreads: readSpreads(p.spreads) });
         },
     });
     registerIcon('desktop-account', '<svg viewBox="0 0 16 16" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M2 6.5h12M5 10h2.5"/></svg>');
@@ -386,17 +402,73 @@ export function registerReplayAccount(router: TradeRouter): void {
             const setup = fold('Session settings', balanceRow, propRow, setupNote);
             setup.root.open = true;
 
-            root.append(head, empty, stats, more.root, limits, history, setup.root);
+            // ── each charted symbol's spread: changeable at any time, it prices the bars to come ──
+            const spreadRows = el('div', 'vra-rows');
+            const spreadInputs = new Map<string, HTMLInputElement>();
+            const setSpread = (symbol: string, input: HTMLInputElement): void => {
+                const cfg = settingsOf(host);
+                const spreads = { ...cfg.spreads };
+                const v = Number(input.value);
+                if (input.value.trim() === '') delete spreads[symbol];
+                else if (Number.isInteger(v) && v >= 0) spreads[symbol] = v;
+                settings.set(host, { ...cfg, spreads });
+                input.value = spreads[symbol] == null ? '' : String(spreads[symbol]);
+                ctx.stateChanged();
+                const session = sessions.get(host);
+                if (session?.live) {
+                    session.feed.specOf(symbol); // the account takes the new spread before the next bar
+                    session.feed.changed();
+                }
+            };
+            const spreadNote = el('div', 'vra-note', "Empty follows the terminal's current spread.");
+            const spread = fold('Spread (points)', spreadRows, spreadNote);
+            let spreadSymbols = '';
+
+            root.append(head, empty, stats, more.root, limits, history, setup.root, spread.root);
             body.append(root);
 
             /** What the history list last drew: rebuilt only for another account or another trade. */
             let drawn: { account: PaperAccount; trades: number } | null = null;
             let wasLocked: boolean | null = null;
 
+            /** One spread row per symbol the tab charts, each showing the terminal's spread as its hint. */
+            function renderSpreads(): void {
+                // A workspace tab hands its panels the workspace context; a single chart has only its own.
+                const charts = (ctx as Partial<WorkspaceWidgetContext>).cells?.map((c) => c.chart) ?? [ctx.chart];
+                const symbols = [...new Set(charts.map((c) => chartSymbol(c).toUpperCase()).filter(Boolean))];
+                if (symbols.join() !== spreadSymbols) {
+                    spreadSymbols = symbols.join();
+                    spreadInputs.clear();
+                    spreadRows.replaceChildren(
+                        ...symbols.map((symbol) => {
+                            const field = createInput({ fill: false, size: 'sm' });
+                            const input = field.input;
+                            input.type = 'number';
+                            input.min = '0';
+                            input.step = '1';
+                            input.value = String(settingsOf(host).spreads[symbol] ?? '');
+                            input.setAttribute('aria-label', `${symbol} spread in points`);
+                            input.addEventListener('change', () => setSpread(symbol, input));
+                            spreadInputs.set(symbol, input);
+                            const row = el('div', 'vra-row');
+                            row.append(el('span', '', symbol), field.el);
+                            return row;
+                        }),
+                    );
+                }
+                for (const [symbol, input] of spreadInputs) {
+                    const s = router.live.specOf(symbol);
+                    const hint = s && s.bid > 0 && s.ask >= s.bid ? String(Math.round((s.ask - s.bid) * 10 ** s.digits)) : '';
+                    if (input.placeholder !== hint) input.placeholder = hint;
+                }
+                spread.root.hidden = spreadInputs.size === 0;
+            }
+
             /** `force` draws even while the panel is closed (its own controls changed). */
             function render(force = false): void {
                 // Closed: the next open draws. Every replayed tick lands here.
                 if (!force && body.offsetWidth === 0) return;
+                renderSpreads();
                 const session = sessions.get(host);
                 // Editable until the session's first order; 1,000 USD unless changed.
                 const locked = session?.live === true && !untouched(session);

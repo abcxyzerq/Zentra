@@ -124,6 +124,7 @@ const TEXT = {
     background: msg('chart.settings.background', 'Background'),
     textColor: msg('chart.settings.textColor', 'Text color'),
     textSize: msg('chart.settings.textSize', 'Text size'),
+    indicatorTextSize: msg('chart.settings.indicatorTextSize', 'Indicator text size'),
     paneSeparatorColor: msg('chart.settings.paneSeparatorColor', 'Panel separator color'),
     grid: msg('chart.settings.grid', 'Grid'),
     vertical: msg('chart.settings.vertical', 'Vertical'),
@@ -738,6 +739,7 @@ export class SettingsDialog {
         body.append(sid(this.colorRow(TEXT.background, config.layout.background, (v) => this.emit({ layout: { background: v } })), 'canvas.background.color'));
         body.append(sid(this.colorRow(TEXT.textColor, config.layout.textColor, (v) => this.emit({ layout: { textColor: v } })), 'canvas.background.text-color'));
         body.append(sid(this.numberRow(TEXT.textSize, config.layout.fontSize, 6, 32, 1, (v) => this.emit({ layout: { fontSize: v } })), 'canvas.background.text-size'));
+        body.append(sid(this.numberRow(TEXT.indicatorTextSize, config.layout.indicatorTextSize, 50, 200, 5, (v) => this.emit({ layout: { indicatorTextSize: v } }), '%'), 'canvas.background.indicator-text-size'));
         body.append(sid(this.colorRow(TEXT.paneSeparatorColor, config.panes.separatorColor, (v) => this.emit({ panes: { separatorColor: v } })), 'canvas.background.pane-separator'));
         body.append(sid(this.sectionTitle(TEXT.grid), 'canvas.grid'));
         body.append(sid(this.toggleRow(TEXT.vertical, config.grid.vertLines.visible, (v) => this.emit({ grid: { vertLines: { visible: v } } }), [
