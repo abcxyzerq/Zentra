@@ -270,11 +270,33 @@ const POLL_FETCH_TIMEOUT_MS = 10_000;
  */
 async function safeBars(provider: DataProvider, ticker: string, tf: string, range: BarRange): Promise<OHLCV[]> {
     try {
-        return await provider.getBars(ticker, tf, range);
+        return orderBars(await provider.getBars(ticker, tf, range));
     } catch (e) {
         console.warn(`[vela] data fetch failed for ${ticker} ${tf} — ${e instanceof Error ? e.message : String(e)}`);
         return [];
     }
+}
+
+/**
+/**
+ * A source's bars as the chart needs them: ascending by open-time, one bar per open-time
+ * (the later one wins). The cache, the engines and live merging all read the newest bar
+ * as the LAST one, so this holds the `getBars` contract at the boundary instead of
+ * trusting every source with it. An already-ordered answer — the normal case — is
+ * returned as is after one linear check.
+ */
+function orderBars(bars: OHLCV[]): OHLCV[] {
+    let ordered = true;
+    for (let i = 1; i < bars.length && ordered; i += 1) ordered = bars[i]!.time > bars[i - 1]!.time;
+    if (ordered) return bars;
+    const sorted = [...bars].sort((a, b) => a.time - b.time);
+    const out: OHLCV[] = [];
+    for (const bar of sorted) {
+        const last = out[out.length - 1];
+        if (last && bar.time === last.time) out[out.length - 1] = bar;
+        else out.push(bar);
+    }
+    return out;
 }
 
 /**
@@ -298,7 +320,14 @@ class RegistryFetchFeed implements MarketDataFeed {
         if (!provider) return [];
         if (!provider.getBarsProgressive) return null; // incapable — the caller keeps its own paths
         try {
-            return await provider.getBarsProgressive(ticker, cfg.timeframe ?? '60', { limit: cfg.bars ?? 500, session: cfg.session }, onBatch, opts);
+            const bars = await provider.getBarsProgressive(
+                ticker,
+                cfg.timeframe ?? '60',
+                { limit: cfg.bars ?? 500, session: cfg.session },
+                (batch) => onBatch(orderBars(batch)),
+                opts,
+            );
+            return orderBars(bars);
         } catch (e) {
             // Same fault posture as `safeBars`: a throwing provider empties the chart,
             // never rejects the load — batches already painted stay painted.
@@ -313,7 +342,7 @@ class RegistryFetchFeed implements MarketDataFeed {
         const { provider: name, ticker } = parseSymbol(cfg.symbol ?? '');
         const provider = this.registry.get(name ?? '');
         if (!provider) return [];
-        return provider.getBars(ticker, cfg.timeframe ?? '60', { ...range, session: cfg.session });
+        return provider.getBars(ticker, cfg.timeframe ?? '60', { ...range, session: cfg.session }).then(orderBars);
     }
 
     subscribe(cfg: MarketConfig, onBar: (bar: OHLCV) => void): Unsubscribe {
@@ -334,7 +363,7 @@ class RegistryFetchFeed implements MarketDataFeed {
                 // that outlives the limit counts as a transient failure; whatever it
                 // settles with later is dropped, as the race has already settled.
                 const bars = await Promise.race([
-                    provider.getBars(ticker, tf, { limit: 2, session: cfg.session }),
+                    provider.getBars(ticker, tf, { limit: 2, session: cfg.session }).then(orderBars),
                     new Promise<never>((_, reject) => {
                         fetchTimer = setTimeout(() => reject(new Error('live poll fetch timed out')), POLL_FETCH_TIMEOUT_MS);
                     }),
