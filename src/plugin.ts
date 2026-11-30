@@ -184,6 +184,12 @@ export { registerIcon, iconMarkup } from '@luxalgo/vela-ui/icons';
 export type { KeyBindingDescriptor, ResolvedBinding } from './ui/keymap';
 export type { PriceStyle } from './core/options';
 export type { DataProvider, ProviderInfo, ProviderCapabilities, SymbolDescriptor } from './core/ports/DataProvider';
+// THE PAGE'S CLOCK: the time the countdown to bar close and the bottom-bar clock read — the
+// host's server time when the page gave a source, else the device clock with what live
+// candles prove about it. A plugin reads `clockCorrection.now()` where it means the market's
+// current time (which bar is forming, whether a session is open), and ticks a time display
+// on a `SecondClock`. Giving the clock its server time source is the host's call.
+export { clockCorrection, ClockCorrection, SecondClock, type WallClock, type ServerTimeSource } from './core/util/wall-clock';
 
 // SCRIPTING ENGINES (`chart.registerEngine` / the widget's `engines` option): a language
 // runtime implementing the `ScriptingEngine` port — prepare/execute sessions over bars
