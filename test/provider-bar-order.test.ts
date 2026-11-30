@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { MultiProviderFeed } from '../src/data/MultiProviderFeed';
 import { BarStore } from '../src/data/BarStore';
-import { isTickTimeframe } from '../src/data/timeframe';
 import { Vela } from '../src/Vela';
 import type { DataProvider } from '../src/core/ports/DataProvider';
 import type { IChartRenderer } from '../src/core/ports/IChartRenderer';
