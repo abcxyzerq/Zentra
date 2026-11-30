@@ -183,7 +183,9 @@ export class DrawingToolbar {
         this.root.style.cssText =
             placement +
             `display:${this.visible ? 'flex' : 'none'};flex-direction:column;gap:4px;` +
-            `padding:6px 0;box-sizing:border-box;background:${t.background};border-right:1px solid ${this.borderColor};color:var(--vela-fg);` + // no h-padding → buttons span the bar width
+            // No h-padding, so buttons span the bar; except one end pixel when the width inside the
+            // border is odd, which would center the 24px glyphs on half pixels and blur them.
+            `padding:6px ${(width - 1) % 2}px 6px 0;box-sizing:border-box;background:${t.background};border-right:1px solid ${this.borderColor};color:var(--vela-fg);` +
             `pointer-events:auto;overflow-y:auto;overflow-x:hidden;`;
     }
 
@@ -633,7 +635,7 @@ export class DrawingToolbar {
         item.className = 'vela-dtb-item';
         item.setAttribute('aria-label', opts.label);
         const badged = opts.badge === true || !!opts.icon;
-        // A badged row grows to the 26px badge, so it trims its own vertical padding.
+        // A badged row grows to the 28px badge, so it trims its own vertical padding.
         const box = badged ? 'gap:10px;padding:3px 10px 3px 6px;' : 'gap:8px;padding:5px 10px 5px 8px;';
         item.style.cssText = `display:flex;align-items:center;${box}cursor:pointer;color:${t.textColor};border-radius:var(--vela-radius-sm);font:13px ${t.fontFamily};white-space:nowrap;min-width:148px;`;
         if (opts.selected) item.dataset.selected = '1';
@@ -777,8 +779,8 @@ function ensureStyles(): void {
     }
     s.textContent = css`@layer vela.chrome {
 
-.vela-dtb-hit{width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:${t.radius.md};transition:background ${t.dur.fast} ease,color ${t.dur.fast} ease;}
-.vela-dtb-hit--arrow{width:11px;height:24px;}
+.vela-dtb-hit{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:${t.radius.md};transition:background ${t.dur.fast} ease,color ${t.dur.fast} ease;}
+.vela-dtb-hit--arrow{width:11px;height:28px;}
 .vela-dtb-btn{position:relative;width:100%;height:30px;flex:none;display:flex;align-items:center;justify-content:center;cursor:pointer;color:inherit;background:transparent;border:none;padding:0;transition:color ${t.dur.fast} ease;}
 .vela-dtb-btn:hover{color:${t.fg.bright};}
 .vela-dtb-btn:hover .vela-dtb-hit{background:${t.hover};}
@@ -786,7 +788,7 @@ function ensureStyles(): void {
 .vela-dtb-btn[data-active='1']{color:${t.accent};}
 .vela-dtb-btn[data-active='1'] .vela-dtb-hit{background:color-mix(in srgb,${t.accent} 16%,transparent);}
 .vela-dtb-cell{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:30px;}
-.vela-dtb-icon{flex:none;width:26px;height:30px;display:flex;align-items:center;justify-content:center;background:transparent;border:none;color:inherit;cursor:pointer;padding:0;transition:color ${t.dur.fast} ease;}
+.vela-dtb-icon{flex:none;width:30px;height:30px;display:flex;align-items:center;justify-content:center;background:transparent;border:none;color:inherit;cursor:pointer;padding:0;transition:color ${t.dur.fast} ease;}
 .vela-dtb-icon:hover{color:${t.fg.bright};}
 .vela-dtb-cell[data-active='1'] .vela-dtb-icon{color:${t.accent};}
 .vela-dtb-cell[data-active='1'] .vela-dtb-icon .vela-dtb-hit{background:color-mix(in srgb,${t.accent} 16%,transparent);}
@@ -801,12 +803,13 @@ function ensureStyles(): void {
 .vela-dtb[data-collapsed='1'] .vela-dtb-collapse .vela-dtb-hit{width:14px;}
 .vela-dtb-item{background:transparent;border:none;transition:background ${t.dur.fast} ease;}
 .vela-dtb-item:hover{background:${t.hover.strong};}
-.vela-dtb-badge{width:26px;height:26px;padding:1px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;flex:none;border-radius:${t.radius.md};background:transparent;border:1px solid transparent;color:${t.fg};transition:background ${t.dur.fast} ease,border-color ${t.dur.fast} ease,color ${t.dur.fast} ease;}
+.vela-dtb-badge{width:28px;height:28px;padding:1px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;flex:none;border-radius:${t.radius.md};background:transparent;border:1px solid transparent;color:${t.fg};transition:background ${t.dur.fast} ease,border-color ${t.dur.fast} ease,color ${t.dur.fast} ease;}
 .vela-dtb-badge svg{width:100%;height:100%;}
 .vela-dtb-item:hover .vela-dtb-badge{color:${t.fg.bright};}
 .vela-dtb-item[data-selected='1'] .vela-dtb-badge:not(:empty){background:color-mix(in srgb,${t.fg.bright} 83%,${t.surface});border-color:color-mix(in srgb,${t.fg.bright} 40%,transparent);color:${t.surface};}
-/* Glyphs here render larger than the chrome's 16px slots: a lighter stroke keeps their pixel weight level with it. */
-.vela-dtb svg[viewBox='0 0 24 24'],.vela-dtb-flyout svg[viewBox='0 0 24 24']{stroke-width:1.5;}
+/* Tool glyphs render at their 24px grid size with a 1px stroke: their lines sit on half-pixel
+   coordinates, so at 1:1 every stroke lands on one device pixel instead of blurring across two. */
+.vela-dtb svg[viewBox='0 0 24 24'],.vela-dtb-flyout svg[viewBox='0 0 24 24']{stroke-width:1;}
 .vela-dtb-star{width:26px;height:22px;margin:-3px -5px -3px 0;padding:3px 5px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;flex:none;opacity:0;color:inherit;border-radius:${t.radius.sm};transition:opacity .1s ease,color .1s ease,background .1s ease;}
 .vela-dtb-star svg{width:16px;height:16px;}
 .vela-dtb-item:hover .vela-dtb-star{opacity:.55;}
@@ -846,7 +849,7 @@ function iconSpan(svg: string, size = 18): string {
 
 /** A button's inner content: the glyph inside a centered square (`.vela-dtb-hit`) that carries the
  *  hover/active highlight, so the tint hugs the icon instead of stretching across the whole row. */
-function hitHtml(svg: string, iconSize = 20): string {
+function hitHtml(svg: string, iconSize = 24): string {
     return `<span class="vela-dtb-hit">${iconSpan(svg, iconSize)}</span>`;
 }
 

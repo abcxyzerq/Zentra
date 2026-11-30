@@ -125,7 +125,7 @@ const STYLE = `
 .vd-wheel-slice { fill:var(--vela-surface-overlay, var(--vela-surface)); stroke:var(--vela-border-strong, var(--vela-border)); stroke-width:1; transition:fill 90ms ease; }
 .vd-wheel-slice[data-hot] { fill:color-mix(in srgb, var(--vela-accent) 22%, var(--vela-surface-overlay, var(--vela-surface))); }
 .vd-wheel-item { position:absolute; width:76px; margin-left:-38px; display:flex; flex-direction:column; align-items:center; pointer-events:none; transform:translateY(-50%); }
-.vd-wheel-item svg { position:static; width:26px; height:26px; stroke-width:1.5; }
+.vd-wheel-item svg { position:static; width:24px; height:24px; stroke-width:1; }
 .vd-wheel-item span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .vd-wheel-item[data-current] { color:var(--vela-accent); }
 .vd-wheel-item[data-tf] span { font-size:15px; font-weight:700; }

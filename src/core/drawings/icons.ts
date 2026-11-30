@@ -232,10 +232,13 @@ export const HARMONIC_ICON = draw(
 
 // ── measure, positions, volume ──
 export const MEASURE_ICON = draw(line(FRAME + 'M12 16V8M9.5 10.5 12 8l2.5 2.5M8 12h8M13.5 9.5 16 12l-2.5 2.5') + rings(BL, TR));
-// A position tool: the entry rail, opened by its anchor, splits a box into the target (the larger
-// part, with the trade's direction) and the stop. Long aims up, short down.
-export const POSITION_ICON = draw(line('M6.5 14h14M8.5 14V4.5h12V14M8.5 14v5.5h12V14M14.5 11.5V7M12.25 9.25 14.5 7l2.25 2.25') + ring([4.5, 14]));
-export const SHORT_POSITION_ICON = draw(line('M6.5 10h14M8.5 10V4.5h12V10M8.5 10v9.5h12V10M14.5 12.5V17M12.25 14.75 14.5 17l2.25-2.25') + ring([4.5, 10]));
+// A position tool: three price rails, the outer two ringed where they are dragged. The entry rail
+// splits them into the target (the wider zone, lettered with the side) and the stop. Long aims up,
+// short down.
+export const POSITION_ICON = draw(line('M6.5 4.5h15M2.5 15.5h19M6.5 19.5h15M11.5 7.5v5h3.5') + rings([4.5, 4.5], [4.5, 19.5]));
+export const SHORT_POSITION_ICON = draw(
+    line('M6.5 4.5h15M2.5 8.5h19M6.5 19.5h15M15 11.5h-2.75a1.25 1.25 0 0 0 0 2.5h1.5a1.25 1.25 0 0 1 0 2.5H11') + rings([4.5, 4.5], [4.5, 19.5]),
+);
 export const MAGNIFIER_ICON = draw('<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.3 15.3 5.2 5.2"/><path d="M8 12.5v-3M10.5 13.5v-5.5M13 12v-2"/>');
 export const VWAP_ICON = draw(dotted([4.5, 2.5], [4.5, 12]) + '<path d="M6.4 14.9c3.6-.9 4.6-7.9 7.6-7.9s3 5 7.5 3.5"/>' + ring([4.5, 15.5]));
 // The volume profiles: rows of volume standing clear of the anchor lines they hang from, the
