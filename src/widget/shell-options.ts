@@ -37,6 +37,9 @@ export interface VelaShellOptions {
     statusline?: boolean;
     watermark?: boolean;
     bottombar?: boolean;
+    /** Workspace only: the corner of the grid the one attribution mark sits in — inside the
+     *  bottom-left chart (default) or the bottom-right one, by its price scale. */
+    attributionCorner?: 'left' | 'right';
     /** Declarative topbar composition: `{ left, right }` lists of the VISIBLE entries,
      *  in render order — built-in ids (`'symbol'`, `'timeframes'`, `'style'`,
      *  `'layout'`, `'indicators'`, `'actions'`, `'undo-redo'`, `'alerts'`, `'panels'`,

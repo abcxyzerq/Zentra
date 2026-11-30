@@ -109,7 +109,8 @@ const FRAME_STYLE = `
 ${SHELL} { background:${FRAME}; padding:0 0 8px 8px; }
 ${SHELL}::before { content:''; grid-area:2 / 1 / 6 / 3; border-radius:var(--vela-radius-lg); background:var(--vela-bg); }
 ${SHELL} > .vela-ws-toolbar { margin-top:${NOTCH_H + 4}px; }
-${SHELL} > .vela-ws-main { margin:${NOTCH_H + 4}px 8px 0 0; }
+/* Inset from the card's edges on the right and bottom alike, so the charts' corners stay inside its rounded ones. */
+${SHELL} > .vela-ws-main { margin:${NOTCH_H + 4}px 8px 8px 0; }
 ${SHELL} .vela-dtb { background:transparent !important; border-right-color:transparent !important; }
 ${SHELL} > .vela-ws-main > .vela-panel { margin:0 0 6px 8px; border:0; border-radius:var(--vela-radius-lg); background:var(--vela-surface-sunken); }
 ${SHELL} > .vela-ws-main > .vela-panel .vela-panel-header { border-bottom-color:transparent; }
@@ -170,7 +171,7 @@ const STYLE = `
 @keyframes vd-slide-out { to { opacity:0; translate:10px 0; } }
 /* The credit fills the corner square under the price axis and right of the time axis; the
    renderer places a host mark on the plot, so its inline position is overridden here. */
-.vela-attribution-custom { left:auto !important; right:0; bottom:0 !important; width:var(--vela-scale-gutter, 56px); height:22px; justify-content:center; }
+.vela-attribution-custom { left:auto !important; right:0 !important; bottom:0 !important; width:var(--vela-scale-gutter, 56px); height:22px; justify-content:center; }
 .vd-credit { font-size:11px; font-weight:600; color:var(--vela-fg-muted); text-decoration:none; white-space:nowrap; }
 .vd-credit:hover { color:var(--vela-fg); }
 .vd-credit > span { opacity:.55; }

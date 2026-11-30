@@ -827,8 +827,11 @@ export class VelaWorkspace {
                 typeof attribution === 'string' && attribution.trim()
                     ? createCustomMark(doc, attribution, background)
                     : createAttributionMark(doc, background, this.localeState);
-            Object.assign(mark.style, {
-                left: 'calc(var(--vela-toolbar-gutter, 0px) + 12px)',
+            const side =
+                opts.attributionCorner === 'right'
+                    ? { right: 'calc(var(--vela-scale-gutter, 0px) + 12px)' }
+                    : { left: 'calc(var(--vela-toolbar-gutter, 0px) + 12px)' };
+            Object.assign(mark.style, side, {
                 bottom: `calc(var(--vela-bottom-gutter, ${TIME_AXIS_H}px) + 10px)`,
                 zIndex: '11',
             });
@@ -2072,12 +2075,14 @@ export class VelaWorkspace {
         }
     }
 
-    /** The cell whose bottom-left corner the grid's attribution mark floats in — the
-     *  maximized cell while one covers the grid, else the bottom-left slot's cell. */
+    /** The cell whose bottom corner the grid's attribution mark floats in — the
+     *  maximized cell while one covers the grid, else the bottom-left slot's cell (the
+     *  bottom-right one with `attributionCorner: 'right'`). */
     private bottomLeftCell(): ChartCell | undefined {
         if (this.maximizedId) return this.cellsById.get(this.maximizedId);
         const grid = occupancyGrid(this.def);
-        const slot = grid[grid.length - 1]?.[0];
+        const row = grid[grid.length - 1];
+        const slot = this.opts.attributionCorner === 'right' ? row?.[row.length - 1] : row?.[0];
         const idx = this.def.cells.findIndex((c) => (c.area ?? c.id) === slot);
         return this.cellsById.get(this.order[idx >= 0 ? idx : 0] ?? '');
     }

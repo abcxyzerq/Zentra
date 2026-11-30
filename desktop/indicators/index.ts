@@ -3,16 +3,19 @@ import type { WorkspaceStorage } from '../../src/workspace';
 import { killzonesDescriptor, killzoneInputs, KILLZONES_TYPE } from './killzones';
 import { htfCandlesDescriptor, htfInputs, HTF_CANDLES_TYPE } from './htf-candles';
 import { smtDescriptor } from './smt';
+import { macrosDescriptor, registerMacrosLayer } from './macros';
 import { normalizeTimeframe } from './shared';
 
 /**
- * The desktop's own indicators: the killzones, the higher-timeframe candles and the SMT divergences, computed natively so
+ * The desktop's own indicators: the killzones, the macros, the higher-timeframe candles and the SMT divergences, computed natively so
  * they follow every tick. `alert` hears a broken killzone level on a live chart.
  */
 export function registerDesktopIndicators(alert?: (text: string) => void): void {
     registerNativeIndicator(killzonesDescriptor(alert));
     registerNativeIndicator(htfCandlesDescriptor());
     registerNativeIndicator(smtDescriptor());
+    registerNativeIndicator(macrosDescriptor());
+    registerMacrosLayer();
 }
 
 /** The script both indicators came out of, by its name in the indicator list. */

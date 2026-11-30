@@ -20,7 +20,7 @@ import { installEquity } from '../trading/equity';
 import { installChartCredit } from './credit';
 import { installDesktopLook, installNotch, installTopbarFit, DESKTOP_THEME_ID } from './theme';
 import { installShortcuts } from './shortcuts';
-import { installQuickWheel } from './quick-wheel';
+import { installQuickWheel, registerFavoritesSetting } from './quick-wheel';
 
 // What every Zentra window shares: the main window's tabs and a chart popped out of one build
 // their charts here, so a pop-out has every tool, panel and trading control a tab has.
@@ -60,6 +60,7 @@ export async function installChartWindow(opts: ChartWindowOptions): Promise<Char
     registerOneClick(router);
     registerTradeSettings();
     registerReplayAccount(router);
+    registerFavoritesSetting();
     /** The chart a canvas draws: cell ids repeat from workspace to workspace, so the one it sits in decides. */
     const chartOf = (canvas: HTMLCanvasElement) => {
         const cell = canvas.closest<HTMLElement>('[data-cell-id]')?.dataset.cellId;
@@ -106,6 +107,8 @@ export function buildDesktopWorkspace(host: HTMLElement, win: ChartWindow, opts:
         timeframes: DESKTOP_TIMEFRAMES,
         // No bottom bar: the clock and the equity sit at the top bar's right end.
         bottombar: false,
+        // The Vela credit sits in the bottom-right chart's scale corner (see the theme's stylesheet).
+        attributionCorner: 'right',
         topbar: { right: ['actions', 'alerts', 'panels', 'screenshot', 'clock'] },
         live: true,
         theme: DESKTOP_THEME_ID,

@@ -3,11 +3,63 @@ import { drawingTypes } from '../../src/core/drawings';
 import { iconMarkup } from '../../src/core/icons';
 import { favoriteTimeframeChips, timeframeLabel } from '../../src/widget/timeframe';
 import { injectStyles } from '../../src/ui';
+import { registerSettingsSection } from '../../src/plugin';
 import { attrs, el } from '../lib/dom';
+import { createEmitter } from '../lib/emitter';
+import { readJson, writeJson } from '../lib/storage';
 
 // The quick wheel: hold Alt alone over a chart and a ring of the starred drawing tools opens
-// around the pointer. Move toward a tool and let go of Alt to arm it, or click it. A click on the
-// center switches the ring to the starred timeframes and back. Esc or a click outside closes it.
+// around the pointer. Move toward a tool and let go of Alt to arm it; letting go anywhere else
+// closes it. While Alt is held, a click picks a tool, and a click on the center switches the ring
+// to the starred timeframes and back. The user picks the wheel or the floating favorites bar.
+
+/** How the starred drawing tools show: the wheel under Alt, or the floating bar over the chart. */
+export type FavoritesMode = 'wheel' | 'bar';
+const MODE_KEY = 'vela-desktop-favorites-mode';
+const modeChanged = createEmitter<[FavoritesMode]>();
+let mode: FavoritesMode | null = null;
+export const favoritesMode = {
+    get(): FavoritesMode {
+        return (mode ??= readJson(MODE_KEY) === 'bar' ? 'bar' : 'wheel');
+    },
+    set(next: FavoritesMode): void {
+        if (next === favoritesMode.get()) return;
+        mode = next;
+        writeJson(MODE_KEY, next);
+        modeChanged.emit(next);
+    },
+    on: modeChanged.on,
+};
+// Another window (a pop-out, or the main one) picked: follow it.
+if (typeof addEventListener === 'function') {
+    addEventListener('storage', (e) => {
+        if (e.key !== MODE_KEY) return;
+        mode = null;
+        modeChanged.emit(favoritesMode.get());
+    });
+}
+
+/** The choice in the chart settings' Advanced tab. */
+export function registerFavoritesSetting(): () => void {
+    return registerSettingsSection({
+        id: 'desktop.favorites',
+        title: 'Favorite drawing tools',
+        placement: 'advanced',
+        rows: () => [
+            {
+                kind: 'select',
+                label: 'Show favorites as',
+                id: 'mode',
+                options: [
+                    ['wheel', 'Alt wheel'],
+                    ['bar', 'Floating bar'],
+                ],
+                get: () => favoritesMode.get(),
+                set: (v) => favoritesMode.set(v === 'bar' ? 'bar' : 'wheel'),
+            },
+        ],
+    });
+}
 
 /** How long Alt is held alone before the wheel opens: a quicker Alt+key chord never opens it. */
 const HOLD_MS = 180;
@@ -72,16 +124,18 @@ const STYLE = `
 .vd-wheel svg { position:absolute; inset:0; overflow:visible; }
 .vd-wheel-slice { fill:var(--vela-surface-overlay, var(--vela-surface)); stroke:var(--vela-border-strong, var(--vela-border)); stroke-width:1; transition:fill 90ms ease; }
 .vd-wheel-slice[data-hot] { fill:color-mix(in srgb, var(--vela-accent) 22%, var(--vela-surface-overlay, var(--vela-surface))); }
-.vd-wheel-item { position:absolute; width:76px; margin-left:-38px; display:flex; flex-direction:column; align-items:center; gap:5px; pointer-events:none; transform:translateY(-50%); }
-.vd-wheel-item svg { position:static; width:22px; height:22px; stroke-width:1.5; }
-.vd-wheel-item span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; }
+.vd-wheel-item { position:absolute; width:76px; margin-left:-38px; display:flex; flex-direction:column; align-items:center; pointer-events:none; transform:translateY(-50%); }
+.vd-wheel-item svg { position:static; width:26px; height:26px; stroke-width:1.5; }
+.vd-wheel-item span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .vd-wheel-item[data-current] { color:var(--vela-accent); }
 .vd-wheel-item[data-tf] span { font-size:15px; font-weight:700; }
 .vd-wheel-center { fill:color-mix(in srgb, var(--vela-accent) 26%, var(--vela-surface-overlay, var(--vela-surface))); stroke:var(--vela-accent); stroke-width:1.5; transition:fill 90ms ease; }
 .vd-wheel[data-center-hot] .vd-wheel-center { fill:color-mix(in srgb, var(--vela-accent) 40%, var(--vela-surface-overlay, var(--vela-surface))); }
 .vd-wheel-hub { position:absolute; left:50%; top:50%; width:${R_CENTER * 2 - 12}px; translate:-50% -50%; display:flex; flex-direction:column; align-items:center; gap:4px; text-align:center; pointer-events:none; }
 .vd-wheel-hub kbd { font-family:inherit; font-size:9px; font-weight:700; line-height:1; letter-spacing:.06em; padding:3px 5px; border-radius:4px; border:1px solid currentColor; opacity:.8; }
-.vd-wheel-hub b { font-size:12px; }
+.vd-wheel-hub b { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
+/* The wheel replaces the floating bar. */
+.vela-workspace[data-vd-favorites='wheel'] .vela-favbar { display:none !important; }
 .vd-wheel-hub small { font-size:10px; opacity:.7; }
 `;
 
@@ -138,9 +192,8 @@ export function installQuickWheel(ws: VelaWorkspace): () => void {
             label.style.top = `${R_OUT + r * Math.sin(rad)}px`;
             if (item.current) label.dataset.current = '';
             if (mode === 'timeframes') label.dataset.tf = '';
-            label.innerHTML = item.icon;
-            label.append(el('span', { textContent: item.label }));
-            label.title = item.label;
+            if (item.icon) label.innerHTML = item.icon;
+            else label.append(el('span', { textContent: item.label }));
             labels.push(label);
         });
         const center = doc.createElementNS(ns, 'circle');
@@ -150,6 +203,7 @@ export function installQuickWheel(ws: VelaWorkspace): () => void {
         center.setAttribute('r', String(R_CENTER));
         svg.append(center);
         const hub = el('div', 'vd-wheel-hub', el('kbd', { textContent: 'ALT' }), el('b', { textContent: 'Move to choose' }), el('small', { textContent: mode === 'tools' ? 'Click for timeframes' : 'Click for drawings' }));
+        hub.querySelector('b')!.dataset.idle = 'Move to choose';
         wheel.replaceChildren(svg, ...labels, hub);
         open.hot = -2;
         highlight(pointer.x, pointer.y);
@@ -162,6 +216,8 @@ export function installQuickWheel(ws: VelaWorkspace): () => void {
         open.hot = i;
         for (const path of open.wheel.querySelectorAll<SVGPathElement>('.vd-wheel-slice')) path.toggleAttribute('data-hot', Number(path.dataset.i) === i);
         open.wheel.toggleAttribute('data-center-hot', i === -1);
+        const name = open.wheel.querySelector<HTMLElement>('.vd-wheel-hub b');
+        if (name) name.textContent = open.items[i]?.label ?? name.dataset.idle ?? '';
     };
 
     const choose = (): boolean => {
@@ -173,7 +229,7 @@ export function installQuickWheel(ws: VelaWorkspace): () => void {
     };
 
     const show = (): void => {
-        if (open || !inFront()) return;
+        if (open || !inFront() || favoritesMode.get() !== 'wheel') return;
         const box = ws.root.getBoundingClientRect();
         const at = pointer.over ? pointer : { x: box.left + box.width / 2, y: box.top + box.height / 2, over: false };
         const cx = Math.min(Math.max(at.x, R_OUT + 4), win.innerWidth - R_OUT - 4);
@@ -239,8 +295,8 @@ export function installQuickWheel(ws: VelaWorkspace): () => void {
         e.preventDefault();
         cancelHold();
         clean = false;
-        // Let go over a slice: that is the pick. Over the center the wheel stays for a click.
-        if (open) choose();
+        // Let go over a slice: that is the pick. Anywhere else the wheel just closes.
+        if (open && !choose()) close();
     };
     const onMove = (e: PointerEvent): void => {
         pointer = { x: e.clientX, y: e.clientY, over: e.target instanceof Node && ws.root.contains(e.target) };
@@ -256,6 +312,13 @@ export function installQuickWheel(ws: VelaWorkspace): () => void {
         close();
     };
 
+    const showMode = (m: FavoritesMode): void => {
+        ws.root.dataset.vdFavorites = m;
+        if (m !== 'wheel') close();
+    };
+    showMode(favoritesMode.get());
+    const offMode = favoritesMode.on(showMode);
+
     win.addEventListener('keydown', onKeyDown, true);
     win.addEventListener('keyup', onKeyUp, true);
     win.addEventListener('pointermove', onMove, true);
@@ -268,6 +331,7 @@ export function installQuickWheel(ws: VelaWorkspace): () => void {
         disposed = true;
         cancelHold();
         close();
+        offMode();
         win.removeEventListener('keydown', onKeyDown, true);
         win.removeEventListener('keyup', onKeyUp, true);
         win.removeEventListener('pointermove', onMove, true);
