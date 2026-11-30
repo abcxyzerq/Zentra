@@ -103,7 +103,7 @@ A feed injected this way is used as-is: `chart.data.registerProvider(...)` becom
 ## Checklist
 
 - `getBars` implemented; reads ticker/timeframe from arguments, returns open-time-in-ms bars, sorted + de-duplicated.
-- Newest bar treated as the forming candle; roll forward by emitting a larger open-time (no separate close event).
+- Newest bar treated as the forming candle; roll forward by emitting a larger open-time (no separate close event). A closed candle emitted again after a newer one opened (its final values, confirmed late) replaces that candle on the chart.
 - Ranged `getBars` tolerates an overlapping `from` and honors "`to` omitted = now"; no timeframe aggregation across requests unless your venue needs it internally.
 - (Optional) `listSymbols` so bare symbols resolve to you; `getSymbolInfo` for real syminfo; `subscribe` for a true candle stream (else polling is used); `getCalendar` for resolved market-time windows on venues with trading sessions.
 - Registered via `chart.data.registerProvider(name, provider)`.

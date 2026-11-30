@@ -272,7 +272,8 @@ export interface IChartRenderer {
      * measure one (a single bar), so drawings at other times don't collapse onto it.
      */
     setBars(bars: OHLCV[], opts?: { preserveView?: boolean; keepPriceScale?: boolean; barMs?: number }): void;
-    /** Append a new bar or replace the forming (last) bar, decided by time. `paced`: the
+    /** Append a new bar, or replace the bar that opens at the same time, decided by time: the
+     *  forming (last) bar, or a closed one whose final values arrived late. `paced`: the
      *  caller times these updates itself (a bar replay playing at a chosen speed), so each
      *  one is meant to be seen — a renderer that folds bursts of live ticks paints it
      *  anyway. */
