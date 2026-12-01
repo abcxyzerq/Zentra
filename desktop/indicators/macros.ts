@@ -48,6 +48,7 @@ const INPUTS = schema(
         { key: 'max_days', title: msg('desktop.macros.maxDays', 'Days to show'), type: 'int', defval: 10, min: 1, group: G.settings },
         { key: 'tf_limit', title: msg('desktop.macros.tfLimit', 'Timeframe Limit'), type: 'timeframe', defval: '15', group: G.settings, tooltip: msg('desktop.macros.tfLimit.tip', 'Macros do not appear on timeframes greater than this') },
         { key: 'gap', title: msg('desktop.macros.gap', 'Distance from Range'), type: 'int', defval: 40, min: 0, max: 400, group: G.settings, tooltip: msg('desktop.macros.gap.tip', "How far the lines sit over the window's high and under its low, in pixels") },
+        { key: 'lead_bars', title: msg('desktop.macros.leadBars', 'Show Upcoming'), type: 'int', defval: 10, min: 0, max: 500, group: G.settings, tooltip: msg('desktop.macros.leadBars.tip', 'Draw the next macro this many bars before it starts, around the current price. 0 turns it off') },
         { key: 'tz', title: msg('desktop.macros.timezone', 'Timezone'), type: 'string', defval: 'America/New_York', options: [...ZONES], group: G.settings, tooltip: msg('desktop.macros.timezone.tip', 'Note GMT is not adjusted to reflect Daylight Saving Time changes') },
         ...MACROS.flatMap(([id, name, session]) => macroRow(id, name, session)),
         { key: 'line_color', title: msg('desktop.macros.lineColor', 'Lines'), type: 'color', defval: COLOR.gray, group: G.style, inline: 'LN' },
@@ -68,6 +69,8 @@ export interface MacroSettings {
     maxDays: number;
     offset: (t: number) => number;
     sessions: Session[];
+    /** How far ahead an upcoming window shows, in milliseconds; 0 when off. */
+    leadMs: number;
     gap: number;
     color: string;
     style: LineStyle;
@@ -95,6 +98,7 @@ export function macroSettings(inputs: Record<string, InputValue>, chartTimeframe
         maxDays: Math.max(1, Math.round(n('max_days'))),
         offset: zoneOffset(s('tz')),
         sessions,
+        leadMs: Math.max(0, Math.round(n('lead_bars'))) * timeframeSeconds(chartTimeframe) * 1000,
         gap: Math.max(0, Math.round(n('gap'))),
         color: s('line_color'),
         style: LINE_STYLE[s('line_style')] ?? 'solid',
@@ -148,6 +152,25 @@ export function stepMacros(st: MacroState, bar: OHLCV, s: MacroSettings): void {
         w.high = Math.max(w.high, bar.high);
         w.low = Math.min(w.low, bar.low);
     });
+}
+
+/** The windows due to open within the lead time after this bar, sized to the bar's own range
+ *  until they trade. A session the bar already sits in is left to `stepMacros`. */
+export function upcomingMacros(bar: OHLCV, s: MacroSettings): MacroWindow[] {
+    if (!s.drawable || s.leadMs <= 0) return [];
+    const { minute, dow } = wallClock(bar.time, s.offset);
+    const now = bar.time - (bar.time % MINUTE);
+    const out: MacroWindow[] = [];
+    for (const session of s.sessions) {
+        if (inSession(session, minute, dow)) continue;
+        const start = now + ((session.start - minute + 1440) % 1440) * MINUTE;
+        if (start - bar.time > s.leadMs) continue;
+        const at = wallClock(start, s.offset);
+        if (!inSession(session, at.minute, at.dow)) continue;
+        const length = (session.end - session.start + 1440) % 1440 || 1440;
+        out.push({ start, end: start + length * MINUTE, high: bar.high, low: bar.low });
+    }
+    return out;
 }
 
 /** What the layer paints: the windows and how. */
@@ -295,7 +318,10 @@ export class MacrosIndicator implements NativeIndicator {
         }
         const last = bars[n - 1];
         const view = last ? cloneState(this.state) : this.state;
-        if (last) stepMacros(view, last, s);
+        if (last) {
+            stepMacros(view, last, s);
+            view.windows.unshift(...upcomingMacros(last, s));
+        }
         ctx.pushData(macroLayerData(view, s));
     }
 }

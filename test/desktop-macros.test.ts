@@ -33,7 +33,7 @@ describe('macros', () => {
         bars[7] = bar(ny(10, 5), 105, 80); // in it
         bars[9] = bar(ny(10, 15), 200, 10); // after it
         bars[16] = bar(ny(10, 50), 130, 70); // the forming bar opens 10:50
-        const { last, emitted } = run(bars, { gap: 30, label_text: 'Macro' });
+        const { last, emitted } = run(bars, { gap: 30, label_text: 'Macro', lead_bars: 0 });
         expect(emitted).toBe(1);
         expect(last()).toMatchObject({ gap: 30, label: 'Macro', style: 'solid', width: 1 });
         // Newest first: 10:50 opens with the forming bar, 09:50 from history.
@@ -56,6 +56,14 @@ describe('macros', () => {
         const bars = [bar(ny(9, 50)), bar(ny(9, 55))];
         expect(run(bars, {}, '60').last()!.windows).toEqual([]);
         expect(run(bars, { use_m4: false }).last()!.windows).toEqual([]);
+    });
+
+    it('shows the next window the set number of bars before it opens, around the forming bar', () => {
+        const bars = [bar(ny(9, 20)), bar(ny(9, 45), 110, 95)];
+        // 09:50 is one 5-minute bar away.
+        expect(run(bars, { lead_bars: 1 }).last()!.windows).toEqual([[ny(9, 50), ny(10, 10), 110, 95]]);
+        expect(run([bar(ny(9, 20)), bar(ny(9, 40))], { lead_bars: 1 }).last()!.windows).toEqual([]);
+        expect(run(bars, { lead_bars: 0 }).last()!.windows).toEqual([]);
     });
 
     it('clears the layer when hidden or removed', () => {
