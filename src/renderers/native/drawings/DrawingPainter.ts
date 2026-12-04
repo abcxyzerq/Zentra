@@ -1,5 +1,5 @@
 import type { Drawing, Projector, DrawingStyle } from '../../../core/drawings';
-import { Box, HorizontalLine, VerticalLine, SegmentDrawing, TrendLine, FibRatios, RadialFib, FibSpiral, GannSquare, GANN_SQUARE_ARCS, DedekindTessellation, MachFigure, MeasureBox, PositionTool, PatternDrawing, CalloutBase, Callout, Comment, PriceNote, Signpost, Note, PriceLabel, ArrowMark, GlyphStamp, RegressionChannel, AnchoredVwap, FixedRangeVolumeProfile, Magnifier, PriceActionZone, Liquidity, magnifierTimeframeLabel, lineSegmentIntersection, effectiveFillColor, VALID_FILL, INVALID_FILL, DEFAULT_DRAWING_COLOR, textAlignOf } from '../../../core/drawings';
+import { Box, HorizontalLine, VerticalLine, SegmentDrawing, TrendLine, FibRatios, FibRetracement, RadialFib, FibSpiral, GannSquare, GANN_SQUARE_ARCS, DedekindTessellation, MachFigure, MeasureBox, PositionTool, PatternDrawing, CalloutBase, Callout, Comment, PriceNote, Signpost, Note, PriceLabel, ArrowMark, GlyphStamp, RegressionChannel, AnchoredVwap, FixedRangeVolumeProfile, Magnifier, PriceActionZone, Liquidity, magnifierTimeframeLabel, lineSegmentIntersection, effectiveFillColor, VALID_FILL, INVALID_FILL, DEFAULT_DRAWING_COLOR, textAlignOf } from '../../../core/drawings';
 import type { VelaTheme } from '../../../core/options';
 import { contrastColor, dashPattern, extendEndpoints, namedFontSize, labelLineHeight, TEXT_FRAME_INSET, TEXT_FRAME_RISE, uprightLineAngle } from '../../shared/drawing-geometry';
 import { BEARISH, BULLISH, NEUTRAL, SLATE, SLATE_DEEP } from '../../../core/palette';
@@ -635,10 +635,17 @@ export class DrawingPainter {
         if (!lines || lines.length === 0) return;
         for (const band of d.fillBands(proj)) {
             ctx.save();
-            ctx.globalAlpha = 0.06 * ctx.globalAlpha;
+            ctx.globalAlpha = 0.2 * ctx.globalAlpha;
             ctx.fillStyle = band.color;
             ctx.fillRect(band.x, band.y, band.w, band.h);
             ctx.restore();
+        }
+        const ends = d instanceof FibRetracement && d.trendLine ? d.handlePoints(proj) : [];
+        if (ends.length === 2) {
+            this.stroke(ctx, { lineColor: withAlpha(theme.textColor, 0.5), lineWidth: d.style.lineWidth, lineStyle: 'dashed' }, () => {
+                ctx.moveTo(ends[0]![0], ends[0]![1]);
+                ctx.lineTo(ends[1]![0], ends[1]![1]);
+            });
         }
         ctx.textBaseline = 'middle';
         const numFont = `${namedFontSize(d.numbersSize)}px ${theme.fontFamily}`;

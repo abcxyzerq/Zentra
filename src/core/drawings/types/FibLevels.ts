@@ -8,6 +8,10 @@ import { tickDecimals } from '../../format/numbers';
 /** Which side of the levels their ratio and price text sits on. */
 export type FibLabelSide = 'left' | 'right';
 
+/** Space between the levels' end and the text set outside it. */
+const LABEL_GAP = 6;
+const FONT_PX = { small: 12, normal: 14, large: 18, huge: 28 } as const;
+
 /** A resolved (enabled) level in pixels: its price, color, label, and line to stroke. */
 export interface FibLevelLine {
     ratio: number;
@@ -74,6 +78,9 @@ export abstract class FibLevels extends FibRatios {
         const lines = this.levelLines(proj);
         if (!lines) return null;
         const right = this.labelSide === 'right';
+        // The text sits just past the levels' end on its side, centred on the level, unless the
+        // levels run on to the chart's edge there and it has to come inside.
+        const outside = right ? !this.style.extendRight : !this.style.extendLeft;
         return lines.map((l) => ({
             color: l.color,
             label: l.label,
@@ -82,12 +89,25 @@ export abstract class FibLevels extends FibRatios {
             x2: l.x2,
             y2: l.y,
             numberText: this.levelText(l.ratio, l.price.toFixed(tickDecimals(proj.tickSize ?? 0))),
-            numberX: right ? l.x2 - 4 : l.x1 + 4,
-            numberY: l.y - 7,
-            numberAlign: right ? 'right' : 'left',
+            numberX: right ? (outside ? l.x2 + LABEL_GAP : l.x2 - 4) : outside ? l.x1 - LABEL_GAP : l.x1 + 4,
+            numberY: outside ? l.y : l.y - 7,
+            numberAlign: right === outside ? 'left' : 'right',
             labelX: (l.x1 + l.x2) / 2,
             labelY: l.y - 7,
         }));
+    }
+
+    /** A level's line or the text beside it. */
+    override hitTest(px: number, py: number, proj: Projector, tol: number): boolean {
+        if (super.hitTest(px, py, proj, tol)) return true;
+        const size = FONT_PX[this.numbersSize];
+        // shortcut: the text's width is estimated from its length (the core has no text metrics); measure it in the renderer if label edges need to be exact.
+        return (this.entryLines(proj) ?? []).some((l) => {
+            if (!l.numberText || Math.abs(py - l.numberY) > size / 2) return false;
+            const w = l.numberText.length * size * 0.6;
+            const x0 = l.numberAlign === 'right' ? l.numberX - w : l.numberAlign === 'center' ? l.numberX - w / 2 : l.numberX;
+            return px >= x0 && px <= x0 + w;
+        });
     }
 
     /** The text beside a level: its ratio, its price, both, or nothing. */

@@ -1,6 +1,8 @@
 import { FibLevels } from './FibLevels';
 import type { FibLevel } from './FibRatios';
 import { FIB_PRESETS } from '../fibPresets';
+import { msg } from '../../i18n/message';
+import type { SettingsSchema } from '../schema';
 
 /** The classic set: the standard pullback ratios on, the rest of the ladder off. */
 const LEVELS = FIB_PRESETS[0]!.levels;
@@ -17,11 +19,14 @@ export class FibRetracement extends FibLevels {
     declare reverse: boolean;
     /** Interpolate each level in log-price space when both anchors are positive. */
     declare logScale: boolean;
+    /** A dashed line from one anchor to the other, under the levels. */
+    declare trendLine: boolean;
 
     constructor(init: ConstructorParameters<typeof FibLevels>[0]) {
         super(init);
         if (this.reverse === undefined) this.reverse = false;
         if (this.logScale === undefined) this.logScale = false;
+        if (this.trendLine === undefined) this.trendLine = true;
     }
 
     defaultLevels(): readonly FibLevel[] {
@@ -38,8 +43,13 @@ export class FibRetracement extends FibLevels {
         return Math.exp(start + ratio * (Math.log(endPrice) - start));
     }
 
+    override schema(): SettingsSchema {
+        const base = super.schema();
+        return { fields: [...base.fields, { path: 'trendLine', label: msg('drawing.fibretracement.trendLine', 'Trend line'), kind: 'boolean', group: 'line' }] };
+    }
+
     protected override writeProps(): Record<string, unknown> {
-        return { ...super.writeProps(), reverse: this.reverse, logScale: this.logScale };
+        return { ...super.writeProps(), reverse: this.reverse, logScale: this.logScale, trendLine: this.trendLine };
     }
 
     protected override readProps(props: Record<string, unknown>): void {
@@ -48,5 +58,7 @@ export class FibRetracement extends FibLevels {
         // anchor; keep it that way instead of letting it jump to the new default.
         this.reverse = typeof props.reverse === 'boolean' ? props.reverse : true;
         this.logScale = typeof props.logScale === 'boolean' ? props.logScale : false;
+        // Drawings saved before the trend line existed keep their look.
+        this.trendLine = typeof props.trendLine === 'boolean' ? props.trendLine : false;
     }
 }

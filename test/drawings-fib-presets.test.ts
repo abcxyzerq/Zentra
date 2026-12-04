@@ -117,12 +117,12 @@ describe('how fib levels show', () => {
         expect(text()).toBe('');
     });
 
-    it('the level text can sit on the right end of the levels', () => {
+    it('the level text can sit past the right end of the levels', () => {
         const d = fib();
         d.applySettings({ labelSide: 'right' });
         const l = d.entryLines(proj)![0]!;
-        expect(l.numberAlign).toBe('right');
-        expect(l.numberX).toBe(150 - 4);
+        expect(l.numberAlign).toBe('left');
+        expect(l.numberX).toBe(150 + 6);
     });
 
     it('levels can extend to the chart edge, and stay clickable there', () => {

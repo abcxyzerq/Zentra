@@ -283,6 +283,7 @@ export interface VelaCoreMessageCatalog {
     'drawing.fibextensiontrend.label': string;
     'drawing.fibfan.label': string;
     'drawing.fibretracement.label': string;
+    'drawing.fibretracement.trendLine': string;
     'drawing.fibspeedfan.label': string;
     'drawing.fibspiral.label': string;
     'drawing.fibtimezones.label': string;
