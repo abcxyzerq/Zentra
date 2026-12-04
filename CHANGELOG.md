@@ -53,6 +53,7 @@ All notable changes to Vela, newest first.
 
 ### Changed
 
+- **Fixed range volume profile settings match the anchored profile.** A fixed range volume profile's settings now offer Volume (Up/Down, Total or Delta), the Volume profile and Values switches, and Labels on price scale, and use the same names as the anchored profile: Row Size, Value Area Volume, Width (% of the box) and Placement.
 - **Anchored volume profile levels on the price scale.** An anchored volume profile keeps its value area high, value area low and point of control marked on the price scale, each in its line's color, whether or not it is selected. Turn them off with **Labels on price scale** in its settings; a fixed range volume profile can turn them on there too.
 - **Price labels sit above their point.** A price label's tag now sits up and to the right of the point it marks, joined to it by a short tail. Only the tag itself selects the label, and its point keeps the plain arrow cursor when you drag it.
 - **Escape finishes a path.** Pressing Escape while placing a path, polyline or other drawing placed point by point keeps the points already clicked and finishes the drawing, instead of discarding it. With only one point placed, Escape still cancels.

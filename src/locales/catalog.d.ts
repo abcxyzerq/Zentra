@@ -464,7 +464,6 @@ export interface VelaCoreMessageCatalog {
     'drawing.ruler.barsAndDuration': string;
     'drawing.ruler.priceChange': string;
     'drawing.schiffpitchfork.label': string;
-    'drawing.section.anchor': string;
     'drawing.section.developingPOC': string;
     'drawing.section.developingVA': string;
     'drawing.section.display': string;
@@ -473,17 +472,14 @@ export interface VelaCoreMessageCatalog {
     'drawing.section.labelUnit': string;
     'drawing.section.levels': string;
     'drawing.section.poc': string;
-    'drawing.section.rows': string;
     'drawing.section.showLabels': string;
     'drawing.section.stopLoss': string;
     'drawing.section.takeProfit': string;
     'drawing.section.upVolume': string;
     'drawing.section.vah': string;
     'drawing.section.val': string;
-    'drawing.section.valueArea': string;
     'drawing.section.valueAreaDown': string;
     'drawing.section.valueAreaUp': string;
-    'drawing.section.widthPct': string;
     'drawing.settings.addALabel': string;
     'drawing.settings.alignBottom': string;
     'drawing.settings.alignCenter': string;
