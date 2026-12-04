@@ -28,9 +28,9 @@ export type DrawingKeyAction =
     | { kind: 'paste' }
     | { kind: 'duplicate' }
     | { kind: 'delete' }
-    | { kind: 'nudge'; dx: number; dy: number }; // pixel deltas (controller converts via the projector)
+    | { kind: 'nudge'; dx: number; dy: number }; // dx in bars, dy in price ticks, positive = down
 
-const NUDGE_STEP = 1; // px per arrow press; Shift = a coarser jump
+const NUDGE_STEP = 1; // one bar or one tick per arrow press; Shift = a coarser jump
 const NUDGE_STEP_COARSE = 10;
 
 export function keyToDrawingAction(e: DrawingKeyEvent, ctx: DrawingKeyContext): DrawingKeyAction | null {

@@ -7,6 +7,15 @@ import { readableText } from '../backend/gl/color';
 import { percentScaleFor } from './ChromeRenderer';
 import { beginPlotFrame } from '../core/plotDirection';
 
+/** The selected drawing's extent marked on the axes: a band over its span on each axis and a
+ *  chip at every anchor's price and time. Prices are read on `paneId`'s scale. */
+export interface DrawingAxisMarks {
+    paneId: string;
+    times: readonly number[];
+    prices: readonly number[];
+    color: string;
+}
+
 /**
  * Renderer-owned crosshair layer (chrome). Lives on its OWN transparent canvas
  * stacked above the data canvas so a pointer move repaints ONLY the crosshair —
@@ -37,7 +46,14 @@ export class CrosshairRenderer {
     /** Clear the cursor canvas and (re)draw the crosshair lines + axis chips. The optional
      *  `separatorHoverY` highlights the draggable pane separator under the cursor;
      *  `external` is a SYNCED ghost crosshair (another chart's pointer, pixel-resolved). */
-    render(scene: SceneGraph, coords: CoordinateSystem, theme: VelaTheme, separatorHoverY: number | null = null, external: { x: number; y: number | null; time: number; price?: number | null; line?: boolean } | null = null): void {
+    render(
+        scene: SceneGraph,
+        coords: CoordinateSystem,
+        theme: VelaTheme,
+        separatorHoverY: number | null = null,
+        external: { x: number; y: number | null; time: number; price?: number | null; line?: boolean } | null = null,
+        marks: DrawingAxisMarks | null = null,
+    ): void {
         this.shade = null;
         const ctx = this.ctx;
         const canvas = this.canvas;
@@ -54,6 +70,8 @@ export class CrosshairRenderer {
         // External (synced) ghost — drawn dimmer and FIRST, so a real local pointer
         // paints over it, and drawn regardless of the local-crosshair presence guard.
         if (external) this.drawExternal(ctx, external, scene, coords, theme);
+        // Under the local crosshair's chips, which read on top where they meet.
+        if (marks && scene.showAxisLabels) this.drawAxisMarks(ctx, marks, scene, coords, theme);
 
         const ch = scene.crosshair;
         const dataW = coords.width;
@@ -175,6 +193,43 @@ export class CrosshairRenderer {
         }
         this.chip(ctx, x, dataH + 1, formatTimeStamp(ext.time, scene.timezone, coords.barInterval, scene.format), chipBg, 'center', true, theme.background);
         ctx.globalAlpha = 1;
+    }
+
+    private drawAxisMarks(ctx: CanvasRenderingContext2D, marks: DrawingAxisMarks, scene: SceneGraph, coords: CoordinateSystem, theme: VelaTheme): void {
+        const dataW = coords.width;
+        const dataH = coords.height;
+        const pane = scene.panes.get(marks.paneId);
+        ctx.font = `${scene.style.fontSize}px ${theme.fontFamily}`;
+        ctx.textBaseline = 'middle';
+        const xs = marks.times.map((t) => coords.timeToX(t));
+        const top = pane ? pane.bounds.top : 0;
+        const bottom = pane ? pane.bounds.top + pane.bounds.height : 0;
+        const ys = pane && pane.axisFormat !== 'none' && !pane.collapsed ? marks.prices.map((p) => coords.priceToY(p, pane.scale, pane.bounds)) : [];
+        ctx.fillStyle = marks.color;
+        ctx.globalAlpha = 0.2;
+        if (xs.length > 1) {
+            const l = Math.max(0, Math.min(...xs));
+            const r = Math.min(dataW, Math.max(...xs));
+            if (r > l) ctx.fillRect(l, dataH + 1, r - l, ctx.canvas.height / coords.dpr - dataH - 1);
+        }
+        if (ys.length > 1) {
+            const t = Math.max(top, Math.min(...ys));
+            const b = Math.min(bottom, Math.max(...ys));
+            if (b > t) ctx.fillRect(dataW + 1, t, ctx.canvas.width / coords.dpr - dataW - 1, b - t);
+        }
+        ctx.globalAlpha = 1;
+        if (pane) {
+            marks.prices.forEach((p, i) => {
+                const y = ys[i];
+                if (y == null || y < top || y > bottom) return;
+                this.chip(ctx, dataW + 1, y, formatAxisValue(pane.scale, pane.bounds.height, p, percentScaleFor(scene, pane), scene.priceMintick, pane.axisFormat, scene.format, 'crosshair'), marks.color, 'left', false, theme.background);
+            });
+        }
+        marks.times.forEach((t, i) => {
+            const x = xs[i]!;
+            if (x < 0 || x > dataW) return;
+            this.chip(ctx, x, dataH + 1, formatTimeStamp(t, scene.timezone, coords.barInterval, scene.format), marks.color, 'center', true, theme.background);
+        });
     }
 
     /** Paint the `shadeRight` veil from `from` to the price scale and record the veiled area. */

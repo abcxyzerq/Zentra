@@ -364,6 +364,7 @@ export class NativeRenderer implements IChartRenderer {
     private resizeStartAboveWeight = 0; // the upper pane's weight when the drag began
     /** The user drawings take part in pointer input (the runtime `drawingsInteractive` feature). */
     private drawingsInteractive = true;
+    private contextDrawingId: string | null = null; // the drawing the last right-press landed on (its context menu follows)
     private hoverSeparatorY: number | null = null; // pixel y of the separator under the cursor (drives its hover highlight)
 
     // ── pane management (merge / reorder / collapse / maximize) ──
@@ -684,6 +685,7 @@ export class NativeRenderer implements IChartRenderer {
             case 'invertScale': return this.scene.invertScale;
             case 'scalePriceOnly': return this.scene.scalePriceOnly;
             case 'paneScales': return this.paneScaleInfos();
+            case 'contextDrawing': return this.contextDrawingId;
             case 'autoScale': {
                 // Auto when the price pane isn't holding a frozen (manual) window.
                 const price = this.scene.orderedPanes().find((p) => p.kind === 'price');
@@ -1622,6 +1624,9 @@ export class NativeRenderer implements IChartRenderer {
             drawingsMarqueeStart: (x, y) => this.userDrawings?.beginMarqueeAt(x, y) ?? false,
             drawingsDeleteAt: (x, y) => this.userDrawings?.deleteAt(x, y, true) ?? false, // middle-click: a selected hit takes the whole selection
             drawingsCancelPlacement: () => this.userDrawings?.cancelPlacement() ?? false,
+            drawingsContextAt: (x, y) => {
+                this.contextDrawingId = this.userDrawings?.contextAt(x, y) ?? null;
+            },
             drawingsSnapMode: () => this.snapMode,
             drawingsPointerDown: (x, y, snap, shift, mod) => this.userDrawings?.pointerDown(x, y, snap, shift, mod),
             drawingsPointerMove: (x, y, snap, shift, mod) => this.userDrawings?.pointerMove(x, y, snap, shift, mod),
@@ -1701,6 +1706,7 @@ export class NativeRenderer implements IChartRenderer {
             snap: (pt, paneId, mode, cursorPx) => this.snapToCandle(pt, paneId, mode, cursorPx),
             setSnapMode: (mode) => this.setSnapMode(mode),
             setToolbarGutter: (px) => this.setToolbarGutter(px),
+            axisMarksChanged: () => this.renderCrosshairLayer(),
         });
         this.userDrawings.historyChords = this.historyChordsEnabled; // may be set before init()
         // Honor a layout mode pushed before mount (the shell may set it ahead of the chart build).
@@ -3544,7 +3550,7 @@ export class NativeRenderer implements IChartRenderer {
 
     /** Repaint the L2 crosshair canvas and keep the `.vela-shade-right` element on the veil it painted. */
     private renderCrosshairLayer(): void {
-        this.crosshairLayer.render(this.scene, this.coords, this.theme, this.hoverSeparatorY, this.externalCrossPx());
+        this.crosshairLayer.render(this.scene, this.coords, this.theme, this.hoverSeparatorY, this.externalCrossPx(), this.userDrawings?.axisMarks() ?? null);
         this.syncShadeRight();
     }
 

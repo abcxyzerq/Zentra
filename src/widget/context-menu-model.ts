@@ -28,6 +28,17 @@ const TEXT = {
     removeDrawings: msg('widget.contextMenu.removeDrawings', 'Remove drawings'),
     removeIndicators: msg('widget.contextMenu.removeIndicators', 'Remove indicators'),
     settings: msg('widget.contextMenu.settings', 'Settings…'),
+    template: msg('widget.contextMenu.drawing.template', 'Template'),
+    noTemplates: msg('widget.contextMenu.drawing.noTemplates', 'No saved templates'),
+    visualOrder: msg('widget.contextMenu.drawing.visualOrder', 'Visual order'),
+    bringToFront: msg('widget.contextMenu.drawing.bringToFront', 'Bring to front'),
+    sendToBack: msg('widget.contextMenu.drawing.sendToBack', 'Send to back'),
+    clone: msg('widget.contextMenu.drawing.clone', 'Clone'),
+    copy: msg('widget.contextMenu.drawing.copy', 'Copy'),
+    lock: msg('widget.contextMenu.drawing.lock', 'Lock'),
+    unlock: msg('widget.contextMenu.drawing.unlock', 'Unlock'),
+    hide: msg('widget.contextMenu.drawing.hide', 'Hide'),
+    remove: msg('widget.contextMenu.drawing.remove', 'Remove'),
 };
 
 /** Zone a right-click landed in — the chart body, the right price scale, the bottom time axis. */
@@ -185,6 +196,33 @@ export function bodyItems(counts: { drawings: number; indicators: number }, i18n
         { id: 'remove-drawings', label: t(TEXT.removeDrawings), icon: 'eraser', disabled: counts.drawings === 0, separatorBefore: true },
         { id: 'remove-indicators', label: t(TEXT.removeIndicators), icon: 'indicators', disabled: counts.indicators === 0 },
         settingsItem('body', t(TEXT.settings), 'gear'),
+    ];
+}
+
+/** The menu of a right-clicked drawing. Its saved templates fill the Template submenu
+ *  (`drawing:template:<index>`); every other row id is `drawing:<action>`. */
+export function drawingItems(state: { locked: boolean; templates: readonly string[] }, i18n?: Translator | null): MenuItemDescriptor[] {
+    const t = (m: MessageDescriptor): string => textOf(i18n, m);
+    const templates: MenuItemDescriptor[] = state.templates.length
+        ? state.templates.map((name, i) => ({ id: `drawing:template:${i}`, label: name }))
+        : [{ id: 'drawing:template:none', label: t(TEXT.noTemplates), disabled: true }];
+    return [
+        { id: 'drawing:template', label: t(TEXT.template), submenu: templates },
+        {
+            id: 'drawing:order',
+            label: t(TEXT.visualOrder),
+            icon: 'bring-front',
+            submenu: [
+                { id: 'drawing:front', label: t(TEXT.bringToFront), icon: 'bring-front' },
+                { id: 'drawing:back', label: t(TEXT.sendToBack), icon: 'send-back' },
+            ],
+        },
+        { id: 'drawing:clone', label: t(TEXT.clone), icon: 'clone', hint: 'Ctrl + Drag', separatorBefore: true },
+        { id: 'drawing:copy', label: t(TEXT.copy), hint: 'Ctrl + C' },
+        { id: 'drawing:lock', label: t(state.locked ? TEXT.unlock : TEXT.lock), icon: state.locked ? 'unlock' : 'lock', separatorBefore: true },
+        { id: 'drawing:hide', label: t(TEXT.hide), icon: 'eye-off' },
+        { id: 'drawing:remove', label: t(TEXT.remove), icon: 'trash', hint: 'Del', disabled: state.locked },
+        { id: 'drawing:settings', label: t(TEXT.settings), icon: 'gear', separatorBefore: true },
     ];
 }
 

@@ -66,6 +66,9 @@ export interface InputControllerDeps {
      *  revert to the pointer. True when consumed — the companion contextmenu is then
      *  suppressed. */
     drawingsCancelPlacement?(): boolean;
+    /** A plain right-press (nothing cancelled): note the drawing under it, selecting it, so the
+     *  context menu that follows is that drawing's. */
+    drawingsContextAt?(x: number, y: number): void;
     /** A claimed press began. `snap` = effective magnet mode; `shift` = additive (multi-) select;
      *  `mod` = Ctrl/Cmd held (a click toggles the selection, a body drag duplicates). */
     drawingsPointerDown?(x: number, y: number, snap: SnapMode, shift: boolean, mod: boolean): void;
@@ -387,6 +390,10 @@ export class InputController {
             // only — a plain right-click still opens it.
             this.rightCancelled = this.drawings && (this.deps.drawingsCancelPlacement?.() ?? false);
             if (this.rightCancelled) e.preventDefault();
+            else if (this.drawings) {
+                const { x, y } = this.local(e);
+                this.deps.drawingsContextAt?.(x, y);
+            }
             return;
         }
         if (e.button !== 0) return;

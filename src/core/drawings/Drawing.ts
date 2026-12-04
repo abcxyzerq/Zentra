@@ -229,6 +229,11 @@ export abstract class Drawing {
     }
 
     // ── geometry behaviors: PURE functions of (anchors, projector) ──
+    /** Is the pixel (px,py) inside a filled area this drawing paints? Only a SELECTED drawing
+     *  answers on its interior; an unselected one is grabbed by its outline alone. */
+    hitInterior(_px: number, _py: number, _proj: Projector): boolean {
+        return false;
+    }
     /** Is the pixel (px,py) on this drawing's body, within `tol` px? */
     abstract hitTest(px: number, py: number, proj: Projector, tol: number): boolean;
     /** Index of the grabbed handle, or -1 for the body. */

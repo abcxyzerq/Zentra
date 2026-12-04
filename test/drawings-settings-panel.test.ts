@@ -91,16 +91,17 @@ function setup(drawing: Drawing, opts: { barMs?: number } = {}) {
         $<HTMLButtonElement>('.vela-dpop [data-tip="Settings"]')!.click();
         await settled();
     };
-    const fold = (title: string): HTMLElement => $$('.vela-dsp-fold').find((f) => f.querySelector('.vela-dsp-fold-t')?.textContent === title)!;
-    const openFold = (title: string): HTMLElement => {
-        const f = fold(title);
-        if (!f.hasAttribute('data-open')) f.querySelector<HTMLButtonElement>('.vela-dsp-fold-h')!.click();
-        return f;
+    const tab = (title: string): HTMLButtonElement | undefined => $$<HTMLButtonElement>('.vela-dsp-tabs .vela-tab').find((b) => b.textContent === title && !b.hidden);
+    /** Show a settings tab; its content is the panel's scroll area. */
+    const openTab = async (title: string): Promise<HTMLElement> => {
+        tab(title)!.click();
+        await settled();
+        return $<HTMLElement>('.vela-dsp-scroll')!;
     };
     const segButton = (group: string, label: string): HTMLButtonElement =>
         $$<HTMLButtonElement>(`.vela-dsp-seg[aria-label="${group}"] button`).find((b) => b.textContent === label || b.getAttribute('aria-label') === label)!;
     const footer = (label: string): HTMLButtonElement => $$<HTMLButtonElement>('.vela-dsp .vela-dialog-footer button').find((b) => b.textContent === label)!;
-    return { host, popup, ...c, $, $$, panel, openPanel, fold, openFold, segButton, footer };
+    return { host, popup, ...c, $, $$, panel, openPanel, tab, openTab, segButton, footer };
 }
 
 const make = (type: DrawingTypeKey, extra: Partial<Parameters<typeof createDrawing>[1]> = {}): Drawing =>
@@ -121,7 +122,7 @@ describe('the drawing settings panel', () => {
             s.$<HTMLButtonElement>('.vela-dpop [data-tip="Settings"]')!.click();
             expect(s.panel(), meta.type).not.toBeNull();
             expect(s.$('.vela-dsp .vela-dialog-title')?.textContent).toBe(meta.label);
-            expect(s.fold('Show on'), meta.type).toBeDefined();
+            expect(s.tab('Visibility'), meta.type).toBeDefined();
             s.popup.destroy();
             document.body.replaceChildren();
         }
@@ -130,7 +131,7 @@ describe('the drawing settings panel', () => {
     it('how a label is aligned is offered only once the label has words', async () => {
         const s = setup(make('trendline'));
         await s.openPanel();
-        s.openFold('Label');
+        await s.openTab('Text');
         const horizontal = (): HTMLElement => s.segButton('Horizontal alignment of the text', 'Right').closest('.vela-dsp-row')!;
         expect(horizontal().hidden).toBe(true);
 
@@ -149,10 +150,9 @@ describe('the drawing settings panel', () => {
     it('the timeframe list appears only for a custom choice, and All shows the drawing everywhere again', async () => {
         const s = setup(make('hline', { anchors: ANCHORS.slice(0, 1) }));
         await s.openPanel();
-        const show = s.openFold('Show on');
+        const show = await s.openTab('Visibility');
         const grid = (): HTMLElement => show.querySelector('.vela-dsp-tf')!;
         expect(grid().hidden).toBe(true);
-        expect(show.querySelector('.vela-dsp-fold-s')?.textContent).toBe('All timeframes');
 
         s.segButton('Show on', '1H and up').click();
         expect(s.live().showOn).toEqual(['60', '240', 'D', 'W', 'M']);
@@ -176,43 +176,41 @@ describe('the drawing settings panel', () => {
     it('the timeframe choice follows a change made outside the panel, such as an undo', async () => {
         const s = setup(make('hline', { anchors: ANCHORS.slice(0, 1) }));
         await s.openPanel();
-        const show = s.openFold('Show on');
+        const show = await s.openTab('Visibility');
         s.segButton('Show on', 'Intraday').click();
         expect(s.segButton('Show on', 'Intraday').getAttribute('aria-pressed')).toBe('true');
 
         s.actions.patch({ showOn: undefined });
         s.popup.syncPanel();
         expect(s.segButton('Show on', 'All').getAttribute('aria-pressed')).toBe('true');
-        expect(show.querySelector('.vela-dsp-fold-s')?.textContent).toBe('All timeframes');
 
         s.actions.patch({ showOn: ['D', 'W'] });
         s.popup.syncPanel();
         expect(s.segButton('Show on', 'Custom').getAttribute('aria-pressed')).toBe('true');
-        expect(show.querySelector('.vela-dsp-fold-s')?.textContent).toBe('D, W');
         s.popup.destroy();
     });
 
     it("a point's price can be typed, and its time reads like the time axis", async () => {
         const s = setup(make('trendline'));
         await s.openPanel();
-        const points = s.openFold('Points');
+        const points = await s.openTab('Coordinates');
         expect(points.querySelector('.vela-dsp-pt-t')?.textContent).toBe("Mon 5 Jan '26 10:00");
         const price = points.querySelector<HTMLInputElement>('input')!;
         price.value = '101.5';
         price.dispatchEvent(new Event('blur'));
         expect(s.live().anchors[0]!.price).toBe(101.5);
-        expect(points.querySelector('.vela-dsp-fold-s')?.textContent).toBe('101.5 → 120');
         s.popup.destroy();
     });
 
     it('Cancel puts back the look, the points and the timeframes the drawing had when the panel opened', async () => {
         const s = setup(make('trendline', { style: { lineColor: '#2962ff', lineWidth: 1, lineStyle: 'solid' } }));
         await s.openPanel();
+        await s.openTab('Style');
         s.segButton('Line width', '3px').click();
         s.segButton('Extend', 'Extend right').click();
-        s.openFold('Show on');
+        await s.openTab('Visibility');
         s.segButton('Show on', 'Intraday').click();
-        const price = s.openFold('Points').querySelector<HTMLInputElement>('input')!;
+        const price = (await s.openTab('Coordinates')).querySelector<HTMLInputElement>('input')!;
         price.value = '90';
         price.dispatchEvent(new Event('blur'));
         expect(s.live().style).toMatchObject({ lineWidth: 3, extendRight: true });
@@ -224,6 +222,26 @@ describe('the drawing settings panel', () => {
         expect(s.live().style.extendRight).toBeFalsy();
         expect(s.live().showOn).toBeUndefined();
         expect(s.live().anchors[0]!.price).toBe(100);
+        s.popup.destroy();
+    });
+
+    it('lays the settings out in Style, Text, Coordinates and Visibility tabs, and reopens on the last one', async () => {
+        const s = setup(make('box'));
+        await s.openPanel();
+        await s.openTab('Style');
+        const visible = s.$$<HTMLButtonElement>('.vela-dsp-tabs .vela-tab').filter((b) => !b.hidden).map((b) => b.textContent);
+        expect(visible).toEqual(['Style', 'Text', 'Coordinates', 'Visibility']);
+        expect(s.segButton('Line style', 'Dashed')).toBeDefined();
+        const coords = await s.openTab('Coordinates');
+        expect(coords.querySelectorAll('.vela-dsp-pt')).toHaveLength(2);
+        expect(s.segButton('Line style', 'Dashed')).toBeUndefined();
+        // The template menu sits at the footer's start, ahead of Cancel and OK.
+        expect([...s.$('.vela-dsp .vela-dialog-footer')!.children].map((c) => c.textContent)).toEqual(['Template', '', 'Cancel', 'OK']);
+        s.footer('OK').click();
+        await settled();
+        await s.openPanel();
+        expect(s.$('.vela-dsp-scroll')!.querySelectorAll('.vela-dsp-pt')).toHaveLength(2);
+        await s.openTab('Style');
         s.popup.destroy();
     });
 
@@ -252,7 +270,7 @@ describe('the drawing settings panel', () => {
 
         item('Resistance').click();
         expect(s.applied).toHaveLength(1);
-        expect(s.$('.vela-dsp-style')?.textContent).toContain('Resistance');
+        expect(s.$('.vela-dsp-style')?.title).toBe('Style: Resistance');
         s.popup.destroy();
     });
 
@@ -266,7 +284,7 @@ describe('the drawing settings panel', () => {
         name.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
         const names = s.$$('.vela-dsp-mi .vela-dsp-mi-t').map((n) => n.textContent);
         expect(names).toContain('Weekly');
-        expect(s.$('.vela-dsp-style')?.textContent).toContain('Weekly');
+        expect(s.$('.vela-dsp-style')?.title).toBe('Style: Weekly');
         s.popup.destroy();
     });
 

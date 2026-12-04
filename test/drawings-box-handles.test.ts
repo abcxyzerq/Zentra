@@ -90,13 +90,13 @@ describe('rectangle handles', () => {
 });
 
 describe('drawing hover cursors', () => {
-    function interaction(d: Drawing, proj: () => Projector = fakeProjector): DrawingInteraction {
+    function interaction(d: Drawing, proj: () => Projector = fakeProjector, selected = false): DrawingInteraction {
         return new DrawingInteraction({
             projector: proj,
             activeTool: () => null,
             drawings: () => [d],
             hoveredId: () => d.id,
-            selectedIds: () => new Set(),
+            selectedIds: () => new Set(selected ? [d.id] : []),
             emit: () => {},
             changed: () => {},
             openSettings: () => {},
@@ -118,17 +118,41 @@ describe('drawing hover cursors', () => {
         expect(ia.cursorAt(30, 90)).toBe('ns-resize');
         expect(ia.cursorAt(10, 70)).toBe('ew-resize');
         expect(ia.cursorAt(50, 70)).toBe('ew-resize');
-        expect(ia.cursorAt(20, 50)).toBe('move'); // on the top side, between two handles
-        expect(ia.cursorAt(25, 65)).toBeNull(); // inside, filled: the chart's own cursor
+        expect(ia.cursorAt(20, 50)).toBe('pointer'); // on the top side, between two handles
+        expect(ia.cursorAt(25, 65)).toBeNull(); // inside a filled box that is not selected
+        expect(interaction(d, fakeProjector, true).cursorAt(25, 65)).toBe('pointer'); // selected: the fill grabs
         expect(ia.cursorAt(150, 20)).toBeNull();
     });
 
-    it('a trend line keeps the plain arrow on its ends and moves on its body', () => {
+    it('grabs an outline within 3 px and a handle within 8 px of its center', () => {
+        // Corners at px (10, 90) and (90, 10); the right side runs down x = 90, its handle at (90, 50).
+        const d = createDrawing('box', { id: 'dw-5', paneId: 'price', anchors: [{ time: 10, price: 10 }, { time: 90, price: 90 }] })!;
+        d.style = { ...d.style, fillColor: '#2962ff00' };
+        const ia = interaction(d);
+        expect(ia.cursorAt(93, 30)).toBe('pointer');
+        expect(ia.cursorAt(94, 30)).toBeNull();
+        expect(ia.cursorAt(87, 30)).toBe('pointer');
+        expect(ia.cursorAt(86, 30)).toBeNull();
+        expect(ia.cursorAt(98, 50)).toBe('ew-resize');
+        expect(ia.cursorAt(99, 50)).toBeNull();
+        expect(ia.cursorAt(90, 58)).toBe('ew-resize');
+        expect(ia.cursorAt(90, 59)).toBe('pointer'); // past the handle, still on the side
+    });
+
+    it('a trend line keeps the plain arrow on its ends and the hand on its body', () => {
         const d = createDrawing('trendline', { id: 'dw-3', paneId: 'price', anchors: [{ time: 10, price: 10 }, { time: 50, price: 50 }] })!;
         const ia = interaction(d);
         expect(ia.cursorAt(10, 90)).toBe('default');
         expect(ia.cursorAt(50, 50)).toBe('default');
-        expect(ia.cursorAt(30, 70)).toBe('move');
+        expect(ia.cursorAt(30, 70)).toBe('pointer');
+    });
+
+    it('an unfilled box grabs only near its border', () => {
+        const d = createDrawing('box', { id: 'dw-4', paneId: 'price', anchors: [{ time: 10, price: 50 }, { time: 50, price: 10 }] })!;
+        d.style = { ...d.style, fillColor: '#2962ff00' };
+        const ia = interaction(d);
+        expect(ia.cursorAt(25, 65)).toBeNull();
+        expect(ia.cursorAt(20, 50)).toBe('pointer');
     });
 
     it('a locked drawing keeps the plain pointer', () => {

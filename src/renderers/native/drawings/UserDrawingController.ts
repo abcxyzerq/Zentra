@@ -18,7 +18,8 @@ import type {
     SnapMode,
     ToolbarDefinition,
 } from '../../../core/drawings';
-import { applyToolDefaults, captureToolDefaults, deserializeDrawing, getDrawingType, resetDrawingSettings, shownOnTimeframe, Callout, Magnifier, TextLabel } from '../../../core/drawings';
+import { applyToolDefaults, captureToolDefaults, deserializeDrawing, getDrawingType, resetDrawingSettings, shownOnTimeframe, Callout, Magnifier, TextLabel, DEFAULT_DRAWING_COLOR } from '../../../core/drawings';
+import type { DrawingAxisMarks } from '../chrome/CrosshairRenderer';
 import type { Unsubscribe } from '../../../core/util/types';
 import { contrastColor, namedFontSize, labelLineHeight, TEXT_FRAME_INSET, TEXT_FRAME_RISE } from '../../shared/drawing-geometry';
 import { withAlpha } from '../core/chartConfig';
@@ -81,6 +82,8 @@ export interface UserDrawingDeps {
     setToolbarGutter(px: number): void;
     /** The chart's translator (toolbar, settings, labels painted on drawings). Absent: English. */
     i18n?(): Translator;
+    /** Repaint the axis marks of the selected drawing (they live on the crosshair layer). */
+    axisMarksChanged?(): void;
 }
 
 /** No interaction targets on the interleave layers — handles always paint in front. */
@@ -126,6 +129,7 @@ export class UserDrawingController implements IDrawingsRendererPort {
     private lastBounds = new Map<string, readonly number[]>();
     private selectedIds = new Set<string>(); // selected drawings (handles shown); [first] drives the popup
     private hoveredId: string | null = null; // the drawing under the cursor (its handles show)
+    private hadAxisMarks = false; // the last frame marked a drawing on the axes (one more repaint clears them)
     private activeTool: DrawingTypeKey | null = null;
     private activeToolDefaults: DrawingToolDefaults | undefined; // the armed tool's remembered settings (seed the placement ghost)
     private toolTemplates: Readonly<Partial<Record<DrawingTypeKey, DrawingToolTemplate[]>>> = {}; // saved styles, per tool
@@ -463,13 +467,22 @@ export class UserDrawingController implements IDrawingsRendererPort {
      *  `withSelection` so a hit on a member of a multi-selection removes the selection's
      *  unlocked members — whichever member was hit, locked or not. */
     deleteAt(x: number, y: number, withSelection = false): boolean {
-        const hit = topDrawingAt(this.onScreen(), x, y, this.deps.projector(), HIT_TOLERANCE);
+        const hit = topDrawingAt(this.onScreen(), x, y, this.deps.projector(), HIT_TOLERANCE, this.selectedIds);
         if (!hit) return false;
         const ids = deleteTargets(hit, this.selectedIds, this.drawings, withSelection);
         if (ids.length === 0) return false;
         this.popup.close();
         this.emit({ kind: 'delete', ids });
         return true;
+    }
+
+    /** A right-press: the drawing under (x, y), selected so its toolbar and handles show while
+     *  its context menu is open; null off any drawing (the selection stays as it is). */
+    contextAt(x: number, y: number): string | null {
+        const hit = topDrawingAt(this.onScreen(), x, y, this.deps.projector(), HIT_TOLERANCE, this.selectedIds);
+        if (!hit) return null;
+        if (!this.selectedIds.has(hit.id)) this.emit({ kind: 'select', ids: [hit.id] });
+        return hit.id;
     }
 
     /** Shift+press on the empty plot: arm the measure ruler AND start it at (x, y) in one
@@ -552,7 +565,7 @@ export class UserDrawingController implements IDrawingsRendererPort {
     private updateHover(x: number, y: number, mod = false): void {
         let id: string | null = null;
         if (!mod && this.activeTool == null && !this.interaction.isPlacing() && !this.interaction.isDragging()) {
-            id = topDrawingAt(this.onScreen(), x, y, this.deps.projector(), HIT_TOLERANCE)?.id ?? null;
+            id = topDrawingAt(this.onScreen(), x, y, this.deps.projector(), HIT_TOLERANCE, this.selectedIds)?.id ?? null;
         }
         if (id !== this.hoveredId) {
             this.hoveredId = id;
@@ -843,7 +856,7 @@ export class UserDrawingController implements IDrawingsRendererPort {
      *  when a drawing is under the cursor. */
     dblClick(x: number, y: number): boolean {
         if (this.interaction.finishPlacing(true)) return true; // double-click finishes a polyline (drops the dup point)
-        const hit = topDrawingAt(this.onScreen(), x, y, this.deps.projector(), HIT_TOLERANCE);
+        const hit = topDrawingAt(this.onScreen(), x, y, this.deps.projector(), HIT_TOLERANCE, this.selectedIds);
         if (isInlineEditable(hit)) {
             this.editTextInline(hit.id); // double-click a callout / text label → edit its text in place
             return true;
@@ -926,15 +939,21 @@ export class UserDrawingController implements IDrawingsRendererPort {
         return deletableSelection(this.selectedIds, this.drawings);
     }
 
-    /** Move every selected (unlocked) drawing by a pixel delta — one edit/edit-many → one undo step. */
+    /** Move every selected (unlocked) drawing by `dx` bars and `dy` price ticks (positive = down)
+     *  — one edit/edit-many → one undo step. Without a known tick size a tick is one pixel. */
     private nudgeSelection(dx: number, dy: number): void {
         const proj = this.deps.projector();
         const docs: SerializedDrawing[] = [];
         for (const d of this.drawings) {
             if (!this.selectedIds.has(d.id) || d.locked) continue;
             const anchors = d.anchors.map((a) => {
+                const x0 = proj.xOf(a.time);
+                const bar = proj.barIntervalMs ? Math.abs(proj.xOf(a.time + proj.barIntervalMs) - x0) : 1;
+                const x = x0 + dx * bar;
+                const time = dx === 0 ? a.time : proj.pxToPoint(proj.barX ? proj.barX(x) : x, 0, d.paneId).time;
+                if (proj.tickSize) return { time, price: a.price - dy * proj.tickSize };
                 const y = proj.yOf(a.price, d.paneId);
-                return y == null ? { time: a.time, price: a.price } : proj.pxToPoint(proj.xOf(a.time) + dx, y + dy, d.paneId);
+                return { time, price: y == null ? a.price : proj.pxToPoint(x0, y + dy, d.paneId).price };
             });
             const doc = d.serialize();
             doc.anchors = anchors;
@@ -1143,6 +1162,25 @@ export class UserDrawingController implements IDrawingsRendererPort {
         if (this.measure.isActive()) this.measure.paint(ctx, proj, this.deps.theme(), this.i18n());
         const marquee = this.interaction.marqueeRect();
         if (marquee) this.painter.paintMarquee(ctx, marquee);
+        const marks = this.axisMarks();
+        if (marks || this.hadAxisMarks) this.deps.axisMarksChanged?.();
+        this.hadAxisMarks = marks != null;
+    }
+
+    /** The lone selected (or dragged) drawing's anchors, for the bands and chips on the axes. */
+    axisMarks(): DrawingAxisMarks | null {
+        const id = this.interaction.activeDragId() ?? (this.selectedIds.size === 1 ? [...this.selectedIds][0]! : null);
+        const d = id ? this.drawings.find((x) => x.id === id) : null;
+        if (!d || !d.visible || d.anchors.length === 0) return null;
+        const slots = d.anchorSchema().slots;
+        const times: number[] = [];
+        const prices: number[] = [];
+        d.anchors.forEach((a, i) => {
+            const free = slots[i]?.free;
+            if (free !== 'y') times.push(a.time);
+            if (free !== 'x') prices.push(a.price);
+        });
+        return { paneId: d.paneId, times, prices, color: DEFAULT_DRAWING_COLOR };
     }
 
     destroy(): void {

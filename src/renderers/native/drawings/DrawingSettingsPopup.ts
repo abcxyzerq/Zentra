@@ -354,6 +354,8 @@ export class DrawingSettingsPopup {
 
         // Leading move handle — drag the whole toolbar anywhere on the chart.
         bar.appendChild(this.dragHandle());
+        // The tool's styles lead the controls; a multi-selection mixes tools, so it has none.
+        if (!multi) bar.appendChild(this.templatesButton(drawing, actions));
 
         if (paths.has('glyph')) {
             const cur = common((d) => (d as unknown as { glyph?: string }).glyph ?? GLYPH_OPTIONS[0]!);
@@ -384,6 +386,12 @@ export class DrawingSettingsPopup {
         // The magnifier's unset border means the theme's contrast ink — the swatch shows that
         // effective color (same idea as effectiveFillColor below), not the generic blue default.
         if (paths.has('style.lineColor')) bar.appendChild(swatch(this.t(TEXT.lineColor), BRUSH_ICON, (d) => d.style.lineColor || (d instanceof Magnifier ? contrastColor(this.theme.background) : DEFAULT_DRAWING_COLOR), 'style.lineColor'));
+        // The colors read together — line, fill, then the text — before the line's width and dash.
+        // The Fill swatch shows the color actually painted (validity tint / line-color wash /
+        // background fallback), not a stale default — same source the renderer fills with.
+        if (paths.has('style.fillColor')) bar.appendChild(swatch(this.t(TEXT.fill), BUCKET_ICON, (d) => effectiveFillColor(d, this.theme) ?? d.style.fillColor ?? DEFAULT_DRAWING_COLOR, 'style.fillColor'));
+        const textField = !multi && paths.has('text.value');
+        if (textField) bar.appendChild(this.iconBtn(this.t(TEXT.text), TYPE_ICON, () => this.toggleTextPanel(drawing, actions, !textOnBar)));
         if (paths.has('style.lineWidth')) {
             // A marker-width field (floor above the hairline ladder, e.g. the
             // highlighter's 4–60) can't live in the 1–4 dropdown — a free numeric
@@ -404,16 +412,12 @@ export class DrawingSettingsPopup {
             }
         }
         if (paths.has('style.lineStyle')) bar.appendChild(this.dropdown(this.t(TEXT.lineStyle), LINE_STYLE_OPTIONS.map((o) => o.value), common((d) => d.style.lineStyle), (s) => lineIcon(2, s), (v) => actions.patch({ 'style.lineStyle': v }), { label: (v) => this.styleLabel(v) }));
-        // initialize the Fill swatch to the color actually painted (validity tint / line-color wash /
-        // background fallback), not a stale default — same source the renderer fills with.
-        if (paths.has('style.fillColor')) bar.appendChild(swatch(this.t(TEXT.fill), BUCKET_ICON, (d) => effectiveFillColor(d, this.theme) ?? d.style.fillColor ?? DEFAULT_DRAWING_COLOR, 'style.fillColor'));
         // Fixed-range VP: all settings live in the settings panel (nothing inline on the quick bar).
         // Position tool: zone colors sit on the bar; risk/reward numbers + display toggles live
         // in the gear panel (they drive the loss/size labels).
         const isPosition = paths.has('profitColor') && every((d) => d instanceof PositionTool);
         if (isPosition) {
             const pos = (d: Drawing): PositionTool => d as PositionTool;
-            if (!multi) bar.appendChild(this.templatesButton(drawing, actions));
             // Label ink first, then the two zone fills — the order the quick bar reads in.
             bar.appendChild(swatch(this.t(TEXT.textColor), TYPE_ICON, (d) => d.text?.color || '#ffffff', 'text.color'));
             bar.appendChild(swatch(this.t(TEXT.profitZone), BUCKET_ICON, (d) => pos(d).profitColor, 'profitColor'));
@@ -491,10 +495,8 @@ export class DrawingSettingsPopup {
         if (paths.has('text.size') && textOnBar) bar.appendChild(this.dropdown(this.t(TEXT.textSize), textSizeOptions.map((o) => o.value), common((d) => currentTextSize(d, textSizeOptions)), (s) => labelSizeIcon(s), (v) => actions.patch({ 'text.size': v }), { label: (v) => this.sizeLabel(v) }));
         // Bold/italic live under the text field; a computed label has no field (nor does a
         // multi-selection), so they go on the bar.
-        const textField = !multi && paths.has('text.value');
         if (paths.has('text.bold') && !textField) bar.appendChild(this.toggle(this.t(TEXT.bold), BOLD_ICON, common((d) => !!d.text?.bold), (v) => actions.patch({ 'text.bold': v })));
         if (paths.has('text.italic') && !textField) bar.appendChild(this.toggle(this.t(TEXT.italic), ITALIC_ICON, common((d) => !!d.text?.italic), (v) => actions.patch({ 'text.italic': v })));
-        if (textField) bar.appendChild(this.iconBtn(this.t(TEXT.text), TYPE_ICON, () => this.toggleTextPanel(drawing, actions, !textOnBar)));
         const editableLevels = drawing.editableLevels();
         if (editableLevels && every((d) => d.editableLevels() != null && !(d instanceof MachFigure))) {
             const fib = (d: Drawing): { numbersSize?: string; labelsSize?: string } => d as unknown as { numbersSize?: string; labelsSize?: string };

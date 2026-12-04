@@ -25,6 +25,7 @@ import {
 } from '../../../core/drawings';
 import { applyChromeTokens } from '../../shared/theme-tokens';
 import { Dialog } from '@luxalgo/vela-ui/dialog';
+import { createTabs } from '@luxalgo/vela-ui/tabs';
 import { createButton } from '@luxalgo/vela-ui/button';
 import { Popover, closeOpenPopovers } from '@luxalgo/vela-ui/popover';
 import { buildFieldControl, fieldGrid } from '@luxalgo/vela-ui/field';
@@ -60,6 +61,9 @@ const TEXT = {
     ends: msg('drawing.settings.ends', 'Ends'),
     fill: msg('drawing.settings.fill', 'Fill'),
     text: msg('drawing.settings.text', 'Text'),
+    coordinates: msg('drawing.settings.coordinates', 'Coordinates'),
+    visibility: msg('drawing.settings.visibility', 'Visibility'),
+    template: msg('drawing.settings.template', 'Template'),
     numbers: msg('drawing.settings.numbers', 'Numbers'),
     numbersSize: msg('drawing.settings.numbersSize', 'Numbers size'),
     labels: msg('drawing.settings.labels', 'Labels'),
@@ -75,8 +79,6 @@ const TEXT = {
     left: msg('drawing.settings.left', 'Left'),
     right: msg('drawing.settings.right', 'Right'),
     levels: msg('drawing.settings.levels', 'Levels'),
-    none: msg('drawing.settings.none', 'None'),
-    label: msg('drawing.settings.label', 'Label'),
     addALabel: msg('drawing.settings.addALabel', 'Add a label'),
     horizontal: msg('drawing.settings.horizontal', 'Horizontal'),
     vertical: msg('drawing.settings.vertical', 'Vertical'),
@@ -92,11 +94,8 @@ const TEXT = {
     textColor: msg('drawing.settings.textColor', 'Text color'),
     bold: msg('drawing.settings.bold', 'Bold'),
     italic: msg('drawing.settings.italic', 'Italic'),
-    points: msg('drawing.settings.points', 'Points'),
-    allTimeframes: msg('drawing.settings.allTimeframes', 'All timeframes'),
     intraday: msg('drawing.settings.intraday', 'Intraday'),
     n1HAndUp: msg('drawing.settings.n1HAndUp', '1H and up'),
-    nowhere: msg('drawing.settings.nowhere', 'Nowhere'),
     showOn: msg('drawing.settings.showOn', 'Show on'),
     all: msg('drawing.settings.all', 'All'),
     custom: msg('drawing.settings.custom', 'Custom'),
@@ -108,7 +107,6 @@ const TEXT = {
     saved: msg('drawing.settings.saved', 'Saved'),
     resetToDefault: msg('drawing.settings.resetToDefault', 'Reset to default'),
     saveAsStyle: msg('drawing.settings.saveAsStyle', 'Save as style…'),
-    pointCount: msg('drawing.settings.pointCount', '{count, plural, one {# point} other {# points}}'),
     pointTime: msg('drawing.settings.pointTime', 'Time'),
     pointPrice: msg('drawing.settings.pointPrice', 'Price'),
     pointPriceTitle: msg('drawing.settings.pointPriceTitle', 'Point {point} price'),
@@ -151,12 +149,15 @@ const HIGHER = ['60', '240', 'D', 'W', 'M'];
 type ShowMode = 'all' | 'intraday' | 'higher' | 'custom';
 
 /** Which folds are open, per tool — remembered for the session so a panel reopens as it was left. */
-const openFolds = new Map<string, Set<string>>();
+/** The settings tab last shown for each tool: the panel reopens on it. */
+const lastTab = new Map<string, Tab>();
+const TABS = ['style', 'text', 'coordinates', 'visibility'] as const;
+type Tab = (typeof TABS)[number];
+const TAB_LABEL: Record<Tab, MessageLike> = { style: TEXT.style, text: TEXT.text, coordinates: TEXT.coordinates, visibility: TEXT.visibility };
 
 const STYLE_ID = 'vela-dsp-styles';
-const STYLE_REV = '1';
+const STYLE_REV = '2';
 
-const CHEVRON = '<svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 2.5 3.5 3.5-3.5 3.5"/></svg>';
 const CHEVRON_DOWN = '<svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 4.5 3.5 3.5 3.5-3.5"/></svg>';
 const CROSS = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/></svg>';
 const EXTEND_ICONS: Record<string, string> = {
@@ -182,25 +183,17 @@ function ensureStyles(): void {
 .vela-dialog.vela-dsp { pointer-events: auto; width: 360px; min-width: 0; max-width: calc(100% - 24px); max-height: calc(100% - 24px); font-size: 13px; }
 .vela-dsp .vela-dialog-header { padding: 8px 8px 8px 16px; gap: 6px; }
 .vela-dsp .vela-dialog-title { font-size: 15px; line-height: 22px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vela-dsp .vela-dialog-footer { padding: 10px 12px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid ${t.border}; }
+.vela-dsp .vela-dialog-footer { padding: 10px 12px; display: flex; justify-content: flex-end; align-items: center; gap: 8px; border-top: 1px solid ${t.border}; }
+.vela-dsp-tabs { flex: none; padding: 0 16px; border-bottom: 1px solid ${t.border}; }
 .vela-dsp-scroll { overflow-y: auto; overflow-x: hidden; flex: 1 1 auto; min-height: 0; }
 .vela-dsp-block { padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
-.vela-dsp-block + .vela-dsp-block, .vela-dsp-fold { border-top: 1px solid ${t.border}; }
+.vela-dsp-block + .vela-dsp-block { border-top: 1px solid ${t.border}; }
 .vela-dsp-h { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: ${t.fg.muted}; }
 .vela-dsp-row { display: flex; align-items: center; gap: 8px; min-height: 30px; }
 .vela-dsp-row[hidden] { display: none; }
 .vela-dsp-lab { flex: 0 0 96px; color: ${t.fg.muted}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vela-dsp-row > .vela-dsp-lab + * { min-width: 0; }
 .vela-dsp-spacer { flex: 1; }
-.vela-dsp-fold-h { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; padding: 11px 16px; cursor: pointer; }
-.vela-dsp-fold-h:hover { background: ${t.hover}; }
-.vela-dsp-fold-h:focus-visible { outline: 2px solid ${t.selected.bg}; outline-offset: -2px; }
-.vela-dsp-fold-t { font-weight: 600; color: ${t.fg.bright}; white-space: nowrap; }
-.vela-dsp-fold-s { flex: 1; min-width: 0; text-align: end; color: ${t.fg.muted}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.vela-dsp-chev { display: flex; color: ${t.fg.muted}; transition: transform ${t.dur.fast} ease; }
-.vela-dsp-fold[data-open] .vela-dsp-chev { transform: rotate(90deg); }
-.vela-dsp-fold-b { padding: 0 16px 12px; display: flex; flex-direction: column; gap: 8px; }
-.vela-dsp-fold:not([data-open]) .vela-dsp-fold-b { display: none; }
 .vela-dsp-seg { display: inline-flex; flex: none; border: 1px solid ${t.border.strong}; border-radius: ${t.radius.md}; overflow: hidden; }
 .vela-dsp-seg[data-full] { display: flex; flex: 1; }
 .vela-dsp-seg > button { all: unset; box-sizing: border-box; cursor: pointer; height: 28px; min-width: 32px; padding: 0 8px; display: flex; align-items: center; justify-content: center; color: ${t.fg.muted}; white-space: nowrap; }
@@ -327,6 +320,7 @@ export class DrawingSettingsPanel {
 
         const scroll = document.createElement('div');
         scroll.className = 'vela-dsp-scroll';
+        let tab: Tab = lastTab.get(first.type) ?? 'style';
         let watchers: Array<() => void> = [];
         const runWatchers = (): void => {
             for (const fn of watchers) fn();
@@ -342,9 +336,13 @@ export class DrawingSettingsPanel {
                 fn();
             },
             rebuild: () => {
+                const available = this.tabsOf(live());
+                for (const v of TABS) tabs.setHidden(v, !available.includes(v));
+                if (!available.includes(tab)) tab = 'style';
+                tabs.setValue(tab);
                 const top = scroll.scrollTop;
                 watchers = [];
-                const next = this.sections(build);
+                const next = this.sections(build, tab);
                 disposeWithin(scroll);
                 scroll.replaceChildren(...next);
                 scroll.scrollTop = top;
@@ -352,6 +350,18 @@ export class DrawingSettingsPanel {
             },
             actions,
         };
+        const tabs = createTabs({
+            variant: 'line',
+            className: 'vela-dsp-tabs',
+            items: TABS.map((v) => ({ value: v, label: this.t(TAB_LABEL[v]) })),
+            onValueChange: (v) => {
+                tab = v as Tab;
+                lastTab.set(first.type, tab);
+                scroll.scrollTop = 0;
+                build.rebuild();
+            },
+        });
+        const styleBtn = this.styleMenuButton(build);
 
         const cancel = (): void => {
             actions.preview?.(null);
@@ -368,7 +378,11 @@ export class DrawingSettingsPanel {
             flush: true,
             className: 'vela-dsp',
             closeOnEscape: false,
-            footer: (foot) => foot.append(button(this.t(TEXT.cancel), false, cancel), button(this.t(TEXT.ok), true, () => this.close())),
+            footer: (foot) => {
+                const spacer = document.createElement('span');
+                spacer.className = 'vela-dsp-spacer';
+                foot.append(styleBtn.el, spacer, button(this.t(TEXT.cancel), false, cancel), button(this.t(TEXT.ok), true, () => this.close()));
+            },
             onOpenChange: (open) => {
                 if (!open) this.close();
             },
@@ -382,9 +396,7 @@ export class DrawingSettingsPanel {
         ui.positioner.style.justifyContent = leftHalf ? 'flex-end' : 'flex-start';
         ui.positioner.style.padding = '0 12px';
 
-        const styleBtn = this.styleMenuButton(build);
-        ui.titleEl.after(styleBtn.el);
-        ui.body.appendChild(scroll);
+        ui.body.append(tabs.el, scroll);
         ui.panel.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 e.preventDefault();
@@ -458,13 +470,27 @@ export class DrawingSettingsPanel {
 
     // ── sections ──
 
-    private sections(b: Build): HTMLElement[] {
+    /** Which tabs the drawing has: Style always, Text for a shape with an optional label,
+     *  Coordinates while its points can be edited, Visibility always. */
+    private tabsOf(d: Drawing): Tab[] {
+        const schema = d.schema();
+        const out: Tab[] = ['style'];
+        if (!schema.textIsContent && schema.fields.some((f) => f.path.startsWith('text.'))) out.push('text');
+        if (pointIndices(d).length) out.push('coordinates');
+        out.push('visibility');
+        return out;
+    }
+
+    /** The sections of one tab. */
+    private sections(b: Build, tab: Tab): HTMLElement[] {
         const d = b.live();
         const schema = d.schema();
         const fields = schema.fields;
         const has = (path: string): boolean => fields.some((f) => f.path === path);
+        if (tab === 'text') return [this.textFold(b, has)];
+        if (tab === 'coordinates') return [this.pointsFold(b, d)].filter((e): e is HTMLElement => e != null);
+        if (tab === 'visibility') return [this.showOnFold(b)];
         const out: HTMLElement[] = [];
-
         if (schema.textIsContent && has('text.value')) out.push(this.textContentBlock(b, has));
         const style = this.styleBlock(b, fields, has);
         if (style) out.push(style);
@@ -473,10 +499,6 @@ export class DrawingSettingsPanel {
         if (d instanceof FixedRangeVolumeProfile) out.push(this.richBlock(this.t(TEXT.profile), (grid) => buildProfileSection(grid, d, b.actions, this.theme, (m, v) => this.t(m, v))));
         const own = this.optionsBlock(b, fields, d);
         if (own) out.push(own);
-        if (!schema.textIsContent && fields.some((f) => f.path.startsWith('text.'))) out.push(this.textFold(b, has));
-        const points = this.pointsFold(b);
-        if (points) out.push(points);
-        out.push(this.showOnFold(b));
         return out;
     }
 
@@ -756,17 +778,7 @@ export class DrawingSettingsPanel {
     private textFold(b: Build, has: (p: string) => boolean): HTMLElement {
         const type = b.live().type;
         const words = (): string => b.live().text?.value?.trim() ?? '';
-        const summary = (): string => {
-            if (!has('text.value')) {
-                const sizes = b.live().schema().fields.find((f) => f.path === 'text.size')?.options ?? TEXT_SIZE_OPTIONS;
-                const size = b.live().text?.size ?? 'normal';
-                const value = size === 'normal' && sizes.some((o) => o.value === '14') ? '14' : size;
-                return this.t(sizes.find((o) => o.value === value)?.label ?? value);
-            }
-            const w = words();
-            return w ? `“${w.split('\n')[0]}”` : this.t(TEXT.none);
-        };
-        return this.fold(b, 'text', has('text.value') ? this.t(TEXT.label) : this.t(TEXT.text), summary, () => {
+        return this.fold(() => {
             const rows: HTMLElement[] = [];
             if (has('text.value')) rows.push(this.textArea(b, this.t(TEXT.addALabel), 1));
             rows.push(row(this.t(TEXT.style), ...this.textStyling(b, has)));
@@ -846,27 +858,16 @@ export class DrawingSettingsPanel {
     }
 
     /** Each anchor's price (editable) and time. */
-    private pointsFold(b: Build): HTMLElement | null {
-        const d = b.live();
-        if (NO_POINTS.has(d.type) || d.anchors.length === 0 || d.anchors.length > MAX_POINTS) return null;
-        const slots = d.anchorSchema().slots;
-        const free = (i: number): string => slots[i]?.free ?? slots[slots.length - 1]?.free ?? 'both';
-        const shown = d.anchors.map((_, i) => i).filter((i) => free(i) !== 'none');
+    private pointsFold(b: Build, d: Drawing): HTMLElement | null {
+        const shown = pointIndices(d);
         if (shown.length === 0) return null;
-        const priced = shown.filter((i) => free(i) !== 'x');
+        const free = (i: number): string => pointFree(d, i);
         // Shown to the symbol's price increment (or a sensible precision for the price's size).
         const shownPrice = (n: number): number => {
             const dec = this.env.priceDecimals() ?? Math.max(2, valueDecimals(n));
             return Number(n.toFixed(Math.min(dec, 10)));
         };
-        const fmt = (n: number): string => String(shownPrice(n));
-        const summary = (): string => {
-            const a = b.live().anchors;
-            if (priced.length) return priced.map((i) => fmt(a[i]?.price ?? 0)).join(' → ');
-            const t = a[shown[0]!]?.time;
-            return shown.length === 1 && t != null ? formatTimeStamp(t, this.env.timeZone(), this.env.chartBarMs()) : this.t(TEXT.pointCount, { count: shown.length });
-        };
-        return this.fold(b, 'points', this.t(TEXT.points), summary, () =>
+        return this.fold(() =>
             shown.map((i, n) => {
                 const key = shown.length === 1 ? this.t(free(i) === 'x' ? TEXT.pointTime : TEXT.pointPrice) : String.fromCharCode(65 + n);
                 const line = document.createElement('div');
@@ -913,18 +914,7 @@ export class DrawingSettingsPanel {
         let pickedCustom = false;
         const mode = (): ShowMode => (pickedCustom && bands() ? 'custom' : modeOf(bands()));
         const here = timeframeBandOf(this.env.chartBarMs());
-        const summary = (): string => {
-            const s = bands();
-            if (!s) return this.t(TEXT.allTimeframes);
-            if (mode() === 'intraday') return this.t(TEXT.intraday);
-            if (mode() === 'higher') return this.t(TEXT.n1HAndUp);
-            if (s.length === 0) return this.t(TEXT.nowhere);
-            return s.map((k) => {
-                const band = TIMEFRAME_BANDS.find((t) => t.key === k);
-                return band ? this.t(band.label) : k;
-            }).join(', ');
-        };
-        return this.fold(b, 'show', this.t(TEXT.showOn), summary, () => {
+        return this.fold(() => {
             const set = (next: string[] | undefined): void => b.edit({ showOn: next });
             const pick = this.seg(
                 b,
@@ -995,7 +985,7 @@ export class DrawingSettingsPanel {
         const all = (): DrawingToolTemplate[] => [...builtinToolTemplates(b.live().type), ...(b.actions.templates?.() ?? [])];
         const refresh = (): void => {
             const match = all().filter((t) => matchesTemplate(b.live(), t.settings)).pop();
-            label.textContent = match ? this.templateName(match) : this.t(TEXT.style);
+            label.textContent = this.t(TEXT.template);
             btn.title = match ? this.t(TEXT.styleTitle, { name: this.templateName(match) }) : this.t(TEXT.styles);
         };
         btn.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -1153,43 +1143,9 @@ export class DrawingSettingsPanel {
 
     // ── controls ──
 
-    /** A fold: a one-line header saying what's set, opening to its rows. */
-    private fold(b: Build, key: string, title: string, summary: () => string, body: () => HTMLElement[]): HTMLElement {
-        const type = b.live().type;
-        const open = openFolds.get(type) ?? new Set<string>();
-        openFolds.set(type, open);
-        const wrap = document.createElement('div');
-        wrap.className = 'vela-dsp-fold';
-        const head = document.createElement('button');
-        head.type = 'button';
-        head.className = 'vela-dsp-fold-h';
-        const t = document.createElement('span');
-        t.className = 'vela-dsp-fold-t';
-        t.textContent = title;
-        const s = document.createElement('span');
-        s.className = 'vela-dsp-fold-s';
-        const chev = document.createElement('span');
-        chev.className = 'vela-dsp-chev';
-        chev.innerHTML = CHEVRON;
-        head.append(t, s, chev);
-        const content = document.createElement('div');
-        content.className = 'vela-dsp-fold-b';
-        let built = false;
-        const setOpen = (on: boolean): void => {
-            if (on) open.add(key);
-            else open.delete(key);
-            wrap.toggleAttribute('data-open', on);
-            head.setAttribute('aria-expanded', String(on));
-            if (on && !built) {
-                built = true;
-                content.append(...body());
-            }
-        };
-        head.addEventListener('click', () => setOpen(!open.has(key)));
-        b.watch(() => (s.textContent = summary()));
-        setOpen(open.has(key));
-        wrap.append(head, content);
-        return wrap;
+    /** The rows of a section that has a tab of its own (text, coordinates, visibility). */
+    private fold(body: () => HTMLElement[]): HTMLElement {
+        return block(null, ...body());
     }
 
     private seg<T extends string | number>(
@@ -1343,6 +1299,18 @@ function sizeLabel(size: string | undefined): MessageLike {
 }
 
 /** Read a dotted settings path off a drawing (the read side of `applySettings`). */
+/** Which axis an anchor moves on (`none`: fixed by the others). */
+function pointFree(d: Drawing, i: number): string {
+    const slots = d.anchorSchema().slots;
+    return slots[i]?.free ?? slots[slots.length - 1]?.free ?? 'both';
+}
+
+/** The anchors the Coordinates tab lists: none for a tool whose points aren't typed in. */
+function pointIndices(d: Drawing): number[] {
+    if (NO_POINTS.has(d.type) || d.anchors.length > MAX_POINTS) return [];
+    return d.anchors.map((_, i) => i).filter((i) => pointFree(d, i) !== 'none');
+}
+
 function readPath(d: Drawing, path: string): unknown {
     let cur: unknown = d;
     for (const k of path.split('.')) {

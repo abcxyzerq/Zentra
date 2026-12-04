@@ -23,8 +23,8 @@ const TEXT = {
 };
 
 const HANDLE_RADIUS = 4.5; // px radius of the round drag handles
-/** Handle chrome is fixed (not the drawing's line color) so tools with atypical accents —
- *  e.g. regression gray / FRVP green — still match every other drawing's anchors. */
+/** Fallback handle chrome, for handles with no drawing color of their own (placing markers,
+ *  a drawing whose line is transparent). */
 const HANDLE_BORDER = DEFAULT_DRAWING_COLOR;
 const HANDLE_FILL = withAlpha(NEUTRAL, 0.55);
 const GHOST_ALPHA = 0.7;
@@ -147,7 +147,8 @@ export class DrawingPainter {
             } else if (highlightIds.has(d.id)) {
                 // A box's edge handles move one side only: rounded squares, apart from the round corners.
                 const square = d instanceof Box ? (i: number) => i >= 4 : undefined;
-                this.paintClipped(ctx, d, proj, () => this.paintHandles(ctx, d.handlePoints(proj), square));
+                const ring = isTransparent(d.style.lineColor) ? HANDLE_BORDER : opaque(d.style.lineColor);
+                this.paintClipped(ctx, d, proj, () => this.paintHandles(ctx, d.handlePoints(proj), square, ring, theme.background));
             }
         }
     }
@@ -2050,18 +2051,25 @@ export class DrawingPainter {
         ctx.setLineDash(dashPattern(style.lineStyle, style.lineWidth));
     }
 
-    /** Selection/placement handles — blue ring + gray fill (shared chrome, not the drawing's
-     *  line color). Round, or a rounded square for the points `square` picks. */
-    paintHandles(ctx: CanvasRenderingContext2D, points: ReadonlyArray<readonly [number, number]>, square?: (index: number) => boolean): void {
+    /** Selection/placement handles: a hollow ring (chart-background fill) in the drawing's own
+     *  line color, or the shared accent ring + gray fill when no drawing color applies (placing
+     *  markers). Round, or a rounded square for the points `square` picks. */
+    paintHandles(
+        ctx: CanvasRenderingContext2D,
+        points: ReadonlyArray<readonly [number, number]>,
+        square?: (index: number) => boolean,
+        ring: string = HANDLE_BORDER,
+        fill: string = HANDLE_FILL,
+    ): void {
         ctx.setLineDash([]);
         ctx.lineWidth = 1.5;
         for (const [i, [x, y]] of points.entries()) {
             ctx.beginPath();
             if (square?.(i)) roundRect(ctx, x - HANDLE_RADIUS, y - HANDLE_RADIUS, HANDLE_RADIUS * 2, HANDLE_RADIUS * 2, 2.5);
             else ctx.arc(x, y, HANDLE_RADIUS, 0, Math.PI * 2);
-            ctx.fillStyle = HANDLE_FILL;
+            ctx.fillStyle = fill;
             ctx.fill();
-            ctx.strokeStyle = HANDLE_BORDER;
+            ctx.strokeStyle = ring;
             ctx.stroke();
         }
     }

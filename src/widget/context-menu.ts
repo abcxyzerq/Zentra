@@ -6,9 +6,11 @@ import { textOf } from '../core/i18n/text';
 import type { MenuItemDescriptor } from '@luxalgo/vela-ui/dropdown-menu';
 import { ContextMenu } from '@luxalgo/vela-ui/context-menu';
 import { widgetActions, type ContextMenuPointer, type WidgetContext } from './contributions';
+import { builtinToolTemplates, type DrawingToolTemplate, type SerializedDrawing } from '../core/drawings';
 import {
     bodyItems,
     composeMenu,
+    drawingItems,
     invertWrite,
     paneScaleAt,
     priceAxisItems,
@@ -62,8 +64,12 @@ export class ChartContextMenu {
         this.pointer = this.crosshair;
         this.lastZone = this.zoneOf(e);
         this.lastPane = this.lastZone === 'price-axis' ? this.paneAt(e) : null;
+        this.lastDrawing = this.lastZone === 'body' ? this.drawingAt() : null;
+        if (this.lastDrawing) return drawingItems({ locked: this.lastDrawing.locked === true, templates: this.templatesOf(this.lastDrawing).map((tp) => textOf(this.chart?.i18n, tp.label ?? tp.name)) }, this.chart.i18n);
         return this.itemsFor(this.lastZone);
     };
+    /** The drawing the open menu acts on (a right-click that landed on one), else null. */
+    private lastDrawing: SerializedDrawing | null = null;
 
     constructor(host: HTMLElement, private readonly cbs: ContextMenuCallbacks) {
         this.host = host;
@@ -105,6 +111,39 @@ export class ChartContextMenu {
         const panes = this.chart?.renderer.get('paneScales');
         if (!Array.isArray(panes)) return null;
         return paneScaleAt(panes as PaneScaleInfo[], e.clientY - this.host.getBoundingClientRect().top);
+    }
+
+    /** The drawing the renderer saw this right-press land on, if it still exists. */
+    private drawingAt(): SerializedDrawing | null {
+        const chart = this.chart;
+        const id = chart?.renderer.get('contextDrawing');
+        if (!chart?.drawings.supported || typeof id !== 'string') return null;
+        return chart.drawings.all().find((d) => d.id === id) ?? null;
+    }
+
+    private templatesOf(d: SerializedDrawing): readonly DrawingToolTemplate[] {
+        return [...builtinToolTemplates(d.type), ...(this.chart?.drawings.toolTemplates()[d.type] ?? [])];
+    }
+
+    private runDrawing(id: string, d: SerializedDrawing): void {
+        const drawings = this.chart!.drawings;
+        const action = id.slice('drawing:'.length);
+        if (action.startsWith('template:')) {
+            const s = this.templatesOf(d)[Number(action.slice('template:'.length))]?.settings;
+            if (!s) return;
+            drawings.update(d.id, {
+                ...(s.style ? { style: { ...d.style, ...s.style } } : {}),
+                ...(s.text && d.text ? { text: { ...d.text, ...s.text } } : {}),
+                ...(s.props ? { props: { ...d.props, ...s.props } } : {}),
+            });
+        } else if (action === 'front') drawings.bringToFront(d.id);
+        else if (action === 'back') drawings.sendToBack(d.id);
+        else if (action === 'clone') drawings.clone(d.id);
+        else if (action === 'copy') drawings.copyToClipboard([d.id]);
+        else if (action === 'lock') drawings.lock(d.id, d.locked !== true);
+        else if (action === 'hide') drawings.show(d.id, false);
+        else if (action === 'remove') drawings.remove(d.id);
+        else if (action === 'settings') drawings.openSettings(d.id);
     }
 
     private flag(feature: string): boolean {
@@ -166,6 +205,10 @@ export class ChartContextMenu {
     private run(id: string): void {
         const chart = this.chart;
         if (!chart) return;
+        if (id.startsWith('drawing:')) {
+            if (this.lastDrawing) this.runDrawing(id, this.lastDrawing);
+            return;
+        }
         if (id.startsWith('action:')) {
             const ctx = this.context();
             if (ctx) widgetActions(`context:${this.lastZone}`, ctx).find((a) => a.id === id.slice('action:'.length))?.run(ctx);

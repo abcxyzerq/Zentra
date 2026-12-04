@@ -1,12 +1,17 @@
 import type { Drawing, Projector } from '../../../core/drawings';
 
-/** Pixel tolerance for grabbing a drawing body / handle. */
-export const HIT_TOLERANCE = 6;
+/** Pixel tolerance for grabbing a drawing's outline: 3 px either side of the stroke. */
+export const HIT_TOLERANCE = 3;
+
+/** The tolerance handed to `hitHandle`: drawings add 3 px to it, so a handle grabs within
+ *  8 px of its center, wider than the outline so a handle wins near a corner. */
+export const HANDLE_TOLERANCE = 5;
 
 /**
  * The topmost drawing whose body is within `tol` px of (x,y), searching front→back
  * (highest z first). Hidden drawings are skipped. `drawings` is expected in ascending
- * paint order (the store's `all()`), so we iterate from the end.
+ * paint order (the store's `all()`), so we iterate from the end. A drawing in `selected`
+ * also answers anywhere inside its filled area.
  */
 export function topDrawingAt(
     drawings: readonly Drawing[],
@@ -14,11 +19,12 @@ export function topDrawingAt(
     y: number,
     proj: Projector,
     tol = HIT_TOLERANCE,
+    selected?: ReadonlySet<string>,
 ): Drawing | null {
     for (let i = drawings.length - 1; i >= 0; i -= 1) {
         const d = drawings[i]!;
         if (!d.visible || !inOwnPane(d, y, proj)) continue;
-        if (d.hitTest(x, y, proj, tol)) return d;
+        if (d.hitTest(x, y, proj, tol) || (selected?.has(d.id) && d.hitInterior(x, y, proj))) return d;
     }
     return null;
 }

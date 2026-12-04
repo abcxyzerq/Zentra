@@ -4,7 +4,7 @@ import type { DrawingPoint, Projector } from '../geometry';
 import type { SettingsSchema } from '../schema';
 import { TEXT_ALIGN_FIELDS, TEXT_FIELDS, BORDER_FIELDS, LINE_STYLE_OPTIONS } from '../schema';
 import type { LineStyle } from '../../model/series';
-import { distToSegment, handleAt } from '../hittest';
+import { distToSegment, handleAt, pointInBox } from '../hittest';
 
 /**
  * A rectangle defined by two opposite corners. Optional fill + border.
@@ -59,8 +59,6 @@ export class Box extends Drawing {
     hitTest(px: number, py: number, proj: Projector, tol: number): boolean {
         const r = this.visualRect(proj);
         if (!r) return false;
-        // Only near its border, filled or not: a box often covers a large part of the chart, and
-        // grabbing it anywhere inside would get in the way of everything drawn or clicked there.
         const edges: Array<[number, number, number, number]> = [
             [r.x1, r.y1, r.x2, r.y1],
             [r.x2, r.y1, r.x2, r.y2],
@@ -110,6 +108,13 @@ export class Box extends Drawing {
 
     hitHandle(px: number, py: number, proj: Projector, tol: number): number {
         return handleAt(px, py, this.handlePoints(proj), tol + 3);
+    }
+
+    override hitInterior(px: number, py: number, proj: Projector): boolean {
+        const r = this.visualRect(proj);
+        const fill = this.style.fillColor?.trim().toLowerCase();
+        if (!r || !fill || /^#[0-9a-f]{6}00$/.test(fill) || /,\s*0(\.0*)?\s*\)$/.test(fill)) return false;
+        return pointInBox(px, py, r.x1, r.y1, r.x2, r.y2);
     }
 
     bounds(proj: Projector): { x: number; y: number; w: number; h: number } | null {

@@ -202,3 +202,46 @@ describe('ChartContextMenu — the pointer on the action context', () => {
         expect(menus[0]!.items.find((i) => i.id === 'action:test.copy-price')).toMatchObject({ icon: 'clone' });
     });
 });
+
+describe('ChartContextMenu — a right-clicked drawing', () => {
+    function drawingChart(locked: boolean): { chart: Vela; calls: string[] } {
+        const calls: string[] = [];
+        const doc = { id: 'dw-1', type: 'trendline', paneId: 'price', anchors: [], style: {}, locked };
+        const chart = {
+            renderer: { onCrosshairMove: () => () => undefined, get: (f: string) => (f === 'contextDrawing' ? 'dw-1' : undefined), set: () => undefined },
+            drawings: {
+                supported: true,
+                all: () => [doc],
+                toolTemplates: () => ({}),
+                lock: (id: string, v: boolean) => calls.push(`lock ${id} ${v}`),
+                remove: (id: string) => calls.push(`remove ${id}`),
+                openSettings: (id: string) => calls.push(`settings ${id}`),
+            },
+            indicators: () => [],
+        } as unknown as Vela;
+        return { chart, calls };
+    }
+
+    it('opens the drawing menu instead of the chart one, and its rows act on that drawing', () => {
+        const host = fakeHost();
+        const menu = new ChartContextMenu(host, { resetView: () => undefined });
+        const { chart, calls } = drawingChart(false);
+        menu.onChart(chart);
+        host.fire('contextmenu', { clientX: 300, clientY: 200 });
+        const ids = menus[0]!.items.map((i) => i.id);
+        expect(ids).toEqual(['drawing:template', 'drawing:order', 'drawing:clone', 'drawing:copy', 'drawing:lock', 'drawing:hide', 'drawing:remove', 'drawing:settings']);
+        menus[0]!.select('drawing:lock');
+        menus[0]!.select('drawing:settings');
+        expect(calls).toEqual(['lock dw-1 true', 'settings dw-1']);
+    });
+
+    it('offers Unlock and no Remove on a locked drawing', () => {
+        const host = fakeHost();
+        const menu = new ChartContextMenu(host, { resetView: () => undefined });
+        menu.onChart(drawingChart(true).chart);
+        host.fire('contextmenu', { clientX: 300, clientY: 200 });
+        const items = menus[0]!.items;
+        expect(items.find((i) => i.id === 'drawing:lock')?.label).toBe('Unlock');
+        expect(items.find((i) => i.id === 'drawing:remove')?.disabled).toBe(true);
+    });
+});

@@ -1,6 +1,6 @@
 import type { Drawing, DrawingIntent, DrawingPoint, DrawingToolDefaults, DrawingTypeKey, Projector, SnapMode } from '../../../core/drawings';
 import { applyToolDefaults, createDrawing, deserializeDrawing } from '../../../core/drawings';
-import { topDrawingAt, inOwnPane, HIT_TOLERANCE } from './DrawingHitTester';
+import { topDrawingAt, inOwnPane, HIT_TOLERANCE, HANDLE_TOLERANCE } from './DrawingHitTester';
 
 /** Pixels of motion before a press counts as a drag (vs a click → open settings). */
 const DRAG_SLOP = 3;
@@ -196,8 +196,8 @@ export class DrawingInteraction {
         if (!hit) return null;
         if (hit.locked) return 'pointer'; // selectable, never dragged
         const proj = this.deps.projector();
-        const handle = hit.hitHandle(x, y, proj, HIT_TOLERANCE);
-        return handle < 0 ? 'move' : (hit.handleCursor(handle) ?? resizeCursor(hit, handle, proj));
+        const handle = hit.hitHandle(x, y, proj, HANDLE_TOLERANCE);
+        return handle < 0 ? 'pointer' :(hit.handleCursor(handle) ?? resizeCursor(hit, handle, proj));
     }
 
     isPlacing(): boolean {
@@ -282,7 +282,7 @@ export class DrawingInteraction {
                 this.deps.emit({ kind: 'select', ids: [hit.id], additive: true }); // shift-click toggles selection
                 return;
             }
-            const handle = hit.hitHandle(x, y, proj, HIT_TOLERANCE); // -1 = body, ≥0 = a handle
+            const handle = hit.hitHandle(x, y, proj, HANDLE_TOLERANCE); // -1 = body, ≥0 = a handle
             // A body drag of a SELECTED drawing carries the rest of the selection along; a handle
             // drag reshapes just the one, and an unselected drawing drags alone.
             const riders: Rider[] = [];
@@ -594,9 +594,9 @@ export class DrawingInteraction {
     private hitAt(x: number, y: number): Drawing | null {
         const proj = this.deps.projector();
         for (const d of this.handleDrawings()) {
-            if (inOwnPane(d, y, proj) && d.hitHandle(x, y, proj, HIT_TOLERANCE) >= 0) return d;
+            if (inOwnPane(d, y, proj) && d.hitHandle(x, y, proj, HANDLE_TOLERANCE) >= 0) return d;
         }
-        return topDrawingAt(this.deps.drawings(), x, y, proj, HIT_TOLERANCE);
+        return topDrawingAt(this.deps.drawings(), x, y, proj, HIT_TOLERANCE, this.deps.selectedIds());
     }
 
     /** Drawings whose handles are currently shown (selected ∪ hovered) — their handles are grabbable. */
