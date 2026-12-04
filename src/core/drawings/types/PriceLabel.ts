@@ -8,9 +8,13 @@ const PRICE_LABEL_SIZE_OPTIONS = [8, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32,
     label: String(size),
 }));
 
+/** Where the tag sits from its anchor: this far right of it, with its bottom this far above. */
+export const PRICE_LABEL_GAP = { x: 7, y: 15 } as const;
+
 /**
  * A price tag pinned to a bar/price: the painter auto-renders the anchor's price value (the text is
- * computed, not typed — so it tracks the level), with a left-pointing tag at the exact pixel.
+ * computed, not typed — so it tracks the level), in a tag up and to the right of the anchor with a
+ * short tail down to it.
  */
 export class PriceLabel extends PinnedLabel {
     readonly type = 'pricelabel' as const;
@@ -24,12 +28,17 @@ export class PriceLabel extends PinnedLabel {
         return p.toFixed(decimals).replace(/\B(?=(\d{3})+(?:\.|$))/g, ',');
     }
 
-    /** The hit box includes the pointer, vertical padding, and centered tag body. */
+    /** The tag alone: its tail and the anchor under it don't take the pointer. */
     protected override box(proj: Projector): { x: number; y: number; w: number; h: number } | null {
         const box = super.box(proj);
         if (!box) return null;
         const h = box.h + 4;
-        return { x: box.x, y: box.y - h / 2, w: box.w + 14, h };
+        return { x: box.x + PRICE_LABEL_GAP.x, y: box.y - PRICE_LABEL_GAP.y - h, w: box.w + 8, h };
+    }
+
+    /** Its anchor moves the tag rather than resizing anything. */
+    override handleCursor(): string {
+        return 'default';
     }
 
     /** The label value is auto (the price), so expose only styling — not a `text.value` field. */

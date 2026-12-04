@@ -1,5 +1,5 @@
 import type { Drawing, Projector, DrawingStyle } from '../../../core/drawings';
-import { Box, HorizontalLine, VerticalLine, SegmentDrawing, TrendLine, FibRatios, FibRetracement, RadialFib, FibSpiral, GannSquare, GANN_SQUARE_ARCS, DedekindTessellation, MachFigure, MeasureBox, PositionTool, PatternDrawing, CalloutBase, Callout, Comment, PriceNote, Signpost, Note, PriceLabel, ArrowMark, GlyphStamp, RegressionChannel, AnchoredVwap, FixedRangeVolumeProfile, Magnifier, PriceActionZone, Liquidity, magnifierTimeframeLabel, lineSegmentIntersection, effectiveFillColor, VALID_FILL, INVALID_FILL, DEFAULT_DRAWING_COLOR, textAlignOf } from '../../../core/drawings';
+import { Box, HorizontalLine, VerticalLine, SegmentDrawing, TrendLine, FibRatios, FibRetracement, RadialFib, FibSpiral, GannSquare, GANN_SQUARE_ARCS, DedekindTessellation, MachFigure, MeasureBox, PositionTool, PatternDrawing, CalloutBase, Callout, Comment, PriceNote, Signpost, Note, PriceLabel, PRICE_LABEL_GAP, ArrowMark, GlyphStamp, RegressionChannel, AnchoredVwap, FixedRangeVolumeProfile, Magnifier, PriceActionZone, Liquidity, magnifierTimeframeLabel, lineSegmentIntersection, effectiveFillColor, VALID_FILL, INVALID_FILL, DEFAULT_DRAWING_COLOR, textAlignOf } from '../../../core/drawings';
 import type { VelaTheme } from '../../../core/options';
 import { contrastColor, dashPattern, extendEndpoints, namedFontSize, labelLineHeight, TEXT_FRAME_INSET, TEXT_FRAME_RISE, uprightLineAngle } from '../../shared/drawing-geometry';
 import { BEARISH, BULLISH, NEUTRAL, SLATE, SLATE_DEEP } from '../../../core/palette';
@@ -1684,30 +1684,30 @@ export class DrawingPainter {
         const tw = ctx.measureText(priceStr).width;
         const padX = 8;
         const padY = 4;
-        const ptr = 6; // left pointer width
         const w = tw + padX * 2;
         const h = labelLineHeight(fs) + padY * 2;
-        const y = ay - h / 2;
+        const x = ax + PRICE_LABEL_GAP.x;
+        const y = ay - PRICE_LABEL_GAP.y - h;
         const fill = effectiveFillColor(d, theme) ?? theme.background;
         ctx.save();
         ctx.fillStyle = fill;
-        ctx.beginPath(); // pointer triangle from the anchor pixel
+        ctx.beginPath(); // the tail, from the anchor pixel up to the tag's lower-left corner
         ctx.moveTo(ax, ay);
-        ctx.lineTo(ax + ptr, ay - 5);
-        ctx.lineTo(ax + ptr, ay + 5);
+        ctx.lineTo(x + 3, y + h);
+        ctx.lineTo(x + 11, y + h);
         ctx.closePath();
         ctx.fill();
-        roundRect(ctx, ax + ptr, y, w, h, 4);
+        roundRect(ctx, x, y, w, h, 4);
         ctx.fill();
         ctx.restore();
         this.applyStroke(ctx, d.style);
-        roundRect(ctx, ax + ptr, y, w, h, 4);
+        roundRect(ctx, x, y, w, h, 4);
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.fillStyle = text?.color ?? contrastColor(fill);
         ctx.textBaseline = 'middle';
         ctx.textAlign = 'left';
-        ctx.fillText(priceStr, ax + ptr + padX, ay + 0.5);
+        ctx.fillText(priceStr, x + padX, y + h / 2 + 0.5);
     }
 
     /** Paint a horizontal line's optional price tag at the plot's right edge. */

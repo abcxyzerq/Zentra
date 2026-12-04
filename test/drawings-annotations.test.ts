@@ -58,7 +58,7 @@ describe('drawings/annotations (Wave 13)', () => {
         }
     });
 
-    it('Price Label exposes TradingView font sizes and its hit box covers the centered price tag', () => {
+    it('Price Label offers its font-size ladder and is grabbed by its tag above and right of the anchor', () => {
         const d = createDrawing('pricelabel', { paneId: 'price', anchors: [{ time: 10, price: 12_345.67 }] })!;
         expect(d.schema().fields.find((f) => f.path === 'text.size')?.options?.map((o) => o.value)).toEqual(
             ['8', '10', '11', '12', '14', '16', '18', '20', '22', '24', '28', '32', '40'],
@@ -72,9 +72,13 @@ describe('drawings/annotations (Wave 13)', () => {
             height: 400,
         } as Projector;
         const bounds = d.bounds(proj)!;
-        const centerY = 100 - 12_345.67;
-        expect(bounds.y).toBeLessThan(centerY); // tag body is centered around its price anchor
+        const anchorY = 100 - 12_345.67;
+        expect(bounds.x).toBe(10 + 7);
+        expect(bounds.y + bounds.h).toBe(anchorY - 15);
         expect(d.hitTest(bounds.x + bounds.w - 1, bounds.y + 1, proj, 0)).toBe(true);
+        expect(d.hitTest(10, anchorY, proj, 0)).toBe(false); // the anchor and tail don't grab
+        expect(d.hitTest(14, anchorY - 8, proj, 0)).toBe(false);
+        expect(d.handleCursor(0)).toBe('default');
 
         const smallPrice = createDrawing('pricelabel', { paneId: 'price', anchors: [{ time: 10, price: 0.00123 }] })!;
         expect(smallPrice.bounds(proj)!.w).toBeGreaterThan(bounds.w); // six decimal digits, not `0.00`
