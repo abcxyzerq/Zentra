@@ -1184,10 +1184,15 @@ export class UserDrawingController implements IDrawingsRendererPort {
             });
             out.push({ paneId: d.paneId, times, prices, color: DEFAULT_DRAWING_COLOR, band: true });
         }
+        const ink = contrastColor(this.deps.theme().background);
         for (const x of this.onScreen()) {
             if (x === d || !x.visible) continue;
-            const prices = x.axisPrices();
-            if (prices.length > 0) out.push({ paneId: x.paneId, times: [], prices, color: opaque(x.style.lineColor), band: false });
+            const byColor = new Map<string, number[]>();
+            x.axisPrices().forEach((price, i) => {
+                const color = opaque(x.axisPriceColor(i, ink) ?? x.style.lineColor);
+                byColor.set(color, [...(byColor.get(color) ?? []), price]);
+            });
+            for (const [color, prices] of byColor) out.push({ paneId: x.paneId, times: [], prices, color, band: false });
         }
         return out;
     }

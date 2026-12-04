@@ -233,6 +233,12 @@ export abstract class Drawing {
         return [];
     }
 
+    /** The chip color of `axisPrices()[i]`; undefined takes the line color. `ink` is the theme's
+     *  contrast color, for a level that follows the theme. */
+    axisPriceColor(_i: number, _ink: string): string | undefined {
+        return undefined;
+    }
+
     // ── geometry behaviors: PURE functions of (anchors, projector) ──
     /** Is the pixel (px,py) inside a filled area this drawing paints? Only a SELECTED drawing
      *  answers on its interior; an unselected one is grabbed by its outline alone. */

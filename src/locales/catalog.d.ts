@@ -332,6 +332,7 @@ export interface VelaCoreMessageCatalog {
     'drawing.fixedrangevp.label': string;
     'drawing.fixedrangevp.option.left': string;
     'drawing.fixedrangevp.option.right': string;
+    'drawing.fixedrangevp.priceLabels': string;
     'drawing.fixedrangevp.showProfile': string;
     'drawing.fixedrangevp.showValues': string;
     'drawing.fixedrangevp.volumeMode': string;

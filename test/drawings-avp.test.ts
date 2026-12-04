@@ -29,7 +29,7 @@ function projector(data: FrvpBar[], calls: Array<[number, number]>): Projector {
 }
 
 describe('drawings/AnchoredVolumeProfile', () => {
-    it('registers as a single-click volume drawing with TradingView defaults', () => {
+    it('registers as a single-click volume drawing with its observed defaults', () => {
         const drawing = createDrawing('anchoredvolumeprofile', { paneId: 'price' })! as AnchoredVolumeProfile;
         expect(drawing.anchorSchema()).toMatchObject({ min: 1, max: 1, slots: [{ role: 'anchor', free: 'x' }] });
         expect(drawing.frvp).toMatchObject({ rows: 400, valueAreaPct: 70, widthPct: 30, anchor: 'right', volumeMode: 'updown', showProfile: true, showValues: false });
@@ -77,5 +77,30 @@ describe('drawings/AnchoredVolumeProfile', () => {
         expect(restored.anchors).toEqual([{ time: HOUR, price: 100 }]);
         expect(restored.frvp.volumeMode).toBe('delta');
         expect(restored.frvp.showValues).toBe(true);
+    });
+
+    it('keeps its shown levels on the price scale in their own colors', () => {
+        const data: FrvpBar[] = [
+            { time: 0, open: 100, high: 100, low: 100, close: 100, volume: 100 },
+            { time: HOUR, open: 110, high: 110, low: 110, close: 110, volume: 900 },
+            { time: 2 * HOUR, open: 120, high: 120, low: 120, close: 120, volume: 100 },
+        ];
+        const proj = projector(data, []);
+        const drawing = createDrawing('anchoredvolumeprofile', { paneId: 'price', anchors: [{ time: 0, price: 0 }], props: { rows: 3 } })! as AnchoredVolumeProfile;
+        expect(drawing.frvp.priceLabels).toBe(true);
+        expect(drawing.axisPrices()).toEqual([]);
+        drawing.layout(proj);
+        const [vah, val, poc] = drawing.axisPrices();
+        expect(vah).toBeGreaterThan(poc!);
+        expect(val).toBeLessThan(poc!);
+        expect(poc).toBeCloseTo(110, 0);
+        expect(drawing.axisPriceColor(0, '#fff')).toBe(drawing.frvp.vahColor);
+        expect(drawing.axisPriceColor(2, '#fff')).toBe('#fff');
+        drawing.frvp.showVal = false;
+        expect(drawing.axisPrices()).toHaveLength(2);
+        drawing.frvp.priceLabels = false;
+        expect(drawing.axisPrices()).toEqual([]);
+        const fixed = createDrawing('fixedrangevp', { paneId: 'price' })!;
+        expect(fixed.axisPrices()).toEqual([]);
     });
 });

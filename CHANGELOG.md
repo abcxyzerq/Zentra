@@ -53,6 +53,7 @@ All notable changes to Vela, newest first.
 
 ### Changed
 
+- **Anchored volume profile levels on the price scale.** An anchored volume profile keeps its value area high, value area low and point of control marked on the price scale, each in its line's color, whether or not it is selected. Turn them off with **Labels on price scale** in its settings; a fixed range volume profile can turn them on there too.
 - **Price labels sit above their point.** A price label's tag now sits up and to the right of the point it marks, joined to it by a short tail. Only the tag itself selects the label, and its point keeps the plain arrow cursor when you drag it.
 - **Escape finishes a path.** Pressing Escape while placing a path, polyline or other drawing placed point by point keeps the points already clicked and finishes the drawing, instead of discarding it. With only one point placed, Escape still cancels.
 - **A clearer Fibonacci retracement.** Each level's ratio and price now sit just outside the levels, centred on the line, and clicking that text selects the drawing. The bands between levels are easier to see, and a new retracement draws a dashed trend line from one anchor to the other, which you can turn off in its settings. Retracements saved before keep their look without the trend line. The Fibonacci extension places its level text the same way.

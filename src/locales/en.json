@@ -328,6 +328,7 @@
     "drawing.fixedrangevp.label": "Fixed Range Volume Profile",
     "drawing.fixedrangevp.option.left": "Left",
     "drawing.fixedrangevp.option.right": "Right",
+    "drawing.fixedrangevp.priceLabels": "Labels on price scale",
     "drawing.fixedrangevp.showProfile": "Volume profile",
     "drawing.fixedrangevp.showValues": "Values",
     "drawing.fixedrangevp.volumeMode": "Volume",

@@ -81,6 +81,8 @@ export interface FrvpStyle {
     showDevelopingVa: boolean;
     developingVaColor: string;
     developingVaStyle: LineStyle;
+    /** Keep the VAH, VAL and POC prices marked on the price scale. */
+    priceLabels: boolean;
 }
 
 /** Value-area fills at 25% transparency; outside-VA fills at 60% transparency — the value
@@ -118,6 +120,15 @@ function defaultFrvpStyle(): FrvpStyle {
         showDevelopingVa: false,
         developingVaColor: ACCENT,
         developingVaStyle: 'dotted',
+        priceLabels: false,
+    };
+}
+
+function levelPrices(profile: FrvpCompute['profile']): { vahPrice: number; valPrice: number; pocPrice: number } {
+    return {
+        vahPrice: profile.rows[profile.vaTo]!.price + profile.rowH,
+        valPrice: profile.rows[profile.vaFrom]!.price,
+        pocPrice: profile.rows[profile.poc]!.price + profile.rowH / 2,
     };
 }
 
@@ -398,9 +409,7 @@ export class FixedRangeVolumeProfile extends Drawing {
         }
 
         const yAt = (price: number): number | null => proj.yOf(price, this.paneId);
-        const vahPrice = profile.rows[profile.vaTo]!.price + profile.rowH;
-        const valPrice = profile.rows[profile.vaFrom]!.price;
-        const pocPrice = profile.rows[profile.poc]!.price + profile.rowH / 2;
+        const { vahPrice, valPrice, pocPrice } = levelPrices(profile);
 
         const toPoly = (pts: readonly FrvpDevelopingPoint[], style: LineStyle): Array<[number, number]> => {
             const out: Array<[number, number]> = [];
@@ -503,6 +512,27 @@ export class FixedRangeVolumeProfile extends Drawing {
         return { min: Math.min(a.price, b.price), max: Math.max(a.price, b.price) };
     }
 
+    /** The shown VAH, VAL and POC of the last computed profile, with their colors. */
+    private axisLevels(): Array<{ price: number; color: string | undefined }> {
+        const s = this.frvp;
+        const profile = this.computeValue?.profile;
+        if (!s.priceLabels || !profile || profile.rows.length === 0) return [];
+        const { vahPrice, valPrice, pocPrice } = levelPrices(profile);
+        const out: Array<{ price: number; color: string | undefined }> = [];
+        if (s.showVah) out.push({ price: vahPrice, color: s.vahColor });
+        if (s.showVal) out.push({ price: valPrice, color: s.valColor });
+        if (s.showPoc) out.push({ price: pocPrice, color: s.pocColor });
+        return out;
+    }
+
+    override axisPrices(): number[] {
+        return this.axisLevels().map((l) => l.price);
+    }
+
+    override axisPriceColor(i: number, ink: string): string | undefined {
+        return this.axisLevels()[i]?.color ?? ink;
+    }
+
     override timeExtent(): { min: number; max: number } | null {
         if (this.type !== 'anchoredvolumeprofile') return super.timeExtent();
         const a = this.anchors[0];
@@ -557,6 +587,7 @@ export class FixedRangeVolumeProfile extends Drawing {
                 { path: 'frvp.developingPocStyle', label: msg('drawing.fixedrangevp.frvpDevelopingPocStyle', 'Developing POC style'), kind: 'lineStyle', options: LINE_STYLE_OPTIONS, group: 'line' },
                 { path: 'frvp.showDevelopingVa', label: msg('drawing.fixedrangevp.frvpShowDevelopingVa', 'Developing VA'), kind: 'boolean', group: 'line' },
                 { path: 'frvp.developingVaColor', label: msg('drawing.fixedrangevp.frvpDevelopingVaColor', 'Developing VA color'), kind: 'color', group: 'line' },
+                { path: 'frvp.priceLabels', label: msg('drawing.fixedrangevp.priceLabels', 'Labels on price scale'), kind: 'boolean', group: 'line' },
                 { path: 'frvp.developingVaStyle', label: msg('drawing.fixedrangevp.frvpDevelopingVaStyle', 'Developing VA style'), kind: 'lineStyle', options: LINE_STYLE_OPTIONS, group: 'line' },
             ],
         };
@@ -580,5 +611,6 @@ export class AnchoredVolumeProfile extends FixedRangeVolumeProfile {
         if (init.props?.rows == null) this.frvp.rows = 400;
         if (init.props?.widthPct == null) this.frvp.widthPct = 30;
         if (init.props?.anchor == null) this.frvp.anchor = 'right';
+        if (init.props?.priceLabels == null) this.frvp.priceLabels = true;
     }
 }

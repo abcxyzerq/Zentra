@@ -239,4 +239,12 @@ export function buildProfileSection(grid: HTMLElement, drawing: FixedRangeVolume
     levelRow(t(TEXT.poc), 'showPoc', 'pocColor', 'pocStyle');
     levelRow(t(TEXT.developingPOC), 'showDevelopingPoc', 'developingPocColor', 'developingPocStyle');
     levelRow(t(TEXT.developingVA), 'showDevelopingVa', 'developingVaColor', 'developingVaStyle');
+    grid.appendChild(fieldRow({
+        label: t(msg('drawing.fixedrangevp.priceLabels', 'Labels on price scale')),
+        control: buildFieldControl({
+            kind: 'switch',
+            checked: s.priceLabels,
+            onChange: (v) => actions.patch({ 'frvp.priceLabels': v }),
+        }).el,
+    }));
 }

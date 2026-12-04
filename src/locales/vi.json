@@ -295,6 +295,7 @@
     "drawing.fixedrangevp.frvpDownColor": "Khối lượng giảm",
     "drawing.fixedrangevp.frvpPocColor": "Màu POC",
     "drawing.fixedrangevp.frvpPocStyle": "Kiểu POC",
+    "drawing.fixedrangevp.priceLabels": "Nhãn trên thang giá",
     "drawing.fixedrangevp.frvpRows": "Số hàng",
     "drawing.fixedrangevp.frvpShowDevelopingPoc": "POC đang hình thành",
     "drawing.fixedrangevp.frvpShowDevelopingVa": "VA đang hình thành",
