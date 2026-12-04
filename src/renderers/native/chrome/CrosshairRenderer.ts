@@ -14,6 +14,8 @@ export interface DrawingAxisMarks {
     times: readonly number[];
     prices: readonly number[];
     color: string;
+    /** Shade the span between the marks (a selected drawing); false = the chips alone. */
+    band: boolean;
 }
 
 /**
@@ -52,7 +54,7 @@ export class CrosshairRenderer {
         theme: VelaTheme,
         separatorHoverY: number | null = null,
         external: { x: number; y: number | null; time: number; price?: number | null; line?: boolean } | null = null,
-        marks: DrawingAxisMarks | null = null,
+        marks: readonly DrawingAxisMarks[] = [],
     ): void {
         this.shade = null;
         const ctx = this.ctx;
@@ -71,7 +73,7 @@ export class CrosshairRenderer {
         // paints over it, and drawn regardless of the local-crosshair presence guard.
         if (external) this.drawExternal(ctx, external, scene, coords, theme);
         // Under the local crosshair's chips, which read on top where they meet.
-        if (marks && scene.showAxisLabels) this.drawAxisMarks(ctx, marks, scene, coords, theme);
+        if (scene.showAxisLabels) for (const m of marks) this.drawAxisMarks(ctx, m, scene, coords, theme);
 
         const ch = scene.crosshair;
         const dataW = coords.width;
@@ -207,12 +209,12 @@ export class CrosshairRenderer {
         const ys = pane && pane.axisFormat !== 'none' && !pane.collapsed ? marks.prices.map((p) => coords.priceToY(p, pane.scale, pane.bounds)) : [];
         ctx.fillStyle = marks.color;
         ctx.globalAlpha = 0.2;
-        if (xs.length > 1) {
+        if (marks.band && xs.length > 1) {
             const l = Math.max(0, Math.min(...xs));
             const r = Math.min(dataW, Math.max(...xs));
             if (r > l) ctx.fillRect(l, dataH + 1, r - l, ctx.canvas.height / coords.dpr - dataH - 1);
         }
-        if (ys.length > 1) {
+        if (marks.band && ys.length > 1) {
             const t = Math.max(top, Math.min(...ys));
             const b = Math.min(bottom, Math.max(...ys));
             if (b > t) ctx.fillRect(dataW + 1, t, ctx.canvas.width / coords.dpr - dataW - 1, b - t);

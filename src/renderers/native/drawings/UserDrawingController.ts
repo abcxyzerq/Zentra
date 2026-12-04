@@ -24,7 +24,7 @@ import type { Unsubscribe } from '../../../core/util/types';
 import { contrastColor, namedFontSize, labelLineHeight, TEXT_FRAME_INSET, TEXT_FRAME_RISE } from '../../shared/drawing-geometry';
 import { withAlpha } from '../core/chartConfig';
 import { blendOver, splitColor } from '@luxalgo/vela-ui/color-picker';
-import { DrawingPainter, handleIdsFor, positionOverlayIdsFor, type PaintTargets } from './DrawingPainter';
+import { DrawingPainter, handleIdsFor, positionOverlayIdsFor, type PaintTargets, opaque } from './DrawingPainter';
 import { DrawingInteraction } from './DrawingInteraction';
 import { DrawingSettingsPopup, type PopupAnchor } from './DrawingSettingsPopup';
 import { DrawingToolbar, TOOLBAR_WIDTH, TOOLBAR_COLLAPSED_WIDTH } from './DrawingToolbar';
@@ -129,7 +129,7 @@ export class UserDrawingController implements IDrawingsRendererPort {
     private lastBounds = new Map<string, readonly number[]>();
     private selectedIds = new Set<string>(); // selected drawings (handles shown); [first] drives the popup
     private hoveredId: string | null = null; // the drawing under the cursor (its handles show)
-    private hadAxisMarks = false; // the last frame marked a drawing on the axes (one more repaint clears them)
+    private lastAxisMarks = '[]'; // the axis marks last handed to the crosshair layer, so it repaints only on a change
     private activeTool: DrawingTypeKey | null = null;
     private activeToolDefaults: DrawingToolDefaults | undefined; // the armed tool's remembered settings (seed the placement ghost)
     private toolTemplates: Readonly<Partial<Record<DrawingTypeKey, DrawingToolTemplate[]>>> = {}; // saved styles, per tool
@@ -1162,25 +1162,34 @@ export class UserDrawingController implements IDrawingsRendererPort {
         if (this.measure.isActive()) this.measure.paint(ctx, proj, this.deps.theme(), this.i18n());
         const marquee = this.interaction.marqueeRect();
         if (marquee) this.painter.paintMarquee(ctx, marquee);
-        const marks = this.axisMarks();
-        if (marks || this.hadAxisMarks) this.deps.axisMarksChanged?.();
-        this.hadAxisMarks = marks != null;
+        const marks = JSON.stringify(this.axisMarks());
+        if (marks !== this.lastAxisMarks) this.deps.axisMarksChanged?.();
+        this.lastAxisMarks = marks;
     }
 
-    /** The lone selected (or dragged) drawing's anchors, for the bands and chips on the axes. */
-    axisMarks(): DrawingAxisMarks | null {
+    /** What the axes mark for drawings: the lone selected (or dragged) drawing's span, as bands
+     *  and chips, then the prices other drawings keep on the price scale (chips only). */
+    axisMarks(): DrawingAxisMarks[] {
+        const out: DrawingAxisMarks[] = [];
         const id = this.interaction.activeDragId() ?? (this.selectedIds.size === 1 ? [...this.selectedIds][0]! : null);
         const d = id ? this.drawings.find((x) => x.id === id) : null;
-        if (!d || !d.visible || d.anchors.length === 0) return null;
-        const slots = d.anchorSchema().slots;
-        const times: number[] = [];
-        const prices: number[] = [];
-        d.anchors.forEach((a, i) => {
-            const free = slots[i]?.free;
-            if (free !== 'y') times.push(a.time);
-            if (free !== 'x') prices.push(a.price);
-        });
-        return { paneId: d.paneId, times, prices, color: DEFAULT_DRAWING_COLOR };
+        if (d && d.visible && d.anchors.length > 0) {
+            const slots = d.anchorSchema().slots;
+            const times: number[] = [];
+            const prices: number[] = [];
+            d.anchors.forEach((a, i) => {
+                const free = slots[i]?.free;
+                if (free !== 'y') times.push(a.time);
+                if (free !== 'x') prices.push(a.price);
+            });
+            out.push({ paneId: d.paneId, times, prices, color: DEFAULT_DRAWING_COLOR, band: true });
+        }
+        for (const x of this.onScreen()) {
+            if (x === d || !x.visible) continue;
+            const prices = x.axisPrices();
+            if (prices.length > 0) out.push({ paneId: x.paneId, times: [], prices, color: opaque(x.style.lineColor), band: false });
+        }
+        return out;
     }
 
     destroy(): void {

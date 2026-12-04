@@ -19,6 +19,7 @@ const TEXT = {
     noneLower: msg('drawing.magnifier.noneLower', 'No lower timeframe available'),
     notLower: msg('drawing.magnifier.notLower', "Pick a timeframe lower than the chart's"),
     noSource: msg('drawing.magnifier.noSource', 'No data source'),
+    statBars: msg('drawing.trendline.statBarsValue', '{count, plural, one {{bars} bar} other {{bars} bars}}'),
     infoLine: msg('drawing.infoline.measure', '{change} ({percent}%)  {count, plural, one {{bars} bar} other {{bars} bars}}'),
 };
 
@@ -145,6 +146,7 @@ export class DrawingPainter {
                 const labels = positionIds.has(d.id);
                 if (labels || highlightIds.has(d.id)) this.paintClipped(ctx, d, proj, () => this.paintPositionOverlay(ctx, d, proj, theme, labels));
             } else if (highlightIds.has(d.id)) {
+                if (d instanceof TrendLine && !d.alwaysShowStats && positionIds.has(d.id)) this.paintClipped(ctx, d, proj, () => this.paintTrendStats(ctx, d, proj, theme));
                 // A box's edge handles move one side only: rounded squares, apart from the round corners.
                 const square = d instanceof Box ? (i: number) => i >= 4 : undefined;
                 const ring = isTransparent(d.style.lineColor) ? HANDLE_BORDER : opaque(d.style.lineColor);
@@ -402,6 +404,7 @@ export class DrawingPainter {
                 }));
                 if (d.style.arrowRight) this.paintArrowhead(ctx, pts[0]!, pts[1]!, d.style);
                 if (d.style.arrowLeft) this.paintArrowhead(ctx, pts[1]!, pts[0]!, d.style);
+                if (d instanceof TrendLine && d.alwaysShowStats) this.paintTrendStats(ctx, d, proj, theme);
                 break;
             }
             case 'ellipse': {
@@ -1931,6 +1934,57 @@ export class DrawingPainter {
         ctx.textBaseline = 'alphabetic';
     }
 
+    /** A trend line's stats box: one row per chosen readout, beside the end (or the middle)
+     *  its position names, below that point. */
+    private paintTrendStats(ctx: CanvasRenderingContext2D, d: TrendLine, proj: Projector, theme: VelaTheme): void {
+        const stats = d.stats();
+        const pts = d.handlePoints(proj);
+        const a = d.anchors[0];
+        const b = d.anchors[1];
+        if (stats.length === 0 || pts.length < 2 || !a || !b) return;
+        const [x1, y1] = pts[0]!;
+        const [x2, y2] = pts[1]!;
+        const change = b.price - a.price;
+        const decimals = tickDecimals(proj.tickSize ?? 0);
+        const pct = a.price !== 0 ? (change / a.price) * 100 : 0;
+        const rows: string[] = [];
+        const price = stats.includes('price') ? this.num(change.toFixed(decimals)) : null;
+        const percent = stats.includes('percent') ? `${this.num(pct.toFixed(2))}%` : null;
+        if (price && percent) rows.push(`${price} (${percent})`);
+        else if (price ?? percent) rows.push((price ?? percent)!);
+        if (stats.includes('bars')) {
+            const bars = proj.barsBetween ? Math.round(proj.barsBetween(a.time, b.time)) : 0;
+            rows.push(this.t(TEXT.statBars, { count: Math.abs(bars), bars: this.num(String(bars)) }));
+        }
+        if (stats.includes('time')) rows.push(this.i18n.format.duration(b.time - a.time, { style: 'span', surface: 'drawing' }));
+        if (stats.includes('angle')) rows.push(`${this.num((Math.atan2(y1 - y2, x2 - x1) * (180 / Math.PI)).toFixed(0))}°`);
+        const pad = 8;
+        const lineH = 18;
+        ctx.font = `12px ${theme.fontFamily}`;
+        const w = Math.max(...rows.map((r) => ctx.measureText(r).width)) + pad * 2;
+        const h = rows.length * lineH + pad;
+        const right = x2 >= x1 ? [x2, y2] : [x1, y1];
+        const left = x2 >= x1 ? [x1, y1] : [x2, y2];
+        const pos = d.statsPosition;
+        const [ax, ay] = pos === 'right' ? right : pos === 'left' ? left : [(x1 + x2) / 2, (y1 + y2) / 2];
+        const bx = pos === 'right' ? ax! + 12 : pos === 'left' ? ax! - 12 - w : ax! - w / 2;
+        const by = ay! + 12;
+        ctx.save();
+        ctx.globalAlpha = 0.9 * ctx.globalAlpha;
+        roundRect(ctx, bx, by, w, h, 4);
+        ctx.fillStyle = BADGE_FILL;
+        ctx.fill();
+        ctx.strokeStyle = BADGE_STROKE;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = theme.textColor;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        rows.forEach((r, i) => ctx.fillText(r, bx + pad, by + pad / 2 + lineH * i + lineH / 2));
+        ctx.textBaseline = 'alphabetic';
+    }
+
     /** Paint a trend angle: the segment + a faint dashed baseline, an arc, and a degree readout at
      *  the start anchor. The angle is the on-screen (pixel) inclination, so it changes with zoom. */
     private paintTrendAngle(ctx: CanvasRenderingContext2D, d: Drawing, proj: Projector, theme: VelaTheme): void {
@@ -2076,7 +2130,7 @@ export class DrawingPainter {
 }
 
 /** A fill color without its alpha: the label pills stay solid however faint the zone is. */
-function opaque(color: string): string {
+export function opaque(color: string): string {
     const c = color.trim();
     return /^#[0-9a-f]{8}$/i.test(c) ? c.slice(0, 7) : c;
 }

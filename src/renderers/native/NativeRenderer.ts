@@ -3550,7 +3550,7 @@ export class NativeRenderer implements IChartRenderer {
 
     /** Repaint the L2 crosshair canvas and keep the `.vela-shade-right` element on the veil it painted. */
     private renderCrosshairLayer(): void {
-        this.crosshairLayer.render(this.scene, this.coords, this.theme, this.hoverSeparatorY, this.externalCrossPx(), this.userDrawings?.axisMarks() ?? null);
+        this.crosshairLayer.render(this.scene, this.coords, this.theme, this.hoverSeparatorY, this.externalCrossPx(), this.userDrawings?.axisMarks() ?? []);
         this.syncShadeRight();
     }
 

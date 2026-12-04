@@ -228,6 +228,11 @@ export abstract class Drawing {
         return orig.map((o) => ({ time: o.time + dt, price: o.price + dp }));
     }
 
+    /** Prices this drawing keeps marked on its price scale whether or not it is selected. */
+    axisPrices(): number[] {
+        return [];
+    }
+
     // ── geometry behaviors: PURE functions of (anchors, projector) ──
     /** Is the pixel (px,py) inside a filled area this drawing paints? Only a SELECTED drawing
      *  answers on its interior; an unselected one is grabbed by its outline alone. */
