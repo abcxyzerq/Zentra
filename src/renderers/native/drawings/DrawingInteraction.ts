@@ -469,6 +469,11 @@ export class DrawingInteraction {
         if (ids.length > this.deps.selectedIds().size) this.deps.emit({ kind: 'select', ids });
     }
 
+    /** Escape: a polyline with enough points keeps them and finishes; anything else cancels. */
+    escape(): boolean {
+        return this.finishPlacing(false) || this.cancel();
+    }
+
     /** Cancel an in-progress placement or drag (Escape). Returns whether anything was cancelled. */
     cancel(): boolean {
         this.snapAt = null;

@@ -583,6 +583,27 @@ describe('DrawingInteraction: variable + freehand placement', () => {
         expect(create?.kind === 'create' && create.doc.anchors.length).toBe(3); // the duplicate was dropped
     });
 
+    it('path: Escape keeps the placed vertices and drops the one under the cursor', () => {
+        const h = harness('path');
+        h.it.down(10, 90);
+        h.it.move(40, 60);
+        h.it.down(40, 60);
+        h.it.move(70, 90);
+        expect(h.it.escape()).toBe(true);
+        expect(h.it.isPlacing()).toBe(false);
+        const create = h.intents.find((i) => i.kind === 'create');
+        expect(create?.kind === 'create' && create.doc.anchors).toHaveLength(2);
+    });
+
+    it('path: Escape after a single vertex places nothing', () => {
+        const h = harness('path');
+        h.it.down(10, 90);
+        h.it.move(40, 60);
+        expect(h.it.escape()).toBe(true);
+        expect(h.it.isPlacing()).toBe(false);
+        expect(h.intents.some((i) => i.kind === 'create')).toBe(false);
+    });
+
     it('path: clicks add vertices; a double-click drops the dup and finalizes', () => {
         const h = harness('path');
         h.it.down(10, 90);

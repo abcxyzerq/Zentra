@@ -880,7 +880,7 @@ export class UserDrawingController implements IDrawingsRendererPort {
                 this.clearSelection();
                 return true;
             }
-            if (this.interaction.cancel()) return true;
+            if (this.interaction.escape()) return true;
             if (this.measureMode) {
                 this.withModeIntent(() => this.exitMeasure());
                 return true;
