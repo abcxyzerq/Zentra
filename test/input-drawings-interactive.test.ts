@@ -71,6 +71,24 @@ function harness() {
     return { ctl, deps, fire };
 }
 
+describe('InputController: a press on a locked drawing', () => {
+    it('pans the chart once it drags, and stays a drawing click when it does not', () => {
+        const h = harness();
+        const release = vi.fn(() => true);
+        (h.deps as InputControllerDeps).drawingsReleaseToPan = release;
+        h.fire('pointerdown');
+        h.fire('pointermove', { clientX: 160 });
+        expect(release).toHaveBeenCalledTimes(1);
+        expect(h.deps.drawingsPointerMove).not.toHaveBeenCalled();
+        expect(h.deps.apply).toHaveBeenLastCalledWith({ barSpacing: 50, rightOffset: 2 - 60 / h.deps.getCoords().pxPerBar() });
+        h.fire('pointerup', { clientX: 160 });
+        expect(h.deps.drawingsPointerUp).not.toHaveBeenCalled();
+        h.fire('pointerdown');
+        h.fire('pointerup');
+        expect(h.deps.drawingsPointerUp).toHaveBeenCalledTimes(1); // a click still reaches the drawing
+    });
+});
+
 describe('InputController with the drawings switched off', () => {
     it('lets the drawings claim a press by default', () => {
         const h = harness();

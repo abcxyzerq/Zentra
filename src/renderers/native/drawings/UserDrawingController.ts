@@ -544,6 +544,11 @@ export class UserDrawingController implements IDrawingsRendererPort {
         this.interaction.down(x, y, snap, shift, mod); // the popup self-dismisses on any outside press
     }
 
+    /** The press on a locked drawing became a drag: hand it to the chart's pan. */
+    releaseLockedPress(): boolean {
+        return this.interaction.releaseLockedPress();
+    }
+
     pointerMove(x: number, y: number, snap: SnapMode = 'off', shift = false, mod = false): void {
         if (this.eraserMode) {
             if (this.erasing) this.deleteAt(x, y); // erase only while the button is held (not on hover)

@@ -83,6 +83,9 @@ export interface InputControllerDeps {
     /** A claimed gesture ended. `snap` = effective magnet (the measure ruler finishes on
      *  release when the press was a drag). */
     drawingsPointerUp?(x: number, y: number, snap: SnapMode): void;
+    /** A drawing press turned drag: true when the drawings layer gives it up (a locked drawing)
+     *  and the gesture continues as a pan of the chart. */
+    drawingsReleaseToPan?(): boolean;
     /** The browser took the pointer back mid-gesture: roll the drawing gesture back. */
     drawingsPointerCancel?(): void;
     /** Double-click — open a drawing's settings. Returns true when one was hit (suppresses reset). */
@@ -466,6 +469,22 @@ export class InputController {
         this.capture(e.pointerId);
     };
 
+    /** A drawing press that travels past the slop on a locked drawing becomes a pan from the
+     *  press point, as if the press had landed on the empty plot. */
+    private releaseToPan(x: number, y: number, slop: number): boolean {
+        if (this.moved || (Math.abs(x - this.startX) <= slop && Math.abs(y - this.startY) <= slop)) return false;
+        if (!this.deps.drawingsReleaseToPan?.()) return false;
+        const vp = this.deps.getCoords().getViewport();
+        this.region = 'data';
+        this.lastPressDrawing = false;
+        this.startRightOffset = vp.rightOffset;
+        this.startBarSpacing = vp.barSpacing;
+        this.verticalPan = this.deps.beginPricePan(this.startY);
+        this.lastX = this.startX;
+        this.vx = 0;
+        return true;
+    }
+
     /** Arm the long-press timer for a data-area → crosshair or axis → sheet hold;
      *  movement past TOUCH_SLOP or a second finger cancels it. */
     private startLongPress(x: number, y: number, region: 'data' | 'price' | 'time'): void {
@@ -575,7 +594,7 @@ export class InputController {
                 // any barSpacing, so only barSpacing changes. Drag left ⇒ zoom in.
                 const barSpacing = clampBarSpacing(this.startBarSpacing * Math.exp((this.startX - x) * TIME_SCALE_K));
                 this.deps.apply({ barSpacing, rightOffset: this.startRightOffset });
-            } else if (this.region === 'drawing') {
+            } else if (this.region === 'drawing' && !this.releaseToPan(x, y, slop)) {
                 if (Math.abs(x - this.startX) > slop || Math.abs(y - this.startY) > slop) this.moved = true;
                 this.deps.drawingsPointerMove?.(x, y, this.snapMode(e), e.shiftKey, e.ctrlKey || e.metaKey);
             } else {

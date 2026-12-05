@@ -726,6 +726,21 @@ describe('DrawingInteraction: dragging', () => {
         expect(h.settings).toEqual([['dw-1', 40, 65]]); // click → settings
     });
 
+    it('a locked drawing gives up a dragging press, so the chart can pan under it', () => {
+        const d = trend();
+        d.locked = true;
+        const h = harness(null, [d]);
+        h.it.down(30, 70);
+        expect(h.it.releaseLockedPress()).toBe(true);
+        h.it.up(80, 70);
+        expect(h.settings).toEqual([]); // no click, no settings
+        expect(d.anchors).toEqual([{ time: 10, price: 10 }, { time: 50, price: 50 }]);
+        const free = trend();
+        const u = harness(null, [free]);
+        u.it.down(30, 70);
+        expect(u.it.releaseLockedPress()).toBe(false); // an unlocked drawing keeps its drag
+    });
+
     it('Escape during a drag restores the original anchors', () => {
         const d = trend();
         const h = harness(null, [d]);

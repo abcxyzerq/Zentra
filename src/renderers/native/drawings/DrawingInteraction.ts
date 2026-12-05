@@ -189,6 +189,15 @@ export class DrawingInteraction {
         return this.hitAt(x, y) != null;
     }
 
+    /** A press on a locked drawing that turns into a drag: give the gesture up so the chart pans
+     *  under it. True when it was given up (the drawing stays put and nothing is selected). */
+    releaseLockedPress(): boolean {
+        if (this.state.kind !== 'pressed' || this.state.mod) return false;
+        if (this.byId(this.state.id)?.locked !== true) return false;
+        this.state = { kind: 'idle' };
+        return true;
+    }
+
     /** A cursor hint for hovering (pointer over a drawing/handle), or null off any drawing. */
     cursorAt(x: number, y: number): string | null {
         if (this.deps.activeTool() != null) return null; // armed → keep the crosshair
