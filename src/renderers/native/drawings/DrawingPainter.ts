@@ -1,5 +1,5 @@
 import type { Drawing, Projector, DrawingStyle } from '../../../core/drawings';
-import { Box, HorizontalLine, VerticalLine, SegmentDrawing, TrendLine, FibRatios, FibRetracement, RadialFib, FibSpiral, GannSquare, GANN_SQUARE_ARCS, DedekindTessellation, MachFigure, MeasureBox, PositionTool, PatternDrawing, CalloutBase, Callout, Comment, PriceNote, Signpost, Note, PriceLabel, PRICE_LABEL_GAP, ArrowMark, GlyphStamp, RegressionChannel, AnchoredVwap, FixedRangeVolumeProfile, Magnifier, PriceActionZone, Liquidity, magnifierTimeframeLabel, lineSegmentIntersection, effectiveFillColor, VALID_FILL, INVALID_FILL, DEFAULT_DRAWING_COLOR, textAlignOf } from '../../../core/drawings';
+import { Box, Freehand, HorizontalLine, VerticalLine, SegmentDrawing, TrendLine, FibRatios, FibRetracement, RadialFib, FibSpiral, GannSquare, GANN_SQUARE_ARCS, DedekindTessellation, MachFigure, MeasureBox, PositionTool, PatternDrawing, CalloutBase, Callout, Comment, PriceNote, Signpost, Note, PriceLabel, PRICE_LABEL_GAP, ArrowMark, GlyphStamp, RegressionChannel, AnchoredVwap, FixedRangeVolumeProfile, Magnifier, PriceActionZone, Liquidity, magnifierTimeframeLabel, lineSegmentIntersection, effectiveFillColor, VALID_FILL, INVALID_FILL, DEFAULT_DRAWING_COLOR, textAlignOf } from '../../../core/drawings';
 import type { VelaTheme } from '../../../core/options';
 import { contrastColor, dashPattern, extendEndpoints, namedFontSize, labelLineHeight, TEXT_FRAME_INSET, TEXT_FRAME_RISE, uprightLineAngle } from '../../shared/drawing-geometry';
 import { BEARISH, BULLISH, NEUTRAL, SLATE, SLATE_DEEP } from '../../../core/palette';
@@ -259,6 +259,12 @@ export class DrawingPainter {
         }
         if (d.type === 'freehand' && d instanceof SegmentDrawing) {
             this.paintFreehand(ctx, d, proj);
+            if (d instanceof Freehand) {
+                for (const [on, end] of [[d.style.arrowLeft, 'start'], [d.style.arrowRight, 'end']] as const) {
+                    const aim = on ? d.arrowAim(end, proj) : null;
+                    if (aim) this.paintArrowhead(ctx, aim[0], aim[1], d.style);
+                }
+            }
             this.paintLabel(ctx, d, proj, theme);
             return;
         }
