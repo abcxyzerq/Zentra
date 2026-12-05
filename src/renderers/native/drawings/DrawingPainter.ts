@@ -67,10 +67,11 @@ export function handleIdsFor(targets: PaintTargets): ReadonlySet<string> {
     return ids;
 }
 
-/** The ids whose position LABELS show: selected or being dragged, never merely hovered (hovering shows the handles alone). */
+/** The ids whose position stats show: selected, being dragged or hovered. */
 export function positionOverlayIdsFor(targets: PaintTargets): ReadonlySet<string> {
     const ids = new Set(targets.selected);
     if (targets.dragged) ids.add(targets.dragged);
+    if (targets.hovered) ids.add(targets.hovered);
     return ids;
 }
 
@@ -141,10 +142,12 @@ export class DrawingPainter {
     ): void {
         for (const d of drawings) {
             if (!d.visible) continue;
-            // A position wears its own handles + labels, and only once it is selected (not on hover).
+            // A position wears its own handles and stats while selected or hovered; its stats stay
+            // without the handles when they are always on.
             if (d instanceof PositionTool) {
-                const labels = positionIds.has(d.id);
-                if (labels || highlightIds.has(d.id)) this.paintClipped(ctx, d, proj, () => this.paintPositionOverlay(ctx, d, proj, theme, labels));
+                const handles = highlightIds.has(d.id);
+                const labels = positionIds.has(d.id) || handles || d.alwaysShowStats;
+                if (labels || handles) this.paintClipped(ctx, d, proj, () => this.paintPositionOverlay(ctx, d, proj, theme, labels, handles));
             } else if (highlightIds.has(d.id)) {
                 if (d instanceof TrendLine && !d.alwaysShowStats && positionIds.has(d.id)) this.paintClipped(ctx, d, proj, () => this.paintTrendStats(ctx, d, proj, theme));
                 // A box's edge handles move one side only: rounded squares, apart from the round corners.
@@ -989,62 +992,63 @@ export class DrawingPainter {
         dashed?.(); // the simulated path rides over the entry line
     }
 
-    /** What a selected position adds: four handles (TP and SL squares and the move circle on the
-     *  left edge, the width square on the right) and the TP, SL and R:R pills. */
-    paintPositionOverlay(ctx: CanvasRenderingContext2D, d: PositionTool, proj: Projector, theme: VelaTheme, withLabels = true): void {
+    /** What a selected or hovered position adds: four handles (TP and SL squares and the entry
+     *  circle on the left edge, the width square on the right) and its stats — one pill outside
+     *  the target, one outside the stop, and the trade's lines just inside the stop zone by the
+     *  entry. A position with its stats always on paints them alone (`handles` false). */
+    paintPositionOverlay(ctx: CanvasRenderingContext2D, d: PositionTool, proj: Projector, theme: VelaTheme, withLabels = true, handles = true): void {
         const L = d.layout(proj);
         if (!L) return;
-        const [move, stop, target, width] = d.handlePoints(proj);
-        ctx.save();
-        ctx.setLineDash([]);
-        ctx.lineWidth = 1.5;
-        ctx.strokeStyle = HANDLE_BORDER;
-        const square = (pt: readonly [number, number]): void => {
-            roundRect(ctx, pt[0] - POSITION_HANDLE_SIZE / 2, pt[1] - POSITION_HANDLE_SIZE / 2, POSITION_HANDLE_SIZE, POSITION_HANDLE_SIZE, 2.5);
+        if (handles) {
+            const [move, stop, target, width] = d.handlePoints(proj);
+            ctx.save();
+            ctx.setLineDash([]);
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = HANDLE_BORDER;
+            const square = (pt: readonly [number, number]): void => {
+                roundRect(ctx, pt[0] - POSITION_HANDLE_SIZE / 2, pt[1] - POSITION_HANDLE_SIZE / 2, POSITION_HANDLE_SIZE, POSITION_HANDLE_SIZE, 2.5);
+                ctx.stroke();
+            };
+            square(stop!);
+            square(target!);
+            square(width!);
+            ctx.beginPath();
+            ctx.arc(move![0], move![1], POSITION_HANDLE_SIZE / 2, 0, Math.PI * 2);
             ctx.stroke();
-        };
-        square(stop!);
-        square(target!);
-        square(width!);
-        ctx.beginPath();
-        ctx.arc(move![0], move![1], POSITION_HANDLE_SIZE / 2, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-        if (!withLabels || !d.showText) return;
+            ctx.restore();
+        }
+        if (!withLabels) return;
 
+        const stats = d.statsText(d.simulate(proj), this.i18n);
         const fs = Math.max(10, namedFontSize(d.text?.size ?? 'normal') - 1);
         const textColor = d.text?.color ?? '#ffffff';
         const cx = (L.x1 + L.x2) / 2;
-        const h = Math.round(fs * 1.7);
+        const lineH = Math.round(fs * 1.25);
+        const pad = Math.round(fs * 0.45);
         const top = 1;
         const bottom = proj.height - 1;
-        const pill = (text: string, yCenter: number, base: string, outline: boolean): void => {
+        // `edge` is the y the pill keeps to; `down` grows it below that edge, else above.
+        const pill = (lines: readonly string[], edge: number, down: boolean, base: string): void => {
             ctx.save();
-            ctx.font = `bold ${fs}px ${theme.fontFamily}`;
-            const pw = Math.ceil(ctx.measureText(text).width) + 16;
-            const y = Math.min(Math.max(yCenter - h / 2, top), bottom - h);
+            ctx.font = `${fs}px ${theme.fontFamily}`;
+            const pw = Math.ceil(Math.max(...lines.map((l) => ctx.measureText(l).width))) + 16;
+            const h = lines.length * lineH + 2 * pad;
+            const y = Math.min(Math.max(down ? edge : edge - h, top), bottom - h);
             const px = Math.min(Math.max(cx - pw / 2, 0), Math.max(0, proj.width - pw));
             roundRect(ctx, px, y, pw, h, 4);
             ctx.fillStyle = opaque(base);
             ctx.fill();
-            if (outline) {
-                ctx.lineWidth = 1.5;
-                ctx.strokeStyle = '#ffffff';
-                ctx.stroke();
-            }
             ctx.fillStyle = textColor;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(text, px + pw / 2, y + h / 2 + 0.5);
+            lines.forEach((l, i) => ctx.fillText(l, px + pw / 2, y + pad + lineH * (i + 0.5) + 0.5));
             ctx.restore();
         };
         const gap = 5;
-        // A label sits just outside its own edge: away from the entry.
-        const targetY = L.ty < L.ey ? L.ty - gap - h / 2 : L.ty + gap + h / 2;
-        const stopY = L.sy < L.ey ? L.sy - gap - h / 2 : L.sy + gap + h / 2;
-        pill(d.targetLabel(this.i18n), targetY, d.profitColor, false);
-        pill(d.stopLabel(this.i18n), stopY, d.lossColor, false);
-        pill(d.ratioLabel(this.i18n), L.ey, d.profitColor, true);
+        // The target and stop pills sit just outside their own edge, away from the entry.
+        if (stats.target) pill([stats.target], L.ty < L.ey ? L.ty - gap : L.ty + gap, L.ty > L.ey, d.profitColor);
+        if (stats.stop) pill([stats.stop], L.sy < L.ey ? L.sy - gap : L.sy + gap, L.sy > L.ey, d.lossColor);
+        if (stats.middle.length) pill(stats.middle, L.sy > L.ey ? L.ey + 1 : L.ey - 1, L.sy > L.ey, stats.losing ? d.lossColor : d.profitColor);
     }
 
     /** Paint a linear-regression channel: the two shaded bands (mid→upper, mid→lower), the three

@@ -616,24 +616,28 @@ describe('DrawingPainter positions', () => {
         const { ctx, texts, arcs } = recordingCtx();
         new DrawingPainter().paintAll(ctx, [position('position')], fakeProjector(), theme, { selected: new Set(['p']) });
         expect(arcs()).toBeGreaterThanOrEqual(1);
-        expect(texts().map((t) => t[0])).toEqual(['20.0', '10.0', '2.00']);
-        const [tp, sl, rr] = texts();
+        expect(texts().map((t) => t[0].split(':')[0])).toEqual(['Target', 'Stop', 'Open PnL', 'Risk/reward ratio']);
+        const [tp, sl, trade, rr] = texts();
         expect(tp![2]).toBeLessThan(30); // TP label above its edge (y 30) for a Long
         expect(sl![2]).toBeGreaterThan(60); // SL label below its edge
-        expect(Math.abs(rr![2] - 50)).toBeLessThan(1); // R:R rides the entry line
+        expect(trade![2]).toBeGreaterThan(50); // the trade's lines sit just under the entry, in the stop zone
+        expect(rr![2]).toBeGreaterThan(trade![2]);
     });
 
-    it('hovering shows the handles but not the labels, and a hidden-labels position paints no pills', () => {
+    it('hovering shows the handles and stats; always-on stats show without handles', () => {
         const hovered = recordingCtx();
         new DrawingPainter().paintAll(hovered.ctx, [position('position')], fakeProjector(), theme, { hovered: 'p' });
-        expect(hovered.texts()).toHaveLength(0);
-        expect(hovered.arcs()).toBeGreaterThanOrEqual(1); // the move circle: the resize ends appear on hover
+        expect(hovered.texts()).toHaveLength(4);
+        expect(hovered.arcs()).toBeGreaterThanOrEqual(1); // the entry circle
+        const idle = recordingCtx();
+        new DrawingPainter().paintAll(idle.ctx, [position('position')], fakeProjector(), theme);
+        expect(idle.texts()).toHaveLength(0);
         const d = position('position');
-        d.applySettings({ showText: false });
-        const quiet = recordingCtx();
-        new DrawingPainter().paintAll(quiet.ctx, [d], fakeProjector(), theme, { selected: new Set(['p']) });
-        expect(quiet.texts()).toHaveLength(0);
-        expect(quiet.arcs()).toBeGreaterThanOrEqual(1);
+        d.applySettings({ alwaysShowStats: true });
+        const always = recordingCtx();
+        new DrawingPainter().paintAll(always.ctx, [d], fakeProjector(), theme);
+        expect(always.texts()).toHaveLength(4);
+        expect(always.arcs()).toBe(0);
     });
 
     it('a trade filled on the forming bar shows at once, across that bar', () => {

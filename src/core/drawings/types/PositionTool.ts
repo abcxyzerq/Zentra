@@ -1,22 +1,69 @@
 import { msg } from '../../i18n/message';
 import type { MessageLike, Translator } from '../../i18n/types';
-import { localizeNumberText } from '../../i18n/text';
+import { localizeNumberText, textOf } from '../../i18n/text';
+import { formatSettingsOf } from '../../i18n/translator';
+import { formatGrouped } from '../../format/numbers';
 import { Drawing, type AnchorSlot, type SerializedDrawing } from '../Drawing';
 import type { DrawingPoint, Projector } from '../geometry';
 import type { SettingsSchema } from '../schema';
 import { TEXT_SIZE_OPTIONS } from '../schema';
 import { pointInBox, handleAt } from '../hittest';
-import { VALID, INVALID } from '../../palette';
+import { VALID, INVALID, NEUTRAL } from '../../palette';
 import { simulateTrade, type TradeSimulation } from '../tradeSimulation';
 
-/** How the TP / SL labels express their distance from the entry. */
-export type PositionOffsetUnit = 'price' | 'ticks' | 'percent';
+/** The readouts a position's stats can show, in the order they read. */
+export const POSITION_STATS = ['tpPrice', 'tpPercent', 'tpTicks', 'tpAmount', 'pl', 'qty', 'rr', 'slPrice', 'slPercent', 'slTicks', 'slAmount'] as const;
+export type PositionStat = (typeof POSITION_STATS)[number];
 
-export const OFFSET_UNIT_OPTIONS: ReadonlyArray<{ value: string; label: MessageLike }> = [
-    { value: 'price', label: msg('drawing.position.unit.price', 'Price') },
-    { value: 'ticks', label: msg('drawing.position.unit.ticks', 'Ticks') },
-    { value: 'percent', label: msg('drawing.position.unit.percent', 'Percent') },
+export const POSITION_STAT_LABELS: Readonly<Record<PositionStat, MessageLike>> = {
+    tpPrice: msg('drawing.position.stat.tpPrice', 'TP price offset'),
+    tpPercent: msg('drawing.position.stat.tpPercent', 'TP percent offset'),
+    tpTicks: msg('drawing.position.stat.tpTicks', 'TP tick offset'),
+    tpAmount: msg('drawing.position.stat.tpAmount', 'TP amount'),
+    pl: msg('drawing.position.stat.pl', 'Open/closed PnL'),
+    qty: msg('drawing.position.stat.qty', 'Qty'),
+    rr: msg('drawing.position.stat.rr', 'Risk/reward ratio'),
+    slPrice: msg('drawing.position.stat.slPrice', 'SL price offset'),
+    slPercent: msg('drawing.position.stat.slPercent', 'SL percent offset'),
+    slTicks: msg('drawing.position.stat.slTicks', 'SL tick offset'),
+    slAmount: msg('drawing.position.stat.slAmount', 'SL amount'),
+};
+
+/** Whether the risk is a share of the account or an amount of money. */
+export type PositionRiskUnit = 'percent' | 'money';
+
+export const RISK_UNIT_OPTIONS: ReadonlyArray<{ value: string; label: MessageLike }> = [
+    { value: 'percent', label: msg('drawing.position.riskUnit.percent', '%') },
+    { value: 'money', label: msg('drawing.position.riskUnit.money', 'Amount') },
 ];
+
+/** Decimals of the quantity: `default` trims a 3-decimal reading, a digit fixes them. */
+export const QTY_PRECISION_OPTIONS: ReadonlyArray<{ value: string; label: MessageLike }> = [
+    { value: 'default', label: msg('drawing.position.qtyPrecision.default', 'Default') },
+    ...['0', '1', '2', '3', '4', '5', '6', '7', '8'].map((v) => ({ value: v, label: v })),
+];
+
+const STAT_TEXT = {
+    target: msg('drawing.position.label.target', 'Target: {value}'),
+    stop: msg('drawing.position.label.stop', 'Stop: {value}'),
+    amount: msg('drawing.position.label.amount', 'Amount: {value}'),
+    openPnl: msg('drawing.position.label.openPnl', 'Open PnL: {value}'),
+    closedPnl: msg('drawing.position.label.closedPnl', 'Closed PnL: {value}'),
+    qty: msg('drawing.position.label.qty', 'Qty: {value}'),
+    rr: msg('drawing.position.label.rr', 'Risk/reward ratio: {value}'),
+};
+
+/** The stats a position shows: one line by the target, one by the stop, and the trade's lines by the entry. */
+export interface PositionStatsText {
+    target: string | null;
+    stop: string | null;
+    middle: string[];
+    /** The trade is losing (paint the entry lines in the loss color). */
+    losing: boolean;
+}
+
+/** How far a dragged handle reaches, in pixels. */
+const HANDLE_REACH = 7;
 
 /** The trade a position describes, as a host needs it to open an order ticket. Prices are absolute;
  *  `x1` / `x2` are the left and right edge times. */
@@ -81,18 +128,38 @@ export abstract class PositionTool extends Drawing {
     profitColor!: string;
     /** Fill of the loss zone, opacity included. */
     lossColor!: string;
-    /** Master toggle for the TP / SL / R:R labels. */
-    showText!: boolean;
-    /** Unit of the TP / SL labels. */
-    offsetUnit!: PositionOffsetUnit;
+    /** Money in the account the risk is taken from. */
+    accountSize!: number;
+    /** Units one lot holds: the quantity is counted in lots. */
+    lotSize!: number;
+    /** The risk: a percent of the account, or an amount (see `riskUnit`). */
+    risk!: number;
+    riskUnit!: PositionRiskUnit;
+    /** `default`, or the number of decimals as text. */
+    qtyPrecision!: string;
+    /** Which readouts the stats show. */
+    stats!: Record<PositionStat, boolean>;
+    /** Stats without their names. */
+    compact!: boolean;
+    /** Stats stay on screen when the position is neither selected nor hovered. */
+    alwaysShowStats!: boolean;
+    /** Entry, target and stop marked on the price scale. */
+    priceLabels!: boolean;
 
     constructor(init: Partial<SerializedDrawing> & { paneId: string }) {
         super(init);
         if (this.tick === undefined) this.tick = 0;
         if (this.profitColor === undefined) this.profitColor = DEFAULT_PROFIT_FILL;
         if (this.lossColor === undefined) this.lossColor = DEFAULT_LOSS_FILL;
-        if (this.showText === undefined) this.showText = true;
-        if (this.offsetUnit === undefined) this.offsetUnit = 'price';
+        if (this.accountSize === undefined) this.accountSize = 1000;
+        if (this.lotSize === undefined) this.lotSize = 1;
+        if (this.risk === undefined) this.risk = 25;
+        if (this.riskUnit === undefined) this.riskUnit = 'percent';
+        if (this.qtyPrecision === undefined) this.qtyPrecision = 'default';
+        if (this.stats === undefined) this.stats = Object.fromEntries(POSITION_STATS.map((k) => [k, true])) as Record<PositionStat, boolean>;
+        if (this.compact === undefined) this.compact = false;
+        if (this.alwaysShowStats === undefined) this.alwaysShowStats = false;
+        if (this.priceLabels === undefined) this.priceLabels = true;
         this.orient();
     }
 
@@ -185,17 +252,93 @@ export abstract class PositionTool extends Drawing {
         return risk < 1e-12 ? 0 : this.targetOffset() / risk;
     }
 
-    /** An offset as the label shows it, in the chosen unit and the symbol's decimals. */
-    offsetText(offset: number, i18n?: Translator): string {
-        const entry = this.levels()?.entry ?? 0;
-        let text: string;
-        if (this.offsetUnit === 'percent') text = `${entry !== 0 ? ((offset / Math.abs(entry)) * 100).toFixed(2) : '0.00'}%`;
-        else if (this.offsetUnit === 'ticks' && this.tick > 0) text = String(Math.round(offset / this.tick));
-        else {
-            const decimals = this.tick > 0 ? decimalsOf(this.tick) : offset >= 100 ? 2 : offset >= 1 ? 3 : 5;
-            text = offset.toFixed(decimals);
-        }
-        return localizeNumberText(text, i18n);
+    /** The target's distance from the entry in ticks (0 when the tick is unknown). */
+    get targetTicks(): number {
+        return this.tick > 0 ? Math.round(this.targetOffset() / this.tick) : 0;
+    }
+    set targetTicks(v: number) {
+        if (!(this.tick > 0) || !Number.isFinite(v)) return;
+        this.targetPrice = this.entryPrice + (this.side === 'long' ? 1 : -1) * Math.abs(v) * this.tick;
+    }
+
+    /** The stop's distance from the entry in ticks (0 when the tick is unknown). */
+    get stopTicks(): number {
+        return this.tick > 0 ? Math.round(this.stopOffset() / this.tick) : 0;
+    }
+    set stopTicks(v: number) {
+        if (!(this.tick > 0) || !Number.isFinite(v)) return;
+        this.stopPrice = this.entryPrice - (this.side === 'long' ? 1 : -1) * Math.abs(v) * this.tick;
+    }
+
+    // ── sizing ──
+
+    /** The money the stop loses. */
+    riskAmount(): number {
+        return this.riskUnit === 'money' ? this.risk : (this.accountSize * this.risk) / 100;
+    }
+
+    /** Lots that lose `riskAmount` at the stop (0 when the stop is degenerate). */
+    qty(): number {
+        const risk = this.stopOffset() * this.lotSize;
+        return risk > 1e-12 ? this.riskAmount() / risk : 0;
+    }
+
+    /** The account once the target is reached. */
+    targetAmount(): number {
+        return this.accountSize + this.riskAmount() * this.rr();
+    }
+
+    /** The account once the stop is hit. */
+    stopAmount(): number {
+        return this.accountSize - this.riskAmount();
+    }
+
+    /** Points won (positive) or lost on the simulated trade, at its exit; 0 when nothing filled. */
+    pnl(sim: TradeSimulation | null): number {
+        const entry = this.levels()?.entry;
+        if (!sim || entry == null) return 0;
+        return this.side === 'long' ? sim.exitPrice - entry : entry - sim.exitPrice;
+    }
+
+    /** A price offset in the symbol's decimals. */
+    private priceText(offset: number): string {
+        const decimals = this.tick > 0 ? decimalsOf(this.tick) : Math.abs(offset) >= 100 ? 2 : Math.abs(offset) >= 1 ? 3 : 5;
+        return offset.toFixed(decimals);
+    }
+
+    /** The stats as they read, for the given simulated trade (see {@link simulate}). */
+    statsText(sim: TradeSimulation | null, i18n?: Translator): PositionStatsText {
+        const s = this.stats;
+        const num = (text: string): string => localizeNumberText(text, i18n);
+        const grouped = (v: number, decimals: number): string => formatGrouped(v, decimals, formatSettingsOf(i18n));
+        const trim = (v: number, decimals: number): string => num(String(Number(v.toFixed(decimals))));
+        const entry = Math.abs(this.levels()?.entry ?? 0);
+        const side = (offset: number, ticks: number, amount: number, keys: readonly [PositionStat, PositionStat, PositionStat, PositionStat], name: MessageLike): string | null => {
+            const head = [
+                s[keys[0]] ? num(this.priceText(offset)) : '',
+                s[keys[1]] ? `(${num(entry > 0 ? ((offset / entry) * 100).toFixed(3) : '0.000')}%)` : '',
+                s[keys[2]] && this.tick > 0 ? grouped(ticks, 0) : '',
+            ].filter(Boolean).join(' ');
+            const money = s[keys[3]] ? trim(amount, 2) : '';
+            if (!head && !money) return null;
+            if (this.compact) return [head, money].filter(Boolean).join(' ');
+            const body = [head, money ? textOf(i18n, STAT_TEXT.amount, { value: money }) : ''].filter(Boolean).join(', ');
+            return textOf(i18n, name, { value: body });
+        };
+        const target = side(this.targetOffset(), this.targetTicks, this.targetAmount(), ['tpPrice', 'tpPercent', 'tpTicks', 'tpAmount'], STAT_TEXT.target);
+        const stop = side(this.stopOffset(), this.stopTicks, this.stopAmount(), ['slPrice', 'slPercent', 'slTicks', 'slAmount'], STAT_TEXT.stop);
+        const pnl = this.pnl(sim);
+        const qtyDigits = this.qtyPrecision === 'default' ? null : Number(this.qtyPrecision);
+        const qtyText = qtyDigits == null ? trim(this.qty(), 3) : num(this.qty().toFixed(qtyDigits));
+        const pnlText = num(this.priceText(pnl));
+        const rr = Number(this.rr().toFixed(2));
+        const rrText = grouped(rr, String(rr).split('.')[1]?.length ?? 0);
+        const closed = sim != null && sim.reason !== 'OPEN';
+        const trade = this.compact
+            ? [s.pl ? pnlText : '', s.qty ? qtyText : ''].filter(Boolean).join(' - ')
+            : [s.pl ? textOf(i18n, closed ? STAT_TEXT.closedPnl : STAT_TEXT.openPnl, { value: pnlText }) : '', s.qty ? textOf(i18n, STAT_TEXT.qty, { value: qtyText }) : ''].filter(Boolean).join(', ');
+        const ratio = s.rr ? (this.compact ? rrText : textOf(i18n, STAT_TEXT.rr, { value: rrText })) : '';
+        return { target, stop, middle: [trade, ratio].filter(Boolean), losing: pnl < 0 };
     }
 
     /** The plan for a limit order: buy for a Long, sell for a Short, entry as the limit price. */
@@ -215,18 +358,6 @@ export abstract class PositionTool extends Drawing {
     /** An alert at the entry price. */
     alertRequest(): PositionAlertRequest {
         return { id: this.id, side: this.side === 'long' ? 'buy' : 'sell', price: this.levels()?.entry ?? 0, time: this.anchors[0]?.time ?? 0 };
-    }
-
-    targetLabel(i18n?: Translator): string {
-        return this.offsetText(this.targetOffset(), i18n);
-    }
-
-    stopLabel(i18n?: Translator): string {
-        return this.offsetText(this.stopOffset(), i18n);
-    }
-
-    ratioLabel(i18n?: Translator): string {
-        return localizeNumberText(this.rr().toFixed(2), i18n);
     }
 
     // ── simulated outcome ──
@@ -290,15 +421,9 @@ export abstract class PositionTool extends Drawing {
         const [entry, stop, target] = this.anchors;
         if (!entry || !stop || !target) return;
         if (index === POSITION_HANDLE.move) {
-            // The entry's price moves alone: the stop and target keep their prices. Time shifts the whole position.
-            // Move by pixels, not by a time delta: a weekend gap is one bar wide, so a plain time shift
-            // would stretch the position when its right edge sits across one.
-            const dx = proj ? proj.xOf(pt.time) - proj.xOf(entry.time) : 0;
-            const dt = pt.time - entry.time;
-            for (const a of this.anchors) {
-                const y = proj ? proj.yOf(a.price, this.paneId) : null;
-                a.time = proj && y != null && a !== entry ? proj.pxToPoint(proj.xOf(a.time) + dx, y, this.paneId).time : a.time + dt;
-            }
+            // The entry moves its price and the left edge alone: the right edge, the stop and the
+            // target stay where they are. The left edge never passes the right one.
+            if (pt.time < stop.time) entry.time = pt.time;
             entry.price = this.snap(pt.price);
         } else if (index === POSITION_HANDLE.stop) stop.price = this.snap(pt.price);
         else if (index === POSITION_HANDLE.target) target.price = this.snap(pt.price);
@@ -315,10 +440,10 @@ export abstract class PositionTool extends Drawing {
         return super.translateBody(dt, step, orig);
     }
 
-    /** The side handles slide vertically, the left circle moves the whole position, the right edge
-     *  stretches it in time. */
+    /** The side handles slide vertically, the right edge stretches the position in time, and the
+     *  entry circle, which moves both ways, keeps the plain arrow. */
     override handleCursor(index: number): string | null {
-        if (index === POSITION_HANDLE.move) return 'move';
+        if (index === POSITION_HANDLE.move) return 'default';
         if (index === POSITION_HANDLE.width) return 'ew-resize';
         return index >= 0 ? 'ns-resize' : null;
     }
@@ -354,7 +479,17 @@ export abstract class PositionTool extends Drawing {
     }
 
     hitHandle(px: number, py: number, proj: Projector, tol: number): number {
-        return handleAt(px, py, this.handlePoints(proj), tol + 8);
+        return handleAt(px, py, this.handlePoints(proj), Math.max(tol, HANDLE_REACH));
+    }
+
+    /** Target, entry and stop, while price labels are on. */
+    override axisPrices(): number[] {
+        const p = this.levels();
+        return p && this.priceLabels ? [p.target, p.entry, p.stop] : [];
+    }
+
+    override axisPriceColor(i: number): string | undefined {
+        return [this.profitColor, NEUTRAL, this.lossColor][i];
     }
 
     bounds(proj: Projector): { x: number; y: number; w: number; h: number } | null {
@@ -375,8 +510,17 @@ export abstract class PositionTool extends Drawing {
                 { path: 'entryPrice', label: msg('drawing.position.entryPrice', 'Entry price'), kind: 'number', group: 'behavior' },
                 { path: 'targetPrice', label: msg('drawing.position.targetPrice', 'Take profit price'), kind: 'number', group: 'behavior' },
                 { path: 'stopPrice', label: msg('drawing.position.stopPrice', 'Stop loss price'), kind: 'number', group: 'behavior' },
-                { path: 'offsetUnit', label: msg('drawing.position.offsetUnit', 'Label unit'), kind: 'select', options: OFFSET_UNIT_OPTIONS, group: 'behavior' },
-                { path: 'showText', label: msg('drawing.position.showLabels', 'Show labels'), kind: 'boolean', group: 'behavior' },
+                { path: 'targetTicks', label: msg('drawing.position.targetTicks', 'Take profit ticks'), kind: 'number', min: 1, step: 1, group: 'behavior' },
+                { path: 'stopTicks', label: msg('drawing.position.stopTicks', 'Stop loss ticks'), kind: 'number', min: 1, step: 1, group: 'behavior' },
+                { path: 'accountSize', label: msg('drawing.position.accountSize', 'Account size'), kind: 'number', min: 0, group: 'behavior' },
+                { path: 'lotSize', label: msg('drawing.position.lotSize', 'Lot size'), kind: 'number', min: 0, group: 'behavior' },
+                { path: 'risk', label: msg('drawing.position.risk', 'Risk'), kind: 'number', min: 0, group: 'behavior' },
+                { path: 'riskUnit', label: msg('drawing.position.riskUnit', 'Risk unit'), kind: 'select', options: RISK_UNIT_OPTIONS, group: 'behavior' },
+                { path: 'qtyPrecision', label: msg('drawing.position.qtyPrecision', 'Qty precision'), kind: 'select', options: QTY_PRECISION_OPTIONS, group: 'behavior' },
+                ...POSITION_STATS.map((k) => ({ path: `stats.${k}`, label: POSITION_STAT_LABELS[k], kind: 'boolean' as const, group: 'text' as const })),
+                { path: 'compact', label: msg('drawing.position.compact', 'Compact stats mode'), kind: 'boolean', group: 'text' },
+                { path: 'alwaysShowStats', label: msg('drawing.position.alwaysShowStats', 'Always show stats'), kind: 'boolean', group: 'text' },
+                { path: 'priceLabels', label: msg('drawing.position.priceLabels', 'Price labels'), kind: 'boolean', group: 'text' },
                 { path: 'profitColor', label: msg('drawing.position.profitColor', 'Profit zone'), kind: 'color', group: 'fill' },
                 { path: 'lossColor', label: msg('drawing.position.lossColor', 'Loss zone'), kind: 'color', group: 'fill' },
                 { path: 'text.color', label: msg('drawing.position.textColor', 'Text color'), kind: 'color', group: 'text' },
@@ -391,15 +535,36 @@ export abstract class PositionTool extends Drawing {
             fills: 2,
             profitColor: this.profitColor,
             lossColor: this.lossColor,
-            showText: this.showText,
-            offsetUnit: this.offsetUnit,
+            accountSize: this.accountSize,
+            lotSize: this.lotSize,
+            risk: this.risk,
+            riskUnit: this.riskUnit,
+            qtyPrecision: this.qtyPrecision,
+            stats: { ...this.stats },
+            compact: this.compact,
+            alwaysShowStats: this.alwaysShowStats,
+            priceLabels: this.priceLabels,
         };
     }
 
     protected override readProps(props: Record<string, unknown>): void {
-        if (typeof props.tick === 'number' && Number.isFinite(props.tick) && props.tick >= 0) this.tick = props.tick;
-        if (typeof props.showText === 'boolean') this.showText = props.showText;
-        if (props.offsetUnit === 'price' || props.offsetUnit === 'ticks' || props.offsetUnit === 'percent') this.offsetUnit = props.offsetUnit;
+        const nonNegative = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+        if (nonNegative(props.tick)) this.tick = props.tick;
+        if (nonNegative(props.accountSize)) this.accountSize = props.accountSize;
+        if (nonNegative(props.lotSize)) this.lotSize = props.lotSize;
+        if (nonNegative(props.risk)) this.risk = props.risk;
+        if (props.riskUnit === 'percent' || props.riskUnit === 'money') this.riskUnit = props.riskUnit;
+        if (QTY_PRECISION_OPTIONS.some((o) => o.value === props.qtyPrecision)) this.qtyPrecision = props.qtyPrecision as string;
+        if (props.stats && typeof props.stats === 'object') {
+            const saved = props.stats as Record<string, unknown>;
+            this.stats = Object.fromEntries(POSITION_STATS.map((k) => [k, typeof saved[k] === 'boolean' ? saved[k] : (this.stats?.[k] ?? true)])) as Record<PositionStat, boolean>;
+        } else if (props.showText === false) {
+            // Saved before stats existed, with its labels hidden.
+            this.stats = Object.fromEntries(POSITION_STATS.map((k) => [k, false])) as Record<PositionStat, boolean>;
+        }
+        if (typeof props.compact === 'boolean') this.compact = props.compact;
+        if (typeof props.alwaysShowStats === 'boolean') this.alwaysShowStats = props.alwaysShowStats;
+        if (typeof props.priceLabels === 'boolean') this.priceLabels = props.priceLabels;
         // Fills saved before `fills: 2` were opaque base colors painted at a fixed wash; give them
         // that opacity once so old positions look the same.
         const legacy = (c: string): string => (props.fills === 2 || !/^#[0-9a-f]{6}$/i.test(c) ? c : `${c}33`);
@@ -422,4 +587,19 @@ export class ShortPosition extends PositionTool {
     get side(): 'short' {
         return 'short';
     }
+}
+
+/** The patch that turns a position to the other side: a Long becomes a Short and back, its
+ *  target and stop mirrored through the entry, so each keeps its distance and the R:R holds. */
+export function reversePosition(doc: SerializedDrawing): Partial<SerializedDrawing> | null {
+    const [entry, stop, target] = doc.anchors;
+    if ((doc.type !== 'position' && doc.type !== 'shortposition') || !entry || !stop || !target) return null;
+    return {
+        type: doc.type === 'position' ? 'shortposition' : 'position',
+        anchors: [
+            { ...entry },
+            { time: stop.time, price: 2 * entry.price - stop.price },
+            { time: target.time, price: 2 * entry.price - target.price },
+        ],
+    };
 }

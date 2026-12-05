@@ -968,8 +968,8 @@ describe('DrawingInteraction: dragging across a gap in the bars', () => {
     });
 });
 
-describe('DrawingInteraction: position move handle across a gap', () => {
-    it('keeps the position its pixel width while its right edge sits across the gap', () => {
+describe('DrawingInteraction: position entry handle across a gap', () => {
+    it('moves the left edge alone, wherever the right edge sits', () => {
         const HR = 3_600_000;
         const coords = new CoordinateSystem();
         coords.setSize(1000, 400, 1);
@@ -980,10 +980,9 @@ describe('DrawingInteraction: position move handle across a gap', () => {
             paneId: 'price',
             anchors: [{ time: 3 * HR, price: 50 }, { time: (6 + 60) * HR, price: 40 }, { time: (6 + 60) * HR, price: 70 }],
         })!;
-        const width = () => proj.xOf(d.anchors[1]!.time) - proj.xOf(d.anchors[0]!.time);
-        const before = width();
         const entryY = proj.yOf(50, 'price')!;
         for (const dx of [-30, -80, -140]) d.dragHandle(0, proj.pxToPoint(proj.xOf(3 * HR) + dx, entryY, 'price'), proj);
-        expect(width()).toBeCloseTo(before, 6);
+        expect(d.anchors[0]!.time).toBeLessThan(3 * HR);
+        expect([d.anchors[1]!.time, d.anchors[2]!.time]).toEqual([(6 + 60) * HR, (6 + 60) * HR]);
     });
 });

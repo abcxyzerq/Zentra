@@ -39,6 +39,7 @@ const TEXT = {
     unlock: msg('widget.contextMenu.drawing.unlock', 'Unlock'),
     hide: msg('widget.contextMenu.drawing.hide', 'Hide'),
     remove: msg('widget.contextMenu.drawing.remove', 'Remove'),
+    reverse: msg('widget.contextMenu.drawing.reverse', 'Reverse'),
 };
 
 /** Zone a right-click landed in — the chart body, the right price scale, the bottom time axis. */
@@ -200,8 +201,9 @@ export function bodyItems(counts: { drawings: number; indicators: number }, i18n
 }
 
 /** The menu of a right-clicked drawing. Its saved templates fill the Template submenu
- *  (`drawing:template:<index>`); every other row id is `drawing:<action>`. */
-export function drawingItems(state: { locked: boolean; templates: readonly string[] }, i18n?: Translator | null): MenuItemDescriptor[] {
+ *  (`drawing:template:<index>`); every other row id is `drawing:<action>`. A drawing that can
+ *  turn to its other side (a long or short position) offers Reverse. */
+export function drawingItems(state: { locked: boolean; templates: readonly string[]; reversible?: boolean }, i18n?: Translator | null): MenuItemDescriptor[] {
     const t = (m: MessageDescriptor): string => textOf(i18n, m);
     const templates: MenuItemDescriptor[] = state.templates.length
         ? state.templates.map((name, i) => ({ id: `drawing:template:${i}`, label: name }))
@@ -219,6 +221,7 @@ export function drawingItems(state: { locked: boolean; templates: readonly strin
         },
         { id: 'drawing:clone', label: t(TEXT.clone), icon: 'clone', hint: 'Ctrl + Drag', separatorBefore: true },
         { id: 'drawing:copy', label: t(TEXT.copy), hint: 'Ctrl + C' },
+        ...(state.reversible ? [{ id: 'drawing:reverse', label: t(TEXT.reverse), disabled: state.locked, separatorBefore: true }] : []),
         { id: 'drawing:lock', label: t(state.locked ? TEXT.unlock : TEXT.lock), icon: state.locked ? 'unlock' : 'lock', separatorBefore: true },
         { id: 'drawing:hide', label: t(TEXT.hide), icon: 'eye-off' },
         { id: 'drawing:remove', label: t(TEXT.remove), icon: 'trash', hint: 'Del', disabled: state.locked },

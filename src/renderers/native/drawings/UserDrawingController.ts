@@ -1168,7 +1168,8 @@ export class UserDrawingController implements IDrawingsRendererPort {
     }
 
     /** What the axes mark for drawings: the lone selected (or dragged) drawing's span, as bands
-     *  and chips, then the prices other drawings keep on the price scale (chips only). */
+     *  and chips, then the prices drawings keep on the price scale (chips only, in their own
+     *  colors, over the selected drawing's chips at the same price). */
     axisMarks(): DrawingAxisMarks[] {
         const out: DrawingAxisMarks[] = [];
         const id = this.interaction.activeDragId() ?? (this.selectedIds.size === 1 ? [...this.selectedIds][0]! : null);
@@ -1186,7 +1187,7 @@ export class UserDrawingController implements IDrawingsRendererPort {
         }
         const ink = contrastColor(this.deps.theme().background);
         for (const x of this.onScreen()) {
-            if (x === d || !x.visible) continue;
+            if (!x.visible) continue;
             const byColor = new Map<string, number[]>();
             x.axisPrices().forEach((price, i) => {
                 const color = opaque(x.axisPriceColor(i, ink) ?? x.style.lineColor);

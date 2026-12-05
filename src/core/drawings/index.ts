@@ -132,7 +132,7 @@ export { HeadShoulders } from './types/HeadShoulders';
 export { MeasureBox, formatDuration } from './types/MeasureBox';
 export { DatePriceRange } from './types/DatePriceRange';
 export { simulateTrade, type SimBar, type TradeSimulation } from './tradeSimulation';
-export { PositionTool, LongPosition, ShortPosition, OFFSET_UNIT_OPTIONS, POSITION_HANDLE, type PositionOffsetUnit, type PositionOrderRequest, type PositionAlertRequest } from './types/PositionTool';
+export { PositionTool, LongPosition, ShortPosition, POSITION_HANDLE, POSITION_STATS, POSITION_STAT_LABELS, RISK_UNIT_OPTIONS, QTY_PRECISION_OPTIONS, reversePosition, type PositionStat, type PositionStatsText, type PositionRiskUnit, type PositionOrderRequest, type PositionAlertRequest } from './types/PositionTool';
 export { FairValueGap } from './types/FairValueGap';
 export { OrderBlock } from './types/OrderBlock';
 export { Liquidity } from './types/Liquidity';

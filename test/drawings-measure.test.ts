@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createDrawing, deserializeDrawing, MeasureBox, POSITION_HANDLE, PositionTool, formatDuration, type Projector } from '../src/core/drawings';
+import { createDrawing, deserializeDrawing, DrawingStore, MeasureBox, POSITION_HANDLE, PositionTool, formatDuration, reversePosition, type Projector } from '../src/core/drawings';
 
 const HR = 3600000;
 
@@ -79,18 +79,59 @@ describe('drawings/position tools', () => {
         expect(short().targetOffset()).toBe(20);
         expect(short().rr()).toBeCloseTo(2, 6);
         const odd = createDrawing('position', { paneId: 'price', anchors: [{ time: 0, price: 100 }, { time: HR, price: 88.44 }, { time: HR, price: 123.94 }], props: { tick: 0.01 } })! as PositionTool;
-        expect(odd.targetLabel()).toBe('23.94');
-        expect(odd.stopLabel()).toBe('11.56');
-        expect(odd.ratioLabel()).toBe('2.07');
+        const text = odd.statsText(null);
+        expect(text.target).toBe('Target: 23.94 (23.940%) 2,394, Amount: 1517.73');
+        expect(text.stop).toBe('Stop: 11.56 (11.560%) 1,156, Amount: 750');
+        expect(text.middle).toEqual(['Open PnL: 0.00, Qty: 21.626', 'Risk/reward ratio: 2.07']);
     });
 
-    it('the label unit switches between price, ticks and percent', () => {
+    it('sizes the trade from the account and the risk', () => {
+        const d = long(); // risk 25% of 1000 = 250 over a 10-point stop
+        expect(d.qty()).toBe(25);
+        expect([d.targetAmount(), d.stopAmount()]).toEqual([1500, 750]);
+        d.applySettings({ riskUnit: 'money', risk: 100, lotSize: 2 });
+        expect(d.qty()).toBe(5);
+        expect(d.targetAmount()).toBe(1200);
+    });
+
+    it('closed and losing trades, compact stats and hidden readouts', () => {
         const d = long();
-        expect(d.targetLabel()).toBe('20.0');
-        d.applySettings({ offsetUnit: 'ticks' });
-        expect(d.targetLabel()).toBe('40');
-        d.applySettings({ offsetUnit: 'percent' });
-        expect(d.targetLabel()).toBe('40.00%');
+        const sl = d.statsText({ entryTime: 0, exitTime: HR, exitPrice: 40, reason: 'SL', win: false });
+        expect(sl.middle[0]).toBe('Closed PnL: -10.0, Qty: 25');
+        expect(sl.losing).toBe(true);
+        d.applySettings({ compact: true, 'stats.tpTicks': false, qtyPrecision: '2' });
+        const compact = d.statsText({ entryTime: 0, exitTime: HR, exitPrice: 60, reason: 'OPEN', win: true });
+        expect(compact.target).toBe('20.0 (40.000%) 1500');
+        expect(compact.middle).toEqual(['10.0 - 25.00', '2']);
+        for (const k of ['slPrice', 'slPercent', 'slTicks', 'slAmount']) d.applySettings({ [`stats.${k}`]: false });
+        expect(d.statsText(null).stop).toBeNull();
+    });
+
+    it('ticks edit the levels by their distance from the entry', () => {
+        const d = long();
+        expect([d.targetTicks, d.stopTicks]).toEqual([40, 20]);
+        d.applySettings({ targetTicks: 10, stopTicks: 4 });
+        expect(d.anchors.map((a) => a.price)).toEqual([50, 48, 55]);
+    });
+
+    it('keeps its levels on the price scale in their zone colors while price labels are on', () => {
+        const d = long();
+        expect(d.axisPrices()).toEqual([70, 50, 40]);
+        expect(d.axisPriceColor(0)).toBe(d.profitColor);
+        expect(d.axisPriceColor(2)).toBe(d.lossColor);
+        d.applySettings({ priceLabels: false });
+        expect(d.axisPrices()).toEqual([]);
+    });
+
+    it('reverses to the other side with its target and stop mirrored through the entry', () => {
+        const patch = reversePosition(long().serialize())!;
+        expect(patch.type).toBe('shortposition');
+        expect(patch.anchors!.map((a) => a.price)).toEqual([50, 60, 30]);
+        const store = new DrawingStore();
+        const d = store.add(long());
+        const turned = store.update(d.id, patch) as PositionTool;
+        expect([turned.id, turned.side, turned.zIndex, turned.rr()]).toEqual([d.id, 'short', d.zIndex, 2]);
+        expect(reversePosition(createDrawing('trendline', { paneId: 'price', anchors: [{ time: 0, price: 1 }, { time: 1, price: 2 }] })!.serialize())).toBeNull();
     });
 
     it("placing builds the default box on the tool's own side and adopts the symbol tick", () => {
@@ -126,12 +167,13 @@ describe('drawings/position tools', () => {
         expect(d.anchors[2]).toEqual({ time: 5 * HR, price: 70.5 });
     });
 
-    it('the move handle shifts the entry price alone and the whole position in time; the width handle keeps x2 right of x1', () => {
+    it('the entry handle moves the entry price and the left edge alone; the width handle keeps x2 right of x1', () => {
         const d = long();
         d.dragHandle(POSITION_HANDLE.move, { time: 2 * HR, price: 55 });
         expect(d.anchors.map((a) => a.price)).toEqual([55, 40, 70]);
+        expect(d.anchors.map((a) => a.time)).toEqual([2 * HR, 5 * HR, 5 * HR]);
+        d.dragHandle(POSITION_HANDLE.move, { time: 6 * HR, price: 55 }); // past the right edge: the time stays
         expect(d.anchors[0]!.time).toBe(2 * HR);
-        expect(d.anchors[1]!.time).toBe(7 * HR);
         d.dragHandle(POSITION_HANDLE.width, { time: 9 * HR, price: 0 });
         expect(d.anchors[1]!.time).toBe(9 * HR);
         expect(d.anchors[2]!.time).toBe(9 * HR);
@@ -148,7 +190,9 @@ describe('drawings/position tools', () => {
     it('handles sit on the left edge (move, stop, target) and the right edge (width)', () => {
         expect(long().handlePoints(proj)).toEqual([[0, 50], [0, 60], [0, 30], [5, 50]]);
         expect(long().handleCursor(POSITION_HANDLE.stop)).toBe('ns-resize');
-        expect(long().handleCursor(POSITION_HANDLE.move)).toBe('move');
+        expect(long().handleCursor(POSITION_HANDLE.move)).toBe('default');
+        expect(long().hitHandle(-7, 50, proj, 2)).toBe(0); // the entry handle reaches 7 px
+        expect(long().hitHandle(-8, 50, proj, 2)).toBe(-1);
         expect(long().handleCursor(POSITION_HANDLE.width)).toBe('ew-resize');
     });
 
@@ -179,11 +223,13 @@ describe('drawings/position tools', () => {
 
     it('round-trips fills, label settings and text styling; legacy opaque fills gain their old wash once', () => {
         const d = long();
-        d.applySettings({ profitColor: '#00ff0080', lossColor: '#ff000040', showText: false, offsetUnit: 'ticks', 'text.color': '#ffcc00', 'text.size': 'large' });
+        d.applySettings({ profitColor: '#00ff0080', lossColor: '#ff000040', accountSize: 5000, risk: 2, 'stats.qty': false, compact: true, alwaysShowStats: true, priceLabels: false, 'text.color': '#ffcc00', 'text.size': 'large' });
         const a = d.serialize();
         const round = deserializeDrawing(a)! as PositionTool;
         expect(round.serialize()).toEqual(a);
-        expect([round.profitColor, round.lossColor, round.showText, round.offsetUnit]).toEqual(['#00ff0080', '#ff000040', false, 'ticks']);
+        expect([round.profitColor, round.lossColor, round.accountSize, round.risk, round.stats.qty, round.compact, round.alwaysShowStats, round.priceLabels]).toEqual(['#00ff0080', '#ff000040', 5000, 2, false, true, true, false]);
+        const hidden = createDrawing('position', { paneId: 'price', anchors: a.anchors, props: { showText: false } })! as PositionTool;
+        expect(Object.values(hidden.stats).some(Boolean)).toBe(false); // labels hidden before stats existed stay hidden
         expect(round.text?.size).toBe('large');
         const old = createDrawing('position', { paneId: 'price', anchors: a.anchors, props: { profitColor: '#00ff00', lossColor: '#ff0000' } })! as PositionTool;
         expect([old.profitColor, old.lossColor]).toEqual(['#00ff0033', '#ff000033']);
@@ -191,7 +237,7 @@ describe('drawings/position tools', () => {
 
     it('the settings schema exposes levels, label options, both fills and text styling — no line fields', () => {
         const paths = long().schema().fields.map((f) => f.path);
-        expect(paths).toEqual(expect.arrayContaining(['entryPrice', 'targetPrice', 'stopPrice', 'offsetUnit', 'showText', 'profitColor', 'lossColor', 'text.color', 'text.size']));
+        expect(paths).toEqual(expect.arrayContaining(['entryPrice', 'targetPrice', 'stopPrice', 'accountSize', 'risk', 'stats.rr', 'compact', 'alwaysShowStats', 'priceLabels', 'profitColor', 'lossColor', 'text.color', 'text.size']));
         expect(paths).not.toContain('style.lineColor');
         expect(paths).not.toContain('direction');
     });

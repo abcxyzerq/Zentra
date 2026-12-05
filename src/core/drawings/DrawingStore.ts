@@ -49,8 +49,16 @@ export class DrawingStore {
 
     /** Apply a (possibly partial) record onto an existing drawing in place. */
     update(id: string, patch: Partial<SerializedDrawing>): Drawing | null {
-        const d = this.byId.get(id);
+        let d = this.byId.get(id);
         if (!d) return null;
+        if (patch.type && patch.type !== d.type) {
+            // A new type is a new instance under the same id and place in the stack.
+            const next = deserializeDrawing({ ...d.serialize(), ...patch, id });
+            if (!next) return null;
+            this.byId.set(id, next);
+            this.emit();
+            return next;
+        }
         if (patch.anchors) d.anchors = patch.anchors.map((p) => ({ time: p.time, price: p.price }));
         // Replace style wholesale — edit intents write back `serialize().style`, and a settings
         // reset must be able to drop keys (e.g. fillColor) that are absent from the type default.

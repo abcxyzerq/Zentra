@@ -140,7 +140,7 @@ const MAX_POINTS = 8;
 /** The least height (px) the panel takes beside the toolbar; with less it sits over it. */
 const MIN_ROOM = 200;
 /** Paths the rich sections own, kept out of the generic rows. */
-const POSITION_PATHS = new Set(['entryPrice', 'stopPrice', 'targetPrice', 'offsetUnit', 'showText']);
+const POSITION_PATHS = new Set(['entryPrice', 'stopPrice', 'targetPrice', 'targetTicks', 'stopTicks', 'accountSize', 'lotSize', 'risk', 'riskUnit', 'qtyPrecision', 'compact', 'alwaysShowStats', 'priceLabels']);
 const LEVEL_PATHS = new Set(['showRatios']);
 
 /** "Show on" shortcuts, as timeframe bands. */
@@ -551,7 +551,7 @@ export class DrawingSettingsPanel {
             f.path.startsWith('style.') ||
             f.path.startsWith('text.') ||
             f.path.startsWith('frvp.') ||
-            (d instanceof PositionTool && POSITION_PATHS.has(f.path)) ||
+            (d instanceof PositionTool && (POSITION_PATHS.has(f.path) || f.path.startsWith('stats.'))) ||
             (d.editableLevels() != null && LEVEL_PATHS.has(f.path));
         const rows: HTMLElement[] = [];
         const own = fields.filter((f) => !skip(f));

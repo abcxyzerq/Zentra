@@ -6,7 +6,7 @@ import { textOf } from '../core/i18n/text';
 import type { MenuItemDescriptor } from '@luxalgo/vela-ui/dropdown-menu';
 import { ContextMenu } from '@luxalgo/vela-ui/context-menu';
 import { widgetActions, type ContextMenuPointer, type WidgetContext } from './contributions';
-import { builtinToolTemplates, type DrawingToolTemplate, type SerializedDrawing } from '../core/drawings';
+import { builtinToolTemplates, reversePosition, type DrawingToolTemplate, type SerializedDrawing } from '../core/drawings';
 import {
     bodyItems,
     composeMenu,
@@ -65,7 +65,7 @@ export class ChartContextMenu {
         this.lastZone = this.zoneOf(e);
         this.lastPane = this.lastZone === 'price-axis' ? this.paneAt(e) : null;
         this.lastDrawing = this.lastZone === 'body' ? this.drawingAt() : null;
-        if (this.lastDrawing) return drawingItems({ locked: this.lastDrawing.locked === true, templates: this.templatesOf(this.lastDrawing).map((tp) => textOf(this.chart?.i18n, tp.label ?? tp.name)) }, this.chart.i18n);
+        if (this.lastDrawing) return drawingItems({ locked: this.lastDrawing.locked === true, reversible: reversePosition(this.lastDrawing) != null, templates: this.templatesOf(this.lastDrawing).map((tp) => textOf(this.chart?.i18n, tp.label ?? tp.name)) }, this.chart.i18n);
         return this.itemsFor(this.lastZone);
     };
     /** The drawing the open menu acts on (a right-click that landed on one), else null. */
@@ -140,6 +140,10 @@ export class ChartContextMenu {
         else if (action === 'back') drawings.sendToBack(d.id);
         else if (action === 'clone') drawings.clone(d.id);
         else if (action === 'copy') drawings.copyToClipboard([d.id]);
+        else if (action === 'reverse') {
+            const patch = reversePosition(d);
+            if (patch) drawings.update(d.id, patch);
+        }
         else if (action === 'lock') drawings.lock(d.id, d.locked !== true);
         else if (action === 'hide') drawings.show(d.id, false);
         else if (action === 'remove') drawings.remove(d.id);
