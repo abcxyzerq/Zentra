@@ -8,11 +8,13 @@
 //| listener and relays requests from the chart.                     |
 //+------------------------------------------------------------------+
 #property copyright "Zentra contributors"
-#property version   "1.12"
+#property version   "1.14"
 #property description "Streams symbols, history, live bars and closed deals to Zentra,"
 #property description "and places, closes and cancels the orders you confirm there."
 
 #include <Trade\Trade.mqh>
+// Keep ZentraTickSync.mq5 next to this file: compiling this Expert Advisor builds it in.
+#resource "ZentraTickSync.ex5"
 
 enum ENUM_ZENTRA_TIME_MODE
   {
@@ -39,6 +41,15 @@ input uint                InpDeviationPoints    = 20;             // Max slippag
 #define ZENTRA_SEND_STALLS    500
 #define ZENTRA_BARS_PER_SEND  1000
 #define ZENTRA_DEALS_PER_PAGE 2000
+// The most ticks, in server-time ms, a seconds-timeframe request reads when it has no start.
+#define ZENTRA_TICK_SPAN_MS   345600000
+#define ZENTRA_TICK_SYNC      "::ZentraTickSync.ex5"
+// How often the symbols on Zentra's charts are checked for this month's ticks, and how long
+// one symbol's download holds the next one back.
+#define ZENTRA_WARM_MS        5000
+#define ZENTRA_WARM_STALL_MS  60000
+// How often a ZentraTickSync helper still waiting for ticks is reloaded to check again.
+#define ZENTRA_TICK_RECHECK_MS 3000
 
 struct ZentraSub
   {
@@ -48,6 +59,17 @@ struct ZentraSub
    datetime          last;
    double            o, h, l, c;
    long              v;
+   int               secs;    // A seconds timeframe built from ticks; 0 for a terminal timeframe.
+   ulong             lastMsc; // The newest tick a seconds stream has folded in.
+  };
+
+// A ZentraTickSync helper still bringing in a symbol's ticks.
+struct ZentraTickLoad
+  {
+   string            symbol;
+   int               handle;
+   ulong             started;
+   ulong             loaded;
   };
 
 int     g_socket     = INVALID_HANDLE;
@@ -59,6 +81,8 @@ int     g_lastErr    = 0;
 bool    g_nyClose    = false;
 int     g_offset     = 0;
 ZentraSub g_subs[];
+ZentraTickLoad g_tickLoads[];
+ulong   g_lastWarm   = 0;
 CTrade  g_trade;
 // The account the last hello described: a change is announced with a new hello.
 string  g_helloAccount = "";
@@ -81,6 +105,9 @@ int OnInit()
 void OnDeinit(const int reason)
   {
    EventKillTimer();
+   for(int i = 0; i < ArraySize(g_tickLoads); i++)
+      IndicatorRelease(g_tickLoads[i].handle);
+   ArrayFree(g_tickLoads);
    Disconnect("");
    Comment("");
   }
@@ -113,6 +140,11 @@ void OnTimer()
      }
    if(now - g_lastDetect >= ZENTRA_DETECT_MS)
       DetectServerTime();
+   if(now - g_lastWarm >= ZENTRA_WARM_MS)
+     {
+      g_lastWarm = now;
+      WarmTicks();
+     }
   }
 
 //+------------------------------------------------------------------+
@@ -339,7 +371,7 @@ void SendHello()
               + "\",\"build\":" + IntegerToString(TerminalInfoInteger(TERMINAL_BUILD))
               + ",\"offset\":" + IntegerToString(g_offset)
               + ",\"usDst\":" + (g_nyClose ? "true" : "false")
-              + ",\"deals\":true}";
+              + ",\"deals\":true,\"seconds\":true}";
    SendLine(s);
   }
 
@@ -398,8 +430,9 @@ void OpBars(const long id, const string &line)
   {
    string sym = JsonGetString(line, "symbol");
    string key = JsonGetString(line, "tf");
-   ENUM_TIMEFRAMES tf;
-   if(!ParseTimeframe(key, tf))
+   ENUM_TIMEFRAMES tf = PERIOD_M1;
+   int secs = ParseSeconds(key);
+   if(secs == 0 && !ParseTimeframe(key, tf))
      {
       SendError(id, "unsupported-timeframe", key);
       return;
@@ -407,6 +440,11 @@ void OpBars(const long id, const string &line)
    if(!SymbolSelect(sym, true))
      {
       SendError(id, "unknown-symbol", sym);
+      return;
+     }
+   if(secs > 0)
+     {
+      OpSecondBars(id, line, sym, secs);
       return;
      }
    long fromMs = (long)JsonGetNumber(line, "from", 0);
@@ -455,8 +493,12 @@ void OpBars(const long id, const string &line)
       if(n > InpMaxBars)
          first = n - InpMaxBars;
 
-   // One JSON line, written in batches so no single string grows to megabytes.
-   int digits = (int)SymbolInfoInteger(sym, SYMBOL_DIGITS);
+   SendBars(id, r, first, last, tf, (int)SymbolInfoInteger(sym, SYMBOL_DIGITS));
+  }
+
+// One JSON line, written in batches so no single string grows to megabytes.
+void SendBars(const long id, const MqlRates &r[], const int first, const int last, const ENUM_TIMEFRAMES tf, const int digits)
+  {
    string out = "{\"id\":" + IntegerToString(id) + ",\"ok\":true,\"data\":[";
    for(int i = first; i < last; i++)
      {
@@ -472,6 +514,272 @@ void OpBars(const long id, const string &line)
      }
    StringAdd(out, "]}\n");
    SendRaw(out);
+  }
+
+//+------------------------------------------------------------------+
+//| Seconds timeframes, built from the terminal's ticks               |
+//+------------------------------------------------------------------+
+int ParseSeconds(const string key)
+  {
+   if(key == "15S") return(15);
+   if(key == "30S") return(30);
+   return(0);
+  }
+
+// A tick's price: the bid, as the terminal draws its own bars, else the last trade.
+double TickPrice(const MqlTick &t)
+  {
+   return(t.bid > 0 ? t.bid : t.last);
+  }
+
+long TickVolume(const MqlTick &t)
+  {
+   return(t.volume > 0 ? (long)t.volume : 1);
+  }
+
+// Folds ticks into bars of `secs` seconds, stamped in server time like the terminal's own.
+int TicksToBars(const MqlTick &ticks[], const int n, const int secs, MqlRates &bars[])
+  {
+   int m = 0;
+   ArrayResize(bars, 0, n / 8 + 16);
+   for(int i = 0; i < n; i++)
+     {
+      double p = TickPrice(ticks[i]);
+      if(p <= 0)
+         continue;
+      datetime t = (datetime)((long)(ticks[i].time_msc / 1000) / secs * secs);
+      if(m == 0 || bars[m - 1].time != t)
+        {
+         ArrayResize(bars, m + 1, n / 8 + 16);
+         bars[m].time = t;
+         bars[m].open = p;
+         bars[m].high = p;
+         bars[m].low = p;
+         bars[m].close = p;
+         bars[m].tick_volume = TickVolume(ticks[i]);
+         bars[m].real_volume = 0;
+         bars[m].spread = 0;
+         m++;
+        }
+      else
+        {
+         if(p > bars[m - 1].high)
+            bars[m - 1].high = p;
+         if(p < bars[m - 1].low)
+            bars[m - 1].low = p;
+         bars[m - 1].close = p;
+         bars[m - 1].tick_volume += TickVolume(ticks[i]);
+        }
+     }
+   return(m);
+  }
+
+// Ticks from `from` to `to` (server-time ms). While the terminal is still syncing them a first
+// answer can be partial: wait for a clean one, up to the history wait.
+int CopyTicksWait(const string sym, MqlTick &ticks[], const ulong from, const ulong to)
+  {
+   ulong deadline = GetTickCount64() + InpHistoryWaitMs;
+   while(true)
+     {
+      ResetLastError();
+      int n = CopyTicksRange(sym, ticks, COPY_TICKS_ALL, from, to);
+      if(n >= 0 && GetLastError() == 0)
+         return(n);
+      if(GetTickCount64() >= deadline)
+         return(n);
+      Sleep(100);
+     }
+  }
+
+// The first moment of the current month in server time, in ms. The terminal keeps ticks in
+// one file per month and downloads a whole month the first time any of it is asked for.
+// Seconds timeframes stop here, so they only ever need the month ZentraTickSync brings in.
+ulong MonthStartMs()
+  {
+   MqlDateTime d;
+   TimeToStruct(TimeTradeServer(), d);
+   d.day = 1;
+   d.hour = 0;
+   d.min = 0;
+   d.sec = 0;
+   return((ulong)StructToTime(d) * 1000);
+  }
+
+void OpSecondBars(const long id, const string &line, const string sym, const int secs)
+  {
+   long fromMs = (long)JsonGetNumber(line, "from", 0);
+   long toMs   = (long)JsonGetNumber(line, "to", 0);
+   int  limit  = (int)JsonGetNumber(line, "limit", 0);
+   int  want   = limit > 0 ? limit : ZENTRA_DEFAULT_BARS;
+   if(want > InpMaxBars)
+      want = InpMaxBars;
+   ulong stop  = toMs > 0 ? (ulong)ToServer(toMs, PERIOD_M1) * 1000 + 999 : (ulong)(TimeTradeServer() + 60) * 1000;
+   ulong floor = MonthStartMs();
+   MqlTick ticks[];
+   MqlRates bars[];
+   int m = 0;
+   if(stop < floor)
+     {
+      SendBars(id, bars, 0, 0, PERIOD_M1, 0);
+      return;
+     }
+   if(!TicksReady(sym, true))
+     {
+      SendError(id, "history-loading", "Ticks are still downloading for " + sym);
+      return;
+     }
+   // Without a start, reach back as far as `want` bars take, and further across a market
+   // pause such as a weekend, up to ZENTRA_TICK_SPAN_MS of ticks.
+   ulong span = (ulong)want * secs * 1000;
+   for(int pass = 0; pass < 4; pass++)
+     {
+      if(span > ZENTRA_TICK_SPAN_MS)
+         span = ZENTRA_TICK_SPAN_MS;
+      ulong from = fromMs > 0 ? (ulong)ToServer(fromMs, PERIOD_M1) * 1000 : (stop > span ? stop - span : 0);
+      if(from < floor)
+         from = floor;
+      int n = CopyTicksWait(sym, ticks, from, stop);
+      if(n < 0)
+        {
+         SendError(id, "history-loading", "Ticks are still downloading for " + sym);
+         return;
+        }
+      m = TicksToBars(ticks, n, secs, bars);
+      if(fromMs > 0 || m >= want || span >= ZENTRA_TICK_SPAN_MS || from <= floor)
+         break;
+      span *= 4;
+     }
+   int first = 0, last = m;
+   if(fromMs > 0 && limit > 0 && m > limit)
+      last = limit;
+   else
+      if(m > want)
+         first = m - want;
+   SendBars(id, bars, first, last, PERIOD_M1, (int)SymbolInfoInteger(sym, SYMBOL_DIGITS));
+  }
+
+void PollSecondSub(const int i)
+  {
+   int secs = g_subs[i].secs;
+   if(!TicksReady(g_subs[i].symbol, true))
+      return;
+   // The first poll starts at the forming bar's open.
+   ulong from = g_subs[i].lastMsc > 0 ? g_subs[i].lastMsc + 1 : (ulong)((long)TimeTradeServer() / secs * secs) * 1000;
+   MqlTick t[];
+   int n = CopyTicksRange(g_subs[i].symbol, t, COPY_TICKS_ALL, from, (ulong)(TimeTradeServer() + 60) * 1000);
+   if(n <= 0)
+      return;
+   for(int k = 0; k < n; k++)
+     {
+      double p = TickPrice(t[k]);
+      if(p <= 0)
+         continue;
+      datetime bt = (datetime)((long)(t[k].time_msc / 1000) / secs * secs);
+      if(bt != g_subs[i].last)
+        {
+         // Finish the bar that just closed before opening the next one.
+         if(g_subs[i].last != 0)
+            SendSubBar(i);
+         g_subs[i].last = bt;
+         g_subs[i].o = p;
+         g_subs[i].h = p;
+         g_subs[i].l = p;
+         g_subs[i].c = p;
+         g_subs[i].v = TickVolume(t[k]);
+        }
+      else
+        {
+         g_subs[i].h = MathMax(g_subs[i].h, p);
+         g_subs[i].l = MathMin(g_subs[i].l, p);
+         g_subs[i].c = p;
+         g_subs[i].v += TickVolume(t[k]);
+        }
+     }
+   g_subs[i].lastMsc = t[n - 1].time_msc;
+   if(g_subs[i].last != 0)
+      SendSubBar(i);
+  }
+
+// Whether this month's ticks of `sym` are in the terminal, so CopyTicks answers at once.
+// If not and `start` is set, a ZentraTickSync helper brings them in without holding the EA.
+bool TicksReady(const string sym, const bool start)
+  {
+   int k = FindTickLoad(sym);
+   string flag = "ZentraTicks." + sym;
+   if(GlobalVariableCheck(flag) && (ulong)GlobalVariableGet(flag) == MonthStartMs() / 1000)
+     {
+      if(k >= 0)
+        {
+         IndicatorRelease(g_tickLoads[k].handle);
+         ArrayRemove(g_tickLoads, k, 1);
+        }
+      return(true);
+     }
+   ulong now = GetTickCount64();
+   if(k >= 0 && now - g_tickLoads[k].loaded >= ZENTRA_TICK_RECHECK_MS)
+     {
+      // A fresh copy checks again once it loads: the helper has no timer of its own.
+      IndicatorRelease(g_tickLoads[k].handle);
+      g_tickLoads[k].handle = iCustom(sym, PERIOD_M1, ZENTRA_TICK_SYNC);
+      g_tickLoads[k].loaded = now;
+      if(g_tickLoads[k].handle == INVALID_HANDLE)
+        {
+         ReportError(GetLastError(), "iCustom(ZentraTickSync)");
+         ArrayRemove(g_tickLoads, k, 1);
+        }
+     }
+   if(k < 0 && start)
+     {
+      int h = iCustom(sym, PERIOD_M1, ZENTRA_TICK_SYNC);
+      if(h == INVALID_HANDLE)
+         ReportError(GetLastError(), "iCustom(ZentraTickSync)");
+      else
+        {
+         int n = ArraySize(g_tickLoads);
+         ArrayResize(g_tickLoads, n + 1);
+         g_tickLoads[n].symbol = sym;
+         g_tickLoads[n].handle = h;
+         g_tickLoads[n].started = now;
+         g_tickLoads[n].loaded = now;
+        }
+     }
+   return(false);
+  }
+
+int FindTickLoad(const string sym)
+  {
+   for(int i = 0; i < ArraySize(g_tickLoads); i++)
+      if(g_tickLoads[i].symbol == sym)
+         return(i);
+   return(-1);
+  }
+
+// Brings in this month's ticks for the symbols on Zentra's charts before a seconds timeframe
+// asks for them, one symbol at a time so the download leaves the chart's own requests room.
+// A symbol still loading after ZENTRA_WARM_STALL_MS keeps loading but no longer holds the next.
+void WarmTicks()
+  {
+   ulong now = GetTickCount64();
+   for(int i = ArraySize(g_tickLoads) - 1; i >= 0; i--)
+      if(!TicksReady(g_tickLoads[i].symbol, false) && now - g_tickLoads[i].started < ZENTRA_WARM_STALL_MS)
+         return;
+   for(int i = 0; i < ArraySize(g_subs); i++)
+      if(FindTickLoad(g_subs[i].symbol) < 0 && !TicksReady(g_subs[i].symbol, true))
+         return;
+  }
+
+void SendSubBar(const int i)
+  {
+   MqlRates bar;
+   bar.time = g_subs[i].last;
+   bar.open = g_subs[i].o;
+   bar.high = g_subs[i].h;
+   bar.low = g_subs[i].l;
+   bar.close = g_subs[i].c;
+   bar.tick_volume = g_subs[i].v;
+   bar.real_volume = 0;
+   bar.spread = 0;
+   SendBar(i, bar);
   }
 
 //+------------------------------------------------------------------+
@@ -914,15 +1222,18 @@ void OpSubscribe(const string &line)
   {
    string sym = JsonGetString(line, "symbol");
    string key = JsonGetString(line, "tf");
-   ENUM_TIMEFRAMES tf;
-   if(!ParseTimeframe(key, tf) || FindSub(sym, key) >= 0 || !SymbolSelect(sym, true))
+   ENUM_TIMEFRAMES tf = PERIOD_M1;
+   int secs = ParseSeconds(key);
+   if((secs == 0 && !ParseTimeframe(key, tf)) || FindSub(sym, key) >= 0 || !SymbolSelect(sym, true))
       return;
    int n = ArraySize(g_subs);
    ArrayResize(g_subs, n + 1);
-   g_subs[n].symbol = sym;
-   g_subs[n].tfKey  = key;
-   g_subs[n].tf     = tf;
-   g_subs[n].last   = 0;
+   g_subs[n].symbol  = sym;
+   g_subs[n].tfKey   = key;
+   g_subs[n].tf      = tf;
+   g_subs[n].last    = 0;
+   g_subs[n].secs    = secs;
+   g_subs[n].lastMsc = 0;
    PollSub(n);
    ShowStatus();
   }
@@ -941,6 +1252,11 @@ void OpUnsubscribe(const string &line)
 
 void PollSub(const int i)
   {
+   if(g_subs[i].secs > 0)
+     {
+      PollSecondSub(i);
+      return;
+     }
    MqlRates r[];
    int n = CopyRates(g_subs[i].symbol, g_subs[i].tf, 0, 2, r);
    if(n <= 0)

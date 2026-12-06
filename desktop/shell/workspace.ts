@@ -26,7 +26,7 @@ import { installQuickWheel, registerFavoritesSetting } from './quick-wheel';
 // their charts here, so a pop-out has every tool, panel and trading control a tab has.
 
 /** Every interval the terminal serves, plus 45 minutes, which the provider builds from 15-minute bars. */
-export const DESKTOP_TIMEFRAMES = ['1', '2', '3', '4', '5', '6', '10', '12', '15', '20', '30', '45', '60', '120', '180', '240', '360', '480', '720', 'D', 'W', 'M'];
+export const DESKTOP_TIMEFRAMES = ['15S', '30S', '1', '2', '3', '4', '5', '6', '10', '12', '15', '20', '30', '45', '60', '120', '180', '240', '360', '480', '720', 'D', 'W', 'M'];
 
 type Toast = VelaWorkspace['toast'];
 

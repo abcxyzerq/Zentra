@@ -37,9 +37,11 @@ the orders you confirm in Zentra's **Trade** panel. It never trades on its own. 
 reads the account's closed deals for local apps that ask Zentra for them, such as a trade
 journal on this computer; those requests only read.
 
-1. In MetaTrader 5, open **File > Open Data Folder** and copy `ZentraBridge.mq5` into
-   `MQL5/Experts/`. In the Navigator, right-click **Expert Advisors** and choose
-   **Refresh**, or open the file in MetaEditor and compile it.
+1. In MetaTrader 5, open **File > Open Data Folder** and copy `ZentraBridge.mq5` and
+   `ZentraTickSync.mq5` together into `MQL5/Experts/`. Open `ZentraBridge.mq5` in
+   MetaEditor and compile it: that builds `ZentraTickSync` into it too. The helper brings
+   each symbol's ticks into the terminal in the background for the 15- and 30-second
+   timeframes, so the Expert Advisor keeps serving other charts meanwhile.
 2. Open **Tools > Options > Expert Advisors**, select **Allow WebRequest for listed URL**,
    and add `127.0.0.1`. The terminal blocks the Expert Advisor's connection without it
    (error 4014 in the **Experts** log).

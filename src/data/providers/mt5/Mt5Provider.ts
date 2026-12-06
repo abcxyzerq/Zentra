@@ -7,12 +7,13 @@ import { mt5SymbolIcon } from './symbol-icons';
 /** Where Zentra's bridge accepts chart connections. */
 export const DEFAULT_MT5_BRIDGE_URL = 'ws://127.0.0.1:18766';
 
-/** Timeframes the terminal serves natively (canonical keys). */
-const NATIVE = new Set(['1', '2', '3', '4', '5', '6', '10', '12', '15', '20', '30', '60', '120', '180', '240', '360', '480', '720', 'D', 'W', 'M']);
+/** Timeframes the bridge serves natively (canonical keys). The seconds are built from ticks by ZentraBridge 1.14 and later. */
+const NATIVE = new Set(['15S', '30S', '1', '2', '3', '4', '5', '6', '10', '12', '15', '20', '30', '60', '120', '180', '240', '360', '480', '720', 'D', 'W', 'M']);
 const NATIVE_MINUTES = [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720];
-const SUPPORTED_TIMEFRAMES = ['1', '2', '3', '4', '5', '6', '10', '12', '15', '20', '30', '45', '60', '120', '180', '240', '360', '480', '720', 'D', 'W', 'M'];
+const SUPPORTED_TIMEFRAMES = ['15S', '30S', '1', '2', '3', '4', '5', '6', '10', '12', '15', '20', '30', '45', '60', '120', '180', '240', '360', '480', '720', 'D', 'W', 'M'];
 
 const TF_NORMALIZE: Record<string, string> = {
+    '15s': '15S', '30s': '30S',
     '1m': '1', '2m': '2', '3m': '3', '4m': '4', '5m': '5', '6m': '6', '10m': '10', '12m': '12', '15m': '15', '20m': '20', '30m': '30', '45m': '45',
     '1h': '60', '2h': '120', '3h': '180', '4h': '240', '6h': '360', '8h': '480', '12h': '720',
     '1d': 'D', '1w': 'W', '1mo': 'M', '1D': 'D', '1W': 'W', '1M': 'M', '4H': '240',
@@ -20,6 +21,8 @@ const TF_NORMALIZE: Record<string, string> = {
 
 /** History is still downloading in the terminal: retry this many times, this far apart. */
 const HISTORY_RETRIES = 20;
+/** A seconds timeframe waits for a month of ticks, which can take minutes on a slow line. */
+const TICK_HISTORY_RETRIES = 360;
 const HISTORY_RETRY_MS = 500;
 const RECONNECT_MIN_MS = 1_000;
 const RECONNECT_MAX_MS = 10_000;
@@ -218,7 +221,14 @@ export class Mt5Provider implements DataProvider {
     async getBars(ticker: string, timeframe: string, range: BarRange): Promise<OHLCV[]> {
         const symbol = this.resolveTicker(ticker);
         const tf = normalizeTf(timeframe);
-        if (NATIVE.has(tf)) return this.fetchBars(symbol, tf, range);
+        if (NATIVE.has(tf)) {
+            return this.fetchBars(symbol, tf, range).catch((err: unknown) => {
+                if (err instanceof Mt5Error && err.code === 'unsupported-timeframe' && tf.endsWith('S')) {
+                    throw new Mt5Error('unsupported-timeframe', `The ${timeframe} timeframe needs ZentraBridge 1.14 or later: update the Expert Advisor in MetaTrader 5`);
+                }
+                throw err;
+            });
+        }
         const minutes = /^\d+$/.test(tf) ? Number(tf) : NaN;
         const sub = subTimeframe(minutes);
         if (sub == null) throw new Mt5Error('unsupported-timeframe', `MetaTrader 5 does not serve the ${timeframe} timeframe`);
@@ -317,13 +327,14 @@ export class Mt5Provider implements DataProvider {
 
     private async fetchBars(symbol: string, tf: string, range: BarRange): Promise<OHLCV[]> {
         const params = windowParams(tf, range);
+        const retries = tf.endsWith('S') ? TICK_HISTORY_RETRIES : HISTORY_RETRIES;
         for (let attempt = 0; ; attempt++) {
             try {
                 const rows = await this.request<Mt5BarRow[]>('bars', { symbol, tf, ...params });
                 const bars = dedupeSorted(rows.map(rowToBar));
                 return params.to == null && range.to != null ? bars.filter((b) => b.time <= range.to!) : bars;
             } catch (err) {
-                if (!(err instanceof Mt5Error) || err.code !== 'history-loading' || attempt >= HISTORY_RETRIES) throw err;
+                if (!(err instanceof Mt5Error) || err.code !== 'history-loading' || attempt >= retries) throw err;
                 await sleep(HISTORY_RETRY_MS);
             }
         }

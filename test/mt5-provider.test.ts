@@ -109,6 +109,23 @@ describe('Mt5Provider requests', () => {
         p.dispose();
     });
 
+    it('keeps retrying a seconds timeframe while a month of ticks downloads', async () => {
+        vi.useFakeTimers();
+        const { p, socket } = provider();
+        const bars = p.getBars('EURUSD', '15S', { limit: 1 });
+        await vi.advanceTimersByTimeAsync(0);
+        socket().open();
+        await vi.advanceTimersByTimeAsync(0);
+        // Past the 20 retries a minute timeframe gets.
+        for (let i = 0; i < 40; i++) {
+            socket().reply('bars', { error: 'history-loading', message: 'downloading' }, false);
+            await vi.advanceTimersByTimeAsync(600);
+        }
+        socket().reply('bars', [[0, 1, 1, 1, 1, 1]]);
+        expect(await bars).toHaveLength(1);
+        p.dispose();
+    });
+
     it('builds timeframes the terminal lacks from a dividing native timeframe', async () => {
         const { p, socket } = provider();
         const bars = p.getBars('EURUSD', '45', { limit: 1 });
@@ -139,6 +156,23 @@ describe('Mt5Provider requests', () => {
         expect(lastSent(socket())).toMatchObject({ tf: 'D', from: 60 * MIN, to: 75 * MIN });
         socket().reply('bars', []);
         await daily;
+        p.dispose();
+    });
+
+    it('asks the bridge for second bars as they are, and names the bridge update an older one needs', async () => {
+        const { p, socket } = provider();
+        const bars = p.getBars('NAS100', '15s', { from: 60_000, to: 120_000 });
+        await flush();
+        socket().open();
+        await flush();
+        expect(lastSent(socket())).toMatchObject({ op: 'bars', tf: '15S', from: 60_000, to: 120_000 });
+        socket().reply('bars', [[60_000, 1, 2, 0, 1, 3], [75_000, 1, 2, 0, 1, 2]]);
+        expect((await bars).map((b) => b.time)).toEqual([60_000, 75_000]);
+
+        const old = p.getBars('NAS100', '30S', { limit: 10 });
+        await flush();
+        socket().reply('bars', { error: 'unsupported-timeframe', message: '30S' }, false);
+        await expect(old).rejects.toMatchObject({ code: 'unsupported-timeframe', message: expect.stringContaining('ZentraBridge 1.14') });
         p.dispose();
     });
 
