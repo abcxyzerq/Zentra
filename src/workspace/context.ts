@@ -7,6 +7,7 @@ import type { DockedStrip, DockStripOptions, PanelDockView, SidebarControl, Topb
 import type { ChartCell } from './ChartCell';
 import type { WorkspaceReplay } from './WorkspaceReplay';
 import type { Translator } from '../core/i18n/types';
+import type { ToastContent } from '../widget/toast';
 
 /** The extended context a workspace hands to contributed actions/attachments. */
 export interface WorkspaceWidgetContext extends WidgetContext {
@@ -35,7 +36,7 @@ export interface ContextHost {
     root: HTMLElement;
     /** The workspace's translator (one object for its lifetime). */
     i18n: Translator;
-    toast(message: string, kind?: 'info' | 'success' | 'error'): void;
+    toast(message: ToastContent, kind?: 'info' | 'success' | 'error'): void;
     /** Debounced dirty mark — third-party persistable state changed (`ctx.stateChanged()`). */
     stateDirty(): void;
     replay: WorkspaceReplay;

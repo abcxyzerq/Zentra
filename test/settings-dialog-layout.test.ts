@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-// The chart settings tabs: Symbol, Appearance, Status line, Scales, Advanced — each group in
-// the tab it belongs to, under the id it had before, and the earlier tab names still land.
+// The chart settings tabs: Appearance (with the chart type) and Advanced (with the scales and the
+// status line) — each group in the tab it belongs to, under the id it had before, and the earlier
+// tab names still land.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 (globalThis as { CSS?: unknown }).CSS ??= { escape: (v: string) => v };
@@ -11,6 +12,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 };
 
 import { VelaWorkspace } from '../src/workspace/VelaWorkspace';
+import { registerSettingsSection } from '../src/plugin';
 
 beforeAll(() => {
     Element.prototype.animate ??= (() => ({ cancel() {}, finish() {}, addEventListener() {} })) as unknown as Element['animate'];
@@ -43,22 +45,47 @@ async function open(section?: string) {
 }
 
 describe('chart settings layout', () => {
-    it('groups the settings into five tabs by what they change', async () => {
+    it('groups the settings into two tabs: how the chart looks, and the rest', async () => {
         const { tabs, tabOf } = await open();
-        expect(tabs).toEqual(['Symbol', 'Appearance', 'Status line', 'Scales', 'Advanced']);
-        expect(tabOf('[data-sd-id="symbol.type"]')).toBe('Symbol');
+        expect(tabs).toEqual(['Appearance', 'Advanced']);
+        expect(tabOf('[data-sd-id="symbol.type"]')).toBe('Appearance');
         expect(tabOf('[data-sd-id="canvas.background.color"]')).toBe('Appearance');
         expect(tabOf('[data-sd-id="canvas.grid.vertical"]')).toBe('Appearance');
         expect(tabOf('[data-sd-id="scales.crosshair.color"]')).toBe('Appearance');
-        expect(tabOf('[data-sd-id="scales.price-scale.mode"]')).toBe('Scales');
-        expect(tabOf('[data-sd-id="scales.price-scale.bid-ask-lines"]')).toBe('Scales');
-        expect(tabOf('[data-sd-id="canvas.margins.right"]')).toBe('Scales');
+        expect(tabOf('[data-sd-id="scales.price-scale.mode"]')).toBe('Advanced');
+        expect(tabOf('[data-sd-id="scales.price-scale.bid-ask-lines"]')).toBe('Advanced');
+        expect(tabOf('[data-sd-id="canvas.margins.right"]')).toBe('Advanced');
         expect(tabOf('[data-sd-id="symbol.animation.zoom"]')).toBe('Advanced');
     });
 
     it('still opens on a tab by its earlier name', async () => {
         expect((await open('Canvas')).shown()).toBe('Appearance');
         ws?.destroy();
-        expect((await open('Scales and lines')).shown()).toBe('Scales');
+        expect((await open('Scales and lines')).shown()).toBe('Advanced');
+        ws?.destroy();
+        expect((await open('Symbol')).shown()).toBe('Appearance');
+        ws?.destroy();
+        expect((await open('Scales')).shown()).toBe('Advanced');
+    });
+
+    it('shows a host text row and commits what the user types once they leave it', async () => {
+        let value = 'old';
+        const off = registerSettingsSection({
+            id: 'test.text',
+            title: 'Text test',
+            rows: () => [{ kind: 'text', label: 'Token', id: 'token', placeholder: 'paste here', get: () => value, set: (v) => (value = v) }],
+        });
+        try {
+            await open('Text test');
+            const input = document.querySelector<HTMLInputElement>('input[placeholder="paste here"]');
+            expect(input?.value).toBe('old');
+            input!.value = 'new';
+            input!.dispatchEvent(new Event('input'));
+            expect(value).toBe('old');
+            input!.dispatchEvent(new Event('blur'));
+            expect(value).toBe('new');
+        } finally {
+            off();
+        }
     });
 });

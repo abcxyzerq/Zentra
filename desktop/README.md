@@ -94,6 +94,16 @@ symbol; its header shows whether the account is demo or real, and the equity.
   entry sits against the market.
 - **Confirm.** Every order, close and cancel needs a second click on the same button
   within five seconds; a bar on the button shows the time left.
+- **Account guards** hold back new orders that would break a prop firm's rules: around
+  high-impact news, past a daily loss you set (floating losses count, and an order whose stop
+  would cross the limit is refused too), without a stop loss or over a risk cap, against an
+  open trade on the same symbol, past a number of open trades, or past a number of orders a
+  minute. Each guard has its own switch and limit, saved per account. They apply to the
+  MetaTrader 5 account only and never block closing, cancelling or moving a stop. The day
+  starts at 00:00 server time (17:00 New York); its starting balance is the higher of balance
+  and equity at that moment when Zentra was running, and otherwise the balance before the
+  day's closed deals. News comes from a public weekly economic calendar, fetched with the
+  system's `curl` once an hour while the news guard is on.
 
 ### On the chart
 
@@ -105,6 +115,15 @@ dashed for a pending order, dotted for a stop loss (orange) or take profit (gree
   an entry to add a missing one. Press Esc while dragging to cancel.
 - Click **×** on a tag, then click again within five seconds, to close the position, cancel the
   order, or remove the stop loss or take profit.
+- Click **BE** on a position's tag, then again, to move its stop loss to the entry, or a few
+  ticks past it in the trade's favor; set how many under **Trading** in the chart settings.
+- Right-click the chart and choose **Add alert at this price** to set a price alert there. Click
+  **×** on its tag to remove it.
+
+The account's closed trades of the last days show on each chart of their symbol: an arrow and
+the lots and price at every fill, and a dashed line from entry to exit, green for a profit and
+red for a loss. Zentra also sends a system notification for every fill and price alert. Both
+can be turned off under **Trading** in the chart settings.
 
 An open position's entry cannot move. A change the broker rejects snaps back, and the reason
 appears as a message.
@@ -135,11 +154,11 @@ popped-out chart has every tool and trading control a tab has.
 
 - `trading/` — the account feed and which account each tab trades on, the Trade panel and
   its ticket, the price lines of positions, orders and the ticket, one-click Buy and Sell,
-  fill sounds and price alerts.
+  fill sounds, system notifications, price alerts, closed trades and the account guards.
 - `replay/` — the bar replay strip, its demo account and session times.
 - `shell/` — the window around the charts: tabs, theme, presets and layouts, shortcuts, the
   quick wheel (hold Alt over a chart), pop-out windows and the Journal panel.
 - `lib/` — small helpers every module shares: element building, change listeners, stored
   settings, number formats and the bridge to the app shell.
-- `indicators/` — the built-in Killzones and HTF Candles; `mt5/` — the ZentraBridge Expert
+- `indicators/` — the built-in Killzones, HTF Candles, Macros, SMT and Session Volume Profile; `mt5/` — the ZentraBridge Expert
   Advisor.

@@ -99,6 +99,18 @@ export function registerBuiltinLayouts(): void {
     registerLayout({ id: '2v', label: msg('workspace.layout.stacked', '2 stacked'), cols: [1], rows: [1, 1], cells: slots(2) });
     registerLayout({ id: '4', label: msg('workspace.layout.grid4', '4 grid'), cols: [1, 1], rows: [1, 1], cells: slots(4) });
     registerLayout({ id: '8', label: msg('workspace.layout.grid8', '8 grid'), cols: [1, 1, 1, 1], rows: [1, 1], cells: slots(8) });
+    // Split layouts: one big cell beside smaller ones. The big cell is always `c1`, so the chart
+    // in front when switching from a single chart keeps the big spot.
+    const split = (id: string, label: MessageLike, cols: number[], rows: number[], areas: string[]): void => {
+        const n = new Set(areas.join(' ').split(' ')).size;
+        registerLayout({ id, label, cols, rows, areas, cells: slots(n).map((c) => ({ ...c, area: c.id })) });
+    };
+    split('3-left', msg('workspace.layout.bigLeft2', 'Big left, 2 right'), [1, 1], [1, 1], ['c1 c2', 'c1 c3']);
+    split('4-left', msg('workspace.layout.bigLeft3', 'Big left, 3 right'), [1, 1], [1, 1, 1], ['c1 c2', 'c1 c3', 'c1 c4']);
+    split('3-right', msg('workspace.layout.bigRight2', '2 left, big right'), [1, 1], [1, 1], ['c2 c1', 'c3 c1']);
+    split('3-top', msg('workspace.layout.bigTop2', 'Big top, 2 bottom'), [1, 1], [1, 1], ['c1 c1', 'c2 c3']);
+    split('4-top', msg('workspace.layout.bigTop3', 'Big top, 3 bottom'), [1, 1, 1], [1, 1], ['c1 c1 c1', 'c2 c3 c4']);
+    split('3-bottom', msg('workspace.layout.bigBottom2', '2 top, big bottom'), [1, 1], [1, 1], ['c2 c3', 'c1 c1']);
 }
 
 // ── dynamic layouts (the topbar's grid picker) ──────────────────────────────

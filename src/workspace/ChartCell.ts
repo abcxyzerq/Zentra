@@ -47,6 +47,7 @@ import { msg } from '../core/i18n/message';
 import { sourceText, textOf } from '../core/i18n/text';
 import { nativeIndicatorEntry } from '../core/native-indicators/NativeIndicator';
 import { STATUSLINE_PART_LABELS } from '../widget/statusline-model';
+import type { ToastContent } from '../widget/toast';
 
 /** The cell's settings rows (the chart settings dialog renders them in the chart's language). */
 const TEXT = {
@@ -218,7 +219,7 @@ export interface CellDeps {
      *  (bars budget, watermark/titles toggles) — the workspace debounces a save. */
     onStateDirty(): void;
     /** The shell's toast surface (unresolved-symbol notices land there). */
-    toast(message: string, kind: 'info' | 'success' | 'error', durationMs?: number): void;
+    toast(message: ToastContent, kind: 'info' | 'success' | 'error', durationMs?: number): void;
 }
 
 /** One live manifest/external instance and, when it deviates from declaration
@@ -902,6 +903,7 @@ export class ChartCell {
             sections.push({
                 title: TEXT.statusLine,
                 id: 'status-line',
+                placement: 'advanced',
                 rows: [
                     { kind: 'heading', label: TEXT.statusLineParts, id: 'parts' },
                     {

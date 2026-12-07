@@ -6,6 +6,8 @@ export default defineConfig({
     root: fileURLToPath(new URL('.', import.meta.url)),
     base: './',
     plugins: [velaUiSource()],
+    // The browser preview's way to the news calendar (the desktop shell fetches it itself).
+    server: { proxy: { '/ff-calendar': { target: 'https://nfs.faireconomy.media', changeOrigin: true, rewrite: (path) => path.replace(/^\/ff-calendar/, '') } } },
     build: {
         outDir: 'dist',
         emptyOutDir: true,

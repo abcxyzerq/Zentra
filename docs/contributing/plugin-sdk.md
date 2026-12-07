@@ -281,7 +281,7 @@ registerWidgetAction({
         // ctx.addNativeIndicator(type) — same, for native (core-computed) indicators
         // ctx.stateChanged() — persistable third-party state changed (debounced save)
         // ctx.host  — mount host for kit components (Dialog/DropdownMenu/Tooltip)
-        // ctx.toast(message, kind?) — the widget's feedback pill
+        // ctx.toast(message, kind?) — the widget's notice card; message is text or a ToastNotice
         // ctx.pointer (context:* only) — where the right-click landed: { price, time, paneKind, paneId }
     },
 });
@@ -780,11 +780,12 @@ registerLegendStrip({
 
 Rows of your own in the chart settings dialog: a tab of their own (`placement:
 'after-symbol'` or `'end'`), or a group inside a built-in tab (`'symbol'`, `'appearance'`,
-`'scales'`, `'advanced'`). Rows are data — `heading`, `toggle`, `select`, `color` and
-`shortcut` — and each reads and writes your state through `get` and `set`. A `toggle` can
+`'scales'`, `'advanced'`). Rows are data — `heading`, `toggle`, `select`, `color`, `text`
+and `shortcut` — and each reads and writes your state through `get` and `set`. A `toggle` can
 carry a `slider` beside it (`get`, `set`, optional `min`, `max`, `step`, `label` and `icon`),
 which dims while the toggle is off; its `set` runs once a move settles, not on every step of
-a drag.
+a drag. A `text` row is a one-line field with an optional `placeholder`; its `set` runs once
+the user presses Enter or leaves the field, not on every keystroke.
 
 A `shortcut` row shows a key combination and records a new one: clicking it waits for the
 next keystroke. `get` returns the text the row shows (an empty string reads as none). `set`
@@ -808,6 +809,7 @@ registerSettingsSection({
             slider: { label: 'Volume', icon: 'volume', get: () => prefs.volume, set: (v) => setPrefs({ volume: v }) },
         },
         { kind: 'select', label: 'Line values', id: 'values', options: [['money', 'Money'], ['r', 'R multiple']], get: () => prefs.values, set: (v) => setPrefs({ values: v }) },
+        { kind: 'text', label: 'Account name', id: 'account', placeholder: 'Main', get: () => prefs.account, set: (v) => setPrefs({ account: v }) },
         { kind: 'shortcut', label: 'Buy at market', id: 'buy-key', get: () => prefs.buyKey, set: (chord) => setPrefs({ buyKey: chord ?? 'alt+b' }) },
     ],
 });

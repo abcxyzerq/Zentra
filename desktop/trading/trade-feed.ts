@@ -1,5 +1,6 @@
 import { Mt5Trading, type Mt5Provider, type Mt5Snapshot, type Mt5SymbolSpec } from '../../src/data/providers/mt5';
 import type { Vela } from '../../src/Vela';
+import type { ToastNotice } from '../../src/plugin';
 import { createEmitter } from '../lib/emitter';
 
 const POLL_MS = 1_000;
@@ -90,6 +91,12 @@ export function createTradeFeed(provider: Mt5Provider): TradeFeed {
         refresh,
         on: changes.on,
     };
+}
+
+/** A trade's in-app notice: `title` and the symbol, then the side and lots, and the price when there is one. */
+export function tradeNotice(title: string, symbol: string, side: 'buy' | 'sell', volume: number, price?: string): ToastNotice {
+    const tag = { text: `${side === 'buy' ? 'Buy' : 'Sell'} ${volume}`, side };
+    return price ? { title, symbol, tag, detail: `at ${price}` } : { title, symbol, tag };
 }
 
 /** The MetaTrader 5 symbol a chart shows (its provider prefix stripped). */

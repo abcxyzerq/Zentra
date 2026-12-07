@@ -13,7 +13,7 @@ import { PineWorkerEngine } from '@luxalgo/vela-pinets'; // Vela™ ships no eng
 import { BinanceProvider } from '@luxalgo/vela/providers/binance';
 
 const ws = new VelaWorkspace('#app', {
-    layout: '4', // '1' | '2h' | '2v' | '4' | '8' | picker ids ('g3x2') | a registerLayout() id
+    layout: '4', // '1' | '2h' | '2v' | '4' | '8' | '3-left' | '4-left' | '3-right' | '3-top' | '4-top' | '3-bottom' | picker ids ('g3x2') | a registerLayout() id
     //           // `false` = SINGLE-CHART mode: one cell, no layout picker or sync
     //           // switches anywhere, `setLayout` no-ops, no `cells` entry needed
     // Chart options at the TOP LEVEL are every cell's DEFAULT — the same words the
@@ -54,7 +54,10 @@ the shared bar itself).
 Alerts from every cell aggregate in the topbar bell, newest first, each entry naming
 its source as `SYMBOL timeframe Indicator`; `alertCap` bounds how many are kept
 (default 50). `ws.toast(message, kind?, durationMs?)` shows a host notice on the same
-surface.
+surface. `message` is a line of text, or a `ToastNotice` laid out on two lines:
+`{ title, symbol?, tag?: { text, side: 'buy' | 'sell' }, detail? }` puts the symbol as a
+chip with its icon after the title, then the tag, tinted in the up or down color, and the
+detail.
 
 ## Single chart (`layout: false`)
 

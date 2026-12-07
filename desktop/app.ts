@@ -2,6 +2,12 @@ import type { VelaWorkspace } from '../src/workspace';
 import { registerShortcutSettings, routeStrayKeys, tabShortcuts } from './shell/shortcuts';
 import { registerJournalPanel } from './shell/journal-panel';
 import { registerFillSound } from './trading/fill-sound';
+import { registerTradeNotify } from './trading/trade-notify';
+import { registerTelegramBot } from './trading/telegram-bot';
+import { chartPicture } from './trading/chart-picture';
+import { loadDeals } from './trading/closed-trades';
+import { priceAlerts } from './trading/price-alerts';
+import { chartSymbol } from './trading/trade-feed';
 import { loadPresetStorage, removePreset } from './shell/preset';
 import { registerLayoutPresets } from './shell/layouts';
 import { dropTerminalInks, nameSavedThemes } from './shell/theme';
@@ -14,9 +20,10 @@ import { buildDesktopWorkspace, installChartWindow } from './shell/workspace';
 let tabs: Tabs | undefined;
 const toast: VelaWorkspace['toast'] = (...args) => tabs?.active().toast(...args);
 const { mt5, router } = await installChartWindow({ toast, workspaces: () => tabs?.all() ?? [] });
-// Only the main window: one journal, and one fill sound however many windows show the account.
+// Only the main window: one journal, and one fill sound and notification however many windows show the account.
 registerJournalPanel();
 registerFillSound(router);
+registerTradeNotify(router.live);
 
 // Its own key: layouts saved for the earlier crypto providers name symbols MT5 cannot serve.
 const PRESET_KEY = 'vela-desktop-mt5';
@@ -31,7 +38,21 @@ const loadPreset = async (key: string) => {
 };
 // Named layouts the user saved, in a file of their own; they apply to the tab in front.
 const LAYOUTS_KEY = `${PRESET_KEY}-layouts`;
-await registerLayoutPresets(await loadPreset(LAYOUTS_KEY), LAYOUTS_KEY, () => tabs?.active());
+const layoutPresets = await registerLayoutPresets(await loadPreset(LAYOUTS_KEY), LAYOUTS_KEY, () => tabs?.active());
+registerTelegramBot({
+    live: router.live,
+    deals: (from) => loadDeals(mt5, from),
+    chart(symbol) {
+        const active = tabs?.active();
+        if (!symbol) return active?.chart;
+        const all = [active, ...(tabs?.all() ?? [])].filter((ws) => ws != null);
+        return all.flatMap((ws) => ws.cells().map((c) => c.chart)).find((c) => chartSymbol(c).toUpperCase() === symbol);
+    },
+    picture: (req) => chartPicture(mt5, req),
+    presets: () => layoutPresets(),
+    theme: () => tabs?.active().getState().theme,
+    alerts: priceAlerts,
+});
 registerPopOut(() => tabs?.active());
 
 tabs = await installTabs({

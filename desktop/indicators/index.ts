@@ -4,10 +4,12 @@ import { killzonesDescriptor, killzoneInputs, KILLZONES_TYPE } from './killzones
 import { htfCandlesDescriptor, htfInputs, HTF_CANDLES_TYPE } from './htf-candles';
 import { smtDescriptor } from './smt';
 import { macrosDescriptor, registerMacrosLayer } from './macros';
+import { volumeProfileDescriptor, registerVolumeProfileLayer } from './volume-profile';
 import { normalizeTimeframe } from './shared';
 
 /**
- * The desktop's own indicators: the killzones, the macros, the higher-timeframe candles and the SMT divergences, computed natively so
+ * The desktop's own indicators: the killzones, the macros, the higher-timeframe candles, the SMT divergences and the session
+ * volume profile, computed natively so
  * they follow every tick. `alert` hears a broken killzone level on a live chart.
  */
 export function registerDesktopIndicators(alert?: (text: string) => void): void {
@@ -16,6 +18,8 @@ export function registerDesktopIndicators(alert?: (text: string) => void): void 
     registerNativeIndicator(smtDescriptor());
     registerNativeIndicator(macrosDescriptor());
     registerMacrosLayer();
+    registerNativeIndicator(volumeProfileDescriptor());
+    registerVolumeProfileLayer();
 }
 
 /** The script both indicators came out of, by its name in the indicator list. */

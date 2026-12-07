@@ -6,6 +6,7 @@ export type { VelaWorkspaceOptions, WorkspaceEventMap, WorkspaceScriptRun } from
 export { ChartCell } from './ChartCell';
 export type { CellSeed, CellBoot, CellChartDefaults, PooledCellState, CellNativeInfo } from './ChartCell';
 export type { WorkspaceWidgetContext } from './context';
+export type { ToastContent, ToastNotice } from '../widget/toast';
 export { WorkspaceReplay, barClose, lastOpenClosedBy } from './WorkspaceReplay';
 export type { WorkspaceReplayEventMap, WorkspaceReplayStartOptions, WorkspaceReplayHost } from './WorkspaceReplay';
 export {

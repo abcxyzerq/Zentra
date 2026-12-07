@@ -47,10 +47,42 @@ fn remove_preset(app: tauri::AppHandle, key: String) -> Result<(), String> {
     }
 }
 
+/// The week's economic calendar as JSON, for the Trade panel's news guard. The feed sends no CORS
+/// headers, so the webview cannot fetch it itself. The URL is fixed: nothing from the page reaches it.
+#[tauri::command]
+async fn news_calendar() -> Result<String, String> {
+    // shortcut: runs the system's curl (Windows 10+, macOS, most Linux); move to an HTTP client crate if a target lacks it.
+    tauri::async_runtime::spawn_blocking(|| {
+        let mut command = std::process::Command::new("curl");
+        command.args(["-sSfL", "--max-time", "20", "https://nfs.faireconomy.media/ff_calendar_thisweek.json"]);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: no console flashes up.
+        }
+        let out = command.output().map_err(|e| format!("curl: {e}"))?;
+        if !out.status.success() {
+            return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+        }
+        String::from_utf8(out.stdout).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Shows a system notification: price alerts and trade events reach the user while Zentra sits
+/// behind other windows.
+#[tauri::command]
+fn notify(app: tauri::AppHandle, title: String, body: String) -> Result<(), String> {
+    use tauri_plugin_notification::NotificationExt;
+    app.notification().builder().title(title).body(body).show().map_err(|e| e.to_string())
+}
+
 fn main() {
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
         .manage(journal::JournalServer::default())
-        .invoke_handler(tauri::generate_handler![read_preset, write_preset, remove_preset, journal::journal_url])
+        .invoke_handler(tauri::generate_handler![read_preset, write_preset, remove_preset, journal::journal_url, news_calendar, notify])
         .setup(|_app| {
             tauri::async_runtime::spawn(mt5_bridge::run(mt5_bridge::Config::from_env()));
             Ok(())

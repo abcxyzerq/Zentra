@@ -1,4 +1,5 @@
 import { VelaWorkspace, type WorkspaceStorage } from '../../src/workspace';
+import { TOPBAR_DEFAULT_LEFT } from '../../src/widget';
 import type { KeyBindingDescriptor } from '../../src/ui/keymap';
 import { Mt5Provider } from '../../src/data/providers/mt5';
 // Pine Script runs through the AGPL-3.0 PineTS addon; the library under src/ never imports it.
@@ -10,15 +11,18 @@ import { registerReplayAccount } from '../replay/replay-account';
 import { createTradeFeed } from '../trading/trade-feed';
 import { createTradeRouter, type TradeRouter } from '../trading/trade-route';
 import { registerTradePanel } from '../trading/trade-panel';
+import { createTradeGuard } from '../trading/guard';
+import { createNewsCalendar } from '../trading/news';
 import { registerOneClick } from '../trading/one-click';
 import { registerTradeSettings } from '../trading/trade-display';
 import { registerTradeLines } from '../trading/trade-lines';
 import { registerTicketLines } from '../trading/ticket-lines';
-import { registerPriceAlerts } from '../trading/price-alerts';
+import { registerPriceAlertTools, registerPriceAlerts } from '../trading/price-alerts';
+import { registerClosedTrades } from '../trading/closed-trades';
 import { registerLiveSpread } from '../trading/live-spread';
 import { installEquity } from '../trading/equity';
 import { installChartCredit } from './credit';
-import { installDesktopLook, installNotch, installTopbarFit, DESKTOP_THEME_ID } from './theme';
+import { installDesktopLook, installFrameShade, installTopbarScroll, DESKTOP_THEME_ID } from './theme';
 import { installShortcuts } from './shortcuts';
 import { installQuickWheel, registerFavoritesSetting } from './quick-wheel';
 
@@ -56,7 +60,7 @@ export async function installChartWindow(opts: ChartWindowOptions): Promise<Char
     const router = createTradeRouter(createTradeFeed(mt5));
     registerReplay(router);
     // Trade first: the rail's first button sits level with the top bar's tools.
-    registerTradePanel(router);
+    registerTradePanel(router, createTradeGuard(router.live, mt5, createNewsCalendar()));
     registerOneClick(router);
     registerTradeSettings();
     registerReplayAccount(router);
@@ -68,6 +72,8 @@ export async function installChartWindow(opts: ChartWindowOptions): Promise<Char
     };
     registerTradeLines(router, chartOf, (message, kind) => opts.toast(message, kind));
     registerTicketLines(chartOf);
+    registerPriceAlertTools(router, chartOf);
+    registerClosedTrades(router, mt5, chartOf);
     registerDesktopIndicators((text) => opts.toast(text, 'info', 4000));
     // A login to another account changes the symbols, prices and server clock: re-index the
     // provider (which drops its cached history) and reload every chart from it.
@@ -98,42 +104,49 @@ export interface DesktopWorkspaceOptions {
     toastOn?: () => VelaWorkspace | undefined;
 }
 
-/** Build a workspace in `host` with everything a Zentra chart carries. */
-export function buildDesktopWorkspace(host: HTMLElement, win: ChartWindow, opts: DesktopWorkspaceOptions): VelaWorkspace {
-    const workspace = new VelaWorkspace(host, {
-        layout: opts.single ? false : '1',
-        symbol: opts.seed?.symbol ?? 'EURUSD',
-        timeframe: opts.seed?.timeframe ?? '60',
+/** What every Zentra chart reads and runs, on screen or drawn off screen for a picture. */
+export function desktopChartOptions(mt5: Mt5Provider) {
+    return {
         timeframes: DESKTOP_TIMEFRAMES,
-        // No bottom bar: the clock and the equity sit at the top bar's right end.
-        bottombar: false,
-        // The Vela credit sits in the bottom-right chart's scale corner (see the theme's stylesheet).
-        attributionCorner: 'right',
-        topbar: { right: ['actions', 'alerts', 'panels', 'screenshot', 'clock'] },
-        live: true,
         theme: DESKTOP_THEME_ID,
         animations: false,
         // Indicator labels read a quarter smaller than the sizes they ask for.
         indicatorTextSize: 75,
-        autofocus: opts.focus,
-        sidebar: true,
         // The top bar and each chart's legend already name the market.
         watermark: false,
-        persist: opts.key,
-        storage: opts.storage,
-        providers: { mt5: () => win.mt5 },
+        providers: { mt5: () => mt5 },
         engines: { pine: () => new PineWorkerEngine() },
         // Listed in the indicator picker; nothing is added to the chart until it is picked.
-        indicators: [{ name: 'indexlibraryy', script: mainPine, language: 'pine', enabled: false }],
+        indicators: [{ name: 'indexlibraryy', script: mainPine, language: 'pine' as const, enabled: false }],
+    };
+}
+
+/** Build a workspace in `host` with everything a Zentra chart carries. */
+export function buildDesktopWorkspace(host: HTMLElement, win: ChartWindow, opts: DesktopWorkspaceOptions): VelaWorkspace {
+    const workspace = new VelaWorkspace(host, {
+        ...desktopChartOptions(win.mt5),
+        layout: opts.single ? false : '1',
+        symbol: opts.seed?.symbol ?? 'EURUSD',
+        timeframe: opts.seed?.timeframe ?? '60',
+        // No bottom bar: the clock and the equity sit at the top bar's right end.
+        bottombar: false,
+        // The Vela credit sits in the bottom-right chart's scale corner (see the theme's stylesheet).
+        attributionCorner: 'right',
+        // Only the clock (and the equity beside it) is pinned right; the alerts and screenshot buttons scroll with the rest.
+        topbar: { left: [...TOPBAR_DEFAULT_LEFT, 'alerts', 'screenshot'], right: ['actions', 'panels', 'clock'] },
+        live: true,
+        autofocus: opts.focus,
+        sidebar: true,
+        persist: opts.key,
+        storage: opts.storage,
     });
     const root = host.querySelector<HTMLElement>(':scope > .vela-workspace');
     if (root) {
-        installNotch(root);
-        const fit = installTopbarFit(root);
-        installEquity(root, win.router, fit);
-        workspace.on('timeframeFavorites:changed', () => queueMicrotask(fit));
+        installFrameShade(root);
+        installTopbarScroll(root);
+        installEquity(root, win.router);
     }
-    registerPriceAlerts(workspace, (...args) => (opts.toastOn?.() ?? workspace).toast(...args));
+    registerPriceAlerts(workspace, (...args) => (opts.toastOn?.() ?? workspace).toast(...args), () => win.router.live.snapshot?.account);
     registerLiveSpread(workspace, win.router);
     installShortcuts(workspace, [...replayShortcuts(workspace), ...(opts.shortcuts ?? [])]);
     installQuickWheel(workspace);

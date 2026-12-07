@@ -2312,6 +2312,12 @@ export interface VelaCoreMessageCatalog {
     'workspace.keys.vlineCursor': string;
     'workspace.keys.zoomIn': string;
     'workspace.keys.zoomOut': string;
+    'workspace.layout.bigBottom2': string;
+    'workspace.layout.bigLeft2': string;
+    'workspace.layout.bigLeft3': string;
+    'workspace.layout.bigRight2': string;
+    'workspace.layout.bigTop2': string;
+    'workspace.layout.bigTop3': string;
     'workspace.layout.grid': string;
     'workspace.layout.grid4': string;
     'workspace.layout.grid8': string;

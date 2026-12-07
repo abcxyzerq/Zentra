@@ -51,6 +51,8 @@ function isInlineEditable(d: Drawing | null | undefined): d is InlineEditable {
 
 /** What the controller needs from the native renderer (coords + theme + dpr). */
 export interface UserDrawingDeps {
+    /** Where the settings panel mounts instead of the plot (a multi-chart shell's root). */
+    dialogHost?(): HTMLElement | null;
     projector(): Projector;
     dpr(): number;
     theme(): VelaTheme;
@@ -179,6 +181,7 @@ export class UserDrawingController implements IDrawingsRendererPort {
             timeZone: () => deps.timeZone?.() ?? 'UTC',
             priceDecimals: () => deps.priceDecimals?.() ?? null,
             i18n: () => this.i18n(),
+            ...(deps.dialogHost ? { dialogHost: deps.dialogHost } : {}),
         });
         this.toolbar = new DrawingToolbar(
             toolbarHost,

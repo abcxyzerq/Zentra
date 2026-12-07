@@ -36,8 +36,12 @@ const SMOOTH = spring(0);
 /** Passes its target a little: what gives a pop, a release and a thumb their life. */
 const BOUNCY = spring(0.35);
 
-/** The frame: the header, the right rail and the margin around the chart card. */
-export const FRAME = '#111113';
+/** The frame: the window's title bar, the header, the right rail and the margin around the chart
+ *  card. Pure black on a dark theme, the dialogs' surface on a light one (see `installFrameShade`). */
+export const FRAME = 'var(--vd-frame, #000)';
+/** Set on the document root: `dark` or `light`, after the active workspace's theme. */
+export const SHADE_ATTR = 'data-vd-shade';
+const DARK = `:root:not([${SHADE_ATTR}='light'])`;
 
 export const DESKTOP_THEME: VelaTheme = {
     background: '#eff5fb',
@@ -85,22 +89,13 @@ const ZENTRA_MARK_SVG =
     'd="M20 30C17 19 23 7 34 6C50 5 64 9 76 7C82 6 86 5 90 2C74 22 45 58 34 82C30 89 26 95 18 96C8 97 2 92 4 87C6 81 16 79 26 83C34 86 40 94 52 95C70 98 91 95 96 77"/></svg>';
 /** Side of the header's mark. */
 const BRAND_H = 20;
-/** The header's bulge into the chart card, as deep as `NOTCH_H` and as wide as the button it sits
- *  under plus `NOTCH_SPREAD` on each side. */
-const NOTCH_H = 12;
-const NOTCH_SPREAD = 24;
-/** The width a notch is drawn at; `scale` stretches it to its button. The outline is proportional
- *  to the width, so a stretched notch is the notch drawn at that width. */
-const NOTCH_BASE_W = 100;
-
-/** The bulge's outline at width `w`: a bell curve, two S-curves that leave the header flat and meet
- *  flat at the bottom. One path, so nothing seams inside it. */
-function notchMask(w: number): string {
-    const h = NOTCH_H;
-    const d = `M0 0C${w * 0.28} 0 ${w * 0.22} ${h} ${w * 0.5} ${h}C${w * 0.78} ${h} ${w * 0.72} 0 ${w} 0Z`;
-    return svgUrl(`<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><path d="${d}"/></svg>`);
-}
-
+/** The top bar's left padding, the mark's margins, and the gap between the bar's items. */
+const TOPBAR_PAD_LEFT = 4;
+const BRAND_LEFT = 10;
+const BRAND_GAP = 16;
+const TOPBAR_GAP = 4;
+/** Where the symbol rests, from the bar's padding. */
+const SYMBOL_LEFT = BRAND_LEFT + BRAND_H + BRAND_GAP + TOPBAR_GAP;
 /** The desktop layout: the frame holds the header and the right rail, the chart card the rest.
  *  The phone layout keeps the plain shell. */
 const SHELL = ".vela-workspace[data-vela-regions]:not([data-layout='mobile'])";
@@ -108,40 +103,40 @@ const SHELL = ".vela-workspace[data-vela-regions]:not([data-layout='mobile'])";
 const FRAME_STYLE = `
 ${SHELL} { background:${FRAME}; padding:0 0 8px 8px; }
 ${SHELL}::before { content:''; grid-area:2 / 1 / 6 / 3; border-radius:var(--vela-radius-lg); background:var(--vela-bg); }
-${SHELL} > .vela-ws-toolbar { margin-top:${NOTCH_H + 4}px; }
+${SHELL} > .vela-ws-toolbar { margin-top:8px; }
 /* Inset from the card's edges on the right and bottom alike, so the charts' corners stay inside its rounded ones. */
-${SHELL} > .vela-ws-main { margin:${NOTCH_H + 4}px 8px 8px 0; }
+${SHELL} > .vela-ws-main { margin:8px 8px 8px 0; }
 ${SHELL} .vela-dtb { background:transparent !important; border-right-color:transparent !important; }
 ${SHELL} > .vela-ws-main > .vela-panel { margin:0 0 6px 8px; border:0; border-radius:var(--vela-radius-lg); background:var(--vela-surface-sunken); }
 ${SHELL} > .vela-ws-main > .vela-panel .vela-panel-header { border-bottom-color:transparent; }
 ${SHELL} .vela-cell[data-active='1']::after { border-radius:var(--vela-radius-md); }
-${SHELL} > .vela-widget-topbar, ${SHELL} > .vela-ws-edge {
+/* On a dark theme every surface the app draws (dialogs, menus, panels) is the frame's black. */
+${DARK} :is([data-vela-theme], .vela-ui-layer) { --vela-surface:#000; }
+${DARK} ${SHELL} > .vela-widget-topbar, ${DARK} ${SHELL} > .vela-ws-edge {
     color-scheme:dark;
     --vela-fg:#c4c6ce; --vela-fg-muted:#8a8c96; --vela-fg-bright:#ffffff; --vela-fg-faint:rgba(255,255,255,.3);
     --vela-hover:rgba(255,255,255,.08); --vela-active:rgba(255,255,255,.12); --vela-hover-strong:rgba(255,255,255,.14);
     --vela-border:rgba(255,255,255,.1); --vela-border-soft:transparent; --vela-focus:rgba(255,255,255,.5);
 }
-${SHELL} > .vela-widget-topbar { padding:8px 8px 8px 4px; }
+${SHELL} > .vela-widget-topbar { padding:8px 8px 8px ${TOPBAR_PAD_LEFT}px; overflow:auto hidden; scrollbar-width:none; overscroll-behavior-x:contain; }
+${SHELL} > .vela-widget-topbar > * { flex-shrink:0; }
+/* The equity and the clock stay in view; what does not fit scrolls under them (see installTopbarScroll). */
+${SHELL} > .vela-widget-topbar > .vela-topbar-right { position:sticky; right:0; z-index:1; padding-left:8px; background:${FRAME}; }
+/* The mark and the symbol stay put too. A sticky offset counts from the bar's padding and ignores
+   margins, so each offset is the item's resting spot: the mark's margin, and the mark, its margins
+   and the bar's gap before the symbol. The symbol's frame-colored shadow covers the strip under
+   the mark, which is see-through around the Z, out to the bar's edge; its hover tint is an image
+   over the frame color. */
+${SHELL} > .vela-widget-topbar::before { position:sticky; left:${BRAND_LEFT}px; z-index:2; }
+${SHELL} > .vela-widget-topbar > .vela-widget-symbol { position:sticky; left:${SYMBOL_LEFT}px; z-index:1; background-color:${FRAME}; box-shadow:-${SYMBOL_LEFT + TOPBAR_PAD_LEFT}px 0 0 ${FRAME}; }
+${SHELL} > .vela-widget-topbar > .vela-widget-symbol:hover { background-image:linear-gradient(var(--vela-hover), var(--vela-hover)); }
 /* The rail's first button sits on the top bar's row, level with its alert and screenshot buttons. */
 ${SHELL} > .vela-ws-edge { padding-top:4px; }
 ${SHELL} > .vela-widget-topbar::before {
-    content:''; flex:none; width:${BRAND_H}px; height:${BRAND_H}px; margin:0 16px 0 10px; background:#fff;
+    content:''; flex:none; width:${BRAND_H}px; height:${BRAND_H}px; margin:0 ${BRAND_GAP}px 0 ${BRAND_LEFT}px; background:var(--vela-fg-bright);
     mask:${svgUrl(ZENTRA_MARK_SVG)} center / contain no-repeat;
 }
 ${SHELL} > .vela-widget-topbar button, ${SHELL} .vela-sidebar-btn { border-radius:999px; }
-/* Moved and sized by translate and scale alone: the compositor runs those transitions, so a notch
-   glides whole while opening a replay or loading a timeframe keeps the page busy. */
-${SHELL}::after, ${SHELL} > .vd-notch-replay {
-    position:absolute; left:0; top:0; z-index:1; pointer-events:none;
-    width:${NOTCH_BASE_W}px; height:${NOTCH_H}px; transform-origin:0 0;
-    background:${FRAME}; mask:${notchMask(NOTCH_BASE_W)} 0 0 / 100% 100% no-repeat;
-}
-${SHELL}::after { content:''; translate:var(--vd-notch-x, 0px) var(--vd-notch-y, 0px); scale:var(--vd-notch-s, 0) 1; }
-/* The replay's notch: it lies on the timeframe's notch, hidden in it, until a replay opens. */
-${SHELL} > .vd-notch-replay { translate:var(--vd-notch2-x, 0px) var(--vd-notch2-y, 0px); scale:var(--vd-notch2-s, 0) 1; }
-@media (prefers-reduced-motion: no-preference) {
-    ${SHELL}::after, ${SHELL} > .vd-notch-replay { transition:translate 460ms var(--vd-spring), scale 460ms var(--vd-spring); }
-}
 `;
 
 // The class names are the surfaces Vela documents for host animation; a closing one carries
@@ -280,112 +275,42 @@ export async function nameSavedThemes(storage: WorkspaceStorage, key: string): P
     if (named) await storage.set(key, JSON.stringify(doc));
 }
 
-/** How long the notch waits after a header menu closes before it goes back to rest: a click from
- *  one open menu to another closes the first before the second opens. */
-const NOTCH_REST_DELAY_MS = 160;
-
-/** Set on the workspace root while its replay strip is open. */
-export const REPLAYING_ATTR = 'data-desktop-replay';
-
-interface NotchSpot {
-    w: number;
-    x: number;
-    y: number;
+/**
+ * The header's right end (the equity and the clock) always shows: while the bar is too narrow for
+ * everything, the rest scrolls under it, by the mouse wheel over the bar.
+ */
+export function installTopbarScroll(shell: HTMLElement): void {
+    const bar = shell.querySelector<HTMLElement>(':scope > .vela-widget-topbar');
+    bar?.addEventListener(
+        'wheel',
+        (e) => {
+            if (bar.scrollWidth <= bar.clientWidth) return;
+            const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+            if (!delta) return;
+            e.preventDefault();
+            bar.scrollLeft += e.deltaMode === WheelEvent.DOM_DELTA_LINE ? delta * 16 : delta;
+        },
+        { passive: false },
+    );
 }
 
 /**
- * Keep the header's right end inside the bar: while its content is wider than the bar, the equity
- * goes first, then the clock. Returns the check, for content that grows without the bar resizing.
+ * Keep the frame's shade on the document root after `shell`'s theme: black on a dark theme, the
+ * theme's surface (the dialogs' color) on a light one. Only the workspace on the front tab writes it.
  */
-export function installTopbarFit(shell: HTMLElement): () => void {
-    const bar = shell.querySelector<HTMLElement>(':scope > .vela-widget-topbar');
-    if (!bar) return () => undefined;
-    const fit = (): void => {
-        const parts = [bar.querySelector<HTMLElement>('.vd-equity'), bar.querySelector<HTMLElement>('.vela-bb-tz')];
-        for (const part of parts) if (part) part.style.display = '';
-        for (const part of parts) {
-            if (bar.scrollWidth <= bar.clientWidth) break;
-            if (part) part.style.display = 'none';
-        }
+export function installFrameShade(shell: HTMLElement): void {
+    const root = shell.ownerDocument.documentElement;
+    const stage = shell.closest<HTMLElement>('.vd-stage-host');
+    const sync = (): void => {
+        if (stage && !stage.hasAttribute('data-active')) return;
+        // The card behind the charts is painted in the theme's chart background.
+        const [r = 0, g = 0, b = 0] = (getComputedStyle(shell, '::before').backgroundColor.match(/\d+(\.\d+)?/g) ?? []).map(Number);
+        const dark = 0.2126 * r + 0.7152 * g + 0.0722 * b < 128;
+        root.setAttribute(SHADE_ATTR, dark ? 'dark' : 'light');
+        root.style.setProperty('--vd-frame', dark ? '#000' : getComputedStyle(shell).getPropertyValue('--vela-surface').trim() || '#fff');
     };
-    new ResizeObserver(fit).observe(bar);
-    return fit;
+    new MutationObserver(sync).observe(shell, { attributes: true, attributeFilter: ['data-vela-theme'] });
+    if (stage) new MutationObserver(sync).observe(stage, { attributes: true, attributeFilter: ['data-active'] });
+    sync();
 }
 
-/** The header's notch rests under the chart's timeframe (its chip, or the timeframe button when
- *  no favorite is starred) and moves under a header menu's button while that menu is open.
- *  While a replay is open a second notch splits from it and sits under the Replay button; when
- *  the replay closes it slides back into the first and the two are one again. */
-export function installNotch(shell: HTMLElement): void {
-    const bar = shell.querySelector<HTMLElement>(':scope > .vela-widget-topbar');
-    if (!bar) return;
-    const twin = document.createElement('div');
-    twin.className = 'vd-notch-replay';
-    twin.setAttribute('aria-hidden', 'true');
-    shell.append(twin);
-    let menuOpen = false;
-    let restTimer = 0;
-    let spot: NotchSpot | null = null;
-    const spotOf = (at: HTMLElement): NotchSpot => {
-        const box = shell.getBoundingClientRect();
-        const r = at.getBoundingClientRect();
-        const w = Math.round(r.width + 2 * NOTCH_SPREAD);
-        return { w, x: r.left + r.width / 2 - w / 2 - box.left, y: bar.getBoundingClientRect().bottom - box.top };
-    };
-    const put = (name: string, at: NotchSpot): void => {
-        shell.style.setProperty(`--${name}-s`, String(at.w / NOTCH_BASE_W));
-        shell.style.setProperty(`--${name}-x`, `${at.x}px`);
-        shell.style.setProperty(`--${name}-y`, `${at.y}px`);
-    };
-    const move = (at: HTMLElement): void => {
-        spot = spotOf(at);
-        put('vd-notch', spot);
-    };
-    // Split: from the first notch's spot it slides under Replay. Merge: back onto wherever the first one is.
-    const placeTwin = (): void => {
-        const replay = shell.hasAttribute(REPLAYING_ATTR) ? bar.querySelector<HTMLElement>('[data-action-id="desktop.replay"]') : null;
-        const at = replay ? spotOf(replay) : spot;
-        if (at) put('vd-notch2', at);
-    };
-    // A header menu opens flush under the bar and would hide the notch's far side, leaving only
-    // its near shoulder in view: drop the menu below the notch so the notch shows whole.
-    const clearMenu = (trigger: HTMLElement): void => {
-        const id = trigger.getAttribute('aria-controls');
-        const menu = (id ? document.getElementById(id) : null) ?? (trigger.id === 'vela-topbar-layout' ? document.querySelector<HTMLElement>('.vela-lp') : null);
-        if (!menu) return;
-        menu.style.marginTop = '';
-        // The positioner, not the menu: the menu's own entry animation moves it.
-        const top = (menu.parentElement ?? menu).getBoundingClientRect().top;
-        const overlap = bar.getBoundingClientRect().bottom + NOTCH_H + 2 - top;
-        if (overlap > 0) menu.style.marginTop = `${overlap}px`;
-    };
-    const placeFirst = (): void => {
-        clearTimeout(restTimer);
-        const open = bar.querySelector<HTMLElement>('[aria-expanded="true"]');
-        if (open) {
-            menuOpen = true;
-            move(open);
-            // The menu is positioned in the frame after it opens.
-            requestAnimationFrame(() => requestAnimationFrame(() => clearMenu(open)));
-            return;
-        }
-        if (menuOpen) {
-            restTimer = window.setTimeout(() => {
-                menuOpen = false;
-                place();
-            }, NOTCH_REST_DELAY_MS);
-            return;
-        }
-        const at = bar.querySelector<HTMLElement>(".vela-widget-tf[data-current='1'], .vela-widget-tf-caret[data-solo='1']") ?? bar.querySelector<HTMLElement>('.vela-widget-symbol');
-        if (at) move(at);
-    };
-    const place = (): void => {
-        placeFirst();
-        placeTwin();
-    };
-    // The timeframe chips are rebuilt when the timeframe or the favorites change.
-    new MutationObserver(place).observe(bar, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-expanded', 'data-current'] });
-    new MutationObserver(place).observe(shell, { attributes: true, attributeFilter: [REPLAYING_ATTR] });
-    new ResizeObserver(place).observe(bar);
-    place();
-}

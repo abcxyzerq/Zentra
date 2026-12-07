@@ -35,7 +35,7 @@ import { SymbolPicker } from '../widget/symbol-picker';
 import { IndicatorPicker } from '../widget/indicator-picker';
 import { TimeframeQuick } from '../widget/timeframe-quick';
 import { ShortcutsHelp } from '../widget/shortcuts-help';
-import { Toast } from '../widget/toast';
+import { Toast, type ToastContent } from '../widget/toast';
 import { Glider, ZOOM_IN, ZOOM_OUT, PAN_FAST } from '../widget/glide';
 import { toolShortcutHints } from '../widget/tool-shortcuts';
 import { legendActionsProviderFor, legendCalloutsProviderFor, mobilePlacement, statePersistenceHandlers, topbarActionOverride, widgetActions, widgetAttachments, type DockedStrip, type DockStripOptions, type PanelDockView, type TopbarItems, type WidgetActionDescriptor } from '../widget/contributions';
@@ -719,9 +719,9 @@ export class VelaWorkspace {
             layout: this.monoLayout ? undefined : {
                 current: this.def.id,
                 // The picker composes dynamic layouts on its grid canvas; registered
-                // presets the canvas cannot express (bespoke plugin areas) list as rows.
+                // presets the canvas cannot express (split layouts, plugin areas) list as tiles.
                 shape: () => layoutShape(this.def),
-                presets: () => layouts(this.localeState).filter((l) => layoutShape(l) === null).map((l) => ({ id: l.id, label: l.label })),
+                presets: () => layouts(this.localeState).filter((l) => layoutShape(l) === null).map((l) => ({ id: l.id, label: l.label, glyph: layoutGlyph(l) })),
                 onSelectGrid: (rows, cols) => this.setLayout(layoutForGrid(rows, cols)),
                 onSelectPreset: (id) => this.setLayout(id),
                 // The SYNC switches reflect the simple all-cells form; flipping one
@@ -807,7 +807,7 @@ export class VelaWorkspace {
         this.stripsEl = doc.createElement('div');
         this.stripsEl.className = 'vela-ws-strips';
         this.root.appendChild(this.stripsEl);
-        this.toastHost = new Toast(this.gridEl, () => this.localeState);
+        this.toastHost = new Toast(this.gridEl, () => this.localeState, (symbol) => this.cellsById.get(this.activeId ?? '')?.chart.data.symbolIcon(symbol));
 
         // ONE attribution mark for the whole grid (bottom-left, floating above the
         // bottom-left cell's time axis) — the cells disable their per-chart marks, and
@@ -1750,7 +1750,7 @@ export class VelaWorkspace {
 
     /** Show a toast over the grid — the same surface the shell's own notices use
      *  (alerts, script errors) and the one contributions reach via `ctx.toast`. */
-    toast(message: string, kind: 'info' | 'success' | 'error' = 'info', durationMs = 3000): void {
+    toast(message: ToastContent, kind: 'info' | 'success' | 'error' = 'info', durationMs = 3000): void {
         if (this.destroyed) return;
         this.toastHost.show(message, kind, durationMs);
     }

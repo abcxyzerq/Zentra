@@ -98,6 +98,10 @@ const CSS = css`@layer vela.chrome {
     border-color: ${t.selected.bg};
 }
 .vela-lp-presets { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+/* Presets with a glyph read as tiles, three to a row; the label is the tooltip. */
+.vela-lp-presets[data-tiles='1'] { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.vela-lp-preset[data-glyph='1'] { display: flex; align-items: center; justify-content: center; height: 32px; padding: 0; }
+.vela-lp-preset[data-glyph='1'] > svg { width: 24px; height: 24px; }
 .vela-lp-preset { all: unset; box-sizing: border-box; padding: 5px 8px; border-radius: ${t.radius.sm}; cursor: pointer; color: ${t.fg.muted}; font-size: 12px; white-space: nowrap; transition: transform ${t.dur.fast} ${t.ease}; }
 .vela-lp-preset:hover { background: ${t.hover}; }
 .vela-lp-preset:active { transform: scale(0.98); }
@@ -181,8 +185,9 @@ export interface LayoutPickerOptions {
     host: HTMLElement;
     /** Current layout's canvas shape (null = a preset the canvas cannot express). */
     shape: () => LayoutPickerShape | null;
-    /** Registered layouts NOT expressible on the canvas — rendered as labeled rows. */
-    presets: () => Array<{ id: string; label: string; checked: boolean }>;
+    /** Registered layouts NOT expressible on the canvas — tiles when they carry a glyph
+     *  (`<svg>` markup, the label as tooltip), labeled rows otherwise. */
+    presets: () => Array<{ id: string; label: string; checked: boolean; glyph?: string }>;
     onSelectGrid: (rows: number, cols: number) => void;
     onSelectPreset: (id: string) => void;
     /** SYNC switch rows (re-read on every open and after every toggle). */
@@ -406,10 +411,20 @@ export class LayoutPicker {
         this.presetsEl.replaceChildren();
         const presets = this.opts.presets();
         this.presetsEl.style.display = presets.length > 0 ? '' : 'none';
+        const tiles = presets.length > 0 && presets.every((p) => p.glyph);
+        if (tiles) this.presetsEl.dataset.tiles = '1';
+        else delete this.presetsEl.dataset.tiles;
         for (const p of presets) {
             const b = doc.createElement('button');
             b.className = 'vela-lp-preset';
-            b.textContent = p.label;
+            if (tiles && p.glyph) {
+                b.dataset.glyph = '1';
+                b.innerHTML = p.glyph;
+                b.title = p.label;
+                b.setAttribute('aria-label', p.label);
+            } else {
+                b.textContent = p.label;
+            }
             if (p.checked) b.dataset.checked = '1';
             b.addEventListener('click', () => {
                 this.close();

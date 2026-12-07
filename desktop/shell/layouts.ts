@@ -11,11 +11,13 @@ const STATE_KEY = 'desktop.layout';
 const NAME_MAX = 60;
 
 /** A saved arrangement: the grid and every chart in it (timeframe, indicators with their inputs,
- *  style), and the theme. Symbols, drawings and the tab's preferences (see {@link dropTabState})
- *  stay with the tab: a preset neither saves nor replaces them. */
+ *  style), the theme and the starred drawing tools. Symbols, drawings and the tab's other
+ *  preferences (see {@link dropTabState}) stay with the tab: a preset neither saves nor replaces them. */
 interface LayoutPreset {
     name: string;
     state: unknown;
+    /** The starred drawing tools. Outside `state`: presets saved earlier carry stale stars there. */
+    favorites?: string[];
     savedAt: number;
 }
 
@@ -39,9 +41,9 @@ function readLibrary(raw: string | null): Library {
  * Named layout presets in the topbar: save the workspace under a name, switch between saved
  * ones in one click, delete them. A preset changes only when it is saved: the one a tab last
  * saved or applied is offered for a one-click update. Stored in its own preset file next to
- * the workspace's, so they survive restarts.
+ * the workspace's, so they survive restarts. Returns the saved presets, as they change.
  */
-export async function registerLayoutPresets(storage: WorkspaceStorage, key: string, shell: () => VelaWorkspace | undefined): Promise<void> {
+export async function registerLayoutPresets(storage: WorkspaceStorage, key: string, shell: () => VelaWorkspace | undefined): Promise<() => readonly LayoutPreset[]> {
     let library = readLibrary(await storage.get(key));
     const persist = (): void => void storage.set(key, JSON.stringify(library));
     // One menu per workspace: each tab has its own, and a menu lives in the tab it was built in.
@@ -78,12 +80,14 @@ export async function registerLayoutPresets(storage: WorkspaceStorage, key: stri
         if (!ws) return;
         setActive(ctx, name);
         const state = snapshot(ws);
+        const favorites = [...ws.drawingFavorites];
         const existing = library.presets.find((p) => p.name === name);
         if (existing) {
             existing.state = state;
+            existing.favorites = favorites;
             existing.savedAt = Date.now();
         } else {
-            library.presets.push({ name, state, savedAt: Date.now() });
+            library.presets.push({ name, state, favorites, savedAt: Date.now() });
             library.presets.sort((a, b) => a.name.localeCompare(b.name));
         }
         persist();
@@ -94,6 +98,8 @@ export async function registerLayoutPresets(storage: WorkspaceStorage, key: stri
         const ws = shell();
         if (!ws) return;
         ws.applyState(onTabContent(ws, preset.state));
+        // Presets saved before they kept the starred tools leave the stars as they are.
+        if (Array.isArray(preset.favorites)) ws.setDrawingFavorites(preset.favorites);
         // After the document: it carries the preset that was in use when it was saved.
         setActive(ctx, preset.name);
         ws.toast(`Applied preset "${preset.name}".`, 'info');
@@ -156,6 +162,7 @@ export async function registerLayoutPresets(storage: WorkspaceStorage, key: stri
             else menu.open();
         },
     });
+    return () => library.presets;
 }
 
 /** The workspace's document as a preset keeps it: a deep copy without any chart's symbol or
@@ -202,7 +209,7 @@ export function onTabContent(ws: VelaWorkspace, state: unknown): unknown {
 
 /** Removes what stays with the tab whatever preset it is on: the stars, timeframes, drawing tool
  *  settings and indicator templates every tab shares, and its demo account's settings. Presets
- *  saved earlier carry some of them. */
+ *  saved earlier carry some of them. The starred drawing tools a preset keeps live beside its state. */
 function dropTabState(state: Partial<WorkspaceState>): void {
     delete state.favorites;
     delete state.timeframeFavorites;

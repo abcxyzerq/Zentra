@@ -117,8 +117,11 @@ const injectStyles = defineStyles(
                 padding-top: 10vh;
                 z-index: ${t.z.dialog};
 
+                /* A card dragged past the host's edge is clipped: overflowing it would give the
+                   page scrollbars, which resize everything under the dialog. */
                 &[data-contained] {
                     position: absolute;
+                    overflow: hidden;
                 }
                 &[data-align='center'] {
                     align-items: center;

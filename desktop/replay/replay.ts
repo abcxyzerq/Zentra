@@ -12,7 +12,6 @@ import { Dialog } from '@luxalgo/vela-ui/dialog';
 import { createInput } from '@luxalgo/vela-ui/input';
 import { fromLocalInput, nextDay, nextSessionOpen, nextWeek, toLocalInput, type SessionId } from './sessions';
 import { followReplay } from './replay-account';
-import { REPLAYING_ATTR } from '../shell/theme';
 import type { TradeRouter } from '../trading/trade-route';
 
 const ACTION_ID = 'desktop.replay';
@@ -552,10 +551,8 @@ function openReplay(ctx: WorkspaceWidgetContext, router: TradeRouter): void {
         paper.stop();
         replay.setUpdateInterval(null);
         undock();
-        ctx.host.removeAttribute(REPLAYING_ATTR);
     };
     openReplays.set(ctx.host, closeReplay);
-    ctx.host.setAttribute(REPLAYING_ATTR, '');
     applyInterval();
     refresh();
     startPicking();

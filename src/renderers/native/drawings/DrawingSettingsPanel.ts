@@ -130,6 +130,9 @@ export interface DrawingPanelEnv {
     priceDecimals(): number | null;
     /** The chart's translator (labels, hints and menus read in its language). Absent: English. */
     i18n?(): Translator;
+    /** Where the panel mounts instead of the plot (a multi-chart shell's root), so it is not
+     *  clipped by one cell. Absent or null: the plot. */
+    dialogHost?(): HTMLElement | null;
 }
 
 /** The tools whose label can slide along the line and sit under it. */
@@ -273,6 +276,8 @@ export class DrawingSettingsPanel {
     private menu: Popover | null = null;
     private refresh: (() => void) | null = null;
     private theme: VelaTheme;
+    /** Where the open panel mounted: the plot, or the shell's dialog host. */
+    private mount: HTMLElement;
 
     constructor(
         private readonly host: HTMLElement,
@@ -280,6 +285,7 @@ export class DrawingSettingsPanel {
         private readonly env: DrawingPanelEnv,
     ) {
         this.theme = theme;
+        this.mount = host;
     }
 
     setTheme(theme: VelaTheme): void {
@@ -295,8 +301,12 @@ export class DrawingSettingsPanel {
         return this.ui != null;
     }
 
+    /** The panel, or a kit popover (select list, color chip) portaled next to it. */
     contains(node: Node | null): boolean {
-        return node != null && this.ui?.contains(node) === true;
+        if (node == null || !this.ui) return false;
+        if (this.ui.contains(node)) return true;
+        const pop = (node instanceof Element ? node : node.parentElement)?.closest('.vela-popover');
+        return pop != null && this.mount !== this.host && this.mount.contains(pop);
     }
 
     /** Re-read the drawing after a change made outside the panel (a drag, an undo). */
@@ -313,6 +323,16 @@ export class DrawingSettingsPanel {
     private build(drawing: Drawing, actions: SettingsActions, anchor: PopupAnchor | null, toolbar: PopupAnchor | null): void {
         this.close();
         ensureStyles();
+        const mount = this.env.dialogHost?.() ?? this.host;
+        if (mount !== this.host) {
+            // The boxes are in plot pixels; the panel now lays out in the dialog host's.
+            const m = mount.getBoundingClientRect();
+            const h = this.host.getBoundingClientRect();
+            const shift = (b: PopupAnchor | null): PopupAnchor | null => (b ? { ...b, x: b.x + h.left - m.left, y: b.y + h.top - m.top } : null);
+            anchor = shift(anchor);
+            toolbar = shift(toolbar);
+        }
+        this.mount = mount;
         const first = actions.resolve() ?? drawing;
         const snapshot: SerializedDrawing = clonePlain(first.serialize());
         const live = (): Drawing => actions.resolve() ?? first;
@@ -369,7 +389,7 @@ export class DrawingSettingsPanel {
             this.close();
         };
         const ui = new Dialog({
-            host: this.host,
+            host: mount,
             title: meta?.label ?? this.t(TEXT.settings),
             modal: false,
             contained: true,
@@ -391,7 +411,7 @@ export class DrawingSettingsPanel {
         ui.backdrop.classList.add('vela-dsp-pass');
         ui.positioner.classList.add('vela-dsp-pass');
         // Without the toolbar to hang off: the side of the chart away from the drawing.
-        const hostW = this.host.clientWidth;
+        const hostW = mount.clientWidth;
         const leftHalf = anchor != null && hostW > 0 && anchor.x + anchor.w / 2 < hostW / 2;
         ui.positioner.style.justifyContent = leftHalf ? 'flex-end' : 'flex-start';
         ui.positioner.style.padding = '0 12px';
@@ -424,8 +444,8 @@ export class DrawingSettingsPanel {
      *  mobile layout the panel fills the shell instead. */
     private placeBeside(ui: Dialog, bar: PopupAnchor, drawing: PopupAnchor | null): void {
         if (ui.positioner.closest('[data-layout="mobile"]')) return;
-        const W = this.host.clientWidth;
-        const H = this.host.clientHeight;
+        const W = this.mount.clientWidth;
+        const H = this.mount.clientHeight;
         if (W === 0 || H === 0) return;
         const p = ui.panel;
         const gap = 8;

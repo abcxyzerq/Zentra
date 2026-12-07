@@ -1678,6 +1678,7 @@ export class NativeRenderer implements IChartRenderer {
         // implements the IDrawingsRendererPort the core DrawingController drives.
         this.userDrawings = new UserDrawingController(this.wrapper, this.plot, this.drawingsCanvas, {
             i18n: () => this.i18n ?? englishTranslator(),
+            dialogHost: () => this.dialogHost,
             projector: () => this.drawingProjector(),
             dpr: () => this.coords.dpr,
             theme: () => this.theme,

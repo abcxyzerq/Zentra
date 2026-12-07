@@ -158,6 +158,7 @@ type ConfigPatch = Record<string, unknown>;
  *  `heading` opens a titled group inside the tab (an in-pane section title);
  *  `color` is a swatch opening the themed picker (any CSS color, alpha included).
  *  `toggle` may carry a `slider` (a volume, say) in its control column, dimmed while off.
+ *  `text` is a one-line text field; `set` runs once an edit is committed (Enter or leaving it).
  *  `shortcut` shows a key chord (`get`: its display text, '' for none) and records the next
  *  one pressed: `set` takes a chord (`'ctrl+alt+1'`), '' to clear it (Backspace), or null to
  *  reset it to its default; Escape cancels. Every shortcut row re-reads after any one changes.
@@ -168,6 +169,7 @@ export type HostSettingsRow =
     | { kind: 'toggle'; label: MessageLike; get: () => boolean; set: (v: boolean) => void; slider?: HostSettingsSlider; id?: string }
     | { kind: 'select'; label: MessageLike; options: readonly SettingsSelectOption[]; get: () => string; set: (v: string) => void; id?: string }
     | { kind: 'color'; label: MessageLike; get: () => string; set: (v: string) => void; id?: string }
+    | { kind: 'text'; label: MessageLike; get: () => string; set: (v: string) => void; placeholder?: string; id?: string }
     | { kind: 'shortcut'; label: MessageLike; get: () => string; set: (chord: string | null) => void; id?: string };
 
 /** A slider beside a host toggle. `set` runs once a move settles (the pointer lifted, a key
@@ -569,8 +571,9 @@ export class SettingsDialog {
             return el;
         };
 
-        // ══ SYMBOL — chart type + per-style cosmetics + time zone (the reference tab) ══
-        body.append(sid(this.section(TEXT.symbol), 'symbol'));
+        // ══ APPEARANCE — chart type + per-style cosmetics, then theme, background and text,
+        //    grid, crosshair, watermark. Symbol and Canvas were tabs of their own once. ══
+        body.append(this.section(TEXT.appearance, ['Symbol', 'Canvas']));
         body.append(sid(this.sectionTitle(TEXT.chartType), 'symbol.type'));
         const groups: Partial<Record<string, HTMLElement>> = {};
         const showActive = (style: string): void => {
@@ -689,7 +692,9 @@ export class SettingsDialog {
                 const rows = filterHiddenHostRows(hs.rows, scope, this.hiddenSettings);
                 if (rows.length === 0) continue;
                 // Every placement but the two tab ones inlines rows into the CURRENT pane (a section title, no tab).
-                body.append(placement === 'after-symbol' || placement === 'end' ? this.section(hs.title) : this.sectionTitle(hs.title));
+                if (placement === 'after-symbol' || placement === 'end') body.append(this.section(hs.title));
+                // Inline, a first heading that repeats the section's title stands for it.
+                else if (!(rows[0]?.kind === 'heading' && this.t(rows[0].label) === this.t(hs.title))) body.append(this.sectionTitle(hs.title));
                 // A chord set on one row may come off another (the host keeps each chord on one action).
                 const keyRows: Array<() => void> = [];
                 for (const hr of rows) {
@@ -698,6 +703,7 @@ export class SettingsDialog {
                     else if (hr.kind === 'toggle' && hr.slider) body.append(this.toggleRow(hr.label, hr.get(), (v) => hr.set(v), this.sliderControls(hr.slider)));
                     else if (hr.kind === 'toggle') body.append(this.boolRow(hr.label, hr.get(), (v) => hr.set(v)));
                     else if (hr.kind === 'color') body.append(this.colorRow(hr.label, hr.get(), (v) => hr.set(v)));
+                    else if (hr.kind === 'text') body.append(this.rowWith(hr.label, [buildFieldControl({ kind: 'text', value: hr.get(), fill: false, placeholder: hr.placeholder, onChange: (v) => hr.set(v) }).el]));
                     else body.append(this.selectRowLabeled(hr.label, hr.get(), normalizeSelectOptions(hr.options), (v) => hr.set(v)));
                 }
             }
@@ -718,17 +724,12 @@ export class SettingsDialog {
             }
         };
 
-        // 'symbol' rows FIRST — they must land before any host TAB marker, or the
-        // split walker files them into that tab's pane instead of Symbol's.
-        // Chart-type 'after-symbol' tabs precede the rest: an active style's own tab
-        // sits DIRECTLY under Symbol.
+        // 'symbol' and 'appearance' rows FIRST — they must land before any host TAB marker,
+        // or the split walker files them into that tab's pane instead of Appearance's.
         renderHostSections('symbol');
-        renderChartTypeSections('after-symbol');
 
         // The tabs below carry no id of their own: each group keeps the id it had before the
         // tabs were regrouped, so a host's hidden list still hides exactly what it named.
-        // ══ APPEARANCE — theme, background and text, grid, crosshair, watermark ══
-        body.append(this.section(TEXT.appearance, ['Canvas']));
         if (this.themeControl) {
             const tc = this.themeControl;
             body.append(sid(this.sectionTitle(TEXT.theme), 'canvas.theme'));
@@ -754,10 +755,14 @@ export class SettingsDialog {
         body.append(sid(this.selectRowLabeled(TEXT.style, config.crosshair.style, [['solid', TEXT.solid], ['dashed', TEXT.dashed], ['dotted', TEXT.dotted]] as const, (v) => this.emit({ crosshair: { style: v } })), 'scales.crosshair.style'));
         renderHostSections('appearance');
 
+        // An active style's own tab sits DIRECTLY under Appearance.
+        renderChartTypeSections('after-symbol');
         renderHostSections('after-symbol');
 
-        // ══ SCALES — the price scale, the lines at the latest price, time zone, margins ══
-        body.append(this.section(TEXT.scales, ['Scales and lines']));
+        // ══ ADVANCED — the price scale, the lines at the latest price, time zone, margins,
+        //    motion, timeline-mark groups (present only while marks name groups), data.
+        //    Scales was a tab of its own once. ══
+        body.append(this.section(TEXT.advanced, ['Events', 'Scales', 'Scales and lines']));
         body.append(sid(this.sectionTitle(TEXT.priceScale), 'scales.price-scale'));
         body.append(
             sid(this.selectRowLabeled(
@@ -784,8 +789,6 @@ export class SettingsDialog {
         body.append(sid(this.numberRow(TEXT.bottom, config.margins.bottom, 0, 40, 1, (v) => this.emit({ margins: { bottom: v } }), '%'), 'canvas.margins.bottom'));
         body.append(sid(this.numberRow(TEXT.right, config.margins.right, 0, 200, 1, (v) => this.emit({ margins: { right: v } }), TEXT_UNITS.bars), 'canvas.margins.right'));
 
-        // ══ ADVANCED — motion, timeline-mark groups (present only while marks name groups), data ══
-        body.append(this.section(TEXT.advanced, ['Events']));
         // Style-independent (every motion applies to every price style), so it gets its own
         // group. On/off switches only — the durations stay the host's.
         body.append(sid(this.sectionTitle(TEXT.animation), 'symbol.animation'));

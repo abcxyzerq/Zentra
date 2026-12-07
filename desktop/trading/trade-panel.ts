@@ -1,8 +1,11 @@
 import { registerIcon, registerSidePanel } from '../../src/plugin';
 import type { Vela } from '../../src/Vela';
 import { orderTypeFor, positionSize, type Mt5OrderType, type Mt5Snapshot, type Mt5SymbolSpec, type SizingMode, type SizingResult } from '../../src/data/providers/mt5';
-import { chartSymbol, type TradeFeed } from './trade-feed';
+import { chartSymbol, tradeNotice, type TradeFeed } from './trade-feed';
+import type { ToastNotice } from '../../src/plugin';
 import type { TradeRouter } from './trade-route';
+import { DEFAULT_GUARDS, type GuardSettings, type TradeGuard } from './guard';
+import { symbolCurrencies } from './news';
 import { kindFor, mirrorExit, pendingSeed, ticket as ticketLines, type TicketEdit, type TicketView } from './ticket';
 import { injectStyles } from '../../src/ui';
 import { formatPrice, money } from '../lib/format';
@@ -133,12 +136,33 @@ const STYLE = `
 .vt-x:hover { background:var(--vela-hover); color:var(--vela-fg-bright); }
 .vt-x[data-armed] { border-color:var(--vela-danger); background:color-mix(in srgb, var(--vela-danger) 18%, transparent); color:var(--vela-danger); font-size:11px; font-weight:600; }
 .vt-x[data-armed] .vt-drain { height:2px; background:var(--vela-danger); }
+.vt-guards { border:1px solid var(--vela-border); border-radius:var(--vela-radius-md, 6px); background:var(--vela-surface-elev); }
+.vt-guards summary { display:flex; align-items:center; gap:6px; padding:7px 10px; cursor:pointer; color:var(--vela-fg-muted); list-style:none; }
+.vt-guards summary::-webkit-details-marker { display:none; }
+.vt-guards summary::after { content:'▾'; margin-left:auto; transition:rotate .15s; }
+.vt-guards:not([open]) summary::after { rotate:-90deg; }
+.vt-guards summary:hover { color:var(--vela-fg-bright); }
+.vt-guards summary b { font-weight:500; color:var(--vela-fg); }
+.vt-guards summary .vt-badge:where(:not([hidden])) { background:color-mix(in srgb, var(--vela-accent) 22%, transparent); color:var(--vela-fg-bright); }
+.vt-guard { padding:3px 10px 3px 30px; text-indent:-20px; line-height:22px; }
+.vt-guard label { cursor:pointer; }
+.vt-guard input[type=checkbox] { margin:0 6px 0 0; vertical-align:-2px; accent-color:var(--vela-accent); }
+.vt-guard input[type=number] { width:46px; margin:0 5px; padding:1px 5px; text-indent:0; border:1px solid var(--vela-border); border-radius:var(--vela-radius-sm, 4px); background:var(--vela-surface-sunken); color:var(--vela-fg-bright); font:inherit; font-family:var(--vd-mono, inherit); }
+.vt-guard input[type=number]:disabled { opacity:.45; }
+.vt-guard span { color:var(--vela-fg-muted); }
+.vt-guard-status { display:flex; flex-direction:column; gap:2px; margin-top:4px; padding:6px 10px 8px; border-top:1px solid var(--vela-border); color:var(--vela-fg-muted); font-size:11px; }
+.vt-guard-status:empty { display:none; }
 .vt-empty { padding:14px 0; border:1px dashed var(--vela-border); border-radius:var(--vela-radius-md, 6px); color:var(--vela-fg-faint); text-align:center; }
 @media (prefers-reduced-motion: reduce) { .vela-trade *, .vela-trade *::before, .vela-trade *::after { animation:none !important; transition:none !important; } }
 `;
 
 /** Errors after which the terminal may or may not have acted on the request. */
 const UNSURE = new Set(['timeout', 'bridge-offline', 'terminal-offline']);
+/** A finished action: its notice, and for an order the short result the order button shows. */
+interface Done {
+    notice: ToastNotice;
+    text?: string;
+}
 const num = (input: HTMLInputElement): number => (input.value.trim() === '' ? 0 : Number(input.value));
 
 interface Ticket {
@@ -183,12 +207,23 @@ export function readTicket(
 
 type Kind = 'market' | 'limit' | 'stop';
 
+/** The guard rows: a switch, its limit (when it has one) and the words around that limit. */
+const GUARD_ROWS: Array<{ on: keyof GuardSettings; value?: keyof GuardSettings; before: string; after?: string; title?: string }> = [
+    { on: 'news', value: 'newsMinutes', before: 'No orders within', after: 'min of high-impact news' },
+    { on: 'dailyLoss', value: 'dailyLossPercent', before: 'Stop at a daily loss of', after: '% of the day\'s start', title: 'Floating losses count. Keep it under your firm\'s daily limit.' },
+    { on: 'stopLoss', value: 'maxRiskPercent', before: 'Require a stop loss, risk at most', after: '% a trade' },
+    { on: 'noHedge', before: 'No orders against an open trade on the same symbol', title: 'Blocks hedges, and a buy stop and a sell stop waiting together.' },
+    { on: 'maxOpen', value: 'maxOpenCount', before: 'At most', after: 'positions and orders open' },
+    { on: 'rate', value: 'ratePerMinute', before: 'At most', after: 'new orders a minute' },
+];
+
 /**
  * The Trade panel: an order ticket for the active chart's symbol, sized by risk or volume,
  * and the account's open positions and pending orders. Every order, close and cancel takes
- * a second, confirming click within {@link CONFIRM_MS}.
+ * a second, confirming click within {@link CONFIRM_MS}. `guard`, when given, refuses the orders
+ * the user's account guards forbid on the terminal's account.
  */
-export function registerTradePanel(router: TradeRouter): void {
+export function registerTradePanel(router: TradeRouter, guard?: TradeGuard): void {
     registerIcon('desktop-trade', '<svg viewBox="0 0 16 16" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13V3M2.5 5.5 5 3l2.5 2.5M11 3v10M8.5 10.5 11 13l2.5-2.5"/></svg>');
     registerSidePanel({
         id: 'desktop.trade',
@@ -352,6 +387,40 @@ export function registerTradePanel(router: TradeRouter): void {
             const lists = segmented<'positions' | 'orders'>([['positions', 'Positions'], ['orders', 'Orders']], (l) => { list = l; renderLists(); });
             const items = el('div', { className: 'vt-list' });
 
+            // ── account guards: saved per account, applied to the terminal's account only ──
+            const guardCount = el('span', { className: 'vt-badge' });
+            const guardStatus = el('div', { className: 'vt-guard-status' });
+            const guardInputs = GUARD_ROWS.map((r) => {
+                const box = el('input', { type: 'checkbox' });
+                const value = r.value ? el('input', { type: 'number', min: '0', step: 'any', inputMode: 'decimal' }) : null;
+                value?.setAttribute('aria-label', `${r.before} … ${r.after ?? ''}`);
+                const row = el('div', { className: 'vt-guard' }, el('label', {}, box, el('span', { textContent: r.before })), ...(value ? [value, el('span', { textContent: r.after ?? '' })] : []));
+                if (r.title) row.title = r.title;
+                return { r, box, value, row };
+            });
+            const guards = el('details', { className: 'vt-guards' },
+                el('summary', {}, el('b', { textContent: 'Account guards' }), guardCount),
+                ...guardInputs.map(({ row }) => row),
+                guardStatus,
+            );
+            /** The account whose guards the inputs show; inputs are only rewritten when it changes. */
+            let guardAccount: string | null = null;
+            const saveGuards = (): void => {
+                if (!guard || !guardAccount) return;
+                const next: GuardSettings = { ...guard.settings(guardAccount) };
+                for (const { r, box, value } of guardInputs) {
+                    (next as unknown as Record<string, unknown>)[r.on] = box.checked;
+                    const v = value ? Number(value.value) : NaN;
+                    if (r.value && v > 0 && Number.isFinite(v)) (next as unknown as Record<string, unknown>)[r.value] = v;
+                }
+                guard.save(guardAccount, next);
+                renderTicket();
+            };
+            for (const { box, value } of guardInputs) {
+                box.addEventListener('change', saveGuards);
+                value?.addEventListener('change', saveGuards);
+            }
+
             body.append(el('div', { className: 'vela-trade' },
                 el('div', { className: 'vt-sides' }, sell.btn, buy.btn, spread),
                 kinds.root,
@@ -361,12 +430,61 @@ export function registerTradePanel(router: TradeRouter): void {
                 el('div', { className: 'vt-stats' }, loss, gain, rr),
                 msg,
                 submit,
+                ...(guard ? [guards] : []),
                 lists.root,
                 items,
             ));
 
             const spec = (): Mt5SymbolSpec | undefined => (symbol ? feed.specOf(symbol) : undefined);
             const ticket = (): Ticket => readTicket(side, kind, { price: num(price), sl: num(sl.input), tp: num(tp.input), mode, size: num(size) }, feed.snapshot, spec());
+            const live = (): boolean => router.feedFor(ctx.host) === router.live;
+            /** Why the account guards refuse the ticket's order, or ''. */
+            const guardError = (t: Ticket): string => (guard && live() && !t.error && symbol ? guard.check({ symbol, type: t.type, risk: t.sizing?.risk ?? null, currencyProfit: spec()?.currencyProfit }) : '');
+
+            const renderGuards = (): void => {
+                if (!guard) return;
+                const a = router.live.snapshot?.account;
+                const key = a ? `${a.login}@${a.server}` : '';
+                const g = key ? guard.settings(key) : DEFAULT_GUARDS;
+                if (key !== guardAccount) {
+                    guardAccount = key;
+                    for (const { r, box, value } of guardInputs) {
+                        box.checked = g[r.on] as boolean;
+                        if (value && r.value) value.value = String(g[r.value]);
+                    }
+                }
+                const on = GUARD_ROWS.filter((r) => g[r.on]).length;
+                guardCount.textContent = `${on} on`;
+                guardCount.hidden = !on;
+                for (const { box, value } of guardInputs) {
+                    box.disabled = !key;
+                    if (value) value.disabled = !key || !box.checked;
+                }
+                const lines: string[] = [];
+                if (!a) lines.push('Connect MetaTrader 5 to set the guards.');
+                else {
+                    if (!live()) lines.push('This tab replays: the guards hold on the MetaTrader 5 account only.');
+                    if (g.dailyLoss) {
+                        const d = guard.day();
+                        const budget = d.ref == null ? 0 : (d.ref * g.dailyLossPercent) / 100;
+                        lines.push(d.ref == null ? 'Reading the day\'s starting balance…' : `Today −${money(Math.max(0, d.ref - a.equity))} of ${money(budget)} · day start ${d.estimate ? '≈ ' : ''}${money(d.ref)}`);
+                    }
+                    if (g.news) {
+                        const cal = guard.calendar;
+                        const now = Date.now();
+                        const currencies = symbolCurrencies(symbol, spec()?.currencyProfit);
+                        const next = cal.events().find((e) => e.time >= now - g.newsMinutes * 60_000 && (e.currency === 'ALL' || currencies.includes(e.currency)));
+                        if (cal.error && !cal.events().length) lines.push(`News calendar unavailable (${cal.error}): the news guard cannot hold.`);
+                        else if (!cal.events().length) lines.push('Loading the news calendar…');
+                        else lines.push(next ? `Next news: ${next.currency} ${next.title}, ${new Date(next.time).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : `No more high-impact ${currencies.join('/')} news this week.`);
+                    }
+                }
+                const text = lines.join('\n');
+                if (guardStatus.dataset.text !== text) {
+                    guardStatus.dataset.text = text;
+                    guardStatus.replaceChildren(...lines.map((line) => el('div', { textContent: line })));
+                }
+            };
 
             const disarm = (): void => {
                 if (armed) clearTimeout(armed.timer);
@@ -385,7 +503,7 @@ export function registerTradePanel(router: TradeRouter): void {
                 return bar;
             };
             /** First click arms `key`; a second click within the window runs `action`. */
-            const confirmThen = (key: string, action: () => Promise<string>): void => {
+            const confirmThen = (key: string, action: () => Promise<Done>): void => {
                 if (busy) return;
                 if (armed?.key !== key || armedElsewhere()) {
                     disarm();
@@ -407,7 +525,7 @@ export function registerTradePanel(router: TradeRouter): void {
                     render();
                 };
                 action().then(
-                    (text) => { ctx.toast(text, 'success'); finish('done', text); },
+                    (done) => { ctx.toast(done.notice, 'success'); finish('done', done.text ?? ''); },
                     (err: Error & { code?: string }) => {
                         // A request lost on the way back may still have reached the terminal: a retry could double it.
                         if (err.code && UNSURE.has(err.code)) {
@@ -473,14 +591,18 @@ export function registerTradePanel(router: TradeRouter): void {
                 gain.value.className = reward != null ? 'vt-gain' : '';
                 rr.value.textContent = t.sl > 0 && t.tp > 0 && t.entry > 0 ? (Math.abs(t.tp - t.entry) / Math.abs(t.entry - t.sl)).toFixed(2) : '—';
 
-                const warn = t.error || (t.sizing?.problem === 'above-max' ? `Cut to the ${s?.volumeMax} lot maximum.` : '');
+                renderGuards();
+                const blocked = guardError(t);
+                // Without a calendar the news guard lets orders through: say so where the order is sent.
+                const newsDown = guard && live() && a && guard.settings(`${a.login}@${a.server}`).news && guard.calendar.error && !guard.calendar.events().length ? 'The news guard is not holding: the news calendar could not load.' : '';
+                const warn = t.error || blocked || newsDown || (t.sizing?.problem === 'above-max' ? `Cut to the ${s?.volumeMax} lot maximum.` : '');
                 msg.textContent = warn;
                 msg.hidden = !warn;
 
                 const verb = `${side === 'buy' ? 'Buy' : 'Sell'}${kind === 'market' ? '' : kind === 'limit' ? ' Limit' : ' Stop'}`;
                 const at = kind === 'market' ? 'at market' : s && t.entry > 0 ? `@ ${formatPrice(t.entry, s.digits)}` : '';
                 submit.dataset.side = side;
-                submit.disabled = busy !== null || Boolean(t.error);
+                submit.disabled = busy !== null || Boolean(t.error) || Boolean(blocked);
                 submit.dataset.state = busy === 'place' ? 'busy' : result ? result.state : armed?.key === 'place' ? 'armed' : '';
                 const face: [string, string] = busy === 'place' ? ['', '']
                     : result ? [result.state === 'done' ? '✓ Sent' : '✕ Rejected', result.text]
@@ -495,8 +617,8 @@ export function registerTradePanel(router: TradeRouter): void {
             };
 
             /** List rows by action key, updated in place: a row rebuilt under the pointer would eat the click. */
-            const rows = new Map<string, { root: HTMLElement; title: HTMLElement; pl: HTMLElement; sub: HTMLElement; btn: HTMLButtonElement; run: () => Promise<string>; state: string }>();
-            const row = (key: string, label: string, run: () => Promise<string>): { title: HTMLElement; pl: HTMLElement; sub: HTMLElement; root: HTMLElement } => {
+            const rows = new Map<string, { root: HTMLElement; title: HTMLElement; pl: HTMLElement; sub: HTMLElement; btn: HTMLButtonElement; run: () => Promise<Done>; state: string }>();
+            const row = (key: string, label: string, run: () => Promise<Done>): { title: HTMLElement; pl: HTMLElement; sub: HTMLElement; root: HTMLElement } => {
                 let r = rows.get(key);
                 if (!r) {
                     const btn = el('button', { type: 'button', className: 'vt-x' });
@@ -539,7 +661,7 @@ export function registerTradePanel(router: TradeRouter): void {
                 const stopsOf = (sl: number, tp: number, digits: number): string => [sl > 0 ? `SL ${formatPrice(sl, digits)}` : '', tp > 0 ? `TP ${formatPrice(tp, digits)}` : ''].filter(Boolean).join(' · ');
                 const shown = list === 'positions'
                     ? positions.map((p) => {
-                        const r = row(`close:${p.ticket}`, 'Close', () => feed.trading.closePosition(p.ticket).then(() => `Closed ${p.symbol} ${p.side} ${p.volume}.`));
+                        const r = row(`close:${p.ticket}`, 'Close', () => feed.trading.closePosition(p.ticket).then(() => ({ notice: tradeNotice('Position closed on', p.symbol, p.side, p.volume) })));
                         const pl = p.profit + p.swap;
                         setTitle(r.title, p.symbol, p.side, `${p.side} ${p.volume}`);
                         setText(r.pl, `${pl >= 0 ? '+' : ''}${money(pl)}`, `vt-pl ${pl >= 0 ? 'vt-gain' : 'vt-loss'}`);
@@ -547,7 +669,7 @@ export function registerTradePanel(router: TradeRouter): void {
                         return r.root;
                     })
                     : orders.map((o) => {
-                        const r = row(`cancel:${o.ticket}`, 'Cancel', () => feed.trading.cancelOrder(o.ticket).then(() => `Cancelled ${o.symbol} ${o.type.replace('_', ' ')}.`));
+                        const r = row(`cancel:${o.ticket}`, 'Cancel', () => feed.trading.cancelOrder(o.ticket).then(() => ({ notice: tradeNotice(`${o.type.endsWith('limit') ? 'Limit' : 'Stop'} order cancelled on`, o.symbol, o.type.startsWith('sell') ? 'sell' : 'buy', o.volume, formatPrice(o.price, o.digits)) })));
                         setTitle(r.title, o.symbol, o.type.split('_')[0] ?? '', `${o.type.replace('_', ' ')} ${o.volume}`);
                         setText(r.pl, formatPrice(o.price, o.digits));
                         setText(r.sub, stopsOf(o.sl, o.tp, o.digits) || 'No stop loss or take profit');
@@ -632,11 +754,22 @@ export function registerTradePanel(router: TradeRouter): void {
             submit.onclick = () => {
                 const t = ticket();
                 const lots = t.sizing?.lots ?? 0;
-                if (t.error || !(lots > 0)) return;
+                if (t.error || guardError(t) || !(lots > 0)) return;
                 const waits = kind !== 'market';
-                confirmThen('place', () => feed.trading
-                    .placeOrder({ symbol, type: t.type, volume: lots, price: waits ? t.entry : undefined, sl: t.sl || undefined, tp: t.tp || undefined, comment: 'Zentra' })
-                    .then((r) => (waits ? `Order #${r.order} placed` : `Filled ${r.volume} @ ${r.price}`)));
+                confirmThen('place', () => {
+                    // The guards ask again as the order goes out: news or a loss may have come since the first click.
+                    const why = guardError(ticket());
+                    if (why) return Promise.reject(new Error(why));
+                    if (guard && live()) guard.sent();
+                    return feed.trading
+                        .placeOrder({ symbol, type: t.type, volume: lots, price: waits ? t.entry : undefined, sl: t.sl || undefined, tp: t.tp || undefined, comment: 'Zentra' })
+                        .then((r) => {
+                            const digits = spec()?.digits ?? 5;
+                            return waits
+                                ? { text: `Order #${r.order} placed`, notice: tradeNotice(`${t.type.endsWith('limit') ? 'Limit' : 'Stop'} order placed on`, symbol, side, lots, formatPrice(t.entry, digits)) }
+                                : { text: `Filled ${r.volume} @ ${r.price}`, notice: tradeNotice('Market order executed on', symbol, side, r.volume, formatPrice(r.price, digits)) };
+                        });
+                });
             };
 
             const shown = (): boolean => body.getClientRects().length > 0 && body.offsetWidth > 0;
@@ -677,7 +810,12 @@ export function registerTradePanel(router: TradeRouter): void {
                     }
                     edit();
                 },
-                place: () => submit.click(),
+                place: () => {
+                    // The chart's ticket has no message line: say why a guard holds the order back.
+                    const why = guardError(ticket());
+                    if (why) ctx.toast(why, 'error');
+                    else submit.click();
+                },
                 close: () => {
                     header.close();
                     fresh();

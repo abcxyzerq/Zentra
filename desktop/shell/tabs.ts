@@ -2,7 +2,7 @@ import type { Vela } from '../../src/Vela';
 import type { VelaWorkspace, WorkspaceStorage } from '../../src/workspace';
 import { tickerIconEl } from '../../src/widget/symbol-icon';
 import { timeframeLabel } from '../../src/widget/timeframe';
-import { DESKTOP_THEME, FRAME, SANS } from './theme';
+import { DESKTOP_THEME, FRAME, SANS, SHADE_ATTR } from './theme';
 import { chartSymbol } from '../trading/trade-feed';
 import { injectStyles } from '../../src/ui';
 import { formatPrice } from '../lib/format';
@@ -111,6 +111,15 @@ const STYLE = `
 .vd-win button { width:46px; color:#c4c6ce; }
 .vd-win button:hover { background:rgba(255,255,255,.08); color:#fff; }
 .vd-win .vd-win-close:hover { background:#e81123; color:#fff; }
+/* A light theme's frame: the same bar in dark ink. */
+:root[${SHADE_ATTR}='light'] .vd-titlebar { color:#5d6672; }
+:root[${SHADE_ATTR}='light'] .vd-tab:hover { --tab-bg:rgba(0,0,0,.05); color:#1d232b; }
+:root[${SHADE_ATTR}='light'] .vd-tab[aria-selected='true'] { --tab-bg:rgba(0,0,0,.08); color:#0d141b; }
+:root[${SHADE_ATTR}='light'] .vd-tab:focus-visible, :root[${SHADE_ATTR}='light'] .vd-titlebar button:focus-visible { outline-color:rgba(0,0,0,.4); }
+:root[${SHADE_ATTR}='light'] .vd-titlebar .vd-tab-x { color:#5d6672; }
+:root[${SHADE_ATTR}='light'] .vd-titlebar .vd-tab-x:hover { color:#0d141b; background:linear-gradient(rgba(0,0,0,.1), rgba(0,0,0,.1)), ${FRAME}; }
+:root[${SHADE_ATTR}='light'] .vd-tab-add, :root[${SHADE_ATTR}='light'] .vd-win button { color:#5d6672; }
+:root[${SHADE_ATTR}='light'] .vd-tab-add:hover, :root[${SHADE_ATTR}='light'] .vd-win button:not(.vd-win-close):hover { background:rgba(0,0,0,.06); color:#0d141b; }
 .vd-stage-host { position:absolute; inset:0; }
 .vd-stage-host:not([data-active]) { visibility:hidden; }
 `;

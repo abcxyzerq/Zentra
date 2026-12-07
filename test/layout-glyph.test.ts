@@ -38,6 +38,19 @@ describe('layoutGlyph', () => {
         expect(seams(layoutGlyph(builtin('8')))).toBe('M4.75 1.5V14.5M8 1.5V14.5M11.25 1.5V14.5M1.5 8H14.5');
     });
 
+    it('draws the split layouts with the big cell whole, and keeps the big cell in slot c1', () => {
+        expect(seams(layoutGlyph(builtin('3-left')))).toBe('M8 1.5V14.5M8 8H14.5');
+        expect(seams(layoutGlyph(builtin('3-top')))).toBe('M8 8V14.5M1.5 8H14.5');
+        expect(seams(layoutGlyph(builtin('3-bottom')))).toBe('M8 1.5V8M1.5 8H14.5');
+        for (const id of ['3-left', '4-left', '3-right', '3-top', '4-top', '3-bottom']) {
+            const def = builtin(id);
+            const tracks = def.areas!.join(' ').split(' ');
+            const count = (slot: string): number => tracks.filter((a) => a === slot).length;
+            expect(def.cells.every((c) => c.area === c.id)).toBe(true);
+            expect(def.cells.slice(1).every((c) => count(c.id) < count('c1'))).toBe(true);
+        }
+    });
+
     it('draws the picker-composed grids', () => {
         expect(seams(layoutGlyph(layoutForGrid(3, 3)))).toBe('M5.83 1.5V14.5M10.17 1.5V14.5M1.5 5.83H14.5M1.5 10.17H14.5');
         expect(seams(layoutGlyph(layoutForGrid(1, 3)))).toBe('M5.83 1.5V14.5M10.17 1.5V14.5');

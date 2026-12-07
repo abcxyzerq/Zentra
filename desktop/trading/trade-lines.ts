@@ -1,10 +1,10 @@
-import { registerRendererLayer } from '../../src/plugin';
+import { registerRendererLayer, type ToastContent, type ToastNotice } from '../../src/plugin';
 import type { Mt5Snapshot, Mt5SymbolSpec } from '../../src/data/providers/mt5';
 import type { Vela } from '../../src/Vela';
 import { injectStyles } from '../../src/ui';
 import { exitText } from './ticket';
 import type { TradeRouter } from './trade-route';
-import { chartSymbol, type TradeFeed } from './trade-feed';
+import { chartSymbol, tradeNotice, type TradeFeed } from './trade-feed';
 import { stackTags, type StackRow } from './tag-stack';
 import { entryValue, exitValue, initialStop, tradeDisplay } from './trade-display';
 import { formatPrice } from '../lib/format';
@@ -90,6 +90,21 @@ export function moveLevel(level: TradeLevel, role: TradeLevel['role'], price: nu
     return { ...base, price };
 }
 
+/** The buffer Break-even leaves past the entry, in R: enough to cover the spread and fees. */
+export const BREAKEVEN_R = 0.1;
+
+/**
+ * Where Break-even puts a position's stop loss: 0.1R past the entry on the profit side, R being the
+ * distance to the stop the position started with, rounded to a whole tick. At the entry without a
+ * stop on the losing side.
+ */
+export function breakevenPrice(side: 'buy' | 'sell', entry: number, initialSl: number, tickSize: number, digits: number): number {
+    const dir = side === 'buy' ? 1 : -1;
+    const risk = initialSl > 0 ? (entry - initialSl) * dir : 0;
+    const ticks = risk > 0 && tickSize > 0 ? Math.round((risk * BREAKEVEN_R) / tickSize) : 0;
+    return Number((entry + dir * ticks * tickSize).toFixed(digits));
+}
+
 const CONFIRM_MS = 5_000;
 
 const LINE_STYLE = `
@@ -107,6 +122,7 @@ const LINE_STYLE = `
 .vtl-tag button { padding:0 5px; border:0; background:transparent; color:var(--c); font:inherit; font-size:13px; line-height:1; cursor:pointer; }
 .vtl-tag button:hover { background:color-mix(in srgb, var(--c) 22%, transparent); }
 .vtl-tag button[data-armed] { background:var(--c); color:#fff; font-size:11px; font-weight:600; }
+.vtl-tag button[data-tool] { font-size:10px; font-weight:600; letter-spacing:.02em; }
 .vtl-ghost { display:flex; align-items:center; height:18px; padding:0 5px; border:1px dashed var(--c); border-radius:3px; background:var(--vela-surface, #131722); color:var(--c); font-weight:600; opacity:.85; transition:opacity .12s; }
 .vtl-ghost:hover { opacity:1; }
 .vtl-tip { position:absolute; right:0; bottom:calc(100% + 6px); padding:4px 7px; border-radius:3px; background:var(--vela-fg-bright, #fff); color:var(--vela-surface, #131722); white-space:nowrap; pointer-events:none; }
@@ -133,7 +149,7 @@ interface LevelView {
 export function registerTradeLines(
     router: TradeRouter,
     chartOf: (canvas: HTMLCanvasElement) => Vela | undefined,
-    notify: (message: string, kind: 'success' | 'error') => void,
+    notify: (message: ToastContent, kind: 'success' | 'error') => void,
 ): void {
     injectStyles('vela-trade-lines-style', LINE_STYLE);
     const repaints = createEmitter();
@@ -162,7 +178,7 @@ export function registerTradeLines(
         });
     });
 
-    const commit = (feed: TradeFeed, change: LevelChange, what: string): void => {
+    const commit = (feed: TradeFeed, change: LevelChange, what: ToastNotice): void => {
         overrides.set(change.ticket, { price: change.price, sl: change.sl, tp: change.tp, settled: false });
         repaintAll();
         const request = change.kind === 'position'
@@ -193,6 +209,12 @@ export function registerTradeLines(
 
             /** The account this chart's tab trades on. */
             const feed = (): TradeFeed => router.feedFor(overlay.canvas);
+            /** `what` happened to `level`'s `role`, as a notice; a stop or target is the order that closes the trade, on the other side. */
+            const noticeOf = (level: TradeLevel, what: string, role: TradeLevel['role'], price?: number): ToastNotice => {
+                const chart = overlay.canvas ? chartOf(overlay.canvas) : undefined;
+                const side = role === 'entry' ? level.side : level.side === 'buy' ? 'sell' : 'buy';
+                return tradeNotice(what, chart ? chartSymbol(chart) : '', side, level.volume, price != null ? formatPrice(price, level.digits) : undefined);
+            };
             /** Starts dragging `role` of `level`'s trade from `from`, on the element pressed. */
             const startDrag = (e: PointerEvent, level: TradeLevel, role: TradeLevel['role'], from: number): void => {
                 if (e.button !== 0) return;
@@ -224,8 +246,8 @@ export function registerTradeLines(
                     drag = null;
                     const current = role === 'entry' ? level.entry : role === 'sl' ? level.sl : level.tp;
                     if (apply && d && moved && d.price !== current) {
-                        const name = role === 'entry' ? 'Order price' : role === 'sl' ? 'Stop loss' : 'Take profit';
-                        commit(feed(), moveLevel(level, role, d.price), `${name} moved to ${formatPrice(d.price, level.digits)}.`);
+                        const name = role === 'entry' ? 'Order' : role === 'sl' ? 'Stop loss' : 'Take profit';
+                        commit(feed(), moveLevel(level, role, d.price), noticeOf(level, `${name} modified on`, role, d.price));
                     }
                     paint();
                 };
@@ -240,24 +262,40 @@ export function registerTradeLines(
                 document.addEventListener('keydown', key);
             };
 
-            /** × on a tag: close a position, cancel an order, or remove a stop or target, on a second click. */
-            const remove = (level: TradeLevel): void => {
-                const key = level.key;
+            /** Arms `key` on a first click; true on the confirming second click within the window. */
+            const confirmed = (key: string): boolean => {
                 if (armed?.key !== key) {
                     disarm();
                     armed = { key, timer: setTimeout(() => { armed = null; repaintAll(); }, CONFIRM_MS) };
                     repaintAll();
-                    return;
+                    return false;
                 }
                 disarm();
+                return true;
+            };
+
+            /** A position tag's BE button: moves the stop loss to break-even on a second click. */
+            const breakeven = (level: TradeLevel): void => {
+                if (!confirmed(`${level.ticket}:be`)) return;
+                const f = feed();
+                const chart = overlay.canvas ? chartOf(overlay.canvas) : undefined;
+                const spec = chart ? f.specOf(chartSymbol(chart)) : undefined;
+                const oneR = initialStop(level.ticket, level.side, level.entry, level.sl);
+                const sl = breakevenPrice(level.side, level.entry, oneR, spec?.tickSize ?? 10 ** -level.digits, level.digits);
+                commit(f, { ticket: level.ticket, kind: 'position', price: level.entry, sl, tp: level.tp }, noticeOf(level, 'Stop loss moved to break-even on', 'sl', sl));
+            };
+
+            /** × on a tag: close a position, cancel an order, or remove a stop or target, on a second click. */
+            const remove = (level: TradeLevel): void => {
+                if (!confirmed(level.key)) return;
                 if (level.role !== 'entry') {
-                    commit(feed(), moveLevel(level, level.role, 0), `${level.role === 'sl' ? 'Stop loss' : 'Take profit'} removed.`);
+                    commit(feed(), moveLevel(level, level.role, 0), noticeOf(level, `${level.role === 'sl' ? 'Stop loss' : 'Take profit'} removed on`, level.role));
                     return;
                 }
                 const f = feed();
                 const request = level.kind === 'position' ? f.trading.closePosition(level.ticket) : f.trading.cancelOrder(level.ticket);
                 request
-                    .then(() => notify(level.kind === 'position' ? 'Position closed.' : 'Order cancelled.', 'success'))
+                    .then(() => notify(level.kind === 'position' ? noticeOf(level, 'Position closed on', 'entry') : noticeOf(level, 'Order cancelled on', 'entry', level.entry), 'success'))
                     .catch((err: Error) => notify(err.message, 'error'))
                     .finally(() => { f.refresh(); repaintAll(); });
             };
@@ -285,9 +323,20 @@ export function registerTradeLines(
                 const x = attrs(el('button', { type: 'button' }, '×'), {
                     'aria-label': l.role !== 'entry' ? `Remove ${l.role === 'sl' ? 'stop loss' : 'take profit'}` : l.kind === 'position' ? 'Close position' : 'Cancel order',
                 });
+                x.dataset.x = '';
                 x.addEventListener('pointerdown', (e) => e.stopPropagation());
                 x.addEventListener('click', () => remove(v.level));
-                tag.append(head, v.text, x);
+                const tools: HTMLElement[] = [];
+                if (l.role === 'entry' && l.kind === 'position') {
+                    const title = `Move the stop loss to the entry + ${BREAKEVEN_R}R`;
+                    const b = attrs(el('button', { type: 'button' }, 'BE'), { 'aria-label': title, title });
+                    b.dataset.tool = 'be';
+                    b.dataset.text = 'BE';
+                    b.addEventListener('pointerdown', (e) => e.stopPropagation());
+                    b.addEventListener('click', () => breakeven(v.level));
+                    tools.push(b);
+                }
+                tag.append(head, v.text, ...tools, x);
                 const draggable = l.role !== 'entry' || l.kind === 'order';
                 tag.toggleAttribute('data-drag', draggable);
                 if (draggable) tag.addEventListener('pointerdown', (e) => startDrag(e, v.level, v.level.role, v.level.price));
@@ -352,7 +401,13 @@ export function registerTradeLines(
                         : l.kind === 'position' ? (entryValue(mode, l.side, l.entry, now, oneR, l.tp) ?? `${profit >= 0 ? '+' : ''}${profit.toFixed(2)}`)
                             : l.type.replace('_', ' ').replace(/^./, (c) => c.toUpperCase());
                     if (v.text.textContent !== text) v.text.textContent = text;
-                    const x = v.tags.querySelector('.vtl-tag > button');
+                    for (const b of v.tags.querySelectorAll<HTMLElement>('.vtl-tag > button[data-tool]')) {
+                        const on = armed?.key === `${l.ticket}:${b.dataset.tool}`;
+                        b.toggleAttribute('data-armed', on);
+                        const label = on ? `${b.dataset.text}?` : b.dataset.text!;
+                        if (b.textContent !== label) b.textContent = label;
+                    }
+                    const x = v.tags.querySelector('.vtl-tag > button[data-x]');
                     if (x) {
                         const on = armed?.key === l.key;
                         x.toggleAttribute('data-armed', on);

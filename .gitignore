@@ -12,3 +12,7 @@ src-tauri/target/
 # The journal server and Node runtime staged by `npm run desktop:journal`.
 src-tauri/journal/*
 !src-tauri/journal/README.md
+
+# Local build output and agent settings.
+src-tauri/target-updated/
+.claude/

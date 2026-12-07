@@ -12,6 +12,7 @@ import type { MessageLike, Translator } from '../core/i18n/types';
 import { textOf } from '../core/i18n/text';
 import { TOPBAR_BUILTIN_IDS } from './topbar-composition';
 import type { HostSettingsRow, HostSettingsSection } from '../renderers/native/chrome/SettingsDialog';
+import type { ToastContent } from './toast';
 
 /** The runtime surface an action's `when`/`run` receives. */
 export interface WidgetContext {
@@ -53,7 +54,7 @@ export interface WidgetContext {
      *  `setLocale`; listen to the shell's `locale:changed` to re-render. */
     i18n: Translator;
     /** The widget's feedback pill (bottom-center, auto-hides). */
-    toast(message: string, kind?: 'info' | 'success' | 'error'): void;
+    toast(message: ToastContent, kind?: 'info' | 'success' | 'error'): void;
     /** Add a SCRIPT indicator to the active chart THROUGH THE SHELL — unlike the raw
      *  `chart.addIndicator`, the addition enters the unified undo/redo timeline, the
      *  topbar indicator count, and the shell's bookkeeping. The entry's source rides the

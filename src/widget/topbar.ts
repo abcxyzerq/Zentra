@@ -203,7 +203,7 @@ export interface TopbarOptions {
         /** Current layout's picker-canvas shape (null = not canvas-expressible). */
         shape: () => LayoutPickerShape | null;
         /** Registered layouts the canvas cannot express — rendered as labeled rows. */
-        presets: () => Array<{ id: string; label: string }>;
+        presets: () => Array<{ id: string; label: string; glyph?: string }>;
         onSelectGrid: (rows: number, cols: number) => void;
         onSelectPreset: (id: string) => void;
         /** SYNC switch rows (re-read on every open and after each toggle). */
@@ -640,7 +640,8 @@ export class Topbar {
         } else {
             this.layoutButton.appendChild(doc.createTextNode(this.layoutId ?? ''));
         }
-        this.layoutButton.setAttribute('aria-label', this.t(TEXT.currentLayout, { layout: this.layoutId ?? '' }));
+        const preset = this.opts.layout?.presets().find((p) => p.id === this.layoutId);
+        this.layoutButton.setAttribute('aria-label', this.t(TEXT.currentLayout, { layout: preset?.label ?? this.layoutId ?? '' }));
     }
 
     private renderStyleButton(doc: Document): void {
