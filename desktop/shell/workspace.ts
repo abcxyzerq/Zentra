@@ -4,7 +4,6 @@ import type { KeyBindingDescriptor } from '../../src/ui/keymap';
 import { Mt5Provider } from '../../src/data/providers/mt5';
 // Pine Script runs through the AGPL-3.0 PineTS addon; the library under src/ never imports it.
 import { PineWorkerEngine } from '@luxalgo/vela-pinets';
-import mainPine from '../indicators/main.pine?raw';
 import { registerDesktopIndicators } from '../indicators';
 import { registerReplay, replayShortcuts } from '../replay/replay';
 import { registerReplayAccount } from '../replay/replay-account';
@@ -116,8 +115,6 @@ export function desktopChartOptions(mt5: Mt5Provider) {
         watermark: false,
         providers: { mt5: () => mt5 },
         engines: { pine: () => new PineWorkerEngine() },
-        // Listed in the indicator picker; nothing is added to the chart until it is picked.
-        indicators: [{ name: 'indexlibraryy', script: mainPine, language: 'pine' as const, enabled: false }],
     };
 }
 

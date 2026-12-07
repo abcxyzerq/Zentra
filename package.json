@@ -1,7 +1,8 @@
 {
-  "name": "@luxalgo/vela",
+  "name": "zentra",
+  "private": true,
   "version": "0.10.2",
-  "description": "The open-source core of Vela by LuxAlgo: a charting library with a native high-performance renderer, drawing tools, pluggable chart types and pluggable scripting engines.",
+  "description": "Zentra: a desktop charting and trading app for MetaTrader 5, built on the Vela charting library by LuxAlgo.",
   "keywords": [
     "charting library",
     "financial charts",
@@ -15,21 +16,19 @@
     "indicators",
     "drawing tools",
     "orderflow",
-    "pine script",
-    "pinets",
-    "lightweight-charts alternative",
     "typescript",
-    "luxalgo",
-    "vela"
+    "metatrader 5",
+    "mt5",
+    "tauri"
   ],
   "license": "Apache-2.0",
-  "homepage": "https://velacharts.dev",
+  "homepage": "https://github.com/abcxyzerq/Zentra",
   "repository": {
     "type": "git",
-    "url": "https://github.com/LuxAlgo/Vela.git"
+    "url": "https://github.com/abcxyzerq/Zentra.git"
   },
   "bugs": {
-    "url": "https://github.com/luxalgo/vela/issues"
+    "url": "https://github.com/abcxyzerq/Zentra/issues"
   },
   "type": "module",
   "main": "./dist/index.cjs",
