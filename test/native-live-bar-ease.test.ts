@@ -127,3 +127,17 @@ describe('NativeRenderer forming-bar glide', () => {
         expect(r.readFeature('animLiveBar')).toBe(LIVE_BAR_EASE_MAX_MS);
     });
 });
+
+describe('NativeRenderer paced bar updates', () => {
+    it('a live tick waits for the live frame budget; a paced tick (a replay) asks for the next frame', () => {
+        const { r, anyR } = makeRenderer(0);
+        const calls: string[] = [];
+        anyR.scheduler = { invalidate: (l: number) => calls.push(`now:${l}`), invalidateLive: (l: number) => calls.push(`live:${l}`) };
+        r.setBars([bar(1000, 100), bar(2000, 101)]);
+        calls.length = 0;
+        r.updateBar(bar(2000, 105));
+        r.updateBar(bar(2000, 106), { paced: true });
+        r.updateBar(bar(3000, 107)); // a new bar paints at once either way
+        expect(calls).toEqual(['live:4', 'now:4', 'now:4']);
+    });
+});

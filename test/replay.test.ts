@@ -102,8 +102,11 @@ class FakeRenderer implements IChartRenderer {
         this.bars = [...bars];
         this.setBarsCalls.push({ n: bars.length, preserveView: !!opts?.preserveView });
     }
-    updateBar(bar: OHLCV): void {
+    /** Whether each `updated` bar came marked paced (a replay reveal). */
+    paced: boolean[] = [];
+    updateBar(bar: OHLCV, opts?: { paced?: boolean }): void {
         this.updated.push(bar);
+        this.paced.push(!!opts?.paced);
         const last = this.bars[this.bars.length - 1];
         if (last && last.time === bar.time) this.bars[this.bars.length - 1] = bar;
         else this.bars.push(bar);
@@ -828,6 +831,23 @@ describe('chart.replay tick replay (setTicks)', () => {
         expect(renderer.updated[2]).toEqual({ time: from + HOUR, open: 150, high: 151, low: 149, close: 150, volume: 1 });
         expect(events).toEqual(['tick:0/3', 'tick:1/3', 'tick:2/3', 'step:49']);
         expect(chart.replay.state).toMatchObject({ cursorTime: from + HOUR, remaining: 49 });
+    });
+
+    it('marks every replay reveal paced, so a renderer paints each one; a live tick stays unmarked', async () => {
+        const { chart, feed, renderer } = make();
+        await chart.ready();
+        const last = renderer.bars[renderer.bars.length - 1]!;
+        feed.onBar?.({ ...last, close: last.close + 0.25 });
+        expect(renderer.paced).toEqual([false]);
+
+        await chart.replay.start({ from: renderer.bars[49]!.time });
+        chart.replay.setTicks(threeTicks);
+        renderer.updated = [];
+        renderer.paced = [];
+        for (let i = 0; i < 4; i += 1) chart.replay.stepUpdate(); // three ticks of one bar, then the next bar opens
+        await flush();
+        expect(renderer.updated.length).toBeGreaterThanOrEqual(3);
+        expect(renderer.paced.every(Boolean)).toBe(true);
     });
 
     it('a timeframe switch mid-bar carries the replay to the time its ticks reached, never to the bar close', async () => {

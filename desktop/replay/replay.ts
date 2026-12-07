@@ -7,6 +7,7 @@ import { timeframeMs } from '../../src/widget/timeframe';
 import { createButton, type ButtonHandle } from '@luxalgo/vela-ui/button';
 import { createSlider, type SliderHandle } from '@luxalgo/vela-ui/slider';
 import { DropdownMenu } from '@luxalgo/vela-ui/dropdown-menu';
+import { LIVE_BAR_EASE_DEFAULT_MS } from '../../src/core/options';
 import { Dialog } from '@luxalgo/vela-ui/dialog';
 import { createInput } from '@luxalgo/vela-ui/input';
 import { fromLocalInput, nextDay, nextSessionOpen, nextWeek, toLocalInput, type SessionId } from './sessions';
@@ -34,8 +35,9 @@ const INTERVALS: ReadonlyArray<readonly [string, string]> = [
     ['D', '1D'],
     ['auto', 'Auto'],
 ];
-/** The picked interval, kept for the app's run: every replay opens on the last one picked. */
-let updateInterval = 'auto';
+/** The picked interval, kept for the app's run: every replay opens on the last one picked. The
+ *  first opens on the finest, so a chart's forming candle grows minute by minute. */
+let updateInterval = '1';
 /** How dark the bars after the picked one go while picking; a rewind darkens them fully. */
 const PICK_SHADE = 0.6;
 const PICK_LINE_PX = 2;
@@ -66,17 +68,23 @@ const S = (body: string): string =>
 
 const STYLE_ID = 'desktop-replay-style';
 const STYLE = `
-.vr-bar { display:flex; align-items:center; justify-content:center; gap:4px; padding:4px 10px; min-height:40px; box-sizing:border-box; background:var(--vela-surface); border-top:1px solid var(--vela-border); color:var(--vela-fg); font:12px/1.3 var(--vela-font, sans-serif); font-variant-numeric:tabular-nums; }
+.vr-bar { container-type:inline-size; display:flex; align-items:center; justify-content:center; gap:4px; padding:4px 10px; min-height:40px; box-sizing:border-box; background:var(--vela-surface); border-top:1px solid var(--vela-border); color:var(--vela-fg); font:12px/1.3 var(--vela-font, sans-serif); font-variant-numeric:tabular-nums; }
 .vr-group { display:flex; align-items:center; gap:2px; }
 .vr-sep { width:1px; height:20px; margin:0 6px; background:var(--vela-border); flex:none; }
 .vr-select[aria-pressed=true] { background:color-mix(in srgb, var(--vela-accent) 18%, transparent); color:var(--vela-accent); }
 .vr-play[data-playing=true] { color:var(--vela-accent); }
 .vr-speed { min-width:52px; justify-content:center; }
-.vr-scrub { flex:1 1 260px; max-width:420px; min-width:120px; padding:0 8px; }
-.vr-time { font-family:var(--vd-mono, inherit); min-width:150px; text-align:center; color:var(--vela-fg-bright); font-weight:500; white-space:nowrap; }
+.vr-speed-slider { width:72px; flex:none; margin:0 6px; }
+.vr-speed-value { min-width:36px; color:var(--vela-fg-muted); white-space:nowrap; }
+.vr-scrub { flex:1 1 260px; max-width:420px; min-width:64px; padding:0 8px; }
+.vr-time { flex:none; font-family:var(--vd-mono, inherit); text-align:center; color:var(--vela-fg-bright); font-weight:500; white-space:nowrap; }
 .vr-left { color:var(--vela-fg-muted); white-space:nowrap; min-width:64px; }
-.vr-hint { color:var(--vela-fg-muted); white-space:nowrap; }
+.vr-hint { color:var(--vela-fg-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
 .vr-close { margin-left:auto; }
+/* A narrow strip keeps the controls and the replay time: the counts go first, then the labels. */
+@container (max-width: 980px) { .vr-left { display:none; } }
+@container (max-width: 860px) { .vr-label { font-size:0; gap:0; } .vr-label svg { width:16px; height:16px; } }
+@container (max-width: 720px) { .vr-speed-value { display:none; } .vr-sep { margin:0 2px; } }
 [data-replay-picking] canvas { cursor:col-resize !important; }
 `;
 
@@ -272,7 +280,7 @@ function openReplay(ctx: WorkspaceWidgetContext, router: TradeRouter): void {
     };
 
     const select = createButton({ icon: 'desktop-replay-select', text: 'Select bar', variant: 'ghost', size: 'sm', onClick: () => (picking ? stopPicking() : startPicking()) });
-    select.el.classList.add('vr-select');
+    select.el.classList.add('vr-select', 'vr-label');
     select.el.title = 'Pick the bar to replay from (Esc cancels)';
     const play = iconButton('desktop-replay-play', 'Play', () => togglePlay(), 'vr-play');
     const step = iconButton('desktop-replay-step', 'Forward one update', () => stepOnce());
@@ -280,11 +288,22 @@ function openReplay(ctx: WorkspaceWidgetContext, router: TradeRouter): void {
     const intervalBtn = createButton({ text: intervalLabel(), iconEnd: 'chevron-up', variant: 'ghost', size: 'sm', onClick: () => openIntervalMenu() });
     intervalBtn.el.classList.add('vr-speed');
     intervalBtn.el.title = 'Update interval: the time each step of Play or Forward adds to the chart';
-    const speedBtn = createButton({ text: labelOf(speed), iconEnd: 'chevron-down', variant: 'ghost', size: 'sm', onClick: () => openSpeedMenu() });
-    speedBtn.el.classList.add('vr-speed');
-    speedBtn.el.title = 'Replay speed';
+    const speedValue = doc.createElement('span');
+    speedValue.className = 'vr-speed-value';
+    speedValue.textContent = labelOf(speed);
+    const speedSlider = createSlider({
+        min: 0,
+        max: SPEEDS.length - 1,
+        defaultValue: speedIndex(speed),
+        label: 'Replay speed',
+        valueText: (i) => SPEEDS[i]?.[0] ?? '',
+        className: 'vr-speed-slider',
+        onValueChange: (i) => setSpeed(SPEEDS[i]![1]),
+    });
+    speedSlider.el.title = 'Replay speed';
     const gotoBtn = createButton({ icon: 'desktop-replay-goto', text: 'Go to', iconEnd: 'chevron-down', variant: 'ghost', size: 'sm', onClick: () => openGotoMenu() });
     gotoBtn.el.title = 'Jump to the next session, day or week, or to a date and time';
+    gotoBtn.el.classList.add('vr-label');
     const live = iconButton('desktop-replay-live', 'Jump to real time', () => closeReplay?.());
     const close = iconButton('close', 'Close replay', () => closeReplay?.(), 'vr-close');
 
@@ -337,7 +356,7 @@ function openReplay(ctx: WorkspaceWidgetContext, router: TradeRouter): void {
         g.append(...els);
         return g;
     };
-    bar.append(group(select.el), sep(), group(play.el, intervalBtn.el, step.el, speedBtn.el, gotoBtn.el), sep(), scrubWrap, time, left, hint, sep(), group(live.el, close.el));
+    bar.append(group(select.el), sep(), group(play.el, intervalBtn.el, step.el, speedSlider.el, speedValue, gotoBtn.el), sep(), scrubWrap, time, left, hint, sep(), group(live.el, close.el));
 
     // Trading on the replay: a session on a fresh demo account per start bar picked.
     const paper = followReplay(ctx, router);
@@ -387,29 +406,37 @@ function openReplay(ctx: WorkspaceWidgetContext, router: TradeRouter): void {
     };
     const applyInterval = (): void => void replay.setUpdateInterval(updateInterval === 'auto' ? null : updateInterval);
 
-    let speedMenu: DropdownMenu | null = null;
-    const openSpeedMenu = (): void => {
-        speedMenu ??= new DropdownMenu({
-            host: ctx.host,
-            items: [],
-            checkmarks: true,
-            onSelect: (id) => setSpeed(Number(id)),
-        });
-        speedMenu.setItems(SPEEDS.map(([label, ms]) => ({ id: String(ms), label, checked: ms === speed })));
-        const r = speedBtn.el.getBoundingClientRect();
-        speedMenu.openAt(r.left, r.top - 4);
-    };
-
     const setSpeed = (ms: number): void => {
+        if (ms === speed) return;
         speed = ms;
-        speedBtn.setText(labelOf(speed));
+        speedValue.textContent = labelOf(speed);
+        speedSlider.setValue(speedIndex(speed));
         if (replay.state.playing) replay.play(speed);
     };
     /** One step along the speed list: `by` 1 is faster (a shorter delay). */
     const nudgeSpeed = (by: 1 | -1): void => {
-        const at = SPEEDS.findIndex(([, ms]) => ms <= speed);
-        const i = Math.min(SPEEDS.length - 1, Math.max(0, (at < 0 ? SPEEDS.length - 1 : at) + by));
+        const i = Math.min(SPEEDS.length - 1, Math.max(0, speedIndex(speed) + by));
         setSpeed(SPEEDS[i]![1]);
+    };
+
+    /** While playing, the forming candle glides from one update to the next, settling well
+     *  before the next is due; paused, each chart gets its own setting back. */
+    const ownGlide = new Map<Vela, number>();
+    let glideMs = -1;
+    const syncGlide = (playing: boolean): void => {
+        const ms = playing ? Math.min(LIVE_BAR_EASE_DEFAULT_MS, speed / 4) : -1;
+        if (ms === glideMs) return;
+        glideMs = ms;
+        const charts = ctx.cells.map((cell) => cell.chart);
+        if (ms < 0) {
+            for (const [chart, own] of ownGlide) if (charts.includes(chart)) chart.renderer.set('animLiveBar', own);
+            ownGlide.clear();
+            return;
+        }
+        for (const chart of charts) {
+            if (!ownGlide.has(chart)) ownGlide.set(chart, Number(chart.renderer.get('animLiveBar')) || 0);
+            chart.renderer.set('animLiveBar', ms);
+        }
     };
 
     const seek = (from: number): void => {
@@ -461,6 +488,7 @@ function openReplay(ctx: WorkspaceWidgetContext, router: TradeRouter): void {
 
     const refresh = (): void => {
         const s = replay.state;
+        syncGlide(s.playing);
         select.setPressed(picking);
         select.el.setAttribute('aria-pressed', String(picking));
         if (play.el.dataset.playing !== String(s.playing)) {
@@ -514,7 +542,8 @@ function openReplay(ctx: WorkspaceWidgetContext, router: TradeRouter): void {
         stopPicking();
         offs.forEach((off) => off());
         doc.removeEventListener('keydown', keydown, true);
-        speedMenu?.destroy();
+        speedSlider.destroy();
+        syncGlide(false);
         intervalMenu?.destroy();
         gotoMenu?.destroy();
         slider?.destroy();
@@ -572,6 +601,12 @@ function askTime(ctx: WorkspaceWidgetContext, initial: string, zone: string, onG
 
 function intervalLabel(): string {
     return INTERVALS.find(([id]) => id === updateInterval)?.[1] ?? 'Auto';
+}
+
+/** Where `ms` sits on the speed list: the slowest speed at least as fast as it. */
+function speedIndex(ms: number): number {
+    const at = SPEEDS.findIndex(([, v]) => v <= ms);
+    return at < 0 ? SPEEDS.length - 1 : at;
 }
 
 function labelOf(ms: number): string {

@@ -2020,7 +2020,9 @@ export class EngineOrchestrator implements IndicatorController, PaneController, 
             }
         } else return;
 
-        this.renderer.updateBar(viewBar);
+        // Replay reveals are paced by the replay's own clock: none may be folded away.
+        if (this.replayQueue) this.renderer.updateBar(viewBar, { paced: true });
+        else this.renderer.updateBar(viewBar);
         this.events.emit('bar', bar);
         // During a backfill a tick is tagged 'backfill' too — policy-A sessions hold their
         // run either way, and the eventual 'complete' run reads the tick from the array.

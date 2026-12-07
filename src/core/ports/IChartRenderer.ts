@@ -272,8 +272,11 @@ export interface IChartRenderer {
      * measure one (a single bar), so drawings at other times don't collapse onto it.
      */
     setBars(bars: OHLCV[], opts?: { preserveView?: boolean; keepPriceScale?: boolean; barMs?: number }): void;
-    /** Append a new bar or replace the forming (last) bar, decided by time. */
-    updateBar(bar: OHLCV): void;
+    /** Append a new bar or replace the forming (last) bar, decided by time. `paced`: the
+     *  caller times these updates itself (a bar replay playing at a chosen speed), so each
+     *  one is meant to be seen — a renderer that folds bursts of live ticks paints it
+     *  anyway. */
+    updateBar(bar: OHLCV, opts?: { paced?: boolean }): void;
 
     /**
      * Set the active symbol's tick size (e.g. `0.01`) so the price axis renders the

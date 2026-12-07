@@ -2158,7 +2158,7 @@ export class NativeRenderer implements IChartRenderer {
         this.scheduler.invalidate(InvalidateLevel.Full);
     }
 
-    updateBar(bar: OHLCV): void {
+    updateBar(bar: OHLCV, opts?: { paced?: boolean }): void {
         const n = this.bars.length;
         const last = this.bars[n - 1];
         const forming = !!last && bar.time === last.time;
@@ -2186,8 +2186,9 @@ export class NativeRenderer implements IChartRenderer {
             return;
         }
         this.scene.bars = this.bars;
-        // A new bar moves the time axis the crosshair follows at once; a tick can wait its turn.
-        if (forming) this.scheduler.invalidateLive(InvalidateLevel.Full);
+        // A new bar moves the time axis the crosshair follows at once; a live tick can wait its
+        // turn, but a paced one (a replay at its chosen speed) is the frame the user waits for.
+        if (forming && !opts?.paced) this.scheduler.invalidateLive(InvalidateLevel.Full);
         else this.scheduler.invalidate(InvalidateLevel.Full);
     }
 
