@@ -392,6 +392,7 @@ export class NativeRenderer implements IChartRenderer {
     private scrollButton: HTMLButtonElement | null = null;
     private pointerNearScrollBtn = false; // cursor is within the reveal radius of the button
     private scrollTargetRO: number | null = null; // eased rightOffset target while gliding back to the latest bars
+    private scrollAtLiveBarPace = false; // the glide is a new bar sliding in: it keeps the forming bar's pace
     // Distance (px) from the plot's bottom edge to the button — tracks the bottom-most EXPANDED
     // pane: when the lower sub-panes collapse it rides up into the open pane.
     private scrollBtnBottomPx = SCROLL_BTN_BOTTOM;
@@ -1324,6 +1325,7 @@ export class NativeRenderer implements IChartRenderer {
         this.panVelocity = 0;
         this.targetBarSpacing = vp.barSpacing; // keep zoom fixed so animTick doesn't re-anchor
         this.scrollTargetRO = target;
+        this.scrollAtLiveBarPace = false;
         this.animator.start();
     }
 
@@ -2176,13 +2178,23 @@ export class NativeRenderer implements IChartRenderer {
             // sliding it along with every new one.
             const vp = this.coords.getViewport();
             const holdView = n > 0 && vp.rightOffset < 0 && this.scrollTargetRO === null;
+            // With the glide on, a new bar opens like a tick: the candle grows from its open
+            // and the view slides one bar along instead of jumping.
+            const glide = n > 0 && this.animLiveBar.on && this.coords.barInterval > 0;
             this.bars.push(bar);
-            this.syncLiveEase(bar); // a fresh bar — snap (never ease across bars)
+            this.syncLiveEase(glide ? { ...bar, high: bar.open, low: bar.open, close: bar.open } : bar);
             // Warm path: O(1) append (no full times remap / median re-sort). Cold start
             // (interval not yet established) takes the robust full-median setBars path.
             if (this.coords.barInterval > 0) this.coords.appendBar(bar.time);
             else this.coords.setBars(this.bars.map((b) => b.time), this.barMs);
-            if (holdView) this.coords.setViewport({ ...vp, rightOffset: vp.rightOffset - 1 });
+            if (holdView || glide) this.coords.setViewport({ ...vp, rightOffset: vp.rightOffset - 1 });
+            if (glide) {
+                if (!holdView) {
+                    this.scrollTargetRO ??= vp.rightOffset;
+                    this.scrollAtLiveBarPace = true;
+                }
+                this.animator.start();
+            }
         } else {
             return;
         }
@@ -2795,7 +2807,8 @@ export class NativeRenderer implements IChartRenderer {
         // Scroll-to-latest glide: ease rightOffset toward the target margin at constant zoom.
         if (this.scrollTargetRO != null) {
             const target = this.scrollTargetRO;
-            const next = easeToward(rightOffset, target, dtMs, this.animScroll.tau);
+            const tau = this.scrollAtLiveBarPace ? this.animLiveBar.tau : this.animScroll.tau;
+            const next = easeToward(rightOffset, target, dtMs, tau);
             if (Math.abs(next - target) < 1e-3) {
                 rightOffset = target;
                 this.scrollTargetRO = null;

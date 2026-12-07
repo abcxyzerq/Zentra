@@ -1,7 +1,7 @@
 // The forming-bar glide (`animations.liveBar` / renderer feature `animLiveBar`): on a live
 // tick the displayed high/low/close ease toward the new values with a configurable
 // time-constant. Off (0, the default) every tick snaps and the animator never starts; on,
-// the first tick of a bar and every NEW bar still snap — only same-bar ticks glide.
+// a NEW bar grows from its open and the followed view slides to it.
 import { describe, it, expect } from 'vitest';
 import { NativeRenderer } from '../src/renderers/native/NativeRenderer';
 import { resolveAnimations, resolveLiveBarEaseMs, LIVE_BAR_EASE_DEFAULT_MS, LIVE_BAR_EASE_MAX_MS } from '../src/core/options';
@@ -75,13 +75,46 @@ describe('NativeRenderer forming-bar glide', () => {
         expect(anyR.liveEaseHigh).toBe(110);
     });
 
-    it('ON: a NEW bar always snaps — the ease never runs across bars', () => {
+    it('ON: a NEW bar grows from its open, and a view following the latest bar slides one bar along', () => {
         const { r, anyR, starts } = makeRenderer(90);
         r.setBars([bar(1000, 100), bar(2000, 101)]);
         r.updateBar(bar(2000, 105));
+        const before = anyR.coords.getViewport().rightOffset;
+        expect(before).toBeGreaterThanOrEqual(0);
         r.updateBar(bar(3000, 130));
         expect(anyR.liveEaseTime).toBe(3000);
+        expect(anyR.liveEaseClose).toBe(100); // a flat candle at the open…
+        expect(anyR.liveEaseHigh).toBe(100);
+        expect(starts()).toBe(1);
+        expect(anyR.easeLiveBar(16)).toBe(true); // …growing toward the real bar
+        expect(anyR.liveEaseClose).toBeGreaterThan(100);
+        // The bars stay where they were for this frame, then glide back to the same margin.
+        expect(anyR.coords.getViewport().rightOffset).toBeCloseTo(before - 1);
+        expect(anyR.scrollTargetRO).toBe(before);
+        for (const paint of ['computeScales', 'paintData', 'renderCrosshairLayer', 'updateLegendValues']) anyR[paint] = () => {}; // unmounted
+        let frames = 0;
+        while (anyR.animTick(16) && frames < 200) frames += 1;
+        expect(frames).toBeLessThan(200);
+        expect(anyR.coords.getViewport().rightOffset).toBeCloseTo(before);
         expect(anyR.liveEaseClose).toBe(130);
+    });
+
+    it('ON: a new bar arriving while the user reads history keeps the view still', () => {
+        const { r, anyR } = makeRenderer(90);
+        r.setBars(Array.from({ length: 100 }, (_, i) => bar(1000 * (i + 1), 100)));
+        anyR.coords.setViewport({ ...anyR.coords.getViewport(), rightOffset: -20 });
+        r.updateBar(bar(101_000, 101));
+        expect(anyR.coords.getViewport().rightOffset).toBe(-21);
+        expect(anyR.scrollTargetRO).toBeNull();
+    });
+
+    it('OFF: a NEW bar snaps and the view jumps with it', () => {
+        const { r, anyR, starts } = makeRenderer(0);
+        r.setBars([bar(1000, 100), bar(2000, 101)]);
+        const before = anyR.coords.getViewport().rightOffset;
+        r.updateBar(bar(3000, 130));
+        expect(anyR.liveEaseClose).toBe(130);
+        expect(anyR.coords.getViewport().rightOffset).toBe(before);
         expect(starts()).toBe(0);
     });
 

@@ -263,7 +263,8 @@ export interface AnimationConfig {
      *  the new values instead of snapping (the price line and axis label follow). `true`
      *  uses the default duration ({@link LIVE_BAR_EASE_DEFAULT_MS}); a number is the ease
      *  time-constant in ms (visually settled after ~3×; clamped to
-     *  {@link LIVE_BAR_EASE_MAX_MS}); `false`/`0` snaps. A new bar always snaps. Default
+     *  {@link LIVE_BAR_EASE_MAX_MS}); `false`/`0` snaps. A new bar grows from its open the
+     *  same way, and a view that follows the latest bar slides along to it. Default
      *  `false` — the painted candle is then never behind the real data. */
     liveBar?: boolean | number;
     /** The first-paint reveal: candles draw themselves in, left to right, when they first
