@@ -130,7 +130,7 @@ capped at 1000 ms.
 | `pan` | `true` (110 ms) | Pan momentum on touch: the velocity a finger flick releases with decays over this time. `false` = the chart stops dead on release. A mouse release always stops dead. |
 | `scroll` | follows `pan` (130 ms) | The programmatic scroll glide — the scroll-to-latest button, `chart.panBy`, the keyboard pan keys — easing the view to its target at constant zoom. Left unset it is on whenever `pan` is on, so `{ pan: false }` still means an instant pan everywhere. |
 | `autoscale` | `true` (80 ms) | The price scale's glide toward its new range while a zoom or fling is in flight (off = it snaps every frame). |
-| `liveBar` | `false` | The forming candle (and the current-price line and label) slide toward each live tick instead of snapping: `true` = a 90 ms ease. A new bar grows from its open the same way, and a view that follows the latest bar slides along to it; the crosshair, legend and data window always show the real values. |
+| `liveBar` | `false` | The forming candle (and the current-price line and label) slide toward each live tick instead of snapping: `true` = a 90 ms ease. A new bar grows from its open the same way, and a view that follows the latest bar slides along to it. Ticks that arrive faster than the glide settles (about three time-constants apart) snap, so a busy feed does not keep the chart redrawing at display rate; the crosshair, legend and data window always show the real values. |
 | `intro` | `true` (`'settle'`, 650 ms) | The first-load reveal: candles draw themselves in left to right. `'settle'` overshoots and eases back, `'grow'` eases out; `false` skips it; `{ style?, duration? }` sets the style and/or the sweep duration in ms (capped at 5000). |
 
 ```js

@@ -349,6 +349,8 @@ export class NativeRenderer implements IChartRenderer {
     private liveEaseHigh = 0;
     private liveEaseLow = 0;
     private liveEaseClose = 0;
+    private liveTickAt = -Infinity; // when the last forming-bar tick arrived (`now` clock)
+    private now = (): number => performance.now();
 
     // ── axis-drag / manual-scale (price-axis rescale + vertical price pan) ──
     private axisDragEnabled = true;
@@ -2167,7 +2169,13 @@ export class NativeRenderer implements IChartRenderer {
         const forming = !!last && bar.time === last.time;
         if (forming) {
             this.bars[n - 1] = bar; // actual forming bar — the ease target
-            if (!this.animLiveBar.on || this.liveEaseTime !== bar.time) {
+            const at = this.now();
+            // A feed ticking faster than the glide settles (~3τ) would keep the animator painting
+            // every layer at display rate for as long as the market runs; such ticks snap and
+            // paint at the live frame budget instead, and the glide resumes once the feed calms.
+            const outpaced = at - this.liveTickAt < 3 * this.animLiveBar.tau;
+            this.liveTickAt = at;
+            if (!this.animLiveBar.on || this.liveEaseTime !== bar.time || outpaced) {
                 this.syncLiveEase(bar); // glide off, or the first tick of this bar: snap
             } else {
                 this.animator.start(); // glide the displayed high/low/close toward this tick

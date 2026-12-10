@@ -21,7 +21,9 @@ function makeRenderer(animLiveBar: number) {
     anyR.scheduler = { invalidate: () => {}, invalidateLive: () => {} }; // mount-owned; stubbed for the unmounted path
     anyR.animator = { active: false, start: () => { starts += 1; }, stop: () => {} };
     anyR.introPlayed = true;
-    return { r, anyR, starts: () => starts };
+    let clock = 0;
+    anyR.now = () => clock;
+    return { r, anyR, starts: () => starts, advance: (ms: number) => { clock += ms; } };
 }
 
 describe('resolveAnimations / resolveLiveBarEaseMs (live bar)', () => {
@@ -57,11 +59,12 @@ describe('NativeRenderer forming-bar glide', () => {
     });
 
     it('ON: the first tick of a bar snaps; later ticks glide toward the target and settle there', () => {
-        const { r, anyR, starts } = makeRenderer(90);
+        const { r, anyR, starts, advance } = makeRenderer(90);
         r.setBars([bar(1000, 100), bar(2000, 101)]);
         r.updateBar(bar(2000, 105));
         expect(anyR.liveEaseClose).toBe(105); // first tick of this bar: no glide from stale state
         expect(starts()).toBe(0);
+        advance(1000);
         r.updateBar(bar(2000, 110));
         expect(starts()).toBe(1);
         expect(anyR.liveEaseClose).toBe(105); // still displayed at the previous value…
@@ -73,6 +76,25 @@ describe('NativeRenderer forming-bar glide', () => {
         expect(frames).toBeLessThan(200); // settles
         expect(anyR.liveEaseClose).toBe(110);
         expect(anyR.liveEaseHigh).toBe(110);
+    });
+
+    it('ON: ticks arriving faster than the glide settles snap and wait for the live frame budget', () => {
+        const { r, anyR, starts, advance } = makeRenderer(90);
+        const calls: string[] = [];
+        anyR.scheduler = { invalidate: (l: number) => calls.push(`now:${l}`), invalidateLive: (l: number) => calls.push(`live:${l}`) };
+        r.setBars([bar(1000, 100), bar(2000, 101)]);
+        r.updateBar(bar(2000, 105));
+        for (let i = 1; i <= 20; i++) {
+            advance(80); // a ~12 ticks/s feed: each gap is shorter than the ~3τ glide
+            r.updateBar(bar(2000, 105 + i));
+            expect(anyR.liveEaseClose).toBe(105 + i);
+        }
+        expect(starts()).toBe(0); // no 60 fps animator loop while the feed outpaces the glide
+        expect(calls.filter((c) => c.startsWith('live:'))).toHaveLength(21);
+        advance(1000); // the feed calms down: the next tick glides again
+        r.updateBar(bar(2000, 130));
+        expect(starts()).toBe(1);
+        expect(anyR.liveEaseClose).toBe(125);
     });
 
     it('ON: a NEW bar grows from its open, and a view following the latest bar slides one bar along', () => {
@@ -121,9 +143,10 @@ describe('NativeRenderer forming-bar glide', () => {
     it('a longer time-constant glides slower; switching to 0 mid-glide snaps on the next frame', () => {
         const fast = makeRenderer(50);
         const slow = makeRenderer(400);
-        for (const { r } of [fast, slow]) {
+        for (const { r, advance } of [fast, slow]) {
             r.setBars([bar(1000, 100), bar(2000, 101)]);
             r.updateBar(bar(2000, 105));
+            advance(5000);
             r.updateBar(bar(2000, 110));
             (r as any).easeLiveBar(16);
         }
