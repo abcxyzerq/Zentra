@@ -2,7 +2,7 @@
 
 Zentra uses the system webview to chart the market data of
 your MetaTrader 5 terminal. Drawings and workspace settings are saved locally. Zentra
-includes built-in indicators; Pine scripts need a separately configured scripting engine.
+includes built-in indicators and does not run Pine scripts.
 
 Install Node.js 22 or later and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/),
 including Rust and the native build tools for your system. Then run:
@@ -160,5 +160,5 @@ popped-out chart has every tool and trading control a tab has.
   quick wheel (hold Alt over a chart), pop-out windows and the Journal panel.
 - `lib/` — small helpers every module shares: element building, change listeners, stored
   settings, number formats and the bridge to the app shell.
-- `indicators/` — the built-in Killzones, HTF Candles, Macros, SMT and Session Volume Profile; `mt5/` — the ZentraBridge Expert
-  Advisor.
+- `indicators/` — the built-in Killzones, HTF Candles, Macros, SMT, Session Volume Profile, Session Levels, CISD and
+  Opening Gaps; `mt5/` — the ZentraBridge Expert Advisor.

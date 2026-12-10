@@ -16,3 +16,5 @@ src-tauri/journal/*
 # Local build output and agent settings.
 src-tauri/target-updated/
 .claude/
+# The session script's Pine source, kept on some machines for reference; Zentra no longer reads it.
+desktop/indicators/main.pine

@@ -15,7 +15,8 @@ and the desktop app in `desktop/` and `src-tauri/`.
   lists: history, live bars, and 15- and 30-second timeframes built from ticks.
 - **Charts.** Tabs, multi-chart layouts, presets, pop-out windows, light and dark themes,
   drawing tools, bar replay, and 70+ built-in indicators. Zentra adds Killzones, HTF
-  Candles, Macros, SMT and a session volume profile.
+  Candles, Macros, SMT, a session volume profile, Session Levels, CISD and Opening Gaps.
+  Every indicator is built in: Zentra does not run Pine scripts.
 - **Trade panel.** Market, limit and stop orders with stop loss and take profit, sizing by
   risk percent, risk amount or lots, and orders copied from a Long or Short Position
   drawing. Every order needs a second click to confirm.

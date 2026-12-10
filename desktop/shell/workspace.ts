@@ -2,8 +2,6 @@ import { VelaWorkspace, type WorkspaceStorage } from '../../src/workspace';
 import { TOPBAR_DEFAULT_LEFT } from '../../src/widget';
 import type { KeyBindingDescriptor } from '../../src/ui/keymap';
 import { Mt5Provider } from '../../src/data/providers/mt5';
-// Pine Script runs through the AGPL-3.0 PineTS addon; the library under src/ never imports it.
-import { PineWorkerEngine } from '@luxalgo/vela-pinets';
 import { registerDesktopIndicators } from '../indicators';
 import { registerReplay, replayShortcuts } from '../replay/replay';
 import { registerReplayAccount } from '../replay/replay-account';
@@ -114,7 +112,6 @@ export function desktopChartOptions(mt5: Mt5Provider) {
         // The top bar and each chart's legend already name the market.
         watermark: false,
         providers: { mt5: () => mt5 },
-        engines: { pine: () => new PineWorkerEngine() },
     };
 }
 

@@ -1,16 +1,19 @@
-import { registerNativeIndicator, inputDeltas, type InputValue } from '../../src/plugin';
+import { registerNativeIndicator, inputDeltas, type InputValue, type InputSchema } from '../../src/plugin';
 import type { WorkspaceStorage } from '../../src/workspace';
 import { killzonesDescriptor, killzoneInputs, KILLZONES_TYPE } from './killzones';
 import { htfCandlesDescriptor, htfInputs, HTF_CANDLES_TYPE } from './htf-candles';
 import { smtDescriptor } from './smt';
 import { macrosDescriptor, registerMacrosLayer } from './macros';
 import { volumeProfileDescriptor, registerVolumeProfileLayer } from './volume-profile';
+import { sessionLevelsDescriptor, sessionLevelInputs, SESSION_LEVELS_TYPE } from './session-levels';
+import { cisdDescriptor, cisdInputs, CISD_TYPE } from './cisd';
+import { openingGapsDescriptor, openingGapInputs, OPENING_GAPS_TYPE, SHOW_KEY } from './opening-gaps';
 import { normalizeTimeframe } from './shared';
 
 /**
- * The desktop's own indicators: the killzones, the macros, the higher-timeframe candles, the SMT divergences and the session
- * volume profile, computed natively so
- * they follow every tick. `alert` hears a broken killzone level on a live chart.
+ * The desktop's own indicators, computed natively so they follow every tick: the killzones, the macros,
+ * the higher-timeframe candles, the SMT divergences, the session volume profile, the session levels,
+ * the CISD and the opening gaps. `alert` hears a broken level or a formed CISD on a live chart.
  */
 export function registerDesktopIndicators(alert?: (text: string) => void): void {
     registerNativeIndicator(killzonesDescriptor(alert));
@@ -20,12 +23,26 @@ export function registerDesktopIndicators(alert?: (text: string) => void): void 
     registerMacrosLayer();
     registerNativeIndicator(volumeProfileDescriptor());
     registerVolumeProfileLayer();
+    registerNativeIndicator(sessionLevelsDescriptor(alert));
+    registerNativeIndicator(cisdDescriptor(alert));
+    registerNativeIndicator(openingGapsDescriptor());
 }
 
-/** The script both indicators came out of, by its name in the indicator list. */
+/** The script these indicators came out of, by its name in the indicator list. */
 const SCRIPT = 'indexlibraryy';
-/** Marks a saved workspace whose charts were given the two indicators, so removing them sticks. */
+/** Marks a saved workspace whose charts were given the first two indicators, so removing them sticks. */
 const MIGRATED = 'desktop.sessionIndicators';
+/** The rest of the script, which took its place on the chart when the Pine engine left. */
+const REST = [SESSION_LEVELS_TYPE, CISD_TYPE, OPENING_GAPS_TYPE];
+/** Inputs the script keyed by their title, as the opening gaps key them. */
+const GAP_TITLES: Record<string, string> = { NWOG: SHOW_KEY.NWOG, 'NDOG ETH': SHOW_KEY.NDOG, 'NDOG RTH': SHOW_KEY.NDOGrth, 'Event Horizon': 'eh_show' };
+const SCHEMA: Record<string, () => InputSchema[]> = {
+    [KILLZONES_TYPE]: killzoneInputs,
+    [HTF_CANDLES_TYPE]: htfInputs,
+    [SESSION_LEVELS_TYPE]: sessionLevelInputs,
+    [CISD_TYPE]: cisdInputs,
+    [OPENING_GAPS_TYPE]: openingGapInputs,
+};
 
 /** Inputs the script keyed by their title (trimmed), as the higher-timeframe candles key them. */
 const HTF_TITLES: Record<string, string> = {
@@ -65,11 +82,11 @@ const htfKey = (key: string): string => {
 
 /** The script's saved settings as the native indicator's own deltas. */
 function carried(type: string, inputs: Record<string, unknown> | undefined): Record<string, InputValue> | undefined {
-    const schema = type === KILLZONES_TYPE ? killzoneInputs() : htfInputs();
+    const schema = SCHEMA[type]!();
     const known = new Set(schema.map((i) => i.key));
     const values: Record<string, InputValue> = {};
     for (const [key, value] of Object.entries(inputs ?? {})) {
-        const k = type === KILLZONES_TYPE ? key : htfKey(key);
+        const k = type === HTF_CANDLES_TYPE ? htfKey(key) : type === OPENING_GAPS_TYPE ? (GAP_TITLES[key.trim()] ?? key) : key;
         if (!known.has(k) || !['string', 'number', 'boolean'].includes(typeof value)) continue;
         values[k] = /^htf_\d$/.test(k) ? normalizeTimeframe(String(value)) : (value as InputValue);
     }
@@ -77,9 +94,10 @@ function carried(type: string, inputs: Record<string, unknown> | undefined): Rec
 }
 
 /**
- * Give every saved chart that runs the script the killzones and higher-timeframe candles it used to
- * draw, with the settings and visibility it had: they left the script for native indicators.
- * Runs once per saved workspace.
+ * Give every saved chart that runs the script the native indicators that replaced it, with the
+ * settings and visibility it had, and take the script off: the Pine engine that ran it is gone. The
+ * killzones and higher-timeframe candles left it first, so a workspace that already got them once
+ * does not get them again.
  */
 export async function addSessionIndicators(storage: WorkspaceStorage, key: string): Promise<void> {
     const raw = await storage.get(key);
@@ -91,28 +109,31 @@ export async function addSessionIndicators(storage: WorkspaceStorage, key: strin
         return;
     }
     let changed = false;
+    const isScript = (e: unknown) => (typeof e === 'string' ? e : (e as { name?: unknown } | null)?.name) === SCRIPT;
     const migrate = (state: unknown): void => {
         const o = state as { charts?: unknown; ext?: Record<string, unknown> } | null;
-        if (!o || typeof o !== 'object' || !Array.isArray(o.charts) || o.ext?.[MIGRATED]) return;
+        if (!o || typeof o !== 'object' || !Array.isArray(o.charts)) return;
+        const first = !o.ext?.[MIGRATED];
         for (const chart of o.charts as Array<{ indicators?: { manifest?: unknown; natives?: unknown } } | null>) {
             const ind = chart?.indicators;
             if (!ind || !Array.isArray(ind.manifest)) continue;
-            const entry = (ind.manifest as unknown[]).find((e) => (typeof e === 'string' ? e : (e as { name?: unknown } | null)?.name) === SCRIPT) as
-                | string
-                | { inputs?: Record<string, unknown>; hidden?: boolean }
-                | undefined;
+            const entry = (ind.manifest as unknown[]).find(isScript) as string | { inputs?: Record<string, unknown>; hidden?: boolean } | undefined;
             if (!entry) continue;
             const natives: unknown[] = Array.isArray(ind.natives) ? ind.natives : [];
-            for (const type of [KILLZONES_TYPE, HTF_CANDLES_TYPE]) {
+            for (const type of [...(first ? [KILLZONES_TYPE, HTF_CANDLES_TYPE] : []), ...REST]) {
                 if (natives.some((n) => (typeof n === 'string' ? n : (n as { type?: unknown } | null)?.type) === type)) continue;
                 const inputs = typeof entry === 'object' ? carried(type, entry.inputs) : undefined;
                 const hidden = typeof entry === 'object' && entry.hidden === true;
                 natives.push(inputs || hidden ? { type, ...(inputs ? { inputs } : {}), ...(hidden ? { hidden } : {}) } : type);
             }
             ind.natives = natives;
+            ind.manifest = (ind.manifest as unknown[]).filter((e) => !isScript(e));
+            changed = true;
         }
-        o.ext = { ...o.ext, [MIGRATED]: 1 };
-        changed = true;
+        if (first) {
+            o.ext = { ...o.ext, [MIGRATED]: 1 };
+            changed = true;
+        }
     };
     migrate(doc);
     for (const p of (doc as { presets?: Array<{ state?: unknown }> }).presets ?? []) migrate(p?.state);

@@ -12,6 +12,7 @@ export const COLOR = {
     blue: '#2962FF',
     gray: '#787B86',
     green: '#4CAF50',
+    orange: '#FF9800',
     purple: '#9C27B0',
     red: '#F23645',
     teal: '#089981',
