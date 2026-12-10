@@ -86,6 +86,8 @@ interface LegendRow {
     el: HTMLElement;
     titleEl: HTMLElement;
     statusEl: HTMLElement;
+    /** The load dots' endless animations: they outlive a removed dot, so each is cancelled. */
+    statusAnims: Animation[];
     /** The plot-values readout beside the title (one colored span per drawable plot). */
     valuesEl: HTMLElement;
     /** Latest plot values pushed by the renderer (kept so visibility toggles re-render). */
@@ -1045,7 +1047,7 @@ export class InputsUI {
         el.appendChild(controlsEl);
 
         this.attach(this.legendFor(paneId), el, !!opts.native);
-        const row: LegendRow = { id, title, inputs, values: { ...values }, props: opts.props ?? [], propValues: { ...(opts.propValues ?? {}) }, el, titleEl, statusEl, valuesEl, plotValues: [], plotValuesKey: '', showValues: null, highlighted: false, paneId, hidden: false, eyeEl, controlsEl, extrasEl, calloutsEl, callouts: [], native: !!opts.native, menu: this.rowMenu(id, el) };
+        const row: LegendRow = { id, title, inputs, values: { ...values }, props: opts.props ?? [], propValues: { ...(opts.propValues ?? {}) }, el, titleEl, statusEl, statusAnims: [], valuesEl, plotValues: [], plotValuesKey: '', showValues: null, highlighted: false, paneId, hidden: false, eyeEl, controlsEl, extrasEl, calloutsEl, callouts: [], native: !!opts.native, menu: this.rowMenu(id, el) };
         this.rows.set(id, row);
         this.renderCallouts(row);
         this.syncFoldToggle(); // 2+ indicators grow the fold chevron; a folded legend hides the new row too
@@ -1074,7 +1076,8 @@ export class InputsUI {
         const row = this.rows.get(id);
         if (!row) return;
         const el = row.statusEl;
-        el.replaceChildren(); // the load dots (and their Web Animations) die with the children
+        this.stopStatus(row);
+        el.replaceChildren();
         if (status === 'idle') {
             el.style.cssText = 'display:none;box-sizing:border-box;flex:none;';
             return;
@@ -1090,7 +1093,8 @@ export class InputsUI {
                 const dot = document.createElement('span');
                 dot.style.cssText = 'width:4px;height:4px;border-radius:50%;background:currentColor;opacity:0.15;flex:none;';
                 // Staggered phases via negative delays — every dot animates from the first frame.
-                dot.animate?.([{ opacity: 0.12 }, { opacity: 0.55 }], { duration: 800, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out', delay: -i * 260 });
+                const anim = dot.animate?.([{ opacity: 0.12 }, { opacity: 0.55 }], { duration: 800, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out', delay: -i * 260 });
+                if (anim) row.statusAnims.push(anim);
                 el.appendChild(dot);
             }
             return;
@@ -1101,6 +1105,12 @@ export class InputsUI {
             `display:inline-block;box-sizing:border-box;flex:none;width:8px;height:8px;border-radius:50%;` +
             `margin-left:${LEGEND_TITLE_STATUS_GAP_PX}px;transform:translateY(1px);` +
             `background:${this.theme.upColor};animation:vela-ind-pulse 1.2s ease-in-out infinite;`;
+    }
+
+    /** Cancel the load dots' animations: a running one makes the page render every frame. */
+    private stopStatus(row: LegendRow): void {
+        for (const a of row.statusAnims) a.cancel();
+        row.statusAnims = [];
     }
 
     /** Inject the status keyframes once (idempotent). */
@@ -1194,6 +1204,7 @@ export class InputsUI {
         const row = this.rows.get(id);
         for (const bubble of row?.callouts ?? []) bubble.destroy(); // an open panel must not outlive its row
         row?.menu.destroy();
+        if (row) this.stopStatus(row);
         row?.el.remove();
         this.rows.delete(id);
         this.disposeTips(this.rowTips, id);
@@ -1213,7 +1224,10 @@ export class InputsUI {
         this.inputsDialog.close();
         this.moveMenu?.destroy();
         this.moveMenu = null;
-        for (const row of this.rows.values()) row.menu.destroy();
+        for (const row of this.rows.values()) {
+            row.menu.destroy();
+            this.stopStatus(row);
+        }
         for (const id of [...this.rowTips.keys()]) this.disposeTips(this.rowTips, id);
         for (const id of [...this.extrasTips.keys()]) this.disposeTips(this.extrasTips, id);
         for (const id of [...this.calloutTips.keys()]) this.disposeTips(this.calloutTips, id);

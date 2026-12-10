@@ -3,7 +3,7 @@ import { drawingTypes } from '../../src/core/drawings';
 import { iconMarkup } from '../../src/core/icons';
 import { favoriteTimeframeChips, timeframeLabel } from '../../src/widget/timeframe';
 import { injectStyles } from '../../src/ui';
-import { registerSettingsSection } from '../../src/plugin';
+import { registerSettingsSection, registerWidgetAttachment } from '../../src/plugin';
 import { attrs, el } from '../lib/dom';
 import { createEmitter } from '../lib/emitter';
 import { readJson, writeJson } from '../lib/storage';
@@ -147,6 +147,10 @@ const sector = (a0: number, a1: number, r0: number, r1: number): string => {
     const large = a1 - a0 > 180 ? 1 : 0;
     return `M${p(r0, a0)}L${p(r1, a0)}A${r1} ${r1} 0 ${large} 1 ${p(r1, a1)}L${p(r0, a1)}A${r0} ${r0} 0 ${large} 0 ${p(r0, a0)}Z`;
 };
+
+/** Each workspace's wheel teardown, run when the workspace goes (a tab closes): its window listeners hold the workspace. */
+const teardowns = new Map<Element, () => void>();
+registerWidgetAttachment({ id: 'desktop.quick-wheel', mount: (ctx) => () => teardowns.get(ctx.host)?.() });
 
 /** The wheel for one workspace. It answers only while its tab is in front. */
 export function installQuickWheel(ws: VelaWorkspace): () => void {
@@ -337,6 +341,8 @@ export function installQuickWheel(ws: VelaWorkspace): () => void {
         win.removeEventListener('pointermove', onMove, true);
         win.removeEventListener('pointerdown', onPress, true);
         win.removeEventListener('blur', onBlur);
+        teardowns.delete(ws.root);
     }
+    teardowns.set(ws.root, dispose);
     return dispose;
 }

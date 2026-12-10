@@ -18,6 +18,8 @@ import { buildDesktopWorkspace, installChartWindow } from './shell/workspace';
 
 // The first frames paint while the tabs are still being built, before `tabs` is assigned.
 let tabs: Tabs | undefined;
+/** Each tab's link to its popped-out windows, cut when the tab closes. */
+const unlinks = new Map<string, () => void>();
 const toast: VelaWorkspace['toast'] = (...args) => tabs?.active().toast(...args);
 const { mt5, router } = await installChartWindow({ toast, workspaces: () => tabs?.all() ?? [] });
 // Only the main window: one journal, and one fill sound and notification however many windows show the account.
@@ -60,7 +62,11 @@ tabs = await installTabs({
     stage: document.getElementById('workspace')!,
     key: PRESET_KEY,
     load: loadPreset,
-    remove: removePreset,
+    async remove(key) {
+        unlinks.get(key)?.();
+        unlinks.delete(key);
+        await removePreset(key);
+    },
     build(host, storage, key, seed, focus) {
         const workspace = buildDesktopWorkspace(host, { mt5, router }, {
             storage,
@@ -82,7 +88,7 @@ tabs = await installTabs({
         workspace.on('indicatorTemplates:changed', ({ templates }) => {
             for (const other of tabs?.all() ?? []) if (other !== workspace) other.setIndicatorTemplates(templates);
         });
-        linkTab(workspace, key);
+        unlinks.set(key, linkTab(workspace, key));
         return workspace;
     },
     async quote(ticker) {

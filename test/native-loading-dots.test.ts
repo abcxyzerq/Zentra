@@ -5,6 +5,8 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { NativeRenderer } from '../src/renderers/native/NativeRenderer';
 import { resolveAnimations } from '../src/core/options';
+import { InputsUI } from '../src/renderers/shared/InputsUI';
+import { DARK_THEME } from '../src/core/theme';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the wrapper is mount-owned; the test sets it directly */
 const realAnimate = Element.prototype.animate;
@@ -55,5 +57,34 @@ describe('NativeRenderer loading dots', () => {
             // The rest of the teardown needs a mount; the dots are cleared before it.
         }
         expect(anims.every((a) => a.cancelled)).toBe(true);
+    });
+});
+
+describe('legend load dots', () => {
+    function legend() {
+        const { anims } = setup();
+        const ui = new InputsUI(document.createElement('div'), DARK_THEME, () => ({ top: 0, height: 300, rightAxis: 60 }));
+        ui.upsert('ema', 'EMA', [], {}, 'price');
+        return { ui, anims, running: () => anims.filter((a) => !a.cancelled).length };
+    }
+
+    it('a status change cancels the dots’ animations', () => {
+        const { ui, anims, running } = legend();
+        ui.setStatus('ema', 'loading');
+        expect(anims.length).toBe(3);
+        ui.setStatus('ema', 'idle');
+        expect(running()).toBe(0);
+        ui.destroy();
+    });
+
+    it('removing the row or the legend mid-load cancels them', () => {
+        const { ui, running } = legend();
+        ui.setStatus('ema', 'loading');
+        ui.remove('ema');
+        expect(running()).toBe(0);
+        ui.upsert('rsi', 'RSI', [], {}, 'price');
+        ui.setStatus('rsi', 'loading');
+        ui.destroy();
+        expect(running()).toBe(0);
     });
 });

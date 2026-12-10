@@ -62,10 +62,13 @@ interface Popped {
 
 const tabKeys = new WeakMap<VelaWorkspace, string>();
 
-/** Link a tab's workspace to the windows popped out of it; the tab's key names their channel. */
-export function linkTab(ws: VelaWorkspace, tabKey: string): void {
+/**
+ * Link a tab's workspace to the windows popped out of it; the tab's key names their channel.
+ * Returns the unlink, for when the tab closes: the open channel would keep its workspace alive.
+ */
+export function linkTab(ws: VelaWorkspace, tabKey: string): () => void {
     tabKeys.set(ws, tabKey);
-    linkWindow(ws, new BroadcastChannel(channelOf(tabKey)), 'main');
+    return linkWindow(ws, new BroadcastChannel(channelOf(tabKey)), 'main');
 }
 
 /**
