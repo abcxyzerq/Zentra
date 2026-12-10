@@ -66,6 +66,25 @@ describe('plot overlay', () => {
         expect(overlay.root.isConnected).toBe(false);
     });
 
+    it('skips repaints while its chart is hidden, and paints again on the chart frame that shows it', () => {
+        const repaints = createEmitter();
+        const paint = vi.fn();
+        const { layer } = plotOverlay('ov', repaints, paint);
+        const plot = document.createElement('div');
+        const canvas = plot.appendChild(document.createElement('canvas'));
+        layer.mount(canvas);
+        canvas.width = 0; // a chart in a hidden tab sizes its layer canvases to nothing
+        canvas.height = 0;
+        for (let i = 0; i < 5; i++) repaints.emit(); // account updates while the tab is hidden
+        expect(paint).not.toHaveBeenCalled();
+        canvas.width = 600; // the tab comes to the front: its chart sizes up and paints a frame
+        canvas.height = 400;
+        layer.render(args());
+        expect(paint).toHaveBeenCalledTimes(1);
+        repaints.emit();
+        expect(paint).toHaveBeenCalledTimes(2);
+    });
+
     it('places a price inside the plot, and nothing outside it', () => {
         const geo = args(10, 50) as unknown as Geometry;
         expect(priceY(geo, 60)).toBe(40);

@@ -33,8 +33,8 @@ export function priceY(geo: Geometry | null, price: number): number | null {
 
 /**
  * A renderer layer that keeps `overlay.root` over the plot. `paint` runs on every chart frame
- * and whenever `repaints` emits; a repaint uses the geometry the chart last painted with,
- * without making the chart paint again.
+ * and whenever `repaints` emits while the chart is on screen; a repaint uses the geometry the
+ * chart last painted with, without making the chart paint again.
  */
 export function plotOverlay(className: string, repaints: Emitter, paint: () => void): { overlay: PlotOverlay; layer: RendererLayerInstance } {
     const overlay: PlotOverlay = { canvas: null, root: el('div', className), geo: null };
@@ -42,7 +42,11 @@ export function plotOverlay(className: string, repaints: Emitter, paint: () => v
     const layer: RendererLayerInstance = {
         mount(canvas) {
             overlay.canvas = canvas;
-            off = repaints.on(paint);
+            // A chart in a hidden tab sizes its layer canvases to nothing; its tags would still
+            // lay out on every account update. The frame that shows it again paints them.
+            off = repaints.on(() => {
+                if (canvas.width > 0) paint();
+            });
         },
         destroy() {
             off();

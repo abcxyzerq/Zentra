@@ -314,6 +314,7 @@ export class NativeRenderer implements IChartRenderer {
      *  flight with nothing painted (first load, market switch). Rebuilt per show, so it
      *  picks up the current theme without a setTheme hook. */
     private loadingEl: HTMLElement | null = null;
+    private loadingAnims: Animation[] = [];
     private modelAlpha = 1; // indicator-model opacity: 0 during the candle reveal, fades to 1 after
     private targetBarSpacing = 0; // eased zoom target
     private zoomAnchorLogical = 0; // logical kept pinned under the cursor while zooming
@@ -759,8 +760,7 @@ export class NativeRenderer implements IChartRenderer {
         // Tables need no special handling here: they paint through the interleave slices,
         // and the backend paints nothing on an emptied (bar-less) chart.
         if (!loading || !this.wrapper) {
-            this.loadingEl?.remove();
-            this.loadingEl = null;
+            this.clearLoading();
             return;
         }
         if (this.loadingEl) return;
@@ -780,11 +780,20 @@ export class NativeRenderer implements IChartRenderer {
             const dot = doc.createElement('span');
             Object.assign(dot.style, { width: '7px', height: '7px', borderRadius: '50%', background: this.chromeTheme().textColor, opacity: '0.15' });
             // Staggered phases via negative delays — every dot animates from the first frame.
-            dot.animate([{ opacity: 0.12 }, { opacity: 0.55 }], { duration: 800, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out', delay: -i * 260 });
+            this.loadingAnims.push(dot.animate([{ opacity: 0.12 }, { opacity: 0.55 }], { duration: 800, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out', delay: -i * 260 }));
             el.appendChild(dot);
         }
         this.wrapper.appendChild(el); // appended last ⇒ above the canvases, still under dialogs
         this.loadingEl = el;
+    }
+
+    /** Remove the loading dots. Their endless animations keep running on a removed element,
+     *  and a running animation makes the page render every display frame: cancel them. */
+    private clearLoading(): void {
+        for (const a of this.loadingAnims) a.cancel();
+        this.loadingAnims = [];
+        this.loadingEl?.remove();
+        this.loadingEl = null;
     }
 
     /**
@@ -2041,8 +2050,7 @@ export class NativeRenderer implements IChartRenderer {
 
     destroy(): void {
         if (this.introRaf != null) cancelAnimationFrame(this.introRaf);
-        this.loadingEl?.remove();
-        this.loadingEl = null;
+        this.clearLoading();
         if (this.countdownUnsub != null) { this.countdownUnsub(); this.countdownUnsub = null; }
         this.scheduler?.destroy();
         this.animator?.stop();
