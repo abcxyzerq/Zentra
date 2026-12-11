@@ -32,12 +32,11 @@ import {
     type MenuItemDescriptor,
 } from '../src/ui';
 import { createSwitch } from '../packages/vela-ui/src/components/switch';
-import { createInputGroup } from '../packages/vela-ui/src/components/input-group';
 import { DARK_THEME, LIGHT_THEME } from '../src/core/theme';
 import { shadcnTheme } from './shadcn-look';
 import { themeEditor } from './theme-editor';
 import { dataGallery } from './gallery-data';
-import { collapsibleGallery, itemGallery, monthGallery, sliderGallery, sortGallery } from './gallery-lists';
+import { monthGallery, sliderGallery } from './gallery-lists';
 
 const app = document.getElementById('app')!;
 ensureUIHost(app, DARK_THEME);
@@ -187,13 +186,6 @@ row(
     createSwitch({ defaultChecked: true, variant: 'destructive', label: 'Kill switch' }).el,
     createSwitch({ disabled: true, label: 'Disabled' }).el,
 );
-row(
-    forms,
-    'input group',
-    createInputGroup({ type: 'search', placeholder: 'Search symbol or name', label: 'Search', addons: [{ icon: 'search' }] }).el,
-    createInputGroup({ value: '2.5', label: 'Amount', addons: [{ align: 'inline-end', text: 'USD' }] }).el,
-    createInputGroup({ size: 'sm', placeholder: 'Filter', label: 'Filter', addons: [{ icon: 'search' }, { align: 'inline-end', button: { label: 'Clear', icon: 'close', onClick: noop } }] }).el,
-);
 row(forms, 'text area', new TextArea({ value: 'A note on the chart,\nover two lines.', rows: 3 }).el);
 row(forms, 'number', new NumberInput({ value: 14, min: 1, max: 100, steppers: true, size: 'md' }).el, new NumberInput({ value: 2.5, step: 0.5, size: 'sm' }).el, new NumberInput({ value: 7, disabled: true }).el);
 const options = [
@@ -287,18 +279,12 @@ row(overlays, 'context', contextArea);
 // Lists and sections.
 const sliders = section('Slider', 'The replay scrubber: a drag previews, the release commits. The arrow keys, Page Up/Down and Home/End move it.');
 sliderGallery((label, ...children) => row(sliders, label, ...children));
-const collapsibles = section('Collapsible', "default is a panel's drawer, label a list's group header; a row's own chevron can drive one too.");
-collapsibleGallery((label, ...children) => row(collapsibles, label, ...children));
-const itemSection = section('Item', 'List rows: media, a title over a description, the meta, the actions. A clickable row is a button to the keyboard; its actions can wait for the hover.');
-itemGallery((label, ...children) => row(itemSection, label, ...children));
-const sorts = section('Sort button', "Column headers over a list that isn't a table: a press steps through the first direction, the other, and unsorted.");
-sortGallery((label, ...children) => row(sorts, label, ...children));
 const months = section('Month grid', "A journal's P&L by day. A press opens a day; the arrow keys walk the days, Home and End the week's ends.");
 monthGallery((label, ...children) => row(months, label, ...children));
 
 // Data components.
-const dataSection = section('Data', 'Stats, keycaps, an empty state, a table, a sparkline, a donut, the charts and a hover card.');
-dataGallery((label, ...children) => row(dataSection, label, ...children), app);
+const dataSection = section('Data', 'Stats, keycaps, an empty state, a table and the charts.');
+dataGallery((label, ...children) => row(dataSection, label, ...children));
 
 // The theme editor: re-themes the gallery live and writes the createTheme call.
 const editor = section('Theme editor', 'A brand color, a radius scale and a font re-theme every component above; copy the call into a project.');

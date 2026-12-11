@@ -1,9 +1,6 @@
-// The SHELL options — the one option vocabulary both batteries-included shells share.
-// `VelaWidgetOptions` (deprecated wrapper) = chart options (`VelaOptions`) + this;
-// `VelaWorkspaceOptions` = the same minus `height`, plus the grid options — and at the
-// workspace, every chart option given top-level becomes the DEFAULT of each cell.
-// Every name below means the SAME thing in both shells; per-shell multiplicity
-// (one chart vs N cells) is noted per field, never a semantic fork.
+// The SHELL options of the workspace. `VelaWorkspaceOptions` = chart options (`VelaOptions`)
+// + these, minus `height`, plus the grid options; every chart option given top-level becomes
+// the DEFAULT of each cell.
 import type { DataProvider } from '../core/ports/DataProvider';
 import type { ScriptingEngine } from '../core/ports/ScriptingEngine';
 import type { IndicatorManifest, IndicatorLoader } from './indicators';

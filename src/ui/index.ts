@@ -50,17 +50,6 @@ export {
 } from '@luxalgo/vela-ui/dropdown-menu';
 export { ContextMenu, createContextMenu, type ContextMenuProps, type ContextMenuItems } from '@luxalgo/vela-ui/context-menu';
 export {
-    Menu,
-    createMenu,
-    menuController,
-    type MenuOptions,
-    type MenuProps,
-    type MenuController,
-    type MenuControllerOptions,
-    type MenuService,
-    type MenuApi,
-} from './renamed';
-export {
     Dialog,
     createDialog,
     dialogController,
@@ -128,25 +117,6 @@ export {
     type InputSize,
 } from '@luxalgo/vela-ui/input';
 export { createEmpty, type EmptyProps, type EmptyHandle } from '@luxalgo/vela-ui/empty';
-export {
-    Switch,
-    createSwitch,
-    switchController,
-    TextField,
-    createTextField,
-    textFieldController,
-    type SwitchOptions,
-    type SwitchProps,
-    type SwitchController,
-    type SwitchControllerOptions,
-    type SwitchSize,
-    type SwitchTone,
-    type TextFieldOptions,
-    type TextFieldProps,
-    type TextFieldController,
-    type TextFieldControllerOptions,
-    type TextFieldSize,
-} from './renamed';
 export {
     Select,
     createSelect,
@@ -281,24 +251,3 @@ export {
     type ToggleGroupMultipleProps,
 } from '@luxalgo/vela-ui/toggle-group';
 export { createBadge, BADGE_CSS, BADGE_STYLE_ID, type BadgeProps, type BadgeHandle, type BadgeVariant } from '@luxalgo/vela-ui/badge';
-export {
-    Button,
-    buttonController,
-    Badge,
-    badgeController,
-    Tabs,
-    tabAvailable,
-    ToggleGroup,
-    type ButtonOptions,
-    type ButtonController,
-    type ButtonControllerOptions,
-    type BadgeOptions,
-    type BadgeController,
-    type BadgeControllerOptions,
-    type TabsOptions,
-    type TabsControllerOptions,
-    type ToggleGroupOptions,
-    type ToggleGroupControllerOptions,
-    type ToggleGroupSingleOptions,
-    type ToggleGroupMultipleOptions,
-} from './renamed';

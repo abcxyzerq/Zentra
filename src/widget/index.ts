@@ -1,5 +1,4 @@
 // vela/widget — the batteries-included chart app built on the vela/ui kit.
-export { VelaWidget, type VelaWidgetOptions } from './VelaWidget';
 export type { VelaShellOptions } from './shell-options';
 export { Topbar, priceStyleLabel, type TopbarOptions } from './topbar';
 export {

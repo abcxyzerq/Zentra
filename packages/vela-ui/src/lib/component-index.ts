@@ -20,17 +20,9 @@ export const KIT_COMPONENTS: Readonly<Record<string, { readonly parts: readonly 
         parts: ['root', 'panel', 'title', 'text', 'actions', 'button'],
         settings: ['panel-radius', 'button-radius'],
     },
-    card: {
-        parts: ['root', 'header', 'heading', 'eyebrow', 'title', 'trigger', 'description', 'action', 'content', 'footer'],
-        settings: ['radius', 'padding', 'padding-sm', 'gap', 'gap-sm', 'background', 'border', 'inset-background'],
-    },
     checkbox: {
         parts: ['root', 'icon'],
         settings: ['radius'],
-    },
-    collapsible: {
-        parts: ['root', 'trigger', 'icon', 'title', 'count', 'chevron', 'content'],
-        settings: ['trigger-height', 'radius'],
     },
     'color-picker': {
         parts: ['root', 'trigger', 'swatch', 'content'],
@@ -47,10 +39,6 @@ export const KIT_COMPONENTS: Readonly<Record<string, { readonly parts: readonly 
     dialog: {
         parts: ['backdrop', 'positioner', 'content', 'header', 'title', 'close', 'body', 'footer'],
         settings: ['radius'],
-    },
-    donut: {
-        parts: ['root', 'ring', 'track', 'segment', 'figure', 'caption', 'legend', 'item', 'swatch', 'label', 'value'],
-        settings: ['swatch-radius'],
     },
     drawer: {
         parts: ['backdrop', 'positioner', 'content', 'grab', 'title', 'body'],
@@ -72,21 +60,9 @@ export const KIT_COMPONENTS: Readonly<Record<string, { readonly parts: readonly 
         parts: ['root', 'value', 'icon', 'content', 'item'],
         settings: ['radius', 'content-radius', 'focus-ring'],
     },
-    'hover-card': {
-        parts: ['root', 'heading', 'icon', 'title', 'description', 'body', 'hint'],
-        settings: ['radius', 'width', 'wide-width', 'icon-radius', 'shadow'],
-    },
     input: {
         parts: ['root', 'control'],
         settings: ['radius', 'focus-ring'],
-    },
-    'input-group': {
-        parts: ['root', 'control', 'addon', 'text'],
-        settings: ['radius', 'height', 'height-sm', 'focus-ring'],
-    },
-    item: {
-        parts: ['root', 'media', 'content', 'title', 'description', 'meta', 'actions', 'group'],
-        settings: ['radius', 'gap'],
     },
     kbd: {
         parts: ['root'],
@@ -108,10 +84,6 @@ export const KIT_COMPONENTS: Readonly<Record<string, { readonly parts: readonly 
         parts: ['content'],
         settings: [],
     },
-    'scatter-chart': {
-        parts: ['root', 'grid', 'label', 'point', 'trend', 'focus', 'tip'],
-        settings: ['tip-radius', 'tip-shadow', 'tip-z', 'tip-bg'],
-    },
     select: {
         parts: ['root', 'trigger', 'value', 'icon', 'sizer', 'native', 'content', 'viewport', 'item', 'rail', 'thumb'],
         settings: ['radius', 'content-radius', 'thumb-radius', 'focus-ring'],
@@ -119,14 +91,6 @@ export const KIT_COMPONENTS: Readonly<Record<string, { readonly parts: readonly 
     slider: {
         parts: ['root', 'control', 'track', 'range', 'thumb'],
         settings: ['track-height', 'thumb-size', 'radius', 'focus-ring'],
-    },
-    'sort-button': {
-        parts: ['root', 'icon', 'state'],
-        settings: ['radius'],
-    },
-    sparkline: {
-        parts: ['root', 'area', 'baseline', 'line'],
-        settings: ['stroke-width'],
     },
     stat: {
         parts: ['root', 'label', 'value', 'sub'],
@@ -151,9 +115,5 @@ export const KIT_COMPONENTS: Readonly<Record<string, { readonly parts: readonly 
     tooltip: {
         parts: ['positioner', 'content'],
         settings: ['radius'],
-    },
-    treemap: {
-        parts: ['root', 'crumbs', 'crumb', 'map', 'group', 'group-name', 'group-value', 'tile', 'tile-label', 'tile-value', 'legend', 'legend-bar', 'tip'],
-        settings: ['radius', 'up', 'down', 'tile-bg', 'tint-min', 'tint-max', 'hover-z', 'tip-radius', 'tip-bg', 'tip-shadow', 'tip-z'],
     },
 };

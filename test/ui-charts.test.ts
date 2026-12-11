@@ -5,7 +5,6 @@ import { t } from '@luxalgo/vela-ui';
 import { compactNumber, niceStep, valueAxis } from '@luxalgo/vela-ui/chart';
 import { createBarChart } from '@luxalgo/vela-ui/bar-chart';
 import { createLineChart } from '@luxalgo/vela-ui/line-chart';
-import { createScatterChart } from '@luxalgo/vela-ui/scatter-chart';
 
 /** jsdom lays nothing out: give a chart's root the size its parent would. */
 function sized<T extends { el: HTMLElement }>(chart: T, w = 400, h = 200): T {
@@ -96,13 +95,3 @@ describe('line-chart', () => {
     });
 });
 
-describe('scatter-chart', () => {
-    it('draws a dot per point in its own ink, and the trend through its ends', () => {
-        const chart = sized(createScatterChart({ xTitle: 'Bars held', yTitle: 'P&L' }));
-        chart.setData([{ x: 3, y: 20, color: t.profit.var }, { x: 10, y: -5, color: t.loss.var }], [{ x: 0, y: 10 }, { x: 12, y: 0 }]);
-        const dots = all(chart.el, 'scatter-chart-point') as SVGElement[];
-        expect(dots.map((d) => d.getAttribute('style'))).toEqual(['fill: var(--vela-profit)', 'fill: var(--vela-loss)']);
-        expect(all(chart.el, 'scatter-chart-trend')).toHaveLength(1);
-        expect(all(chart.el, 'scatter-chart-label').filter((l) => l.hasAttribute('data-title')).map((l) => l.textContent)).toEqual(['Bars held', 'P&L']);
-    });
-});

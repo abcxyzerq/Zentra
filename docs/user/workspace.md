@@ -77,12 +77,6 @@ const chart = new VelaWorkspace('#chart', {
 });
 ```
 
-> **Migrating from `VelaWidget`.** The old single-chart class is deprecated and now
-> wraps exactly this. Replace `new VelaWidget(el, opts)` with
-> `new VelaWorkspace(el, { ...opts, layout: false })`; pass `persist: 'vela-widget'`
-> to keep reading the state the widget stored. The widget-only `urlState` option is
-> gone — encode `getState()` into your own URL scheme if you need shareable links.
-
 ## Cells and the active cell
 
 A cell's **identity** is its declared name (`btc`, `eth`, … — the keys of `cells`), or

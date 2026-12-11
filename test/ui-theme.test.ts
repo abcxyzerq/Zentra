@@ -172,7 +172,7 @@ describe('checkTheme', () => {
     });
 
     it('knows the kit components a page has not imported, and a component the page declared', () => {
-        expect(checkTheme({ components: { 'scatter-chart': { 'tip-radius': '2px' }, button: { radius: '2px', css: { icon: css`order: 1;` } } } })).toEqual([]);
+        expect(checkTheme({ components: { 'callout-bubble': { 'panel-radius': '2px' }, button: { radius: '2px', css: { icon: css`order: 1;` } } } })).toEqual([]);
         const gaugeDef = defineComponent({ name: 'test-gauge', parts: ['root', 'needle'], settings: { radius: '4px' } });
         expect(gaugeDef.slot('needle')).toBe('test-gauge-needle');
         const theme = { components: { 'test-gauge': { radius: '2px', css: { needle: css`color: red;` } } } } as never;
