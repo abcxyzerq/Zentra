@@ -58,6 +58,9 @@ const OPTION_LABELS: Record<string, MessageLike> = {
     'Follow Candles': msg('desktop.indicators.option.followCandles', 'Follow Candles'),
     'First Timeframe': msg('desktop.indicators.option.firstTimeframe', 'First Timeframe'),
     'Last Timeframe': msg('desktop.indicators.option.lastTimeframe', 'Last Timeframe'),
+    Off: msg('desktop.indicators.option.off', 'Off'),
+    Score: msg('desktop.indicators.option.score', 'Score'),
+    Required: msg('desktop.indicators.option.required', 'Required'),
 };
 
 /** The settings-dialog schema of a list of inputs, its headings and choices shown translated. */

@@ -2,7 +2,29 @@
 // and its correlated symbol made the higher high (lower low).
 import { describe, it, expect } from 'vitest';
 import type { NativeIndicatorContext, NativeIndicatorOutput, OHLCV, BarRange, InputValue } from '../src/plugin';
-import { findSmt, findFvgSmt, withoutBroken, mergeSmts, swings, pairedSymbol, SmtIndicator, type Smt } from '../desktop/indicators/smt';
+import {
+    smtDescriptor,
+    findSmt,
+    findFvgSmt,
+    withoutBroken,
+    mergeSmts,
+    swings,
+    pairedSymbol,
+    sweptPool,
+    shiftsStructure,
+    correlation,
+    scoreSmts,
+    passesConfluences,
+    htfArray,
+    inPremium,
+    htfBias,
+    htfTimeframe,
+    movesOpposite,
+    flipBar,
+    SmtIndicator,
+    type Smt,
+    type ConfluenceSettings,
+} from '../desktop/indicators/smt';
 
 const H = 3_600_000;
 const T0 = Date.UTC(2026, 10, 26);
@@ -139,14 +161,163 @@ describe('comparison pairing', () => {
     });
 });
 
+const NO_CONFLUENCES = Object.fromEntries(['sweep', 'time', 'mss', 'corr', 'shortfall', 'multi', 'zone', 'premium', 'bias', 'fractal'].map((k) => [`cf_${k}`, 'Off']));
+const OFF = { sweep: 'off', time: 'off', mss: 'off', corr: 'off', shortfall: 'off', multi: 'off', zone: 'off', premium: 'off', bias: 'off', fractal: 'off' } as const;
+
+describe('SMT confluences', () => {
+    /** Hourly bars from New York midnight of Nov 25, 2026 (UTC-5). */
+    const NY0 = Date.UTC(2026, 10, 25, 5);
+    const nyBars = (highs: number[]): OHLCV[] => highs.map((h, i) => ({ time: NY0 + i * H, open: h - 1, high: h, low: h - 2, close: h - 1 }));
+    const ohlc = (rows: Array<[number, number, number, number]>): OHLCV[] => rows.map(([open, high, low, close], i) => ({ time: T0 + i * H, open, high, low, close }));
+    const opts = { from: 0, len: 2, tol: 0.1, intraday: true, sessions: false };
+
+    it('names the previous day high a new high sweeps, unless a bar took it before', () => {
+        const highs = Array.from({ length: 40 }, () => 5);
+        highs[10] = 10;
+        highs[36] = 12;
+        expect(sweptPool(nyBars(highs), 36, 12, true, opts)).toBe('day');
+        expect(sweptPool(nyBars(highs), 36, 12, true, { ...opts, intraday: false })).toBe('swing');
+        highs[30] = 11;
+        expect(sweptPool(nyBars(highs), 36, 12, true, opts)).toBeNull();
+    });
+
+    it('takes the last finished London session and equal swings as pools', () => {
+        // London 02:00-05:00 of Nov 26 is bars 26-28; the high sits at 27.
+        const highs = Array.from({ length: 40 }, () => 5);
+        highs[27] = 9;
+        highs[36] = 10;
+        expect(sweptPool(nyBars(highs), 36, 10, true, { ...opts, intraday: false, sessions: true })).toBe('london');
+        const eq = Array.from({ length: 22 }, () => 5);
+        eq[5] = 10;
+        eq[12] = 10.05;
+        expect(sweptPool(nyBars(eq), 20, 11, true, { ...opts, intraday: false })).toBe('equal');
+    });
+
+    describe('structure shift', () => {
+        // Swing highs at 2 (5) and 6 (6), the swing low 0 between them at 4.
+        const base: Array<[number, number, number, number]> = [
+            [1, 2, 0.8, 1.5],
+            [1.5, 3, 1.2, 2.5],
+            [2.5, 5, 2.2, 3],
+            [3, 3.5, 1, 1.5],
+            [1.5, 2, 0, 1],
+            [1, 3, 0.5, 2.5],
+            [2.5, 6, 2, 3],
+            [3, 3.5, 1, 2.5],
+            [2.5, 2.8, 0.5, 2],
+        ];
+        const d: Smt = { kind: 'bearish', from: { index: 2, time: T0 + 2 * H, price: 5 }, to: { index: 6, time: T0 + 6 * H, price: 6 }, laggard: 'comp', level: 5 };
+
+        it('holds when a displacement candle closes through the swing low between the swings', () => {
+            expect(shiftsStructure(ohlc([...base, [2, 2.1, -1, -0.8]]), d, 2, 20)).toBe(true);
+        });
+        it('does not hold for a small-bodied break, a break too late, or a new high first', () => {
+            expect(shiftsStructure(ohlc([...base, [-0.5, 2, -1, -0.8]]), d, 2, 20)).toBe(false);
+            expect(shiftsStructure(ohlc([...base, [2, 2.1, -1, -0.8]]), d, 2, 2)).toBe(false);
+            expect(shiftsStructure(ohlc([...base.slice(0, 8), [2.5, 7, 0.5, 2], [2, 2.1, -1, -0.8]]), d, 2, 20)).toBe(false);
+        });
+    });
+
+    it('correlates bar-to-bar returns', () => {
+        const highs = Array.from({ length: 60 }, (_, i) => 200 + 10 * Math.sin(i * 1.3) + i);
+        const chart = bars(highs);
+        const same = new Map(chart.map((b) => [b.time, b]));
+        expect(correlation(chart, same, 59, 50)).toBeCloseTo(1, 6);
+        const mirror = new Map(bars(highs.map((h) => 600 - h)).map((b) => [b.time, b]));
+        expect(correlation(chart, mirror, 59, 50)!).toBeLessThan(-0.9);
+        expect(correlation(chart, new Map(), 59, 50)).toBeNull();
+    });
+
+    it('scores an SMT and filters on Required confluences and the minimum', () => {
+        const chart = bars([1, 2, 5, 2, 1, 2, 6, 2, 1]);
+        const comp = bars([1, 2, 5, 2, 1, 2, 4, 2, 1]);
+        const c: ConfluenceSettings = {
+            modes: { ...OFF, time: 'score', shortfall: 'score' },
+            min: 1,
+            mssBars: 20,
+            corrLength: 50,
+            corrMin: 0.7,
+            shortfall: 0,
+        };
+        // Bar 6 opens at 01:00 New York, outside every kill zone; the comparison stays 1 short of 5.
+        const [d] = scoreSmts(findSmt(chart, comp, 2, 300), chart, comp, 2, 300, 3600, c);
+        expect(d!.confluences).toEqual({ time: false, shortfall: true });
+        expect(passesConfluences(d!, c)).toBe(true);
+        expect(passesConfluences(d!, { ...c, min: 2 })).toBe(false);
+        expect(passesConfluences(d!, { ...c, modes: { ...c.modes, time: 'required' } })).toBe(false);
+        // 1 point short is under a quarter of the comparison's ~100-point true range.
+        const [far] = scoreSmts(findSmt(chart, comp, 2, 300), chart, comp, 2, 300, 3600, { ...c, shortfall: 0.25 });
+        expect(far!.confluences!.shortfall).toBe(false);
+        // On a daily chart the kill zone does not count.
+        expect(scoreSmts(findSmt(chart, comp, 2, 300), chart, comp, 2, 300, 86_400, c)[0]!.confluences).toEqual({ shortfall: true });
+    });
+});
+
+describe('SMT higher-timeframe and multi-symbol confluences', () => {
+    const ohlc = (rows: Array<[number, number, number, number]>): OHLCV[] => rows.map(([open, high, low, close], i) => ({ time: T0 + i * H, open, high, low, close }));
+
+    it('finds the bearish gap, order block or breaker a swing high trades into', () => {
+        // A bearish gap between bar 0's low (10) and bar 2's high (8).
+        const gap = ohlc([[12, 13, 10, 11], [11, 11, 7, 7.5], [7.5, 8, 6, 6.5], [6.5, 7, 5, 6]]);
+        expect(htfArray(gap, 4, true, 9, 8.5)).toBe('fvg');
+        expect(htfArray(gap, 4, true, 7.9, 7.5)).toBeNull();
+        // A close above the gap's top before the swing: it no longer stands.
+        expect(htfArray([...gap, { time: T0 + 4 * H, open: 6, high: 11, low: 6, close: 10.5 }], 5, true, 9, 8.5)).toBeNull();
+        // An up candle whose next candle closes under its low: a bearish order block 9-10.
+        const block = ohlc([[9.2, 10, 9, 9.8], [9.8, 9.9, 7, 7.2], [7.2, 8, 7.1, 7.8]]);
+        expect(htfArray(block, 3, true, 9.5, 9.4)).toBe('ob');
+        // A bullish block (down candle, then a close over its high) the price later closes under: a bearish breaker.
+        const breaker = ohlc([[10, 10.2, 9, 9.1], [9.1, 11, 8.4, 10.8], [10.8, 10.9, 8, 8.5], [8.5, 8.6, 7.5, 8]]);
+        expect(htfArray(breaker, 4, true, 9.5, 9.2)).toBe('breaker');
+    });
+
+    it('reads premium or discount within the last swing range, and the bias from the last close through a swing', () => {
+        // Swing high 10 at bar 2, swing low 0 at bar 6, then a rise through 10.
+        const h = ohlc([[3, 4, 2, 3], [3, 6, 3, 5], [5, 10, 5, 6], [6, 7, 4, 5], [5, 6, 3, 4], [4, 5, 2, 3], [3, 4, 0, 2], [2, 4, 1, 3], [3, 5, 2, 4], [4, 11, 4, 10.5]]);
+        expect(inPremium(h, 9, 2, true, 6)).toBe(true);
+        expect(inPremium(h, 9, 2, true, 4)).toBe(false);
+        expect(inPremium(h, 9, 2, false, 4)).toBe(true);
+        expect(htfBias(h, 9, 2)).toBe(null);
+        expect(htfBias(h, 10, 2)).toBe('bullish');
+    });
+
+    it('steps the higher timeframe up from the chart, and reads a symbol that moves against the chart upside down', () => {
+        expect([htfTimeframe('Auto', '5'), htfTimeframe('Auto', '15'), htfTimeframe('Auto', '60'), htfTimeframe('Auto', '240'), htfTimeframe('1h', '5')]).toEqual(['60', '240', 'D', 'W', '60']);
+        const highs = Array.from({ length: 40 }, (_, i) => 100 + 5 * Math.sin(i));
+        const chart = bars(highs);
+        const mirror = bars(highs.map((v) => 300 - v));
+        expect(movesOpposite(chart, mirror)).toBe(true);
+        expect(movesOpposite(chart, chart)).toBe(false);
+        expect(movesOpposite(chart, mirror.map(flipBar))).toBe(false);
+        expect(flipBar({ time: 0, open: 1, high: 3, low: 0, close: 2 })).toEqual({ time: 0, open: -1, high: -0, low: -3, close: -2 });
+    });
+
+    it('scores the second symbol and a fractal SMT on the higher timeframe', () => {
+        const chart = bars([1, 2, 5, 2, 1, 2, 6, 2, 1]);
+        const comp = bars([1, 2, 5, 2, 1, 2, 4, 2, 1]);
+        const c: ConfluenceSettings = { modes: { ...OFF, multi: 'score', fractal: 'score' }, min: 0, mssBars: 20, corrLength: 50, corrMin: 0.7, shortfall: 0 };
+        // The 4-hour bars: an SMT of the same direction whose newer swing candle (16:00-20:00 of the day before) holds none of the chart's swings.
+        const H4 = 4 * H;
+        const htfBars = (hs: number[]) => hs.map((h, i) => ({ time: T0 - 9 * H4 + i * H4, open: h - 50, high: h, low: h - 100, close: h - 50 }));
+        const smts = findSmt(chart, comp, 2, 300);
+        const score = (comp2: OHLCV[], htf: OHLCV[]) => scoreSmts(smts, chart, comp, 2, 300, 3600, c, { comp2, htf: { ms: H4, chart: htf, comp: htfBars([1, 2, 5, 2, 1, 2, 4, 2, 1, 0, 0]) } })[0]!.confluences;
+        // Second symbol held back with the comparison; the higher timeframe's newer swing (bar 6) ends before the chart's.
+        expect(score(bars([1, 2, 5, 2, 1, 2, 3, 2, 1]), htfBars([1, 2, 5, 2, 1, 2, 6, 2, 1, 0, 0]))).toEqual({ multi: true, fractal: false });
+        // Second symbol made the higher high too; the higher timeframe's newer swing candle holds the chart's.
+        const late = (hs: number[]) => hs.map((h, i) => ({ time: T0 + (i - 6) * H4 + 4 * H, open: h - 50, high: h, low: h - 100, close: h - 50 }));
+        const r = scoreSmts(smts, chart, comp, 2, 300, 3600, c, { comp2: bars([1, 2, 5, 2, 1, 2, 7, 2, 1]), htf: { ms: H4, chart: late([1, 2, 5, 2, 1, 2, 6, 2, 1]), comp: late([1, 2, 5, 2, 1, 2, 4, 2, 1]) } })[0]!.confluences;
+        expect(r).toEqual({ multi: false, fractal: true });
+    });
+});
+
 describe('SMT indicator', () => {
     function harness(chart: OHLCV[], comp: OHLCV[], symbol = '', inputs: Record<string, InputValue> = {}) {
         const outs: NativeIndicatorOutput[] = [];
-        const calls: Array<{ ticker: string; range: BarRange }> = [];
+        const calls: Array<{ ticker: string; tf: string; range: BarRange }> = [];
         const streams: Array<(bar: OHLCV) => void> = [];
         const provider = {
-            getBars: async (ticker: string, _tf: string, range: BarRange) => {
-                calls.push({ ticker, range });
+            getBars: async (ticker: string, tf: string, range: BarRange) => {
+                calls.push({ ticker, tf, range });
                 return comp.slice();
             },
             subscribe: (_ticker: string, _tf: string, onBar: (bar: OHLCV) => void) => {
@@ -157,7 +328,7 @@ describe('SMT indicator', () => {
         const data = { resolve: (s: string) => ({ provider: 'mt5', ticker: s }), providerInstance: () => provider };
         const ctx = { id: 'smt', symbol: 'NAS100', timeframe: '60', live: true, bars: () => chart, data: data as never, emit: (o: NativeIndicatorOutput) => outs.push(o), pushData() {}, setStatus() {} } as NativeIndicatorContext;
         const smt = new SmtIndicator();
-        smt.start(ctx, { symbol, ...inputs });
+        smt.start(ctx, { symbol, ...NO_CONFLUENCES, ...inputs });
         return { smt, outs, calls, streams, last: () => outs[outs.length - 1]! };
     }
 
@@ -206,6 +377,35 @@ describe('SMT indicator', () => {
         expect(fast.last().lines).toEqual([]);
         fast.smt.stop();
         expect(fast.streams).toHaveLength(0);
+    });
+
+    it('hides an SMT without its confluences by default, and shows the score when they count', async () => {
+        const chart = bars([1, 2, 5, 2, 1, 2, 6, 2, 1, 1]);
+        const comp = bars([1, 2, 5, 2, 1, 2, 4, 2, 1, 1]);
+        // The default asks for an SMT of the same direction on the higher timeframe, which this one lacks.
+        const inputs = smtDescriptor().defaultInputs();
+        expect(Object.fromEntries(Object.entries(inputs).filter(([k, v]) => k.startsWith('cf_') && v !== 'Score'))).toEqual({ cf_min: 0, cf_corr: 'Off', cf_shortfall: 'Off', cf_fractal: 'Required' });
+        const defaults = harness(chart, comp, '', inputs);
+        await flush();
+        expect(defaults.last().lines).toEqual([]);
+
+        const scored = harness(chart, comp, '', { cf_time: 'Score', cf_shortfall: 'Score', shortfall_atr: 0, cf_min: 1 });
+        await flush();
+        expect(scored.last().labels![0]).toMatchObject({ text: 'SMT 1/2 - SP500' });
+        expect(scored.last().labels![0]!.tooltip).toContain('Confluences 1/2: clear divergence');
+    });
+
+    it('loads the second symbol and the higher timeframe once per higher-timeframe candle', async () => {
+        const chart = bars([1, 2, 5, 2, 1, 2, 6, 2, 1, 1]);
+        const h = harness(chart, bars([1, 2, 5, 2, 1, 2, 4, 2, 1, 1]), '', { symbol2: 'US30', cf_multi: 'Score', cf_bias: 'Score', cf_fractal: 'Score' });
+        await flush();
+        expect(h.calls.map((c) => `${c.ticker}@${c.tf}`).sort()).toEqual(['NAS100@D', 'SP500@60', 'SP500@D', 'US30@60']);
+        expect(h.last().labels![0]!.text).toMatch(/^SMT \d\/\d - SP500$/);
+        // The next chart bar asks the comparisons again; the daily candles have not closed yet.
+        chart.push({ ...chart[chart.length - 1]!, time: chart[chart.length - 1]!.time + H });
+        h.smt.onBars();
+        await flush();
+        expect(h.calls.slice(4).map((c) => `${c.ticker}@${c.tf}`).sort()).toEqual(['SP500@60', 'US30@60']);
     });
 
     it('compares with the symbol set in its inputs', async () => {
