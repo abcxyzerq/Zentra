@@ -23,7 +23,7 @@ const unlinks = new Map<string, () => void>();
 const toast: VelaWorkspace['toast'] = (...args) => tabs?.active().toast(...args);
 const { mt5, router } = await installChartWindow({ toast, workspaces: () => tabs?.all() ?? [] });
 // Only the main window: one journal, and one fill sound and notification however many windows show the account.
-registerJournalPanel();
+registerJournalPanel(mt5, router.live);
 registerFillSound(router);
 registerTradeNotify(router.live);
 

@@ -1,105 +1,170 @@
-//! Zentra Journal runs inside Zentra: a Next.js server with SQLite, shipped as a resource
-//! with the Node runtime that runs it, started the first time the Journal panel opens and
-//! stopped with the app. It listens on loopback only; its data lives in `<app data>/journal`.
+//! Zentra Journal's storage. The journal itself is part of the app's UI; here it keeps its data in
+//! `<app data>/journal`: one `journal.json` and a `shots` folder of pictures. Journals kept by the
+//! earlier, separate journal server live in the same folder as `journal.db`; `journal_legacy`
+//! reads that database once so the UI can carry its trades, notes and pictures over.
 
-use std::fs::{self, File};
-use std::net::{TcpListener, TcpStream};
+use rusqlite::{Connection, OpenFlags};
+use serde_json::{json, Map, Value};
+use std::fs;
+use std::io::ErrorKind;
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
-use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::Manager;
 
-#[cfg(windows)]
-use std::os::windows::process::CommandExt;
-
-/// The port the journal prefers. A fixed port keeps its origin, and with it the journal's
-/// own saved settings (theme, privacy, profile), the same from one launch to the next.
-const PREFERRED_PORT: u16 = 18767;
-/// A slow disk can take a while to load the server's modules on a cold start.
-const START_TIMEOUT: Duration = Duration::from_secs(60);
-
-#[derive(Default)]
-pub struct JournalServer(Mutex<Option<(Child, u16)>>);
-
-impl JournalServer {
-    /// Stops the server; the app calls it on exit so the port and the database are released.
-    pub fn stop(&self) {
-        if let Some((mut child, _)) = self.0.lock().unwrap().take() {
-            let _ = child.kill();
-        }
-    }
+fn data_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("journal");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
 }
 
-fn free_port() -> Result<u16, String> {
-    if TcpListener::bind(("127.0.0.1", PREFERRED_PORT)).is_ok() {
-        return Ok(PREFERRED_PORT);
-    }
-    Ok(TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map_err(|e| e.to_string())?.port())
+fn shots_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let dir = data_dir(app)?.join("shots");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
 }
 
-fn start(app: &tauri::AppHandle) -> Result<(Child, u16), String> {
-    let root: PathBuf = app.path().resource_dir().map_err(|e| e.to_string())?.join("journal");
-    let node = root.join("node").join("node.exe");
-    let web = root.join("server").join("apps").join("web");
-    if !node.exists() || !web.join("server.js").exists() {
-        return Err("This build of Zentra does not include the journal. Run `npm run desktop:journal`, then build again.".into());
+/// A picture's file in the shots folder. Names are ones this module made: letters, digits, `-`
+/// and one `.`, so a name from the page can never point outside the folder.
+fn shot_path(app: &tauri::AppHandle, name: &str) -> Result<PathBuf, String> {
+    let valid = !name.is_empty()
+        && !name.starts_with('.')
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.'))
+        && name.matches('.').count() == 1;
+    if !valid {
+        return Err("invalid picture name".into());
     }
-    let data = app.path().app_data_dir().map_err(|e| e.to_string())?.join("journal");
-    fs::create_dir_all(&data).map_err(|e| e.to_string())?;
-    let log = File::create(data.join("server.log")).map_err(|e| e.to_string())?;
-    let port = free_port()?;
-    let mut command = Command::new(node);
-    command
-        .arg(web.join("server.js"))
-        .current_dir(&web)
-        .env("NODE_ENV", "production")
-        .env("PORT", port.to_string())
-        // Loopback only: the journal has no password by default.
-        .env("HOSTNAME", "127.0.0.1")
-        .env("JOURNAL_DATA_DIR", &data)
-        .stdout(Stdio::from(log.try_clone().map_err(|e| e.to_string())?))
-        .stderr(Stdio::from(log));
-    #[cfg(windows)]
-    command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: no console behind the app.
-    let child = command.spawn().map_err(|e| format!("The journal could not start: {e}"))?;
-    Ok((child, port))
+    Ok(shots_dir(app)?.join(name))
 }
 
-/// Waits until the server accepts connections, or gives up when it exits or takes too long.
-fn wait_ready(server: &JournalServer, port: u16) -> Result<(), String> {
-    let started = Instant::now();
-    while started.elapsed() < START_TIMEOUT {
-        if TcpStream::connect(("127.0.0.1", port)).is_ok() {
-            return Ok(());
-        }
-        if let Some((child, _)) = server.0.lock().unwrap().as_mut() {
-            if let Ok(Some(status)) = child.try_wait() {
-                return Err(format!("The journal stopped while starting ({status}). Its log is journal/server.log in Zentra's data folder."));
-            }
-        }
-        std::thread::sleep(Duration::from_millis(200));
-    }
-    Err("The journal did not start within a minute.".into())
+/// A new picture name with the extension of its kind; unknown kinds are saved as `.png`.
+fn new_shot_name(ext: &str) -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let ext = match ext.to_ascii_lowercase().as_str() {
+        "jpg" | "jpeg" => "jpg",
+        "webp" => "webp",
+        "gif" => "gif",
+        _ => "png",
+    };
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    format!("{now:x}-{:x}.{ext}", NEXT.fetch_add(1, Ordering::Relaxed))
 }
 
-/// The journal's address, starting its server first if it is not running.
+/// The saved journal, or `None` before the first save.
 #[tauri::command]
-pub async fn journal_url(app: tauri::AppHandle) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let server = app.state::<JournalServer>();
-        let port = {
-            let mut slot = server.0.lock().unwrap();
-            // A server that exited (crashed, or killed from outside) is started again.
-            let alive = matches!(slot.as_mut().map(|(child, _)| child.try_wait()), Some(Ok(None)));
-            if !alive {
-                *slot = Some(start(&app)?);
+pub fn journal_read(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    match fs::read_to_string(data_dir(&app)?.join("journal.json")) {
+        Ok(text) => Ok(Some(text)),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// Save the journal: written beside the file and renamed over it, so a crash mid-write never
+/// leaves half a journal behind.
+#[tauri::command]
+pub fn journal_write(app: tauri::AppHandle, value: String) -> Result<(), String> {
+    let path = data_dir(&app)?.join("journal.json");
+    let tmp = path.with_extension("json.tmp");
+    fs::write(&tmp, value).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, &path).map_err(|e| e.to_string())
+}
+
+/// Save a picture sent as the request's raw body; the `x-ext` header names its kind. Returns
+/// the name it is kept under.
+#[tauri::command]
+pub fn journal_shot_save(app: tauri::AppHandle, request: tauri::ipc::Request<'_>) -> Result<String, String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("expected the picture's bytes".into());
+    };
+    let ext = request.headers().get("x-ext").and_then(|v| v.to_str().ok()).unwrap_or("png");
+    let name = new_shot_name(ext);
+    fs::write(shot_path(&app, &name)?, bytes).map_err(|e| e.to_string())?;
+    Ok(name)
+}
+
+#[tauri::command]
+pub fn journal_shot_read(app: tauri::AppHandle, name: String) -> Result<tauri::ipc::Response, String> {
+    fs::read(shot_path(&app, &name)?).map(tauri::ipc::Response::new).map_err(|e| e.to_string())
+}
+
+/// Delete a picture; one already gone is fine.
+#[tauri::command]
+pub fn journal_shot_remove(app: tauri::AppHandle, name: String) -> Result<(), String> {
+    match fs::remove_file(shot_path(&app, &name)?) {
+        Err(e) if e.kind() != ErrorKind::NotFound => Err(e.to_string()),
+        _ => Ok(()),
+    }
+}
+
+/// Every row of `sql` as a JSON object keyed by column name. A table the database lacks (an
+/// older journal) gives no rows.
+fn rows(db: &Connection, sql: &str) -> Result<Vec<Value>, String> {
+    let mut stmt = match db.prepare(sql) {
+        Ok(stmt) => stmt,
+        Err(e) if e.to_string().contains("no such") => return Ok(Vec::new()),
+        Err(e) => return Err(e.to_string()),
+    };
+    let names: Vec<String> = stmt.column_names().map(|n| n.to_string()).collect();
+    let mapped = stmt
+        .query_map([], |row| {
+            let mut obj = Map::new();
+            for (i, name) in names.iter().enumerate() {
+                let value = match row.get_ref(i)? {
+                    rusqlite::types::ValueRef::Null => Value::Null,
+                    rusqlite::types::ValueRef::Integer(n) => json!(n),
+                    rusqlite::types::ValueRef::Real(n) => json!(n),
+                    rusqlite::types::ValueRef::Text(t) => json!(String::from_utf8_lossy(t)),
+                    rusqlite::types::ValueRef::Blob(_) => Value::Null,
+                };
+                obj.insert(name.clone(), value);
             }
-            slot.as_ref().map(|(_, port)| *port).unwrap()
+            Ok(Value::Object(obj))
+        })
+        .map_err(|e| e.to_string())?;
+    mapped.collect::<Result<_, _>>().map_err(|e| e.to_string())
+}
+
+/// The earlier journal's data as JSON, or `None` when there is no earlier journal. Its pictures
+/// are copied into the shots folder and listed by the name they got. The database is opened
+/// read-only and left as it is.
+#[tauri::command]
+pub fn journal_legacy(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    let path = data_dir(&app)?.join("journal.db");
+    if !path.exists() {
+        return Ok(None);
+    }
+    let db = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX).map_err(|e| e.to_string())?;
+    let mut shots = Vec::new();
+    {
+        let mut stmt = match db.prepare("SELECT owner_type, owner_id, name, mime, data FROM attachments") {
+            Ok(stmt) => Some(stmt),
+            Err(e) if e.to_string().contains("no such") => None,
+            Err(e) => return Err(e.to_string()),
         };
-        wait_ready(&server, port)?;
-        Ok(format!("http://127.0.0.1:{port}/"))
-    })
-    .await
-    .map_err(|e| e.to_string())?
+        if let Some(stmt) = stmt.as_mut() {
+            let mut cursor = stmt.query([]).map_err(|e| e.to_string())?;
+            while let Some(row) = cursor.next().map_err(|e| e.to_string())? {
+                let mime: String = row.get(3).map_err(|e| e.to_string())?;
+                let bytes: Vec<u8> = row.get(4).map_err(|e| e.to_string())?;
+                let file = new_shot_name(mime.rsplit('/').next().unwrap_or("png"));
+                fs::write(shot_path(&app, &file)?, bytes).map_err(|e| e.to_string())?;
+                shots.push(json!({
+                    "ownerType": row.get::<_, String>(0).map_err(|e| e.to_string())?,
+                    "ownerId": row.get::<_, String>(1).map_err(|e| e.to_string())?,
+                    "name": row.get::<_, String>(2).map_err(|e| e.to_string())?,
+                    "file": file,
+                }));
+            }
+        }
+    }
+    let dump = json!({
+        "accounts": rows(&db, "SELECT id, name, alias, currency FROM accounts")?,
+        "executions": rows(&db, "SELECT id, account_id, symbol, side, quantity, price, fee, executed_at, import_metadata_json FROM executions")?,
+        "trades": rows(&db, "SELECT key, account_id, execution_ids_json, notes, tags_json, stop_loss, profit_target FROM trades")?,
+        "days": rows(&db, "SELECT date, note FROM journal_days")?,
+        "settings": rows(&db, "SELECT key, value FROM settings WHERE key = 'accountRules'")?,
+        "shots": shots,
+    });
+    Ok(Some(dump.to_string()))
 }

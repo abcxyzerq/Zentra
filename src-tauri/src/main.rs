@@ -79,20 +79,25 @@ fn notify(app: tauri::AppHandle, title: String, body: String) -> Result<(), Stri
 }
 
 fn main() {
-    let app = tauri::Builder::default()
+    tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
-        .manage(journal::JournalServer::default())
-        .invoke_handler(tauri::generate_handler![read_preset, write_preset, remove_preset, journal::journal_url, news_calendar, notify])
+        .invoke_handler(tauri::generate_handler![
+            read_preset,
+            write_preset,
+            remove_preset,
+            journal::journal_read,
+            journal::journal_write,
+            journal::journal_shot_save,
+            journal::journal_shot_read,
+            journal::journal_shot_remove,
+            journal::journal_legacy,
+            news_calendar,
+            notify
+        ])
         .setup(|_app| {
             tauri::async_runtime::spawn(mt5_bridge::run(mt5_bridge::Config::from_env()));
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .run(tauri::generate_context!())
         .expect("failed to run Zentra");
-    app.run(|handle, event| {
-        // The journal's server must not outlive the app, or it keeps its port and database open.
-        if let tauri::RunEvent::Exit = event {
-            handle.state::<journal::JournalServer>().stop();
-        }
-    });
 }

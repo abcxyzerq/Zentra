@@ -12,22 +12,21 @@ npm ci
 npm run desktop
 ```
 
-Build on the target operating system with `npm run desktop:package`. It first builds
-Zentra Journal and stages its server and Node runtime in `src-tauri/journal/`
-(`npm run desktop:journal`; the journal's repository sits next to this one, or set
-`ZENTRA_JOURNAL_DIR` to it). Installers are written under `src-tauri/target/release/bundle/`. On Windows this needs Microsoft C++
+Build on the target operating system with `npm run desktop:package`. Installers are
+written under `src-tauri/target/release/bundle/`. On Windows this needs Microsoft C++
 Build Tools and WebView2; Linux needs WebKitGTK and the other Tauri system packages.
 The repository LICENSE and NOTICE apply.
 
 ## Journal
 
 The **Journal** button in the right sidebar opens Zentra Journal over the charts; the
-header's restore button docks it as a column instead. Zentra starts the journal the first
-time you open it, on `127.0.0.1` only, keeps its data in Zentra's data folder under
-`journal/`, and stops it when Zentra closes. The journal reads your MetaTrader 5 deals
-through the same bridge as the charts. To try the panel in the browser preview
-(`npm run desktop:web:dev`), run the journal yourself and set `VITE_JOURNAL_URL` to its
-address in `desktop/.env.local`.
+header's restore button docks it as a column instead. The journal is part of Zentra
+([`journal/`](journal/)): it reads the account's closed deals through the same bridge as the
+charts when it opens and whenever a position opens or closes, and keeps them with your notes,
+tags, levels and pictures in Zentra's data folder under `journal/` (`journal.json` and a
+`shots/` folder). The first time it opens it carries over a journal kept by earlier builds
+(`journal/journal.db`), which it leaves in place. In the browser preview
+(`npm run desktop:web:dev`) the journal keeps its data in the browser's storage.
 
 ## Connect MetaTrader 5
 

@@ -99,8 +99,7 @@
     "desktop:web:dev": "vite --config desktop/vite.config.js --port 5191 --strictPort",
     "desktop:web:build": "vite build --config desktop/vite.config.js",
     "desktop": "tauri dev",
-    "desktop:journal": "node scripts/stage-journal.mjs",
-    "desktop:package": "npm run desktop:journal && tauri build"
+    "desktop:package": "tauri build"
   },
   "devDependencies": {
     "@fontsource-variable/ibm-plex-sans": "^5.3.0",

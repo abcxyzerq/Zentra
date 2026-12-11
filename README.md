@@ -29,8 +29,9 @@ and the desktop app in `desktop/` and `src-tauri/`.
 - **Alerts and notifications.** Price alerts, fill sounds, system notifications, and an
   optional Telegram bot that sends fills and answers `/chart`, `/summary`, `/positions`
   and `/alerts`. The bot only reports; it never trades.
-- **Journal.** Zentra Journal opens in the right sidebar and reads your closed deals
-  through the same bridge.
+- **Journal.** Zentra Journal opens in the right sidebar: your closed trades from
+  MetaTrader 5 with notes, tags and pictures, their figures and equity curve, a calendar
+  of daily P&L, and the limits of a funded-account challenge.
 
 ## Get started
 
@@ -57,7 +58,7 @@ panel, the journal, and troubleshooting.
 | Path | Contents |
 | --- | --- |
 | `desktop/` | The Zentra app: shell, trading, replay, indicators, and the MT5 Expert Advisors. |
-| `src-tauri/` | The Tauri host: the MT5 relay, the journal server, and window management. |
+| `src-tauri/` | The Tauri host: the MT5 relay, the journal's storage, and window management. |
 | `src/` | The Vela charting library: core, renderer, workspace, and data providers. |
 | `packages/vela-ui/` | The UI component kit. |
 | `docs/` | Library documentation: [user guides](docs/index.md), architecture, and contributing. |
