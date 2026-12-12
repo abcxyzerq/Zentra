@@ -46,17 +46,25 @@ function fakeProjector(data: FrvpBar[]): Projector {
 }
 
 describe('drawings/frvp math (estimation)', () => {
-    it('adds a bar\'s full volume to every row that contains any OHLC price', () => {
-        // One up bar spanning 100→110: O=100, H=110, L=100, C=110 → hits the edge rows of a 2-row profile.
+    it('spreads a bar\'s volume over every row its range crosses, keeping the total', () => {
+        // One up bar spanning 100→110 on a 4-row profile: 2.5 price a row, 250 volume each.
         const data: FrvpBar[] = [
             { time: 0, open: 100, high: 110, low: 100, close: 110, volume: 1000 },
         ];
-        const p = buildEstimatedProfile(data, 2, 0.7)!;
-        expect(p.rows).toHaveLength(2);
-        // Both rows receive the full 1000 (estimation does not conserve volume across rows).
-        expect(p.rows[0]!.up + p.rows[0]!.down).toBeCloseTo(1000, 6);
-        expect(p.rows[1]!.up + p.rows[1]!.down).toBeCloseTo(1000, 6);
-        expect(p.rows[0]!.up).toBeCloseTo(1000, 6); // close >= open → up
+        const p = buildEstimatedProfile(data, 4, 0.7)!;
+        expect(p.rows.map((r) => r.up)).toEqual([250, 250, 250, 250]);
+        expect(p.rows.every((r) => r.down === 0)).toBe(true); // close >= open → up
+    });
+
+    it('fills the rows between open and close at a fine row count', () => {
+        // Two wide bars with 400 rows: every row between the lowest low and highest high gets volume.
+        const data: FrvpBar[] = [
+            { time: 0, open: 101, high: 109, low: 100, close: 108, volume: 1000 },
+            { time: HR, open: 108, high: 110, low: 102, close: 103, volume: 500 },
+        ];
+        const p = buildEstimatedProfile(data, 400, 0.7)!;
+        expect(p.rows.every((r) => r.up + r.down > 0)).toBe(true);
+        expect(p.rows.reduce((s, r) => s + r.up + r.down, 0)).toBeCloseTo(1500, 6);
     });
 
     it('splits up/down volume by bar direction', () => {

@@ -234,6 +234,7 @@
     "drawing.box.label": "Rectangle",
     "drawing.box.midColor": "Middle line color",
     "drawing.box.midStyle": "Middle line style",
+    "drawing.box.midWidth": "Middle line width",
     "drawing.box.midline": "Middle line",
     "drawing.butterfly.label": "Butterfly",
     "drawing.butterfly.patternName": "Butterfly",

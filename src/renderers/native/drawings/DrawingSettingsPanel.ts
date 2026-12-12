@@ -582,12 +582,13 @@ export class DrawingSettingsPanel {
             // lower color pair ("Upper band color", "Lower band color") as one "Bands" row.
             // A switch whose color + style pair is named after it ("Middle line") shares their row.
             const after = own[i + 2];
-            if (f.kind === 'boolean' && next && this.pairLabel(next, after) === this.t(f.label)) {
-                const on = this.fieldControl(b, f);
-                const color = this.fieldControl(b, next);
-                const style = this.fieldControl(b, after!);
-                if (on && color && style) rows.push(row(this.t(f.label), on, color, style));
-                i += 2;
+            // A width between the color and the style joins the same row.
+            const width = after?.kind === 'lineWidth' ? after : null;
+            const styleField = width ? own[i + 3] : after;
+            if (f.kind === 'boolean' && next && this.pairLabel(next, styleField) === this.t(f.label)) {
+                const ctrls = [f, next, ...(width ? [width] : []), styleField!].map((x) => this.fieldControl(b, x));
+                if (ctrls.every(Boolean)) rows.push(row(this.t(f.label), ...(ctrls as HTMLElement[])));
+                i += width ? 3 : 2;
                 continue;
             }
             const base = this.pairLabel(f, next);
@@ -629,6 +630,8 @@ export class DrawingSettingsPanel {
         switch (f.kind) {
             case 'color':
                 return this.swatch(b, this.t(f.label), () => (read() as string | undefined) || DEFAULT_DRAWING_COLOR, f.path);
+            case 'lineWidth':
+                return this.seg(b, this.t(f.label), [1, 2, 3, 4].map((w) => ({ value: w, html: widthIcon(w), title: `${w}px` })), () => Number(read() ?? 1), (v) => b.edit({ [f.path]: v }));
             case 'lineStyle':
                 return this.seg(b, this.t(f.label), LINE_STYLE_OPTIONS.map((o) => ({ value: o.value, html: dashIcon(o.value), title: this.t(o.label) })), () => read() as string, (v) => b.edit({ [f.path]: v }));
             case 'boolean':

@@ -8,7 +8,7 @@
 import { msg } from '../i18n/message';
 import type { MessageLike } from '../i18n/types';
 
-export type FieldKind = 'color' | 'number' | 'select' | 'lineStyle' | 'boolean' | 'text' | 'opacity';
+export type FieldKind = 'color' | 'number' | 'select' | 'lineStyle' | 'lineWidth' | 'boolean' | 'text' | 'opacity';
 
 export interface SettingsField {
     /** Dot-path into the drawing, e.g. `'style.lineColor'`, `'text.value'`, `'locked'`. */

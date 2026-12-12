@@ -186,6 +186,57 @@ describe('DrawingPainter rectangle middle line and handles', () => {
         expect(mid!.dash.length).toBeGreaterThan(0);
     });
 
+    it('strokes the middle line at its own width, a hairline under a thick border', () => {
+        const widths = (d: Box) => {
+            const out: Array<{ color: unknown; width: unknown }> = [];
+            const { ctx } = recordingCtx();
+            Object.assign(ctx, { stroke: () => out.push({ color: (ctx as { strokeStyle?: unknown }).strokeStyle, width: (ctx as { lineWidth?: unknown }).lineWidth }) });
+            new DrawingPainter().paintAll(ctx, [d], fakeProjector(), theme);
+            return out.find((s) => s.color === '#ff0000')?.width;
+        };
+        const d = box({ midColor: '#ff0000' }) as Box;
+        d.style = { ...d.style, lineWidth: 3 };
+        expect(d.midWidth).toBe(1);
+        expect(widths(d)).toBe(1);
+        const thick = createDrawing('box', { ...d.serialize(), props: { ...d.serialize().props, midWidth: 3 } }) as Box;
+        expect(thick.midWidth).toBe(3);
+        expect(widths(thick)).toBe(3);
+    });
+
+    describe('a centered label', () => {
+        const labelled = (top: number, bottom: number, right = 50) =>
+            createDrawing('box', { id: 'box', paneId: 'price', anchors: [{ time: 10, price: top }, { time: right, price: bottom }], text: { value: 'Zentra test', size: 'normal' } })!;
+        const paint = (d: Box) => {
+            const rec = recordingCtx();
+            // 7 px a letter, letters 10 px tall.
+            Object.assign(rec.ctx, { measureText: (s: string) => ({ width: 7 * s.length, actualBoundingBoxAscent: 10 }), rect() {}, clip() {} });
+            new DrawingPainter().paintAll(rec.ctx, [d], fakeProjector(), theme);
+            return rec;
+        };
+
+        it('wraps to the box, breaks a word too wide for it, and keeps only the lines that fit', () => {
+            // 40 px wide (30 inside the padding), 40 px tall: room for two 20 px lines.
+            const { texts } = paint(labelled(50, 10) as Box);
+            expect(texts().map((t) => t[0])).toEqual(['Zent', 'ra']);
+        });
+
+        it('centers the letters, not the font box, on the middle line', () => {
+            const { texts } = paint(labelled(50, 10, 200) as Box);
+            expect(texts()).toEqual([['Zentra test', 105, 75]]); // middle 70, half the 10 px letters below
+        });
+
+        it('hides the label in a box lower than a line, and the middle line runs unbroken', () => {
+            const { texts, segments } = paint(labelled(20, 10) as Box);
+            expect(texts()).toHaveLength(0);
+            expect(segments()).toContainEqual([10, 85, 50, 85]);
+        });
+
+        it('keeps the text as written in a box narrower than one letter', () => {
+            const { texts } = paint(labelled(50, 10, 20) as Box);
+            expect(texts().map((t) => t[0])).toEqual(['Zentra test']);
+        });
+    });
+
     it('keeps the border color for a box saved before the middle line had its own', () => {
         const d = createDrawing('box', { paneId: 'price', style: { lineColor: '#123456', lineWidth: 2, lineStyle: 'solid' }, props: { midline: true } }) as Box;
         expect(d.midColor).toBe('#123456');
@@ -302,8 +353,9 @@ describe('DrawingPainter text alignment', () => {
         expect(over).toMatchObject({ x: 110, align: 'right', clips: 0 });
         expect(over.top).toBeLessThan(20);
         expect(inside).toMatchObject({ x: 105, align: 'right', clips: 1 });
-        expect(inside.top).toBeGreaterThan(20);
-        expect(inside.top).toBeLessThan(40);
+        // Inside, the letters center on the midline at 40: their baseline sits just under it.
+        expect(inside.top).toBeGreaterThan(40);
+        expect(inside.top).toBeLessThan(50);
         expect(under).toMatchObject({ x: 10, align: 'left' });
         expect(under.top).toBeGreaterThan(60);
         expect(paintLabel('box', box, { hAlign: 'center', vAlign: 'center' }, { midline: false }).clips).toBe(0);

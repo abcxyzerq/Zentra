@@ -538,7 +538,8 @@ export class DrawingPainter {
                 if (box.midline) {
                     this.strokeAroundLabel(ctx, d, proj, theme, () => {
                         ctx.strokeStyle = box.midColor || d.style.lineColor;
-                        ctx.setLineDash(dashPattern(box.midStyle, d.style.lineWidth));
+                        ctx.lineWidth = box.midWidth;
+                        ctx.setLineDash(dashPattern(box.midStyle, box.midWidth));
                         ctx.beginPath();
                         ctx.moveTo(x, y + h / 2);
                         ctx.lineTo(x + w, y + h / 2);
@@ -564,12 +565,19 @@ export class DrawingPainter {
         }
         ctx.save();
         ctx.font = labelFont(text, theme);
-        const lines = text.value.split('\n');
+        const fs = namedFontSize(text.size);
+        const lines = fittedLines(ctx, text.value, fs, layout);
+        if (lines.length === 0) {
+            ctx.restore();
+            draw();
+            return;
+        }
         const w = Math.max(...lines.map((l) => ctx.measureText(l).width));
         const x0 = (layout.align === 'left' ? layout.x : layout.align === 'right' ? layout.x - w : layout.x - w / 2) - LABEL_GAP_PAD;
         const x1 = x0 + w + LABEL_GAP_PAD * 2;
-        const y0 = layout.top;
-        const y1 = y0 + labelLineHeight(namedFontSize(text.size)) * lines.length;
+        const block = (layout.fit ? fs : labelLineHeight(fs)) * lines.length;
+        const y0 = layout.fit ? layout.fit.midY - block / 2 : layout.top;
+        const y1 = y0 + block;
         const r = layout.rotate;
         const cos = r ? Math.cos(r.angle) : 1;
         const sin = r ? Math.sin(r.angle) : 0;
@@ -603,7 +611,17 @@ export class DrawingPainter {
         ctx.textBaseline = 'top';
         ctx.textAlign = layout.align;
         const lh = labelLineHeight(fs);
-        const lines = text.value.split('\n');
+        const lines = fittedLines(ctx, text.value, fs, layout);
+        if (layout.fit) {
+            // The letters' own height, not the font box, is what reads as centered.
+            ctx.textBaseline = 'alphabetic';
+            const cap = ctx.measureText('H').actualBoundingBoxAscent || fs * 0.7;
+            const first = layout.fit.midY + cap / 2 - ((lines.length - 1) * fs) / 2;
+            ctx.fillStyle = text.color ?? theme.textColor;
+            lines.forEach((line, i) => ctx.fillText(line, layout.x, first + i * fs));
+            ctx.restore();
+            return;
+        }
         // A halo in the chart background keeps the words readable where a line (its own, or
         // another drawing's) runs through them. Free text and a box's centered label sit clear
         // of any line and keep their plain look.
@@ -2248,6 +2266,45 @@ interface LabelLayout {
     rotate?: { angle: number; cx: number; cy: number };
     /** The label sits on a line of its own drawing, which breaks around it. */
     onLine?: boolean;
+    /** Set inside a shape: wrapped to `w`, only the lines that fit in `h`, centered on `midY`,
+     *  set solid (one font size a line) to pack the space. */
+    fit?: { w: number; h: number; midY: number };
+}
+
+/** A label's lines as painted. With `fit`, words wrap to the width (a word wider than it breaks
+ *  between letters) and lines that don't fit the height drop; a shape too narrow for one letter
+ *  keeps the text as written, overflowing. */
+function fittedLines(ctx: CanvasRenderingContext2D, value: string, fs: number, layout: LabelLayout): string[] {
+    const lines = value.split('\n');
+    const fit = layout.fit;
+    if (!fit) return lines;
+    const width = (s: string): number => ctx.measureText(s).width;
+    let out: string[] = lines;
+    if (![...value.replace(/\s/g, '')].some((ch) => width(ch) > fit.w)) {
+        out = [];
+        for (const line of lines) {
+            let cur = '';
+            for (const word of line.split(' ')) {
+                const joined = cur ? `${cur} ${word}` : word;
+                if (width(joined) <= fit.w) {
+                    cur = joined;
+                    continue;
+                }
+                if (cur) out.push(cur);
+                cur = '';
+                for (const ch of word) {
+                    if (cur && width(cur + ch) > fit.w) {
+                        out.push(cur);
+                        cur = '';
+                    }
+                    cur += ch;
+                }
+            }
+            out.push(cur);
+        }
+    }
+    const room = Math.floor(fit.h / fs);
+    return out.slice(0, room);
 }
 
 /** Where a drawing's label paints. With `rotate`, the canvas is rotated by `angle`
@@ -2313,6 +2370,7 @@ function labelLayout(d: Drawing, proj: Projector): LabelLayout | null {
                 top: v === 'top' ? top - 4 - block : v === 'bottom' ? bottom + 4 : (top + bottom) / 2 - block / 2,
                 align: h,
                 onLine: v === 'center' && (d as Box).midline,
+                ...(v === 'center' ? { fit: { w: right - left - BOX_LABEL_PAD * 2, h: bottom - top, midY: (top + bottom) / 2 } } : {}),
             };
         }
         default:

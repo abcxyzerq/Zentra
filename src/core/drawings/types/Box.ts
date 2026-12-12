@@ -18,6 +18,8 @@ export class Box extends Drawing {
     /** The middle line's own color and dash: hiding or recoloring the border leaves it as it is.
      *  A box saved before it had its own takes the border color it was drawn with. */
     midColor = '';
+    /** Its own width too: a thick border keeps a hairline middle. */
+    midWidth = 1;
     midStyle: LineStyle = 'dashed';
 
     constructor(init: Partial<SerializedDrawing> & { paneId: string }) {
@@ -142,6 +144,7 @@ export class Box extends Drawing {
                 { path: 'style.extendRight', label: msg('drawing.settings.extendRight', 'Extend right'), kind: 'boolean', group: 'line' },
                 { path: 'midline', label: msg('drawing.box.midline', 'Middle line'), kind: 'boolean', group: 'line' },
                 { path: 'midColor', label: msg('drawing.box.midColor', 'Middle line color'), rowLabel: msg('drawing.box.midline', 'Middle line'), kind: 'color', group: 'line' },
+                { path: 'midWidth', label: msg('drawing.box.midWidth', 'Middle line width'), kind: 'lineWidth', group: 'line' },
                 { path: 'midStyle', label: msg('drawing.box.midStyle', 'Middle line style'), kind: 'lineStyle', options: LINE_STYLE_OPTIONS, group: 'line' },
                 { path: 'style.fillColor', label: msg('drawing.box.fillColor', 'Fill color'), kind: 'color', group: 'fill' },
                 ...TEXT_FIELDS,
@@ -151,12 +154,13 @@ export class Box extends Drawing {
     }
 
     protected override writeProps(): Record<string, unknown> {
-        return { midline: this.midline, midColor: this.midColor, midStyle: this.midStyle };
+        return { midline: this.midline, midColor: this.midColor, midWidth: this.midWidth, midStyle: this.midStyle };
     }
 
     protected override readProps(props: Record<string, unknown>): void {
         this.midline = typeof props.midline === 'boolean' ? props.midline : true;
         if (typeof props.midColor === 'string' && props.midColor) this.midColor = props.midColor;
+        if (typeof props.midWidth === 'number' && props.midWidth >= 1 && props.midWidth <= 4) this.midWidth = Math.round(props.midWidth);
         if (LINE_STYLE_OPTIONS.some((o) => o.value === props.midStyle)) this.midStyle = props.midStyle as LineStyle;
     }
 }

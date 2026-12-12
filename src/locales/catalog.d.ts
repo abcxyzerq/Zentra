@@ -238,6 +238,7 @@ export interface VelaCoreMessageCatalog {
     'drawing.box.label': string;
     'drawing.box.midColor': string;
     'drawing.box.midStyle': string;
+    'drawing.box.midWidth': string;
     'drawing.box.midline': string;
     'drawing.butterfly.label': string;
     'drawing.butterfly.patternName': string;

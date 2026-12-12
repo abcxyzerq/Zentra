@@ -167,17 +167,26 @@ function growValueArea(rows: readonly FrvpRow[], poc: number, valueAreaFrac: num
     return { vaFrom, vaTo };
 }
 
-/** Add one bar's volume into `rows` using the estimation rule (any OHLC in a row → full volume). */
+/** Spread one bar's volume over the rows its high–low range crosses, each row taking the share
+ *  of the range inside it; a bar with no range puts it all in its one row. */
 function accumulateBar(rows: FrvpRow[], min: number, rowH: number, bar: FrvpBar): void {
     const v = bar.volume;
     if (!(v > 0)) return;
     const n = rows.length;
     const side = bar.close >= bar.open ? 'up' : 'down';
-    const hit = new Set<number>();
-    for (const p of [bar.open, bar.high, bar.low, bar.close]) {
-        hit.add(clampIndex(Math.floor((p - min) / rowH), n));
+    const lo = Math.min(bar.low, bar.high);
+    const hi = Math.max(bar.low, bar.high);
+    const from = clampIndex(Math.floor((lo - min) / rowH), n);
+    const to = clampIndex(Math.floor((hi - min) / rowH), n);
+    if (hi <= lo || from === to) {
+        rows[from]![side] += v;
+        return;
     }
-    for (const k of hit) rows[k]![side] += v;
+    for (let k = from; k <= to; k += 1) {
+        const bottom = min + k * rowH;
+        const inside = Math.min(hi, bottom + rowH) - Math.max(lo, bottom);
+        if (inside > 0) rows[k]![side] += (v * inside) / (hi - lo);
+    }
 }
 
 /** POC index + max row total, or null when every row is empty. */
@@ -195,11 +204,9 @@ function findPoc(rows: readonly FrvpRow[]): { poc: number; maxTotal: number } | 
 }
 
 /**
- * Estimation-based volume profile: for each bar, the full bar volume is added to every
- * price row that contains **any** of its OHLC prices (open / high / low / close). Volume
- * is split up/down by bar direction (`close >= open`). Unlike a proportional H–L
- * distribution this does not conserve total volume across rows — a wide bar can contribute
- * to several rows. Returns null when the window holds no volume.
+ * Volume profile over equal-height price rows: each bar's volume spreads across its high–low
+ * range, so every row the bar crossed gets its share and the total is conserved. Volume is
+ * split up/down by bar direction (`close >= open`). Returns null when the window holds no volume.
  */
 export function buildEstimatedProfile(
     bars: readonly FrvpBar[],
@@ -302,8 +309,8 @@ export interface FrvpLayout {
 
 /**
  * A **fixed-range volume profile**: two time anchors bound a range, and the tool buckets
- * bar volume into equal-height price rows by an estimation rule (a bar contributes its
- * full volume to every row that contains any of its OHLC prices). Histogram width, value
+ * bar volume into equal-height price rows (each bar's volume spread across its high–low
+ * range). Histogram width, value
  * area, POC / VAH / VAL lines, and optional developing levels are data-driven — they
  * recompute live as an endpoint is dragged or new bars arrive, via {@link Projector.barsInRange}.
  */
