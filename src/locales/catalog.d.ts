@@ -157,13 +157,6 @@ export interface VelaCoreMessageCatalog {
     'chart.settingsButton': string;
     'drawing.abcd.label': string;
     'drawing.anchoredvolumeprofile.label': string;
-    'drawing.anchoredvolumeprofile.placement': string;
-    'drawing.anchoredvolumeprofile.rowSize': string;
-    'drawing.anchoredvolumeprofile.valueAreaVolume': string;
-    'drawing.anchoredvolumeprofile.values': string;
-    'drawing.anchoredvolumeprofile.volume': string;
-    'drawing.anchoredvolumeprofile.volumeProfile': string;
-    'drawing.anchoredvolumeprofile.width': string;
     'drawing.anchoredvwap.label': string;
     'drawing.anchoredvwap.vwapBandFill': string;
     'drawing.anchoredvwap.vwapLowerColor': string;
@@ -305,8 +298,6 @@ export interface VelaCoreMessageCatalog {
     'drawing.field.textHAlign': string;
     'drawing.field.textSize': string;
     'drawing.field.textVAlign': string;
-    'drawing.fixedrangevp.anchor.left': string;
-    'drawing.fixedrangevp.anchor.right': string;
     'drawing.fixedrangevp.frvpAnchor': string;
     'drawing.fixedrangevp.frvpDevelopingPocColor': string;
     'drawing.fixedrangevp.frvpDevelopingPocStyle': string;
@@ -336,6 +327,8 @@ export interface VelaCoreMessageCatalog {
     'drawing.fixedrangevp.priceLabels': string;
     'drawing.fixedrangevp.showProfile': string;
     'drawing.fixedrangevp.showValues': string;
+    'drawing.fixedrangevp.valueAreaColors': string;
+    'drawing.fixedrangevp.volumeColors': string;
     'drawing.fixedrangevp.volumeMode': string;
     'drawing.fixedrangevp.volumeMode.delta': string;
     'drawing.fixedrangevp.volumeMode.total': string;
@@ -491,23 +484,13 @@ export interface VelaCoreMessageCatalog {
     'drawing.ruler.barsAndDuration': string;
     'drawing.ruler.priceChange': string;
     'drawing.schiffpitchfork.label': string;
-    'drawing.section.developingPOC': string;
-    'drawing.section.developingVA': string;
-    'drawing.section.downVolume': string;
     'drawing.section.entryPrice': string;
     'drawing.section.levels': string;
-    'drawing.section.poc': string;
     'drawing.section.sizing': string;
-    'drawing.section.stats': string;
     'drawing.section.stopLoss': string;
     'drawing.section.stopLossTicks': string;
     'drawing.section.takeProfit': string;
     'drawing.section.takeProfitTicks': string;
-    'drawing.section.upVolume': string;
-    'drawing.section.vah': string;
-    'drawing.section.val': string;
-    'drawing.section.valueAreaDown': string;
-    'drawing.section.valueAreaUp': string;
     'drawing.settings.addALabel': string;
     'drawing.settings.alignBottom': string;
     'drawing.settings.alignCenter': string;
@@ -516,6 +499,7 @@ export interface VelaCoreMessageCatalog {
     'drawing.settings.alignMiddle': string;
     'drawing.settings.alignRight': string;
     'drawing.settings.alignTop': string;
+    'drawing.settings.alignment': string;
     'drawing.settings.all': string;
     'drawing.settings.arrow': string;
     'drawing.settings.background': string;
@@ -527,7 +511,6 @@ export interface VelaCoreMessageCatalog {
     'drawing.settings.deleteStyle': string;
     'drawing.settings.dontExtend': string;
     'drawing.settings.endArrow': string;
-    'drawing.settings.ends': string;
     'drawing.settings.extend': string;
     'drawing.settings.extendBothWays': string;
     'drawing.settings.extendLeft': string;
@@ -536,8 +519,8 @@ export interface VelaCoreMessageCatalog {
     'drawing.settings.fill': string;
     'drawing.settings.hiddenOnEveryTimeframe': string;
     'drawing.settings.hiddenOnThisTimeframe': string;
-    'drawing.settings.horizontal': string;
     'drawing.settings.horizontalAlignment': string;
+    'drawing.settings.inputs': string;
     'drawing.settings.intraday': string;
     'drawing.settings.italic': string;
     'drawing.settings.labelSide': string;
@@ -553,6 +536,7 @@ export interface VelaCoreMessageCatalog {
     'drawing.settings.lineStyle': string;
     'drawing.settings.lineWidth': string;
     'drawing.settings.n1HAndUp': string;
+    'drawing.settings.none': string;
     'drawing.settings.normal': string;
     'drawing.settings.numbers': string;
     'drawing.settings.numbersSize': string;
@@ -560,10 +544,8 @@ export interface VelaCoreMessageCatalog {
     'drawing.settings.pointPrice': string;
     'drawing.settings.pointPriceTitle': string;
     'drawing.settings.pointTime': string;
-    'drawing.settings.position': string;
     'drawing.settings.presets': string;
     'drawing.settings.prices': string;
-    'drawing.settings.profile': string;
     'drawing.settings.ratios': string;
     'drawing.settings.resetToDefault': string;
     'drawing.settings.reverse': string;
@@ -575,6 +557,7 @@ export interface VelaCoreMessageCatalog {
     'drawing.settings.show': string;
     'drawing.settings.showOn': string;
     'drawing.settings.startArrow': string;
+    'drawing.settings.stats': string;
     'drawing.settings.style': string;
     'drawing.settings.styleName': string;
     'drawing.settings.styleTitle': string;
@@ -582,7 +565,6 @@ export interface VelaCoreMessageCatalog {
     'drawing.settings.template': string;
     'drawing.settings.text': string;
     'drawing.settings.textColor': string;
-    'drawing.settings.vertical': string;
     'drawing.settings.verticalAlignment': string;
     'drawing.settings.visibility': string;
     'drawing.shark.label': string;

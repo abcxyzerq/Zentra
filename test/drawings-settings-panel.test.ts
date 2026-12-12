@@ -11,11 +11,12 @@ import { describe, it, expect, beforeAll, afterEach } from 'vitest';
     disconnect() {}
 };
 
-import { createDrawing, deserializeDrawing, drawingTypes, applyToolDefaults, type Drawing, type FairValueGap, type FibRetracement, type DrawingToolDefaults, type DrawingToolTemplate, type DrawingTypeKey } from '../src/core/drawings';
+import { createDrawing, deserializeDrawing, drawingTypes, applyToolDefaults, type Drawing, type FairValueGap, type FibRetracement, type FixedRangeVolumeProfile, type PositionTool, type DrawingToolDefaults, type DrawingToolTemplate, type DrawingTypeKey } from '../src/core/drawings';
 import { DARK_THEME } from '../src/core/theme';
 import { DrawingSettingsPopup, type SettingsActions } from '../src/renderers/native/drawings/DrawingSettingsPopup';
 
 beforeAll(() => {
+    Element.prototype.scrollIntoView ??= function () {}; // an open select scrolls its option into view
     Element.prototype.animate ??= (() => ({ cancel() {}, finish() {}, addEventListener() {} })) as unknown as Element['animate'];
 });
 
@@ -100,8 +101,16 @@ function setup(drawing: Drawing, opts: { barMs?: number } = {}) {
     };
     const segButton = (group: string, label: string): HTMLButtonElement =>
         $$<HTMLButtonElement>(`.vela-dsp-seg[aria-label="${group}"] button`).find((b) => b.textContent === label || b.getAttribute('aria-label') === label)!;
+    /** Open a line button's popover (color, width, dash) by the line's name. */
+    const lineMenu = (title: string): void => $<HTMLButtonElement>(`.vela-dsp-lb[aria-label="${title}"]`)!.click();
+    /** Pick an option of the select on the row with this label. */
+    const choose = (rowLabel: string, option: string): void => {
+        const r = $$('.vela-dsp-row').find((x) => x.querySelector('.vela-dsp-lab')?.textContent === rowLabel)!;
+        r.querySelector<HTMLButtonElement>('.vela-select button')!.click();
+        [...document.querySelectorAll<HTMLElement>('[data-slot~="select-item"]')].find((i) => i.textContent?.includes(option))!.click();
+    };
     const footer = (label: string): HTMLButtonElement => $$<HTMLButtonElement>('.vela-dsp .vela-dialog-footer button').find((b) => b.textContent === label)!;
-    return { host, popup, ...c, $, $$, panel, openPanel, tab, openTab, segButton, footer };
+    return { host, popup, ...c, $, $$, panel, openPanel, tab, openTab, segButton, lineMenu, choose, footer };
 }
 
 const make = (type: DrawingTypeKey, extra: Partial<Parameters<typeof createDrawing>[1]> = {}): Drawing =>
@@ -128,21 +137,28 @@ describe('the drawing settings panel', () => {
         }
     }, 20_000); // walks every drawing type: seconds of DOM work, slower under a parallel run
 
-    it('how a label is aligned is offered only once the label has words', async () => {
+    it('the Text tab leads with the look, then the words, then one alignment row once there are words', async () => {
         const s = setup(make('trendline'));
         await s.openPanel();
-        await s.openTab('Text');
-        const horizontal = (): HTMLElement => s.segButton('Horizontal alignment of the text', 'Right').closest('.vela-dsp-row')!;
-        expect(horizontal().hidden).toBe(true);
+        const tab = await s.openTab('Text');
+        const rows = [...tab.querySelector('.vela-dsp-block')!.children];
+        expect(rows[0]!.querySelector('.vela-dsp-chip')).not.toBeNull(); // B and I sit in the first row
+        expect(rows[1]!.querySelector('textarea')).not.toBeNull();
+        const align = (): HTMLElement => s.$$('.vela-dsp-row').find((r) => r.querySelector('.vela-dsp-lab')?.textContent === 'Alignment')!;
+        expect(align().hidden).toBe(true);
+        expect(align().querySelectorAll('.vela-select')).toHaveLength(2);
 
         const edits = s.edits.length;
         type(s.$<HTMLTextAreaElement>('.vela-dsp textarea')!, 'Weekly support');
         expect(s.live().text?.value).toBe('Weekly support');
         expect(s.edits.length - edits).toBe(1); // one undo step for the label, not one per key
-        expect(horizontal().hidden).toBe(false);
+        expect(align().hidden).toBe(false);
 
-        s.segButton('Horizontal alignment of the text', 'Right').click();
-        s.segButton('Vertical alignment of the text', 'Bottom').click();
+        s.choose('Alignment', 'Bottom');
+        expect(s.live().text).toMatchObject({ vAlign: 'bottom' });
+        const [, horizontal] = align().querySelectorAll<HTMLElement>('.vela-select');
+        horizontal!.querySelector('button')!.click();
+        [...document.querySelectorAll<HTMLElement>('[data-slot~="select-item"]')].find((i) => i.textContent?.includes('Right'))!.click();
         expect(s.live().text).toMatchObject({ hAlign: 'right', vAlign: 'bottom' });
         s.popup.destroy();
     });
@@ -206,8 +222,9 @@ describe('the drawing settings panel', () => {
         const s = setup(make('trendline', { style: { lineColor: '#2962ff', lineWidth: 1, lineStyle: 'solid' } }));
         await s.openPanel();
         await s.openTab('Style');
+        s.lineMenu('Line');
         s.segButton('Line width', '3px').click();
-        s.segButton('Extend', 'Extend right').click();
+        s.choose('Extend', 'Extend right');
         await s.openTab('Visibility');
         s.segButton('Show on', 'Intraday').click();
         const price = (await s.openTab('Coordinates')).querySelector<HTMLInputElement>('input')!;
@@ -231,10 +248,10 @@ describe('the drawing settings panel', () => {
         await s.openTab('Style');
         const visible = s.$$<HTMLButtonElement>('.vela-dsp-tabs .vela-tab').filter((b) => !b.hidden).map((b) => b.textContent);
         expect(visible).toEqual(['Style', 'Text', 'Coordinates', 'Visibility']);
-        expect(s.segButton('Line style', 'Dashed')).toBeDefined();
+        expect(s.$('.vela-dsp-lb[aria-label="Line"]')).not.toBeNull();
         const coords = await s.openTab('Coordinates');
         expect(coords.querySelectorAll('.vela-dsp-pt')).toHaveLength(2);
-        expect(s.segButton('Line style', 'Dashed')).toBeUndefined();
+        expect(s.$('.vela-dsp-lb[aria-label="Line"]')).toBeNull();
         // The template menu sits at the footer's start, ahead of Cancel and OK.
         expect([...s.$('.vela-dsp .vela-dialog-footer')!.children].map((c) => c.textContent)).toEqual(['Template', '', 'Cancel', 'OK']);
         s.footer('OK').click();
@@ -248,11 +265,106 @@ describe('the drawing settings panel', () => {
     it('OK keeps the edits', async () => {
         const s = setup(make('box'));
         await s.openPanel();
+        s.lineMenu('Line');
         s.segButton('Line style', 'Dashed').click();
         s.footer('OK').click();
         await settled();
         expect(s.panel()).toBeNull();
         expect(s.live().style.lineStyle).toBe('dashed');
+        s.popup.destroy();
+    });
+
+    it("one button holds a line's color, width and dash, and draws them", async () => {
+        const s = setup(make('trendline', { style: { lineColor: '#2962ff', lineWidth: 1, lineStyle: 'solid' } }));
+        await s.openPanel();
+        await s.openTab('Style');
+        const btn = s.$<HTMLButtonElement>('.vela-dsp-lb[aria-label="Line"]')!;
+        expect(btn.querySelector('path')?.getAttribute('stroke-width')).toBe('1');
+        expect(s.$('.vela-dsp-seg[aria-label="Line width"]')).toBeNull();
+        s.lineMenu('Line');
+        const pop = s.$('.vela-dsp-lpop')!;
+        expect(pop.querySelector('.vela-dsp-seg[aria-label="Line width"]')).not.toBeNull();
+        expect(pop.querySelector('.vela-dsp-seg[aria-label="Line style"]')).not.toBeNull();
+        s.segButton('Line width', '3px').click();
+        s.segButton('Line style', 'Dashed').click();
+        expect(s.live().style).toMatchObject({ lineWidth: 3, lineStyle: 'dashed' });
+        expect(btn.querySelector('path')?.getAttribute('stroke-width')).toBe('3');
+        expect(btn.querySelector('path')?.getAttribute('stroke-dasharray')).not.toBe('0');
+        s.popup.destroy();
+    });
+
+    it("a rectangle's middle line is one row: its checkbox, its name and its line button", async () => {
+        const s = setup(make('box'));
+        await s.openPanel();
+        await s.openTab('Style');
+        const mid = s.$$('.vela-dsp-row').find((r) => r.querySelector('.vela-dsp-lab')?.textContent === 'Middle line')!;
+        expect(mid.hasAttribute('data-toggle')).toBe(true);
+        expect(mid.firstElementChild?.classList.contains('vela-switch')).toBe(true);
+        expect(mid.querySelectorAll('.vela-dsp-lb')).toHaveLength(1);
+        const on = (s.live().serialize().props as { midline?: boolean }).midline;
+        mid.querySelector<HTMLElement>('.vela-dsp-lab')!.click();
+        expect((s.live().serialize().props as { midline?: boolean }).midline).toBe(!on);
+        s.lineMenu('Middle line');
+        s.segButton('Line width', '2px').click();
+        expect((s.live().serialize().props as { midWidth?: number }).midWidth).toBe(2);
+        s.popup.destroy();
+    });
+
+    it("a line's arrowheads sit on its Line row", async () => {
+        const s = setup(make('trendline'));
+        await s.openPanel();
+        await s.openTab('Style');
+        const line = s.$$('.vela-dsp-row').find((r) => r.querySelector('.vela-dsp-lab')?.textContent === 'Line')!;
+        const end = line.querySelector<HTMLButtonElement>('.vela-dsp-end[aria-label="Arrow"]')!;
+        end.click();
+        expect(s.live().style.arrowRight).toBe(true);
+        expect(end.getAttribute('aria-pressed')).toBe('true');
+        s.popup.destroy();
+    });
+
+    it("a volume profile's counting sits on an Inputs tab ahead of Style, and its levels are checkbox rows", async () => {
+        const s = setup(make('fixedrangevp'));
+        await s.openPanel();
+        const visible = s.$$<HTMLButtonElement>('.vela-dsp-tabs .vela-tab').filter((b) => !b.hidden).map((b) => b.textContent);
+        expect(visible[0]).toBe('Inputs');
+        const labels = (): string[] => s.$$('.vela-dsp-scroll .vela-dsp-lab').map((l) => l.textContent ?? '');
+        const inputs = await s.openTab('Inputs');
+        expect(labels()).toEqual(['Row size', 'Volume', 'Value area %']);
+        expect(inputs.querySelector('.vela-dsp-lb')).toBeNull();
+        await s.openTab('Style');
+        for (const l of ['Volume profile', 'Width %', 'Placement', 'Up/Down', 'Value area', 'Values', 'POC', 'VAH', 'VAL', 'Developing POC', 'Developing VA', 'Labels on price scale']) expect(labels()).toContain(l);
+        expect(labels()).not.toContain('Row size');
+        const vah = s.$$('.vela-dsp-row').find((r) => r.querySelector('.vela-dsp-lab')?.textContent === 'VAH')!;
+        expect(vah.hasAttribute('data-toggle')).toBe(true);
+        s.lineMenu('VAH');
+        s.segButton('Line style', 'Dotted').click();
+        expect((s.live() as FixedRangeVolumeProfile).frvp.vahStyle).toBe('dotted');
+        const values = s.$$('.vela-dsp-row').find((r) => r.querySelector('.vela-dsp-lab')?.textContent === 'Values')!;
+        const was = (s.live() as FixedRangeVolumeProfile).frvp.showValues;
+        values.querySelector<HTMLElement>('.vela-switch')!.click();
+        expect((s.live() as FixedRangeVolumeProfile).frvp.showValues).toBe(!was);
+        s.popup.destroy();
+    });
+
+    it("a position's sizing sits on Inputs, and its stats are one dropdown of checkboxes", async () => {
+        const s = setup(createDrawing('position', { id: 'p', paneId: 'price', anchors: ANCHORS.slice(0, 2) })!);
+        await s.openPanel();
+        const inputs = await s.openTab('Inputs');
+        expect(inputs.textContent).toContain('Account size');
+        expect(inputs.textContent).not.toContain('Compact stats mode');
+        const style = await s.openTab('Style');
+        expect(style.textContent).not.toContain('Account size');
+        expect(style.textContent).toContain('Compact stats mode');
+        const stats = s.$<HTMLButtonElement>('.vela-dsp-multi[aria-label="Stats"]')!;
+        const before = stats.textContent;
+        stats.click();
+        const checks = s.$$('.vela-dsp-checks .vela-dsp-row');
+        expect(checks).toHaveLength(11);
+        const first = checks[0]!;
+        const on = (s.live() as PositionTool).stats.tpPrice;
+        first.querySelector<HTMLElement>('.vela-dsp-lab')!.click();
+        expect((s.live() as PositionTool).stats.tpPrice).toBe(!on);
+        expect(stats.textContent).not.toBe(before);
         s.popup.destroy();
     });
 

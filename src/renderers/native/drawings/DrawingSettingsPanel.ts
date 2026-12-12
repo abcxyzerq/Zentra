@@ -12,6 +12,8 @@ import {
     FixedRangeVolumeProfile,
     MachFigure,
     LINE_STYLE_OPTIONS,
+    POSITION_STATS,
+    POSITION_STAT_LABELS,
     PositionTool,
     TEXT_SIZE_OPTIONS,
     TIMEFRAME_BANDS,
@@ -30,8 +32,10 @@ import { createButton } from '@luxalgo/vela-ui/button';
 import { Popover, closeOpenPopovers } from '@luxalgo/vela-ui/popover';
 import { buildFieldControl, fieldGrid } from '@luxalgo/vela-ui/field';
 import { TextArea } from '@luxalgo/vela-ui/text-area';
+import { buildColorPicker } from '@luxalgo/vela-ui/color-picker';
 import { formatTimeStamp, valueDecimals } from '../chrome/ticks';
-import { buildPositionSection, buildProfileSection } from './DrawingSettingsSections';
+import { buildPositionInputs } from './DrawingSettingsSections';
+import { contrastColor } from '../../shared/drawing-geometry';
 import type { PopupAnchor, SettingsActions, SettingsPatch } from './DrawingSettingsPopup';
 import { withKitTranslator } from '@luxalgo/vela-ui/kit-text';
 import { css } from '@luxalgo/vela-ui/css';
@@ -43,8 +47,9 @@ const TEXT = {
     settings: msg('drawing.settings.settings', 'Settings'),
     cancel: msg('drawing.settings.cancel', 'Cancel'),
     ok: msg('drawing.settings.ok', 'OK'),
-    position: msg('drawing.settings.position', 'Position'),
-    profile: msg('drawing.settings.profile', 'Profile'),
+    inputs: msg('drawing.settings.inputs', 'Inputs'),
+    stats: msg('drawing.settings.stats', 'Stats'),
+    none: msg('drawing.settings.none', 'None'),
     lineColor: msg('drawing.settings.lineColor', 'Line color'),
     lineWidth: msg('drawing.settings.lineWidth', 'Line width'),
     line: msg('drawing.settings.line', 'Line'),
@@ -58,7 +63,6 @@ const TEXT = {
     startArrow: msg('drawing.settings.startArrow', 'Start arrow'),
     endArrow: msg('drawing.settings.endArrow', 'End arrow'),
     arrow: msg('drawing.settings.arrow', 'Arrow'),
-    ends: msg('drawing.settings.ends', 'Ends'),
     fill: msg('drawing.settings.fill', 'Fill'),
     text: msg('drawing.settings.text', 'Text'),
     coordinates: msg('drawing.settings.coordinates', 'Coordinates'),
@@ -80,8 +84,7 @@ const TEXT = {
     right: msg('drawing.settings.right', 'Right'),
     levels: msg('drawing.settings.levels', 'Levels'),
     addALabel: msg('drawing.settings.addALabel', 'Add a label'),
-    horizontal: msg('drawing.settings.horizontal', 'Horizontal'),
-    vertical: msg('drawing.settings.vertical', 'Vertical'),
+    alignment: msg('drawing.settings.alignment', 'Alignment'),
     horizontalAlignment: msg('drawing.settings.horizontalAlignment', 'Horizontal alignment of the text'),
     verticalAlignment: msg('drawing.settings.verticalAlignment', 'Vertical alignment of the text'),
     alignLeft: msg('drawing.settings.alignLeft', 'Left'),
@@ -142,8 +145,6 @@ const NO_POINTS = new Set(['freehand', 'highlighter', 'vline', 'position', 'shor
 const MAX_POINTS = 8;
 /** The least height (px) the panel takes beside the toolbar; with less it sits over it. */
 const MIN_ROOM = 200;
-/** Paths the rich sections own, kept out of the generic rows. */
-const POSITION_PATHS = new Set(['entryPrice', 'stopPrice', 'targetPrice', 'targetTicks', 'stopTicks', 'accountSize', 'lotSize', 'risk', 'riskUnit', 'qtyPrecision', 'compact', 'alwaysShowStats', 'priceLabels']);
 const LEVEL_PATHS = new Set(['showRatios']);
 
 /** "Show on" shortcuts, as timeframe bands. */
@@ -154,21 +155,25 @@ type ShowMode = 'all' | 'intraday' | 'higher' | 'custom';
 /** Which folds are open, per tool — remembered for the session so a panel reopens as it was left. */
 /** The settings tab last shown for each tool: the panel reopens on it. */
 const lastTab = new Map<string, Tab>();
-const TABS = ['style', 'text', 'coordinates', 'visibility'] as const;
+const TABS = ['inputs', 'style', 'text', 'coordinates', 'visibility'] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABEL: Record<Tab, MessageLike> = { style: TEXT.style, text: TEXT.text, coordinates: TEXT.coordinates, visibility: TEXT.visibility };
+const TAB_LABEL: Record<Tab, MessageLike> = { inputs: TEXT.inputs, style: TEXT.style, text: TEXT.text, coordinates: TEXT.coordinates, visibility: TEXT.visibility };
 
 const STYLE_ID = 'vela-dsp-styles';
-const STYLE_REV = '2';
+const STYLE_REV = '3';
 
 const CHEVRON_DOWN = '<svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 4.5 3.5 3.5 3.5-3.5"/></svg>';
 const CROSS = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/></svg>';
-const EXTEND_ICONS: Record<string, string> = {
-    none: '<svg viewBox="0 0 18 14" width="18" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 7h8"/><circle cx="5" cy="7" r="1.5" fill="currentColor"/><circle cx="13" cy="7" r="1.5" fill="currentColor"/></svg>',
-    left: '<svg viewBox="0 0 18 14" width="18" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M1 7h12"/><path d="m3.5 4.5-2.5 2.5 2.5 2.5"/><circle cx="13" cy="7" r="1.5" fill="currentColor"/></svg>',
-    right: '<svg viewBox="0 0 18 14" width="18" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 7h12"/><path d="m14.5 4.5 2.5 2.5-2.5 2.5"/><circle cx="5" cy="7" r="1.5" fill="currentColor"/></svg>',
-    both: '<svg viewBox="0 0 18 14" width="18" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M1 7h16"/><path d="m3.5 4.5-2.5 2.5 2.5 2.5M14.5 4.5l2.5 2.5-2.5 2.5"/></svg>',
-};
+const ARROW_START = '<svg viewBox="0 0 18 14" width="18" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h14M6 3.5 2 7l4 3.5"/></svg>';
+const ARROW_END = '<svg viewBox="0 0 18 14" width="18" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h14M12 3.5 16 7l-4 3.5"/></svg>';
+/** The settings paths one line button edits; any may be absent. */
+interface LineParts {
+    color?: string;
+    width?: SettingsField;
+    style?: string;
+    /** The color shown while the path holds none (a theme-following default). */
+    fallback?: () => string;
+}
 const widthIcon = (w: number): string => `<svg viewBox="0 0 18 14" width="18" height="14"><rect x="2" y="${7 - w / 2}" width="14" height="${w}" rx="${w / 2}" fill="currentColor"/></svg>`;
 const dashIcon = (s: string): string =>
     `<svg viewBox="0 0 18 14" width="18" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="${s === 'dashed' ? '4 3' : s === 'dotted' ? '0.1 3.5' : '0'}"><path d="M2 7h14"/></svg>`;
@@ -189,7 +194,7 @@ function ensureStyles(): void {
 .vela-dsp .vela-dialog-footer { padding: 10px 12px; display: flex; justify-content: flex-end; align-items: center; gap: 8px; border-top: 1px solid ${t.border}; }
 .vela-dsp-tabs { flex: none; padding: 0 16px; border-bottom: 1px solid ${t.border}; }
 .vela-dsp-scroll { overflow-y: auto; overflow-x: hidden; flex: 1 1 auto; min-height: 0; }
-.vela-dsp-block { padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+.vela-dsp-block { padding: 10px 16px; display: flex; flex-direction: column; gap: 6px; }
 .vela-dsp-block + .vela-dsp-block { border-top: 1px solid ${t.border}; }
 .vela-dsp-h { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: ${t.fg.muted}; }
 .vela-dsp-row { display: flex; align-items: center; gap: 8px; min-height: 30px; }
@@ -197,6 +202,24 @@ function ensureStyles(): void {
 .vela-dsp-lab { flex: 0 0 96px; color: ${t.fg.muted}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vela-dsp-row > .vela-dsp-lab + * { min-width: 0; }
 .vela-dsp-spacer { flex: 1; }
+.vela-dsp-row[data-toggle] > .vela-dsp-lab { flex: 1 1 auto; color: ${t.fg}; cursor: pointer; user-select: none; }
+.vela-dsp-row > .vela-select { flex: 1 1 auto; min-width: 0; }
+.vela-dsp-lb { all: unset; box-sizing: border-box; cursor: pointer; flex: none; height: 28px; padding: 0 6px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid ${t.border.strong}; border-radius: ${t.radius.md}; color: ${t.fg.muted}; }
+.vela-dsp-lb:hover, .vela-dsp-lb[aria-expanded='true'] { background: ${t.hover}; border-color: ${t.fg.muted}; }
+.vela-dsp-lb:focus-visible { outline: 2px solid ${t.selected.bg}; outline-offset: 1px; }
+.vela-dsp-lb-sw { flex: none; box-sizing: border-box; width: 16px; height: 16px; border-radius: ${t.radius.sm}; border: 1px solid ${t.border.strong}; }
+.vela-dsp-lb > svg { flex: none; display: block; }
+.vela-dsp-lpop { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.vela-dsp-multi { all: unset; box-sizing: border-box; cursor: pointer; flex: 1 1 auto; min-width: 0; height: 32px; padding: 0 8px 0 12px; display: flex; align-items: center; gap: 6px; border: 1px solid ${t.border.strong}; border-radius: ${t.radius.md}; color: ${t.fg}; }
+.vela-dsp-multi > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vela-dsp-multi:hover, .vela-dsp-multi[aria-expanded='true'] { border-color: ${t.fg.muted}; }
+.vela-dsp-multi:focus-visible { outline: 2px solid ${t.selected.bg}; outline-offset: 1px; }
+.vela-dsp-checks { gap: 2px; min-width: 200px; max-height: 320px; overflow-y: auto; }
+.vela-dsp-ends { display: inline-flex; gap: 4px; flex: none; }
+.vela-dsp-end { all: unset; box-sizing: border-box; cursor: pointer; width: 28px; height: 28px; border-radius: ${t.radius.md}; border: 1px solid ${t.border.strong}; display: flex; align-items: center; justify-content: center; color: ${t.fg.muted}; }
+.vela-dsp-end:hover { color: ${t.fg.bright}; border-color: ${t.fg.muted}; }
+.vela-dsp-end[aria-pressed='true'] { background: ${t.active}; border-color: transparent; color: ${t.fg.bright}; }
+.vela-dsp-end:focus-visible { outline: 2px solid ${t.selected.bg}; outline-offset: 1px; }
 .vela-dsp-seg { display: inline-flex; flex: none; border: 1px solid ${t.border.strong}; border-radius: ${t.radius.md}; overflow: hidden; }
 .vela-dsp-seg[data-full] { display: flex; flex: 1; }
 .vela-dsp-seg > button { all: unset; box-sizing: border-box; cursor: pointer; height: 28px; min-width: 32px; padding: 0 8px; display: flex; align-items: center; justify-content: center; color: ${t.fg.muted}; white-space: nowrap; }
@@ -274,6 +297,8 @@ interface Build {
 export class DrawingSettingsPanel {
     private ui: Dialog | null = null;
     private menu: Popover | null = null;
+    /** The open line button's color, width and dash popover. */
+    private linePop: Popover | null = null;
     private refresh: (() => void) | null = null;
     private theme: VelaTheme;
     /** Where the open panel mounted: the plot, or the shell's dialog host. */
@@ -340,7 +365,7 @@ export class DrawingSettingsPanel {
 
         const scroll = document.createElement('div');
         scroll.className = 'vela-dsp-scroll';
-        let tab: Tab = lastTab.get(first.type) ?? 'style';
+        let tab: Tab = lastTab.get(first.type) ?? this.tabsOf(first)[0]!;
         let watchers: Array<() => void> = [];
         const runWatchers = (): void => {
             for (const fn of watchers) fn();
@@ -358,7 +383,7 @@ export class DrawingSettingsPanel {
             rebuild: () => {
                 const available = this.tabsOf(live());
                 for (const v of TABS) tabs.setHidden(v, !available.includes(v));
-                if (!available.includes(tab)) tab = 'style';
+                if (!available.includes(tab)) tab = available[0]!;
                 tabs.setValue(tab);
                 const top = scroll.scrollTop;
                 watchers = [];
@@ -373,6 +398,7 @@ export class DrawingSettingsPanel {
         const tabs = createTabs({
             variant: 'line',
             className: 'vela-dsp-tabs',
+            defaultValue: tab,
             items: TABS.map((v) => ({ value: v, label: this.t(TAB_LABEL[v]) })),
             onValueChange: (v) => {
                 tab = v as Tab;
@@ -478,6 +504,8 @@ export class DrawingSettingsPanel {
     close(): void {
         this.menu?.hide();
         this.menu = null;
+        this.linePop?.hide();
+        this.linePop = null;
         this.refresh = null;
         const ui = this.ui;
         this.ui = null;
@@ -490,11 +518,12 @@ export class DrawingSettingsPanel {
 
     // ── sections ──
 
-    /** Which tabs the drawing has: Style always, Text for a shape with an optional label,
+    /** Which tabs the drawing has: Inputs first for a tool that computes from numbers (a
+     *  position, a volume profile), Style always, Text for a shape with an optional label,
      *  Coordinates while its points can be edited, Visibility always. */
     private tabsOf(d: Drawing): Tab[] {
         const schema = d.schema();
-        const out: Tab[] = ['style'];
+        const out: Tab[] = hasInputs(d) ? ['inputs', 'style'] : ['style'];
         if (!schema.textIsContent && schema.fields.some((f) => f.path.startsWith('text.'))) out.push('text');
         if (pointIndices(d).length) out.push('coordinates');
         out.push('visibility');
@@ -510,14 +539,17 @@ export class DrawingSettingsPanel {
         if (tab === 'text') return [this.textFold(b, has)];
         if (tab === 'coordinates') return [this.pointsFold(b, d)].filter((e): e is HTMLElement => e != null);
         if (tab === 'visibility') return [this.showOnFold(b)];
+        if (tab === 'inputs') {
+            if (d instanceof PositionTool) return [this.richBlock((grid) => buildPositionInputs(grid, d, b.actions, this.theme, (m, v) => this.t(m, v)))];
+            return [this.optionsBlock(b, fields.filter((f) => f.group === 'behavior'), d)].filter((e): e is HTMLElement => e != null);
+        }
         const out: HTMLElement[] = [];
         if (schema.textIsContent && has('text.value')) out.push(this.textContentBlock(b, has));
         const style = this.styleBlock(b, fields, has);
         if (style) out.push(style);
         if (d.editableLevels()) out.push(this.levelsBlock(b));
-        if (d instanceof PositionTool) out.push(this.richBlock(this.t(TEXT.position), (grid) => buildPositionSection(grid, d, b.actions, this.theme, (m, v) => this.t(m, v))));
-        if (d instanceof FixedRangeVolumeProfile) out.push(this.richBlock(this.t(TEXT.profile), (grid) => buildProfileSection(grid, d, b.actions, this.theme, (m, v) => this.t(m, v))));
-        const own = this.optionsBlock(b, fields, d);
+        // What the Inputs tab holds stays off the look.
+        const own = this.optionsBlock(b, hasInputs(d) ? fields.filter((f) => f.group !== 'behavior') : fields, d);
         if (own) out.push(own);
         return out;
     }
@@ -525,37 +557,44 @@ export class DrawingSettingsPanel {
     /** Line, width, dash, ends and fill — the look every stroked tool shares. */
     private styleBlock(b: Build, fields: readonly SettingsField[], has: (p: string) => boolean): HTMLElement | null {
         const rows: HTMLElement[] = [];
-        if (has('style.lineColor') || has('style.lineWidth')) {
-            const ctrls: HTMLElement[] = [];
-            if (has('style.lineColor')) ctrls.push(this.swatch(b, this.t(TEXT.lineColor), () => b.live().style.lineColor || DEFAULT_DRAWING_COLOR, 'style.lineColor'));
+        if (has('style.lineColor') || has('style.lineWidth') || has('style.lineStyle')) {
             const wf = fields.find((f) => f.path === 'style.lineWidth');
-            if (wf) {
-                // A marker's broad stroke (the highlighter's 4–60) outgrows the 1–4 ladder.
-                if ((wf.min ?? 1) > 1) ctrls.push(this.number(b, this.t(TEXT.lineWidth), () => b.live().style.lineWidth, 'style.lineWidth', wf));
-                else ctrls.push(this.seg(b, this.t(TEXT.lineWidth), [1, 2, 3, 4].map((w) => ({ value: w, html: widthIcon(w), title: `${w}px` })), () => b.live().style.lineWidth, (v) => b.edit({ 'style.lineWidth': v })));
-            }
-            rows.push(row(this.t(TEXT.line), ...ctrls));
-        }
-        if (has('style.lineStyle')) {
-            rows.push(row(this.t(TEXT.style), this.seg(b, this.t(TEXT.lineStyle), LINE_STYLE_OPTIONS.map((o) => ({ value: o.value, html: dashIcon(o.value), title: this.t(o.label) })), () => b.live().style.lineStyle, (v) => b.edit({ 'style.lineStyle': v }))));
+            const line = this.lineButton(b, this.t(TEXT.line), {
+                color: has('style.lineColor') ? 'style.lineColor' : undefined,
+                width: wf,
+                style: has('style.lineStyle') ? 'style.lineStyle' : undefined,
+            });
+            // A line's arrowheads sit beside its look, as its two ends.
+            const ends: HTMLElement[] = [];
+            if (has('style.arrowLeft')) ends.push(this.endToggle(b, this.t(TEXT.startArrow), 'style.arrowLeft', true));
+            if (has('style.arrowRight')) ends.push(this.endToggle(b, has('style.arrowLeft') ? this.t(TEXT.endArrow) : this.t(TEXT.arrow), 'style.arrowRight', false));
+            const group = document.createElement('div');
+            group.className = 'vela-dsp-ends';
+            group.append(...ends);
+            rows.push(row(this.t(TEXT.line), line, ...(ends.length ? [group] : [])));
         }
         if (has('style.extendLeft') && has('style.extendRight')) {
-            const opts = [
-                { value: 'none', html: EXTEND_ICONS.none!, title: this.t(TEXT.dontExtend) },
-                { value: 'left', html: EXTEND_ICONS.left!, title: this.t(TEXT.extendLeft) },
-                { value: 'right', html: EXTEND_ICONS.right!, title: this.t(TEXT.extendRight) },
-                { value: 'both', html: EXTEND_ICONS.both!, title: this.t(TEXT.extendBothWays) },
-            ];
             const read = (): string => {
                 const { extendLeft: l, extendRight: r } = b.live().style;
                 return l && r ? 'both' : l ? 'left' : r ? 'right' : 'none';
             };
-            rows.push(row(this.t(TEXT.extend), this.seg(b, this.t(TEXT.extend), opts, read, (v) => b.edit({ 'style.extendLeft': v === 'left' || v === 'both', 'style.extendRight': v === 'right' || v === 'both' }))));
+            const sel = buildFieldControl({
+                kind: 'select',
+                options: [
+                    { value: 'none', label: this.t(TEXT.dontExtend) },
+                    { value: 'left', label: this.t(TEXT.extendLeft) },
+                    { value: 'right', label: this.t(TEXT.extendRight) },
+                    { value: 'both', label: this.t(TEXT.extendBothWays) },
+                ],
+                value: read(),
+                fill: true,
+                theme: this.theme,
+                title: this.t(TEXT.extend),
+                onChange: (v) => b.edit({ 'style.extendLeft': v === 'left' || v === 'both', 'style.extendRight': v === 'right' || v === 'both' }),
+            });
+            b.watch(() => sel.setValue?.(read()));
+            rows.push(row(this.t(TEXT.extend), sel.el));
         }
-        const arrows: HTMLElement[] = [];
-        if (has('style.arrowLeft')) arrows.push(this.chip(b, this.t(TEXT.startArrow), () => !!b.live().style.arrowLeft, (on) => b.edit({ 'style.arrowLeft': on })));
-        if (has('style.arrowRight')) arrows.push(this.chip(b, has('style.arrowLeft') ? this.t(TEXT.endArrow) : this.t(TEXT.arrow), () => !!b.live().style.arrowRight, (on) => b.edit({ 'style.arrowRight': on })));
-        if (arrows.length) rows.push(row(this.t(TEXT.ends), chips(...arrows)));
         if (has('style.fillColor')) {
             rows.push(row(this.t(TEXT.fill), this.swatch(b, this.t(TEXT.fill), () => effectiveFillColor(b.live(), this.theme) ?? b.live().style.fillColor ?? DEFAULT_DRAWING_COLOR, 'style.fillColor')));
         }
@@ -570,10 +609,10 @@ export class DrawingSettingsPanel {
         const skip = (f: SettingsField): boolean =>
             f.path.startsWith('style.') ||
             f.path.startsWith('text.') ||
-            f.path.startsWith('frvp.') ||
-            (d instanceof PositionTool && (POSITION_PATHS.has(f.path) || f.path.startsWith('stats.'))) ||
+            f.path.startsWith('stats.') ||
             (d.editableLevels() != null && LEVEL_PATHS.has(f.path));
         const rows: HTMLElement[] = [];
+        if (d instanceof PositionTool && fields.some((f) => f.path.startsWith('stats.'))) rows.push(row(this.t(TEXT.stats), this.statsButton(b)));
         const own = fields.filter((f) => !skip(f));
         for (let i = 0; i < own.length; i += 1) {
             const f = own[i]!;
@@ -586,22 +625,26 @@ export class DrawingSettingsPanel {
             const width = after?.kind === 'lineWidth' ? after : null;
             const styleField = width ? own[i + 3] : after;
             if (f.kind === 'boolean' && next && this.pairLabel(next, styleField) === this.t(f.label)) {
-                const ctrls = [f, next, ...(width ? [width] : []), styleField!].map((x) => this.fieldControl(b, x));
-                if (ctrls.every(Boolean)) rows.push(row(this.t(f.label), ...(ctrls as HTMLElement[])));
+                const line = this.lineButton(b, this.t(f.label), { color: next.path, width: width ?? undefined, style: styleField!.path, fallback: this.ink });
+                rows.push(this.toggleRow(b, f, line));
                 i += width ? 3 : 2;
                 continue;
             }
             const base = this.pairLabel(f, next);
             if (base) {
-                const color = this.fieldControl(b, f);
-                const style = this.fieldControl(b, next!);
-                if (color && style) rows.push(row(base, color, style));
+                // A color and its dash are one line; an upper and a lower color stay two swatches.
+                if (next!.kind === 'lineStyle') rows.push(row(base, this.lineButton(b, base, { color: f.path, style: next!.path, fallback: this.ink })));
+                else {
+                    const upper = this.fieldControl(b, f);
+                    const lower = this.fieldControl(b, next!);
+                    if (upper && lower) rows.push(row(base, upper, lower));
+                }
                 i += 1;
                 continue;
             }
-            const ctrl = this.fieldControl(b, f);
-            if (!ctrl) continue;
-            const r = row(this.t(f.label), ctrl);
+            const ctrl = f.kind === 'boolean' ? null : this.fieldControl(b, f);
+            if (f.kind !== 'boolean' && !ctrl) continue;
+            const r = ctrl ? row(this.t(f.label), ctrl) : this.toggleRow(b, f);
             // An option that matters only in some modes comes and goes with them.
             const cond = f.when;
             if (cond) b.watch(() => (r.hidden = !cond.in.includes(readPath(b.live(), cond.path))));
@@ -785,16 +828,16 @@ export class DrawingSettingsPanel {
     }
 
     /** A rich per-type section on the shared field grid. */
-    private richBlock(title: string, fill: (grid: HTMLElement) => void): HTMLElement {
+    private richBlock(fill: (grid: HTMLElement) => void): HTMLElement {
         const grid = fieldGrid({ variant: 'inputs' });
         grid.classList.add('vela-dsp-grid');
         fill(grid);
-        return block(title, grid);
+        return block(null, grid);
     }
 
     /** A note, a callout, a text label: the words lead the panel. */
     private textContentBlock(b: Build, has: (p: string) => boolean): HTMLElement {
-        return block(null, this.textArea(b, this.t(TEXT.text), 3), row(this.t(TEXT.style), ...this.textStyling(b, has)));
+        return block(null, bare(...this.textStyling(b, has)), this.textArea(b, this.t(TEXT.text), 3));
     }
 
     /** A shape's optional label: folded to one line saying what it reads. */
@@ -802,31 +845,33 @@ export class DrawingSettingsPanel {
         const type = b.live().type;
         const words = (): string => b.live().text?.value?.trim() ?? '';
         return this.fold(() => {
-            const rows: HTMLElement[] = [];
+            // The look leads, the words follow, and where they sit closes the tab.
+            const rows: HTMLElement[] = [bare(...this.textStyling(b, has))];
             if (has('text.value')) rows.push(this.textArea(b, this.t(TEXT.addALabel), 1));
-            rows.push(row(this.t(TEXT.style), ...this.textStyling(b, has)));
             if (has('text.hAlign') && has('text.value')) {
+                const select = (title: string, options: Array<{ value: string; label: string }>, read: () => string, path: string): HTMLElement => {
+                    const sel = buildFieldControl({ kind: 'select', options, value: read(), fill: true, theme: this.theme, title, onChange: (v) => b.edit({ [path]: v }) });
+                    b.watch(() => sel.setValue?.(read()));
+                    return sel.el;
+                };
                 // On a line the two run along it and across it; on a box they pick over it, inside it or under it.
-                const horizontal = row(
-                    this.t(TEXT.horizontal),
-                    this.seg(b, this.t(TEXT.horizontalAlignment), [
-                        { value: 'left', html: this.t(TEXT.alignLeft) },
-                        { value: 'center', html: this.t(TEXT.alignCenter) },
-                        { value: 'right', html: this.t(TEXT.alignRight) },
-                    ], () => textAlignOf(b.live().text, type).h, (v) => b.edit({ 'text.hAlign': v }), true),
-                );
-                const vertical = row(
-                    this.t(TEXT.vertical),
-                    this.seg(b, this.t(TEXT.verticalAlignment), [
-                        { value: 'top', html: this.t(TEXT.alignTop) },
+                const align = row(
+                    this.t(TEXT.alignment),
+                    select(this.t(TEXT.verticalAlignment), [
+                        { value: 'top', label: this.t(TEXT.alignTop) },
                         // A box's top and bottom sit outside it, so its middle reads as inside.
-                        { value: 'center', html: this.t(type === 'box' ? TEXT.alignInside : TEXT.alignMiddle) },
-                        { value: 'bottom', html: this.t(TEXT.alignBottom) },
-                    ], () => textAlignOf(b.live().text, type).v, (v) => b.edit({ 'text.vAlign': v }), true),
+                        { value: 'center', label: this.t(type === 'box' ? TEXT.alignInside : TEXT.alignMiddle) },
+                        { value: 'bottom', label: this.t(TEXT.alignBottom) },
+                    ], () => textAlignOf(b.live().text, type).v, 'text.vAlign'),
+                    select(this.t(TEXT.horizontalAlignment), [
+                        { value: 'left', label: this.t(TEXT.alignLeft) },
+                        { value: 'center', label: this.t(TEXT.alignCenter) },
+                        { value: 'right', label: this.t(TEXT.alignRight) },
+                    ], () => textAlignOf(b.live().text, type).h, 'text.hAlign'),
                 );
                 // Where the label sits only matters once there is one.
-                b.watch(() => (horizontal.hidden = vertical.hidden = words() === ''));
-                rows.push(horizontal, vertical);
+                b.watch(() => (align.hidden = words() === ''));
+                rows.push(align);
             }
             return rows;
         });
@@ -1171,6 +1216,167 @@ export class DrawingSettingsPanel {
         return block(null, ...body());
     }
 
+    /**
+     * One line's look on one button: its color, width and dash drawn as they are. A click opens
+     * them together, so a row holds one button however many of the three the line has.
+     */
+    private lineButton(b: Build, title: string, parts: LineParts): HTMLElement {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'vela-dsp-lb';
+        btn.title = title;
+        btn.setAttribute('aria-label', title);
+        btn.setAttribute('aria-haspopup', 'dialog');
+        btn.setAttribute('aria-expanded', 'false');
+        const sw = document.createElement('span');
+        sw.className = 'vela-dsp-lb-sw';
+        const preview = document.createElement('span');
+        preview.style.display = 'flex';
+        if (parts.color) btn.appendChild(sw);
+        btn.appendChild(preview);
+        const color = (): string => (parts.color ? (readPath(b.live(), parts.color) as string | undefined) || parts.fallback?.() || DEFAULT_DRAWING_COLOR : this.theme.textColor);
+        const width = (): number => (parts.width ? Number(readPath(b.live(), parts.width.path) ?? 1) : 1);
+        const dash = (): string => (parts.style ? String(readPath(b.live(), parts.style) ?? 'solid') : 'solid');
+        b.watch(() => {
+            sw.style.background = color();
+            preview.innerHTML = linePreview(color(), Math.min(width(), 6), dash());
+        });
+        btn.addEventListener('pointerdown', (e) => e.stopPropagation());
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (this.linePop?.trigger === btn) {
+                this.linePop.hide();
+                return;
+            }
+            this.openLinePop(btn, b, title, parts, color);
+        });
+        return btn;
+    }
+
+    /** An option color left unset follows the theme's ink. */
+    private readonly ink = (): string => contrastColor(this.theme.background);
+
+    private openLinePop(anchor: HTMLElement, b: Build, title: string, parts: LineParts, color: () => string): void {
+        const t = this.theme;
+        const el = this.openPop(anchor, title).el;
+        el.classList.add('vela-dsp-lpop');
+        const colorPath = parts.color;
+        if (colorPath) el.appendChild(buildColorPicker(color(), t, (v) => b.edit({ [colorPath]: v }), { i18n: this.env.i18n?.() ?? null }));
+        const wf = parts.width;
+        if (wf) {
+            const read = (): number => Number(readPath(b.live(), wf.path) ?? 1);
+            if ((wf.min ?? 1) > 1) {
+                // A marker's broad stroke (the highlighter's 4–60) outgrows the 1–4 ladder.
+                const ni = buildFieldControl({ kind: 'number', value: read(), min: wf.min, max: wf.max, step: wf.step ?? 1, integer: true, fill: true, commit: 'blur', title: this.t(TEXT.lineWidth), onChange: (v) => b.edit({ [wf.path]: v }) });
+                el.appendChild(ni.el);
+            } else {
+                el.appendChild(segment(this.t(TEXT.lineWidth), [1, 2, 3, 4].map((w) => ({ value: w, html: widthIcon(w), title: `${w}px` })), read, (v) => b.edit({ [wf.path]: v }), true).el);
+            }
+        }
+        const stylePath = parts.style;
+        if (stylePath) {
+            el.appendChild(segment(this.t(TEXT.lineStyle), LINE_STYLE_OPTIONS.map((o) => ({ value: o.value, html: dashIcon(o.value), title: this.t(o.label) })), () => String(readPath(b.live(), stylePath) ?? 'solid'), (v) => b.edit({ [stylePath]: v }), true).el);
+        }
+    }
+
+    /** A small dialog under a panel control, closed by a click elsewhere; one at a time. */
+    private openPop(anchor: HTMLElement, label: string): Popover {
+        closeOpenPopovers();
+        const t = this.theme;
+        const pop = new Popover({
+            trigger: anchor,
+            host: this.mount,
+            theme: t,
+            position: 'absolute',
+            collisionBoundary: this.mount,
+            boundaryInset: 4,
+            viewportInset: 0,
+            sideOffset: 6,
+            align: 'start',
+            zIndex: 6000,
+            onClose: () => {
+                anchor.setAttribute('aria-expanded', 'false');
+                if (this.linePop === pop) this.linePop = null;
+            },
+        });
+        const el = pop.el;
+        el.setAttribute('role', 'dialog');
+        el.setAttribute('aria-label', label);
+        el.style.cssText += `background:${t.background};border:1px solid var(--vela-border);border-radius:var(--vela-radius-lg);box-shadow:var(--vela-shadow);color:${t.textColor};font:13px ${t.fontFamily};pointer-events:auto;`;
+        applyChromeTokens(el, t);
+        anchor.setAttribute('aria-expanded', 'true');
+        this.linePop = pop;
+        pop.show();
+        return pop;
+    }
+
+    /** A position's stats as one dropdown: it names the ones shown, and opens a checkbox each. */
+    private statsButton(b: Build): HTMLElement {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'vela-dsp-multi';
+        btn.setAttribute('aria-haspopup', 'dialog');
+        btn.setAttribute('aria-expanded', 'false');
+        btn.setAttribute('aria-label', this.t(TEXT.stats));
+        const text = document.createElement('span');
+        const chev = document.createElement('span');
+        chev.style.display = 'flex';
+        chev.innerHTML = CHEVRON_DOWN;
+        btn.append(text, chev);
+        const shown = (): Array<(typeof POSITION_STATS)[number]> => {
+            const d = b.live();
+            return d instanceof PositionTool ? POSITION_STATS.filter((k) => d.stats[k]) : [];
+        };
+        b.watch(() => {
+            const on = shown();
+            text.textContent = on.length === POSITION_STATS.length ? this.t(TEXT.all) : on.length === 0 ? this.t(TEXT.none) : on.map((k) => this.t(POSITION_STAT_LABELS[k])).join(', ');
+            btn.title = text.textContent;
+        });
+        btn.addEventListener('pointerdown', (e) => e.stopPropagation());
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (this.linePop?.trigger === btn) {
+                this.linePop.hide();
+                return;
+            }
+            const el = this.openPop(btn, this.t(TEXT.stats)).el;
+            el.classList.add('vela-dsp-lpop', 'vela-dsp-checks');
+            for (const k of POSITION_STATS) el.appendChild(this.toggleRow(b, { path: `stats.${k}`, label: POSITION_STAT_LABELS[k], kind: 'boolean' }));
+        });
+        return btn;
+    }
+
+    /** A setting that turns something on: its checkbox and name lead the row, and what it
+     *  turns on (a line's look) trails it. */
+    private toggleRow(b: Build, f: SettingsField, ...trailing: HTMLElement[]): HTMLElement {
+        const read = (): boolean => {
+            const v = readPath(b.live(), f.path);
+            return v !== false && v != null;
+        };
+        const set = (v: boolean): void => b.edit({ [f.path]: v });
+        const cb = buildFieldControl({ kind: 'switch', checked: read(), onChange: set });
+        b.watch(() => cb.setValue?.(read()));
+        const r = row(this.t(f.label), ...trailing);
+        r.dataset.toggle = '';
+        r.prepend(cb.el);
+        r.querySelector('.vela-dsp-lab')!.addEventListener('click', () => set(!read()));
+        return r;
+    }
+
+    /** One end of a line: plain, or an arrowhead. */
+    private endToggle(b: Build, title: string, path: string, start: boolean): HTMLElement {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'vela-dsp-end';
+        btn.title = title;
+        btn.setAttribute('aria-label', title);
+        btn.innerHTML = start ? ARROW_START : ARROW_END;
+        const read = (): boolean => !!readPath(b.live(), path);
+        btn.addEventListener('click', () => b.edit({ [path]: !read() }));
+        b.watch(() => btn.setAttribute('aria-pressed', String(read())));
+        return btn;
+    }
+
     private seg<T extends string | number>(
         b: Build,
         label: string,
@@ -1179,32 +1385,9 @@ export class DrawingSettingsPanel {
         pick: (v: T) => void,
         full = false,
     ): HTMLElement {
-        const el = document.createElement('div');
-        el.className = 'vela-dsp-seg';
-        el.setAttribute('role', 'group');
-        el.setAttribute('aria-label', label);
-        if (full) el.dataset.full = '';
-        const buttons = options.map((o) => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.innerHTML = o.html;
-            if (o.title) {
-                btn.title = o.title;
-                btn.setAttribute('aria-label', o.title);
-            }
-            btn.addEventListener('click', () => {
-                pick(o.value);
-                sync();
-            });
-            el.appendChild(btn);
-            return btn;
-        });
-        const sync = (): void => {
-            const cur = read();
-            options.forEach((o, i) => buttons[i]!.setAttribute('aria-pressed', String(o.value === cur)));
-        };
-        b.watch(sync);
-        return el;
+        const s = segment(label, options, read, pick, full);
+        b.watch(s.sync);
+        return s.el;
     }
 
     private chip(b: Build, text: string, read: () => boolean, set: (on: boolean) => void, title?: string): HTMLElement {
@@ -1261,6 +1444,53 @@ export class DrawingSettingsPanel {
 
 // ── helpers ──
 
+/** A tool that computes from numbers the user types: its numbers get a tab of their own. */
+function hasInputs(d: Drawing): boolean {
+    return d instanceof PositionTool || d instanceof FixedRangeVolumeProfile;
+}
+
+/** A row of mutually exclusive buttons; `sync` marks the one `read` names. */
+function segment<T extends string | number>(
+    label: string,
+    options: ReadonlyArray<{ value: T; html: string; title?: string }>,
+    read: () => T | undefined,
+    pick: (v: T) => void,
+    full = false,
+): { el: HTMLElement; sync(): void } {
+    const el = document.createElement('div');
+    el.className = 'vela-dsp-seg';
+    el.setAttribute('role', 'group');
+    el.setAttribute('aria-label', label);
+    if (full) el.dataset.full = '';
+    const buttons = options.map((o) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.innerHTML = o.html;
+        if (o.title) {
+            btn.title = o.title;
+            btn.setAttribute('aria-label', o.title);
+        }
+        btn.addEventListener('click', () => {
+            pick(o.value);
+            sync();
+        });
+        el.appendChild(btn);
+        return btn;
+    });
+    const sync = (): void => {
+        const cur = read();
+        options.forEach((o, i) => buttons[i]!.setAttribute('aria-pressed', String(o.value === cur)));
+    };
+    sync();
+    return { el, sync };
+}
+
+/** A line drawn in its color, width and dash. */
+function linePreview(color: string, width: number, dash: string): string {
+    const d = dash === 'dashed' ? `${3 + width} ${2 + width}` : dash === 'dotted' ? `${width} ${width + 1.5}` : '0';
+    return `<svg viewBox="0 0 28 14" width="28" height="14"><path d="M2 7h24" fill="none" stroke="${color}" stroke-width="${width}" stroke-dasharray="${d}"/></svg>`;
+}
+
 function block(title: string | null, ...rows: HTMLElement[]): HTMLElement {
     const el = document.createElement('div');
     el.className = 'vela-dsp-block';
@@ -1282,6 +1512,14 @@ function row(label: string, ...controls: HTMLElement[]): HTMLElement {
     lab.textContent = label;
     lab.title = label;
     el.append(lab, ...controls);
+    return el;
+}
+
+/** A row of controls with no name (the text look that leads its tab). */
+function bare(...controls: HTMLElement[]): HTMLElement {
+    const el = document.createElement('div');
+    el.className = 'vela-dsp-row';
+    el.append(...controls);
     return el;
 }
 

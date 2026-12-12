@@ -547,22 +547,11 @@ export class FixedRangeVolumeProfile extends Drawing {
     }
 
     schema(): SettingsSchema {
-        // All FRVP controls live in the gear panel — the schema paths gate that UI branch.
+        // All FRVP controls live in the gear panel: the counting on its Inputs tab, the look on Style.
         return {
             fields: [
-                { path: 'frvp.rows', label: msg('drawing.fixedrangevp.frvpRows', 'Rows'), kind: 'number', min: 1, max: 500, step: 1, group: 'behavior' },
-                { path: 'frvp.valueAreaPct', label: msg('drawing.fixedrangevp.frvpValueAreaPct', 'Value Area'), kind: 'number', min: 0, max: 100, step: 1, group: 'behavior' },
-                { path: 'frvp.widthPct', label: msg('drawing.fixedrangevp.frvpWidthPct', 'Width %'), kind: 'number', min: 0, max: 100, step: 1, group: 'behavior' },
-                {
-                    path: 'frvp.anchor',
-                    label: msg('drawing.fixedrangevp.frvpAnchor', 'Anchor'),
-                    kind: 'select',
-                    options: [
-                        { value: 'right', label: msg('drawing.fixedrangevp.option.right', 'Right') },
-                        { value: 'left', label: msg('drawing.fixedrangevp.option.left', 'Left') },
-                    ],
-                    group: 'behavior',
-                },
+                // Inputs: what the profile counts.
+                { path: 'frvp.rows', label: msg('drawing.fixedrangevp.frvpRows', 'Row size'), kind: 'number', min: 1, max: 500, step: 1, group: 'behavior' },
                 {
                     path: 'frvp.volumeMode',
                     label: msg('drawing.fixedrangevp.volumeMode', 'Volume'),
@@ -574,28 +563,42 @@ export class FixedRangeVolumeProfile extends Drawing {
                     ],
                     group: 'behavior',
                 },
-                { path: 'frvp.showProfile', label: msg('drawing.fixedrangevp.showProfile', 'Volume profile'), kind: 'boolean', group: 'behavior' },
-                { path: 'frvp.showValues', label: msg('drawing.fixedrangevp.showValues', 'Values'), kind: 'boolean', group: 'behavior' },
-                { path: 'frvp.upColor', label: msg('drawing.fixedrangevp.frvpUpColor', 'Up Volume'), kind: 'color', group: 'fill' },
+                { path: 'frvp.valueAreaPct', label: msg('drawing.fixedrangevp.frvpValueAreaPct', 'Value area %'), kind: 'number', min: 0, max: 100, step: 1, group: 'behavior' },
+                // Style: how it draws.
+                { path: 'frvp.showProfile', label: msg('drawing.fixedrangevp.showProfile', 'Volume profile'), kind: 'boolean', group: 'fill' },
+                { path: 'frvp.widthPct', label: msg('drawing.fixedrangevp.frvpWidthPct', 'Width %'), kind: 'number', min: 0, max: 100, step: 1, group: 'fill' },
+                {
+                    path: 'frvp.anchor',
+                    label: msg('drawing.fixedrangevp.frvpAnchor', 'Placement'),
+                    kind: 'select',
+                    options: [
+                        { value: 'right', label: msg('drawing.fixedrangevp.option.right', 'Right') },
+                        { value: 'left', label: msg('drawing.fixedrangevp.option.left', 'Left') },
+                    ],
+                    group: 'fill',
+                },
+                { path: 'frvp.upColor', label: msg('drawing.fixedrangevp.frvpUpColor', 'Up Volume'), rowLabel: msg('drawing.fixedrangevp.volumeColors', 'Up/Down'), kind: 'color', group: 'fill' },
                 { path: 'frvp.downColor', label: msg('drawing.fixedrangevp.frvpDownColor', 'Down Volume'), kind: 'color', group: 'fill' },
-                { path: 'frvp.vaUpColor', label: msg('drawing.fixedrangevp.frvpVaUpColor', 'Value Area Up'), kind: 'color', group: 'fill' },
+                { path: 'frvp.vaUpColor', label: msg('drawing.fixedrangevp.frvpVaUpColor', 'Value Area Up'), rowLabel: msg('drawing.fixedrangevp.valueAreaColors', 'Value area'), kind: 'color', group: 'fill' },
                 { path: 'frvp.vaDownColor', label: msg('drawing.fixedrangevp.frvpVaDownColor', 'Value Area Down'), kind: 'color', group: 'fill' },
+                { path: 'frvp.showValues', label: msg('drawing.fixedrangevp.showValues', 'Values'), kind: 'boolean', group: 'text' },
+                // Each level: its switch, then its color and dash (one row, named after the switch).
+                { path: 'frvp.showPoc', label: msg('drawing.fixedrangevp.frvpShowPoc', 'POC'), kind: 'boolean', group: 'line' },
+                { path: 'frvp.pocColor', label: msg('drawing.fixedrangevp.frvpPocColor', 'POC color'), rowLabel: msg('drawing.fixedrangevp.frvpShowPoc', 'POC'), kind: 'color', group: 'line' },
+                { path: 'frvp.pocStyle', label: msg('drawing.fixedrangevp.frvpPocStyle', 'POC style'), kind: 'lineStyle', options: LINE_STYLE_OPTIONS, group: 'line' },
                 { path: 'frvp.showVah', label: msg('drawing.fixedrangevp.frvpShowVah', 'VAH'), kind: 'boolean', group: 'line' },
-                { path: 'frvp.vahColor', label: msg('drawing.fixedrangevp.frvpVahColor', 'VAH color'), kind: 'color', group: 'line' },
+                { path: 'frvp.vahColor', label: msg('drawing.fixedrangevp.frvpVahColor', 'VAH color'), rowLabel: msg('drawing.fixedrangevp.frvpShowVah', 'VAH'), kind: 'color', group: 'line' },
                 { path: 'frvp.vahStyle', label: msg('drawing.fixedrangevp.frvpVahStyle', 'VAH style'), kind: 'lineStyle', options: LINE_STYLE_OPTIONS, group: 'line' },
                 { path: 'frvp.showVal', label: msg('drawing.fixedrangevp.frvpShowVal', 'VAL'), kind: 'boolean', group: 'line' },
-                { path: 'frvp.valColor', label: msg('drawing.fixedrangevp.frvpValColor', 'VAL color'), kind: 'color', group: 'line' },
+                { path: 'frvp.valColor', label: msg('drawing.fixedrangevp.frvpValColor', 'VAL color'), rowLabel: msg('drawing.fixedrangevp.frvpShowVal', 'VAL'), kind: 'color', group: 'line' },
                 { path: 'frvp.valStyle', label: msg('drawing.fixedrangevp.frvpValStyle', 'VAL style'), kind: 'lineStyle', options: LINE_STYLE_OPTIONS, group: 'line' },
-                { path: 'frvp.showPoc', label: msg('drawing.fixedrangevp.frvpShowPoc', 'POC'), kind: 'boolean', group: 'line' },
-                { path: 'frvp.pocColor', label: msg('drawing.fixedrangevp.frvpPocColor', 'POC color'), kind: 'color', group: 'line' },
-                { path: 'frvp.pocStyle', label: msg('drawing.fixedrangevp.frvpPocStyle', 'POC style'), kind: 'lineStyle', options: LINE_STYLE_OPTIONS, group: 'line' },
                 { path: 'frvp.showDevelopingPoc', label: msg('drawing.fixedrangevp.frvpShowDevelopingPoc', 'Developing POC'), kind: 'boolean', group: 'line' },
-                { path: 'frvp.developingPocColor', label: msg('drawing.fixedrangevp.frvpDevelopingPocColor', 'Developing POC color'), kind: 'color', group: 'line' },
+                { path: 'frvp.developingPocColor', label: msg('drawing.fixedrangevp.frvpDevelopingPocColor', 'Developing POC color'), rowLabel: msg('drawing.fixedrangevp.frvpShowDevelopingPoc', 'Developing POC'), kind: 'color', group: 'line' },
                 { path: 'frvp.developingPocStyle', label: msg('drawing.fixedrangevp.frvpDevelopingPocStyle', 'Developing POC style'), kind: 'lineStyle', options: LINE_STYLE_OPTIONS, group: 'line' },
                 { path: 'frvp.showDevelopingVa', label: msg('drawing.fixedrangevp.frvpShowDevelopingVa', 'Developing VA'), kind: 'boolean', group: 'line' },
-                { path: 'frvp.developingVaColor', label: msg('drawing.fixedrangevp.frvpDevelopingVaColor', 'Developing VA color'), kind: 'color', group: 'line' },
-                { path: 'frvp.priceLabels', label: msg('drawing.fixedrangevp.priceLabels', 'Labels on price scale'), kind: 'boolean', group: 'line' },
+                { path: 'frvp.developingVaColor', label: msg('drawing.fixedrangevp.frvpDevelopingVaColor', 'Developing VA color'), rowLabel: msg('drawing.fixedrangevp.frvpShowDevelopingVa', 'Developing VA'), kind: 'color', group: 'line' },
                 { path: 'frvp.developingVaStyle', label: msg('drawing.fixedrangevp.frvpDevelopingVaStyle', 'Developing VA style'), kind: 'lineStyle', options: LINE_STYLE_OPTIONS, group: 'line' },
+                { path: 'frvp.priceLabels', label: msg('drawing.fixedrangevp.priceLabels', 'Labels on price scale'), kind: 'boolean', group: 'line' },
             ],
         };
     }
