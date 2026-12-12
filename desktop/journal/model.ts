@@ -33,6 +33,8 @@ export interface PropRules {
     profitTarget: number;
     maxLoss: number;
     dailyLoss: number;
+    /** Most trades to take in a day; 0 or absent: no limit. */
+    maxTrades?: number;
 }
 
 export interface JournalAccount {
@@ -55,9 +57,17 @@ export interface TradeNote {
     sl?: number;
     tp?: number;
     shots?: Shot[];
+    /** 1 to 5. */
+    rating?: number;
+    mistakes?: string[];
+    /** The setup or playbook the trade followed. */
+    setup?: string;
+    reviewed?: boolean;
 }
 
 export interface DayNote {
+    /** The session plan, written before trading. */
+    plan?: string;
     note?: string;
     shots?: Shot[];
 }
@@ -90,6 +100,8 @@ export interface JournalTrade {
     /** The move from entry to exit in units of the planned risk; null without a stop. */
     r: number | null;
     note: TradeNote;
+    /** The position's deals, oldest first. */
+    deals: JournalDeal[];
 }
 
 export const emptyJournal = (): JournalData => ({ version: 1, accounts: {}, trades: {}, days: {} });
@@ -162,6 +174,7 @@ export function accountTrades(data: JournalData, account: string): JournalTrade[
             net: group.reduce((s, d) => s + d.profit + d.commission + d.swap + d.fee, 0),
             r: risk > 0 ? ((direction === 'long' ? 1 : -1) * (exit - entry)) / risk : null,
             note,
+            deals: group,
         });
     }
     return out.sort((a, b) => b.closedAt - a.closedAt);
@@ -183,6 +196,18 @@ export interface JournalStats {
     avgR: number | null;
     /** The deepest fall of the running net P&L from its high, as a positive figure. */
     maxDrawdown: number;
+    /** Share of trading days that ended up, 0..1; null without trades. */
+    dayWinRate: number | null;
+    bestDay: { day: string; net: number } | null;
+    worstDay: { day: string; net: number } | null;
+    /** Wins (positive) or losses (negative) in a row up to the latest trade; a flat trade ends a run. */
+    streak: number;
+    longestWinStreak: number;
+    longestLossStreak: number;
+    /** Mean time from the first entry to the last exit. */
+    avgHoldMs: number | null;
+    /** Trades not marked reviewed. */
+    toReview: number;
 }
 
 export function journalStats(trades: readonly JournalTrade[]): JournalStats {
@@ -194,11 +219,19 @@ export function journalStats(trades: readonly JournalTrade[]): JournalStats {
     let run = 0;
     let peak = 0;
     let maxDrawdown = 0;
+    let streak = 0;
+    let longestWinStreak = 0;
+    let longestLossStreak = 0;
     for (const t of [...trades].sort((a, b) => a.closedAt - b.closedAt)) {
         run += t.net;
         peak = Math.max(peak, run);
         maxDrawdown = Math.max(maxDrawdown, peak - run);
+        streak = t.net > 0 ? Math.max(streak, 0) + 1 : t.net < 0 ? Math.min(streak, 0) - 1 : 0;
+        longestWinStreak = Math.max(longestWinStreak, streak);
+        longestLossStreak = Math.max(longestLossStreak, -streak);
     }
+    const days = [...dailySummary(trades)].map(([day, d]) => ({ day, net: d.net }));
+    const byNet = [...days].sort((a, b) => b.net - a.net);
     const net = grossWin - grossLoss;
     return {
         trades: trades.length,
@@ -212,6 +245,14 @@ export function journalStats(trades: readonly JournalTrade[]): JournalStats {
         expectancy: trades.length ? net / trades.length : null,
         avgR: rs.length ? rs.reduce((s, r) => s + r, 0) / rs.length : null,
         maxDrawdown,
+        dayWinRate: days.length ? days.filter((d) => d.net > 0).length / days.length : null,
+        bestDay: byNet[0] ?? null,
+        worstDay: byNet[byNet.length - 1] ?? null,
+        streak,
+        longestWinStreak,
+        longestLossStreak,
+        avgHoldMs: trades.length ? trades.reduce((s, t) => s + t.closedAt - t.openedAt, 0) / trades.length : null,
+        toReview: trades.filter((t) => !t.note.reviewed).length,
     };
 }
 
@@ -241,6 +282,65 @@ export function dailySummary(trades: readonly JournalTrade[]): Map<string, DaySu
     return days;
 }
 
+export type Dimension = 'symbol' | 'direction' | 'weekday' | 'hour' | 'hold' | 'tag' | 'mistake' | 'setup';
+
+export interface BreakdownRow {
+    key: string;
+    trades: number;
+    wins: number;
+    net: number;
+}
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const HOLDS: Array<[number, string]> = [
+    [5 * 60_000, '< 5 min'],
+    [30 * 60_000, '5–30 min'],
+    [2 * 3_600_000, '30 min–2 h'],
+    [8 * 3_600_000, '2–8 h'],
+    [Infinity, '> 8 h'],
+];
+
+/** The keys a trade counts under: a trade with two tags counts under both, one without a setup under none. */
+function keysOf(t: JournalTrade, by: Dimension): string[] {
+    switch (by) {
+        case 'symbol':
+            return [t.symbol];
+        case 'direction':
+            return [t.direction === 'long' ? 'Long' : 'Short'];
+        case 'weekday':
+            return [WEEKDAYS[(new Date(t.openedAt).getDay() + 6) % 7]!];
+        case 'hour':
+            return [`${String(new Date(t.openedAt).getHours()).padStart(2, '0')}:00`];
+        case 'hold':
+            return [HOLDS.find(([limit]) => t.closedAt - t.openedAt < limit)![1]];
+        case 'tag':
+            return t.note.tags ?? [];
+        case 'mistake':
+            return t.note.mistakes ?? [];
+        case 'setup':
+            return t.note.setup ? [t.note.setup] : [];
+    }
+}
+
+/** Trades, wins and net P&L grouped by one dimension. Weekdays, hours and holding times keep their own order; the rest run from the best net P&L down. */
+export function breakdown(trades: readonly JournalTrade[], by: Dimension): BreakdownRow[] {
+    const rows = new Map<string, BreakdownRow>();
+    for (const t of trades) {
+        for (const key of keysOf(t, by)) {
+            const row = rows.get(key) ?? { key, trades: 0, wins: 0, net: 0 };
+            row.trades += 1;
+            row.net += t.net;
+            if (t.net > 0) row.wins += 1;
+            rows.set(key, row);
+        }
+    }
+    const order = by === 'weekday' ? WEEKDAYS : by === 'hold' ? HOLDS.map(([, k]) => k) : null;
+    const list = [...rows.values()];
+    if (order) return list.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+    if (by === 'hour') return list.sort((a, b) => a.key.localeCompare(b.key));
+    return list.sort((a, b) => b.net - a.net);
+}
+
 export interface RuleProgress {
     /** Net P&L since the start. */
     profit: number;
@@ -250,19 +350,24 @@ export interface RuleProgress {
     maxLoss: number;
     /** Share of the daily loss used today, 0..1. */
     dailyLoss: number;
+    todayNet: number;
+    todayTrades: number;
 }
 
 /** How far the account is along its challenge: the target it made, the losses it used. */
 export function ruleProgress(rules: PropRules, trades: readonly JournalTrade[], now = Date.now()): RuleProgress {
     const profit = trades.reduce((s, t) => s + t.net, 0);
     const today = dayKey(now);
-    const todayNet = trades.filter((t) => dayKey(t.closedAt) === today).reduce((s, t) => s + t.net, 0);
+    const todays = trades.filter((t) => dayKey(t.closedAt) === today);
+    const todayNet = todays.reduce((s, t) => s + t.net, 0);
     const share = (used: number, limit: number): number => (limit > 0 ? Math.min(1, Math.max(0, used / limit)) : 0);
     return {
         profit,
         target: share(profit, rules.profitTarget),
         maxLoss: share(-profit, rules.maxLoss),
         dailyLoss: share(-todayNet, rules.dailyLoss),
+        todayNet,
+        todayTrades: todays.length,
     };
 }
 

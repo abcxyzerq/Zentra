@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accountTrades, dailySummary, emptyJournal, equityCurve, fromLegacy, journalStats, mergeDeals, ruleProgress, type JournalDeal, type LegacyDump } from '../desktop/journal/model';
+import { accountTrades, breakdown, dailySummary, emptyJournal, equityCurve, fromLegacy, journalStats, mergeDeals, ruleProgress, type JournalDeal, type LegacyDump } from '../desktop/journal/model';
 
 const NOON = Date.UTC(2026, 10, 26, 12);
 const HOUR = 3_600_000;
@@ -83,6 +83,22 @@ describe('Zentra Journal figures', () => {
         expect(journalStats([])).toMatchObject({ trades: 0, winRate: null, profitFactor: null, maxDrawdown: 0 });
     });
 
+    it('counts streaks, days, holding time and trades left to review', () => {
+        expect(journalStats(trades)).toMatchObject({ streak: 1, longestWinStreak: 1, longestLossStreak: 2, dayWinRate: 1, avgHoldMs: 1, toReview: 4 });
+        expect(journalStats(trades).bestDay).toEqual(journalStats(trades).worstDay);
+    });
+
+    it('groups trades by symbol, weekday, holding time and tag', () => {
+        const tagged = trades.map((t, i) => ({ ...t, note: { tags: i < 2 ? ['A+', 'London'] : ['London'] } }));
+        expect(breakdown(tagged, 'tag')).toEqual([
+            { key: 'London', trades: 4, wins: 2, net: 40 },
+            { key: 'A+', trades: 2, wins: 1, net: 20 },
+        ]);
+        expect(breakdown(trades, 'hold')).toEqual([{ key: '< 5 min', trades: 4, wins: 2, net: 40 }]);
+        expect(breakdown(trades, 'direction')).toEqual([{ key: 'Long', trades: 4, wins: 2, net: 40 }]);
+        expect(breakdown(trades, 'setup')).toEqual([]);
+    });
+
     it('runs the equity curve oldest first and sums each day', () => {
         expect(equityCurve(trades).map((p) => p.y)).toEqual([30, 20, 0, 40]);
         expect([...dailySummary(trades).values()]).toEqual([{ net: 40, trades: 4, wins: 2 }]);
@@ -90,7 +106,7 @@ describe('Zentra Journal figures', () => {
 
     it('measures a challenge against its limits', () => {
         const rules = { startBalance: 2500, profitTarget: 125, maxLoss: 250, dailyLoss: 125 };
-        expect(ruleProgress(rules, trades, NOON)).toEqual({ profit: 40, target: 40 / 125, maxLoss: 0, dailyLoss: 0 });
+        expect(ruleProgress(rules, trades, NOON)).toEqual({ profit: 40, target: 40 / 125, maxLoss: 0, dailyLoss: 0, todayNet: 40, todayTrades: 4 });
         const losing = trades.filter((t) => t.net < 0);
         expect(ruleProgress(rules, losing, NOON)).toMatchObject({ target: 0, maxLoss: 30 / 250, dailyLoss: 30 / 125 });
     });

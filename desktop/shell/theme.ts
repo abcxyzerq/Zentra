@@ -303,13 +303,16 @@ export function installFrameShade(shell: HTMLElement): void {
     const stage = shell.closest<HTMLElement>('.vd-stage-host');
     const sync = (): void => {
         if (stage && !stage.hasAttribute('data-active')) return;
-        // The card behind the charts is painted in the theme's chart background.
-        const [r = 0, g = 0, b = 0] = (getComputedStyle(shell, '::before').backgroundColor.match(/\d+(\.\d+)?/g) ?? []).map(Number);
+        // The card behind the charts is painted in the theme's chart background; the phone layout
+        // has no card and paints the shell itself in it.
+        const rgba = (color: string): number[] => (color.match(/\d+(\.\d+)?/g) ?? []).map(Number);
+        const card = rgba(getComputedStyle(shell, '::before').backgroundColor);
+        const [r = 0, g = 0, b = 0] = (card[3] ?? 1) > 0 ? card : rgba(getComputedStyle(shell).backgroundColor);
         const dark = 0.2126 * r + 0.7152 * g + 0.0722 * b < 128;
         root.setAttribute(SHADE_ATTR, dark ? 'dark' : 'light');
         root.style.setProperty('--vd-frame', dark ? '#000' : getComputedStyle(shell).getPropertyValue('--vela-surface').trim() || '#fff');
     };
-    new MutationObserver(sync).observe(shell, { attributes: true, attributeFilter: ['data-vela-theme'] });
+    new MutationObserver(sync).observe(shell, { attributes: true, attributeFilter: ['data-vela-theme', 'data-layout'] });
     if (stage) new MutationObserver(sync).observe(stage, { attributes: true, attributeFilter: ['data-active'] });
     sync();
 }

@@ -27,11 +27,13 @@ and the desktop app in `desktop/` and `src-tauri/`.
   news, past a daily loss, without a stop loss, over a risk cap, or past a trade count.
   They never block closing a trade.
 - **Alerts and notifications.** Price alerts, fill sounds, system notifications, and an
-  optional Telegram bot that sends fills and answers `/chart`, `/summary`, `/positions`
-  and `/alerts`. The bot only reports; it never trades.
+  optional Telegram bot that sends fills and answers `/summary`, `/stats`, `/trades`,
+  `/calendar`, `/positions` and `/alerts` with journal cards, and `/chart` with a chart
+  picture. The bot only reports; it never trades.
 - **Journal.** Zentra Journal opens in the right sidebar: your closed trades from
-  MetaTrader 5 with notes, tags and pictures, their figures and equity curve, a calendar
-  of daily P&L, and the limits of a funded-account challenge.
+  MetaTrader 5 with ratings, setups, mistakes, notes and pictures, their figures and
+  equity curve, a calendar of daily P&L, reports by symbol, time and setup, a session plan,
+  and the limits of a funded-account challenge.
 
 ## Get started
 

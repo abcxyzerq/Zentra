@@ -22,8 +22,8 @@ The repository LICENSE and NOTICE apply.
 The **Journal** button in the right sidebar opens Zentra Journal over the charts; the
 header's restore button docks it as a column instead. The journal is part of Zentra
 ([`journal/`](journal/)): it reads the account's closed deals through the same bridge as the
-charts when it opens and whenever a position opens or closes, and keeps them with your notes,
-tags, levels and pictures in Zentra's data folder under `journal/` (`journal.json` and a
+charts when it opens and whenever a position opens or closes, and keeps them with your reviews,
+notes, tags, levels, session plans and pictures in Zentra's data folder under `journal/` (`journal.json` and a
 `shots/` folder). The first time it opens it carries over a journal kept by earlier builds
 (`journal/journal.db`), which it leaves in place. In the browser preview
 (`npm run desktop:web:dev`) the journal keeps its data in the browser's storage.

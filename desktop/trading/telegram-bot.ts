@@ -4,19 +4,24 @@ import type { ThemeId } from '../../src/core/options';
 import { parseTimeframe, timeframeLabel } from '../../src/widget/timeframe';
 import { chartSymbol, type TradeFeed } from './trade-feed';
 import type { ChartShot, PictureRequest } from './chart-picture';
-import type { Deal } from './closed-trades';
 import { tradeDisplay, telegramTarget } from './trade-display';
 import { formatPrice, money } from '../lib/format';
 import { sendTelegram, sendTelegramPhoto, setTelegramCommands, telegramUpdates } from '../lib/telegram';
+import { calendarCard, cardPng, listCard, signedMoney, statsCard, summaryCard, tradeRows, type Card, type ListRow } from '../journal/cards';
+import { accountKey, accountTrades, dayKey, type JournalTrade } from '../journal/model';
+import type { JournalStore } from '../journal/store';
 
 // The bot answers commands from the chat it notifies, and only from it, while Zentra is open.
 // It only reports: nothing it does changes the account.
 
 export const BOT_COMMANDS = [
-    { command: 'chart', description: 'Picture of the chart in front, or /chart EURUSD H1 Preset; /chart default-preset set Preset' },
-    { command: 'summary', description: 'Balance, equity, open and closed results today' },
+    { command: 'summary', description: 'Net P&L and its curve, today, open positions, balance and equity' },
+    { command: 'stats', description: 'Win rate, profit factor, expectancy, drawdown and streaks' },
+    { command: 'trades', description: 'The latest closed trades' },
+    { command: 'calendar', description: 'Daily P&L this month, or /calendar 2026-11' },
     { command: 'positions', description: 'Open positions' },
     { command: 'alerts', description: 'Price alerts that are set' },
+    { command: 'chart', description: 'Picture of the chart in front, or /chart EURUSD H1 Preset; /chart default-preset set Preset' },
 ] as const;
 
 const HELP = ['Zentra answers:', ...BOT_COMMANDS.map((c) => `/${c.command}: ${c.description}`)].join('\n');
@@ -88,52 +93,32 @@ export function defaultPresetCommand(args: readonly string[], presets: readonly 
     return { text: `${now} ${presetList(presets)}\nChange it with /chart default-preset set NAME, or /chart default-preset clear.` };
 }
 
-const signed = (v: number, currency: string): string => `${v >= 0 ? '+' : '−'}${money(Math.abs(v))} ${currency}`;
-const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
-
-export function positionsText(snap: Mt5Snapshot): string {
-    if (!snap.positions.length) return 'No open positions.';
-    const c = snap.account.currency;
-    return snap.positions
-        .map((p) => {
-            const price = (v: number): string => formatPrice(v, p.digits);
-            const parts = [`${p.symbol} ${p.side} ${p.volume} @ ${price(p.price)}`];
-            if (p.sl > 0) parts.push(`SL ${price(p.sl)}`);
-            if (p.tp > 0) parts.push(`TP ${price(p.tp)}`);
-            parts.push(signed(p.profit + p.swap, c));
-            return parts.join(' · ');
-        })
-        .join('\n');
-}
-
 /** Which account, and what it holds: the lines every notification ends with. */
 export function accountText(a: Mt5Snapshot['account']): string {
     return [`Account ${a.login} · ${a.server} (${a.mode})`, `Balance ${money(a.balance)} ${a.currency} · Equity ${money(a.equity)} ${a.currency}`].join('\n');
 }
 
-/** The account, its floating result, and the result of the trades closed since `dayStart` (epoch ms). */
-export function summaryText(snap: Mt5Snapshot, deals: readonly Deal[], dayStart: number): string {
-    const a = snap.account;
-    const c = a.currency;
-    const trades = deals.filter((d) => d.time >= dayStart && (d.type === 'buy' || d.type === 'sell'));
-    const net = trades.reduce((sum, d) => sum + d.profit + d.swap + d.commission + d.fee, 0);
-    const exits = trades.filter((d) => d.entry !== 'in').map((d) => d.profit + d.swap + d.commission + d.fee);
-    const won = exits.filter((v) => v > 0).length;
-    const floating = snap.positions.reduce((sum, p) => sum + p.profit + p.swap, 0);
-    return [
-        `Account ${a.login} · ${a.server} (${a.mode})`,
-        `Balance ${money(a.balance)} ${c}`,
-        `Equity ${money(a.equity)} ${c}`,
-        `Open: ${signed(floating, c)} · ${plural(snap.positions.length, 'position')}`,
-        `Closed today: ${signed(net, c)} · ${plural(exits.length, 'exit')} (${won} won, ${exits.length - won} lost)`,
-    ].join('\n');
+/** The open positions as card rows: side, size, entry and levels, and the floating result. */
+export function positionRows(snap: Mt5Snapshot): ListRow[] {
+    return snap.positions.map((p) => {
+        const price = (v: number): string => formatPrice(v, p.digits);
+        const levels = [`@ ${price(p.price)}`, p.sl > 0 ? `SL ${price(p.sl)}` : '', p.tp > 0 ? `TP ${price(p.tp)}` : ''].filter(Boolean).join(' · ');
+        return { main: `${p.symbol} · ${p.side} ${p.volume}`, sub: levels, value: p.profit + p.swap };
+    });
 }
 
-export function alertsText(alerts: ReadonlyArray<{ symbol: string; price: number }>): string {
-    if (!alerts.length) return 'No price alerts.';
+/** The price alerts as card rows, one per symbol. */
+export function alertRows(alerts: ReadonlyArray<{ symbol: string; price: number }>): ListRow[] {
     const by = new Map<string, number[]>();
     for (const a of alerts) by.set(a.symbol, [...(by.get(a.symbol) ?? []), a.price]);
-    return [...by].map(([symbol, prices]) => `${symbol}: ${prices.join(', ')}`).join('\n');
+    return [...by].map(([symbol, prices]) => ({ main: symbol, sub: prices.join(' · ') }));
+}
+
+/** The month /calendar shows: `YYYY-MM` as typed, or the month of `now`; null for anything else. */
+export function calendarMonth(arg: string | undefined, now = Date.now()): string | null {
+    if (!arg) return dayKey(now).slice(0, 7);
+    const m = /^(\d{4})-(\d{1,2})$/.exec(arg);
+    return m && +m[2]! >= 1 && +m[2]! <= 12 ? `${m[1]}-${m[2]!.padStart(2, '0')}` : null;
 }
 
 /** The chart as a PNG, with its symbol and timeframe as a caption; null when it has nothing drawn (a hidden tab). */
@@ -146,7 +131,8 @@ export async function chartImage(chart: Vela): Promise<{ photo: Blob; caption: s
 
 export interface BotSources {
     live: TradeFeed;
-    deals(from: number): Promise<Deal[]>;
+    /** The journal: the cards read the logged-in account's trades from it. */
+    journal: JournalStore;
     /** The chart in front, or with a symbol, an open chart of it (the tab in front's first). */
     chart(symbol: string): Vela | undefined;
     /** Draws /chart's picture. */
@@ -174,7 +160,15 @@ export function registerTelegramBot(src: BotSources): void {
 
     const answer = async (name: string, args: readonly string[], token: string, chat: string): Promise<void> => {
         const say = (text: string): Promise<void> => sendTelegram(token, chat, text);
+        const send = async (card: Card, caption: string): Promise<void> => sendTelegramPhoto(token, chat, await cardPng(card), caption);
         const snap = src.live.snapshot;
+        /** The logged-in account's name and closed trades, read up to now; the saved ones when the terminal cannot send its history. */
+        const journal = async (account: Mt5Snapshot['account']): Promise<{ name: string; trades: JournalTrade[] }> => {
+            await src.journal.sync(account).catch(() => 0);
+            const key = accountKey(account.login, account.server);
+            const alias = src.journal.data.accounts[key]?.alias;
+            return { name: `${alias ? `${alias} · ` : ''}${account.login}`, trades: accountTrades(src.journal.data, key) };
+        };
         if (name === 'chart' && args[0]?.toLowerCase() === 'default-preset') {
             const r = defaultPresetCommand(args.slice(1), src.presets(), tradeDisplay.get().telegramPreset);
             if (r.next != null) tradeDisplay.set({ telegramPreset: r.next });
@@ -194,13 +188,28 @@ export function registerTelegramBot(src: BotSources): void {
             const shot = symbol ? await src.picture({ symbol, timeframe, theme: src.theme(), preset: preset?.state }) : null;
             if (shot) await sendTelegramPhoto(token, chat, shot.photo, preset ? `${shot.caption} · ${preset.name}` : shot.caption);
             else await say(ask.symbol ? `Zentra could not load a chart of ${ask.symbol}.` : 'No chart is in view in Zentra.');
-        } else if (name === 'summary' || name === 'positions') {
+        } else if (name === 'summary' || name === 'stats' || name === 'trades' || name === 'calendar' || name === 'positions') {
             if (!snap) return say('Zentra is not connected to MetaTrader 5.');
-            if (name === 'positions') return say(positionsText(snap));
-            const dayStart = new Date().setHours(0, 0, 0, 0);
-            await say(summaryText(snap, await src.deals(dayStart), dayStart));
-        } else if (name === 'alerts') await say(alertsText(src.alerts()));
-        else await say(HELP);
+            const a = snap.account;
+            if (name === 'positions') {
+                const floating = snap.positions.reduce((sum, p) => sum + p.profit + p.swap, 0);
+                return send(listCard('Open positions', `${a.login} · ${snap.positions.length} open`, positionRows(snap), 'No open positions.'), `Open ${signedMoney(floating)} ${a.currency}`);
+            }
+            const month = name === 'calendar' ? calendarMonth(args[0]) : null;
+            if (name === 'calendar' && !month) return say('Name the month as /calendar 2026-11, or send /calendar for this one.');
+            const { name: who, trades } = await journal(a);
+            if (name === 'summary') {
+                const floating = snap.positions.reduce((sum, p) => sum + p.profit + p.swap, 0);
+                const net = trades.reduce((sum, t) => sum + t.net, 0);
+                return send(summaryCard({ account: who, currency: a.currency, trades, balance: a.balance, equity: a.equity, floating, positions: snap.positions.length }), `Net P&L ${signedMoney(net)} ${a.currency} · ${who}`);
+            }
+            if (name === 'stats') return send(statsCard(who, trades), `Performance · ${who}`);
+            if (name === 'trades') return send(listCard('Recent trades', who, tradeRows(trades), 'No closed trades yet.'), `Recent trades · ${who}`);
+            await send(calendarCard(who, month!, trades), `Calendar ${month} · ${who}`);
+        } else if (name === 'alerts') {
+            const alerts = src.alerts();
+            await send(listCard('Price alerts', `${alerts.length} set`, alertRows(alerts), 'No price alerts.'), `${alerts.length} price alert${alerts.length === 1 ? '' : 's'}`);
+        } else await say(HELP);
     };
 
     void (async () => {

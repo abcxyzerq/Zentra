@@ -5,7 +5,6 @@ import { registerFillSound } from './trading/fill-sound';
 import { registerTradeNotify } from './trading/trade-notify';
 import { registerTelegramBot } from './trading/telegram-bot';
 import { chartPicture } from './trading/chart-picture';
-import { loadDeals } from './trading/closed-trades';
 import { priceAlerts } from './trading/price-alerts';
 import { chartSymbol } from './trading/trade-feed';
 import { loadPresetStorage, removePreset } from './shell/preset';
@@ -23,7 +22,7 @@ const unlinks = new Map<string, () => void>();
 const toast: VelaWorkspace['toast'] = (...args) => tabs?.active().toast(...args);
 const { mt5, router } = await installChartWindow({ toast, workspaces: () => tabs?.all() ?? [] });
 // Only the main window: one journal, and one fill sound and notification however many windows show the account.
-registerJournalPanel(mt5, router.live);
+const journal = registerJournalPanel(mt5, router.live);
 registerFillSound(router);
 registerTradeNotify(router.live);
 
@@ -43,7 +42,7 @@ const LAYOUTS_KEY = `${PRESET_KEY}-layouts`;
 const layoutPresets = await registerLayoutPresets(await loadPreset(LAYOUTS_KEY), LAYOUTS_KEY, () => tabs?.active());
 registerTelegramBot({
     live: router.live,
-    deals: (from) => loadDeals(mt5, from),
+    journal,
     chart(symbol) {
         const active = tabs?.active();
         if (!symbol) return active?.chart;

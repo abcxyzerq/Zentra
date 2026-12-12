@@ -1,8 +1,7 @@
 // What Zentra's Telegram bot reads in a command, and what it answers from an account snapshot.
 import { describe, expect, it } from 'vitest';
 import type { Mt5Snapshot } from '../src/data/providers/mt5';
-import type { Deal } from '../desktop/trading/closed-trades';
-import { accountText, alertsText, defaultPresetCommand, findPreset, parseChartArgs, parseChartTimeframe, parseCommand, positionsText, summaryText } from '../desktop/trading/telegram-bot';
+import { accountText, alertRows, calendarMonth, defaultPresetCommand, findPreset, parseChartArgs, parseChartTimeframe, parseCommand, positionRows } from '../desktop/trading/telegram-bot';
 
 const presets = [
     { name: 'ICT Scalp', state: {} },
@@ -15,8 +14,6 @@ const snap = (positions: Partial<Mt5Snapshot['positions'][number]>[] = []): Mt5S
         positions: positions.map((p) => ({ symbol: 'EURUSD', digits: 5, side: 'buy', volume: 0.5, price: 1.0841, sl: 0, tp: 0, profit: 0, swap: 0, ...p })),
         orders: [],
     }) as unknown as Mt5Snapshot;
-
-const deal = (d: Partial<Deal>): Deal => ({ position: 1, time: 0, type: 'buy', entry: 'in', symbol: 'EURUSD', volume: 1, price: 1, profit: 0, swap: 0, commission: 0, fee: 0, ...d });
 
 describe('telegram bot', () => {
     it('reads a command, its bot suffix and its argument', () => {
@@ -47,24 +44,15 @@ describe('telegram bot', () => {
     });
 
     it('lists open positions with their stops and results', () => {
-        expect(positionsText(snap())).toBe('No open positions.');
-        expect(positionsText(snap([{ sl: 1.08, tp: 0, profit: -12.5, swap: -0.5 }]))).toBe('EURUSD buy 0.5 @ 1.08410 · SL 1.08000 · −13.00 USD');
+        expect(positionRows(snap())).toEqual([]);
+        expect(positionRows(snap([{ sl: 1.08, tp: 0, profit: -12.5, swap: -0.5 }]))).toEqual([{ main: 'EURUSD · buy 0.5', sub: '@ 1.08410 · SL 1.08000', value: -13 }]);
     });
 
-    it('sums the trades closed since the start of the day, costs included', () => {
-        const day = 1_000_000;
-        const deals = [
-            deal({ time: day - 1, entry: 'out', profit: 999 }), // yesterday
-            deal({ time: day + 1, entry: 'in', commission: -3 }),
-            deal({ time: day + 2, entry: 'out', profit: 50, commission: -3 }),
-            deal({ time: day + 3, entry: 'out', profit: -20 }),
-            deal({ time: day + 4, type: 'balance', profit: 500 }),
-        ];
-        const text = summaryText(snap([{ profit: 40, swap: -1 }]), deals, day);
-        expect(text).toContain('Account 42 · Demo-Server (demo)');
-        expect(text).toContain('Equity 100,050.50 USD');
-        expect(text).toContain('Open: +39.00 USD · 1 position');
-        expect(text).toContain('Closed today: +24.00 USD · 2 exits (1 won, 1 lost)');
+    it('reads the month /calendar shows', () => {
+        const dec = new Date(2026, 11, 12).getTime();
+        expect(calendarMonth(undefined, dec)).toBe('2026-12');
+        expect(calendarMonth('2026-3', dec)).toBe('2026-03');
+        expect(['2026-13', 'March', '26-03'].map((a) => calendarMonth(a, dec))).toEqual([null, null, null]);
     });
 
     it("reads /chart's timeframe in the terminal's names and the chart's", () => {
@@ -78,7 +66,10 @@ describe('telegram bot', () => {
     });
 
     it('groups alerts by symbol', () => {
-        expect(alertsText([])).toBe('No price alerts.');
-        expect(alertsText([{ symbol: 'EURUSD', price: 1.08 }, { symbol: 'XAUUSD', price: 2400 }, { symbol: 'EURUSD', price: 1.09 }])).toBe('EURUSD: 1.08, 1.09\nXAUUSD: 2400');
+        expect(alertRows([])).toEqual([]);
+        expect(alertRows([{ symbol: 'EURUSD', price: 1.08 }, { symbol: 'XAUUSD', price: 2400 }, { symbol: 'EURUSD', price: 1.09 }])).toEqual([
+            { main: 'EURUSD', sub: '1.08 · 1.09' },
+            { main: 'XAUUSD', sub: '2400' },
+        ]);
     });
 });
