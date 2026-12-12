@@ -194,7 +194,7 @@ export class DrawingsControl {
         return this;
     }
 
-    /** Copy drawings into the in-memory clipboard for a later {@link paste}. */
+    /** Copy drawings into the clipboard every chart on the page shares, for a later {@link paste} on any of them. */
     copyToClipboard(ids: string[]): this {
         if (this.ok('copy')) this.ctrl.copy(ids);
         return this;

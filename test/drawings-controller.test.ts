@@ -335,6 +335,17 @@ describe('DrawingController — editing foundation', () => {
         expect(seen).toContainEqual(['drawing:created', pasted[0]!.id]);
     });
 
+    it('pastes into another chart what one chart copied', () => {
+        const a = setup();
+        const b = setup();
+        const d = a.ctrl.add('trendline', { anchors: [{ time: 1000, price: 25000 }, { time: 2000, price: 26000 }] })!;
+        a.ctrl.copy([d.id]);
+        const pasted = b.ctrl.paste();
+        expect(pasted.length).toBe(1);
+        expect(b.ctrl.all()[0]!.anchors).toEqual([{ time: 1000, price: 25000 }, { time: 2000, price: 26000 }]);
+        expect(a.ctrl.all().length).toBe(1); // the source chart is untouched
+    });
+
     it('generalized select: additive toggles membership; primary is ids[0]; the event carries the full list', () => {
         const { port, ctrl, seen, events } = setup();
         const payloads: Array<{ id: string | null; ids: string[] }> = [];

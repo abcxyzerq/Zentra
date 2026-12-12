@@ -11,7 +11,7 @@
   },
   "app": {
     "withGlobalTauri": true,
-    "windows": [{ "title": "Zentra", "width": 1440, "height": 900, "minWidth": 640, "minHeight": 480, "decorations": false }]
+    "windows": [{ "title": "Zentra", "width": 1440, "height": 900, "minWidth": 640, "minHeight": 480, "decorations": false, "transparent": true }]
   },
   "bundle": { "active": true, "targets": ["nsis"], "icon": ["icons/icon.ico", "icons/icon.png"] }
 }

@@ -50,8 +50,8 @@ describe('the ticket without stop loss and take profit switches', () => {
     });
 
     it('starts with no stop loss and no take profit when sized in lots', () => {
-        const { bridge, handle, body } = mount();
-        body.querySelectorAll<HTMLButtonElement>('.vt-seg button')[4]!.click(); // Lots
+        localStorage.setItem('vela-desktop-trade-sizing', JSON.stringify({ mode: 'lots' }));
+        const { bridge, handle } = mount();
         handle.onOpen!();
         expect(bridge.view()).toMatchObject({ sl: 0, tp: 0, lots: 0.1 });
     });

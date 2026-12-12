@@ -55,7 +55,15 @@ describe('chart settings layout', () => {
         expect(tabOf('[data-sd-id="scales.price-scale.mode"]')).toBe('Advanced');
         expect(tabOf('[data-sd-id="scales.price-scale.bid-ask-lines"]')).toBe('Advanced');
         expect(tabOf('[data-sd-id="canvas.margins.right"]')).toBe('Advanced');
-        expect(tabOf('[data-sd-id="symbol.animation.zoom"]')).toBe('Advanced');
+    });
+
+    it('keeps colors and motion in Appearance, and what the chart reads out in Advanced', async () => {
+        const { tabOf } = await open();
+        expect(tabOf('[data-sd-id="symbol.animation.zoom"]')).toBe('Appearance');
+        expect(tabOf('[data-sd-id="scales.price-scale.border-color"]')).toBe('Appearance');
+        const advanced = [...document.querySelector('.vela-sd-pane')!.children][1]!;
+        const titles = [...advanced.querySelectorAll('.vela-field-section')].map((t) => t.textContent);
+        expect(titles.slice(0, 3)).toEqual(['Price scale', 'Price lines', 'Status line']);
     });
 
     it('still opens on a tab by its earlier name', async () => {

@@ -14,7 +14,6 @@ import {
     MACH_NUMBER_OPTIONS,
     MachFigure,
     PositionTool,
-    builtinToolTemplates,
     Magnifier,
     magnifierTimeframeLabel,
     magnifierTimeframesBelow,
@@ -35,8 +34,6 @@ import { t } from '@luxalgo/vela-ui/t';
 
 const TEXT = {
     templates: msg('drawing.bar.templates', 'Templates'),
-    saveStyle: msg('drawing.bar.saveStyle', 'Save current style'),
-    savedStyleName: msg('drawing.bar.savedStyleName', 'Style {n}'),
     limitOrder: msg('drawing.bar.limitOrder', 'Create limit order'),
     createAlert: msg('drawing.bar.createAlert', 'Create alert'),
     icon: msg('drawing.bar.icon', 'Icon'),
@@ -197,8 +194,8 @@ function ensureStyles(): void {
  * present themselves from the drawing's `schema()` paths, so each type only shows what
  * it supports. Pure vanilla DOM on the renderer `wrapper` (embeds anywhere).
  */
-/** Where the user last dragged the toolbar (host pixels): every later opening, on any chart and
- *  after a restart, starts there instead of beside the drawing. */
+/** Where the user last dragged the toolbar (pixels of the element it floats in): every later
+ *  opening, on any chart and after a restart, starts there instead of beside the drawing. */
 const POSITION_KEY = 'vela.drawingToolbar.position';
 
 function readPosition(): { left: number; top: number } | null {
@@ -233,6 +230,7 @@ export class DrawingSettingsPopup {
         this.theme = theme;
         this.chartBarMs = env.chartBarMs ?? (() => 0);
         this.i18n = env.i18n ?? null;
+        this.dialogHost = env.dialogHost ?? null;
         this.panel = new DrawingSettingsPanel(host, theme, {
             chartBarMs: this.chartBarMs,
             timeZone: env.timeZone ?? (() => 'UTC'),
@@ -244,6 +242,21 @@ export class DrawingSettingsPopup {
 
     /** The chart's translator (absent: English). */
     private readonly i18n: (() => Translator) | null;
+
+    private readonly dialogHost: (() => HTMLElement | null) | null;
+
+    /** What the bar, its tip and its menus float in: the workspace's dialog host when the chart has
+     *  one, so the bar can be dragged over every chart of a layout; otherwise the chart. */
+    private get mount(): HTMLElement {
+        return this.dialogHost?.() ?? this.host;
+    }
+
+    /** The chart's offset inside {@link mount}: anchors come in chart pixels. */
+    private chartOffset(): { x: number; y: number } {
+        const m = this.mount.getBoundingClientRect();
+        const h = this.host.getBoundingClientRect();
+        return { x: h.left - m.left, y: h.top - m.top };
+    }
 
     private t(m: MessageLike, values?: Record<string, string | number>): string {
         return textOf(this.i18n?.() ?? null, m, values);
@@ -519,7 +532,7 @@ export class DrawingSettingsPopup {
         bar.appendChild(this.kebabButton(actions));
 
         el.append(bar);
-        this.host.appendChild(el);
+        this.mount.appendChild(el);
         this.el = el;
         // Hover-label: a floating tooltip that flips above/below the toolbar based on where it sits.
         el.addEventListener('mouseover', (e) => {
@@ -574,7 +587,7 @@ export class DrawingSettingsPopup {
         const el = node instanceof Element ? node : node.parentElement;
         if (!el) return false;
         const pop = el.closest('.vela-popover');
-        return pop != null && this.host.contains(pop);
+        return pop != null && (this.host.contains(pop) || this.mount.contains(pop));
     }
 
     /** The expandable text editor (toggled by the Text button): the field itself, with bold/italic
@@ -645,23 +658,25 @@ export class DrawingSettingsPopup {
     private position(anchor: PopupAnchor | null): void {
         const el = this.el;
         if (!el) return;
-        const host = this.host.getBoundingClientRect();
+        const box = this.mount.getBoundingClientRect();
+        const chart = this.host.getBoundingClientRect();
+        const off = this.chartOffset();
         const w = el.offsetWidth;
         const h = el.offsetHeight;
         const gap = 10;
-        let left = host.width / 2 - w / 2;
-        let top = 12;
+        let left = off.x + chart.width / 2 - w / 2;
+        let top = off.y + 12;
         const saved = readPosition();
         if (saved) {
             left = saved.left;
             top = saved.top;
         } else if (anchor) {
-            left = anchor.x + anchor.w / 2 - w / 2;
-            top = anchor.y - h - gap; // above the drawing
-            if (top < 4) top = anchor.y + anchor.h + gap; // no room above → below
+            left = off.x + anchor.x + anchor.w / 2 - w / 2;
+            top = off.y + anchor.y - h - gap; // above the drawing
+            if (top < off.y + 4) top = off.y + anchor.y + anchor.h + gap; // no room above → below
         }
-        el.style.left = `${Math.max(4, Math.min(left, host.width - w - 4))}px`;
-        el.style.top = `${Math.max(4, Math.min(top, host.height - h - 4))}px`;
+        el.style.left = `${Math.max(4, Math.min(left, box.width - w - 4))}px`;
+        el.style.top = `${Math.max(4, Math.min(top, box.height - h - 4))}px`;
     }
 
     /** Keep the toolbar where it is when its size changes (a panel toggled, or the user dragged it) —
@@ -669,7 +684,7 @@ export class DrawingSettingsPopup {
     private reposition(): void {
         const el = this.el;
         if (!el) return;
-        const host = this.host.getBoundingClientRect();
+        const host = this.mount.getBoundingClientRect();
         const w = el.offsetWidth;
         const h = el.offsetHeight;
         const left = parseFloat(el.style.left) || 0;
@@ -714,7 +729,7 @@ export class DrawingSettingsPopup {
             this.hideTip();
             this.closeColorPopover();
             this.closeMenu();
-            const host = this.host.getBoundingClientRect();
+            const host = this.mount.getBoundingClientRect();
             const startX = (e as PointerEvent).clientX;
             const startY = (e as PointerEvent).clientY;
             const origLeft = parseFloat(el.style.left) || 0;
@@ -753,29 +768,27 @@ export class DrawingSettingsPopup {
         return b;
     }
 
-    /** The saved and built-in styles of the drawing's tool: apply one, save the current look, or reset. */
+    /** The tool's ready-made and saved styles — the settings panel's style menu: apply one (hover
+     *  previews it), save the current look under a name, delete a saved one, or reset. */
     private templatesButton(drawing: Drawing, actions: SettingsActions): HTMLButtonElement {
         const b = this.base(this.t(TEXT.templates));
         b.innerHTML = sized(TEMPLATE_ICON);
         b.addEventListener('pointerdown', (e) => e.stopPropagation());
         b.addEventListener('click', (e) => {
             e.stopPropagation();
-            if (this.menuOwner === b) {
-                this.closeMenu();
-                return;
-            }
-            const saved = actions.templates?.() ?? [];
-            const apply = (tpl: DrawingToolTemplate): { icon: string; label: string; onClick: () => void } => ({
-                icon: '',
-                label: tpl.label ? this.t(tpl.label) : tpl.name,
-                onClick: () => actions.applyToolSettings?.(tpl.settings),
-            });
-            const rows = [...builtinToolTemplates(drawing.type), ...saved].map(apply);
-            if (actions.saveTemplate) rows.push({ icon: '', label: this.t(TEXT.saveStyle), onClick: () => actions.saveTemplate!(this.t(TEXT.savedStyleName, { n: saved.length + 1 })) });
-            rows.push({ icon: RESET_ICON, label: this.t(TEXT.resetSettings), onClick: () => actions.resetSettings() });
-            this.openActionMenu(b, rows);
+            this.hideTip();
+            this.closeColorPopover();
+            this.closeMenu();
+            this.panel.toggleStyleMenu(b, () => actions.resolve() ?? drawing, actions, this.mount, () => this.refreshBar());
         });
         return b;
+    }
+
+    /** Rebuild the bar on the drawing as it is now, so its controls show a style just applied. */
+    private refreshBar(): void {
+        const cur = this.current;
+        const d = cur?.actions.resolve();
+        if (cur && d) this.open([d], cur.anchor, cur.actions, this.onClose ?? undefined);
     }
 
     /** The trailing kebab overflow — duplicate, z-order actions, reset settings. */
@@ -803,14 +816,14 @@ export class DrawingSettingsPopup {
 
     /** Host-anchored floating shell (stays inside the chart). Content is filled after
      *  construction so `fill` can close over the live `Popover` without hitting TDZ. */
-    private hostFloat(anchor: HTMLElement, opts: { align?: 'start' | 'end'; zIndex: number; padding: string; onClose?: () => void; fill: (el: HTMLElement, pop: Popover) => void }): Popover {
+    private hostFloat(anchor: HTMLElement, opts: { align?: 'start' | 'end'; zIndex: number; padding: string; onClose?: () => void; fill: (el: HTMLElement, pop: Popover) => void }, host: HTMLElement = this.mount): Popover {
         const t = this.theme;
         const pop = new Popover({
             trigger: anchor,
-            host: this.host,
+            host,
             theme: t,
             position: 'absolute',
-            collisionBoundary: this.host,
+            collisionBoundary: host,
             boundaryInset: 4,
             viewportInset: 0,
             sideOffset: 6,
@@ -883,7 +896,7 @@ export class DrawingSettingsPopup {
                     menu.appendChild(item);
                 }
             },
-        });
+        }, this.host);
         this.menuOwner = anchor;
     }
 
@@ -930,12 +943,12 @@ export class DrawingSettingsPopup {
         if (!this.tipEl) {
             const tp = document.createElement('div');
             tp.style.cssText = `position:absolute;z-index:27;pointer-events:none;white-space:nowrap;background:${t.textColor};color:${t.background};padding:3px 7px;border-radius:5px;font:var(--vela-font-size-sm) ${t.fontFamily};box-shadow:var(--vela-shadow);`;
-            this.host.appendChild(tp);
+            this.mount.appendChild(tp);
             this.tipEl = tp;
         }
         const tip = this.tipEl;
         tip.textContent = text;
-        const hr = this.host.getBoundingClientRect();
+        const hr = this.mount.getBoundingClientRect();
         const br = target.getBoundingClientRect();
         const tw = tip.offsetWidth;
         const th = tip.offsetHeight;

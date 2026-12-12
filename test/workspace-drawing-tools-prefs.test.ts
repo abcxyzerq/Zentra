@@ -108,6 +108,26 @@ describe('drawing tool preferences in a workspace', () => {
         expect(second.cell('c1')!.chart.drawings.toolTemplates().trendline).toEqual([{ name: 'Weekly', settings }]);
     });
 
+    it('hands its saved styles to another workspace: a save on a chart is announced, and setting them reaches every chart', () => {
+        const a = mountWorkspace({ layout: '1' });
+        const b = mountWorkspace({ layout: '2h' });
+        const settings = { style: { lineColor: '#ff8800', lineWidth: 3 } };
+        const seen: unknown[] = [];
+        a.on('drawingTemplates:changed', ({ templates }) => {
+            seen.push(templates);
+            b.setDrawingTemplates(templates);
+        });
+        a.cell('c1')!.chart.drawings.setToolTemplates({ trendline: [{ name: 'Weekly', settings }] });
+        expect(seen).toEqual([{ trendline: [{ name: 'Weekly', settings }] }]);
+        expect(b.drawingTemplates).toEqual({ trendline: [{ name: 'Weekly', settings }] });
+        expect(b.cell('c2')!.chart.drawings.toolTemplates().trendline).toEqual([{ name: 'Weekly', settings }]);
+
+        const echoes: unknown[] = [];
+        b.on('drawingTemplates:changed', (e) => echoes.push(e));
+        b.setDrawingTemplates({ trendline: [{ name: 'Weekly', settings }] });
+        expect(echoes).toEqual([]); // the same styles change nothing
+    });
+
     it('untouched preferences add nothing to the saved document', () => {
         const ws = mountWorkspace({ layout: '1' });
         expect(ws.getState().drawingTools).toBeUndefined();

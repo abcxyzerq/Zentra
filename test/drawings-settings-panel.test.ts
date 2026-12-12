@@ -386,17 +386,52 @@ describe('the drawing settings panel', () => {
         s.popup.destroy();
     });
 
-    it('the current look saved as a style is offered in the style menu', async () => {
+    it('saves the current look under a name from the template dialog, and offers it in the menu', async () => {
         const s = setup(make('trendline', { style: { lineColor: '#ff8800', lineWidth: 2, lineStyle: 'solid' } }));
         await s.openPanel();
         s.$<HTMLButtonElement>('.vela-dsp-style')!.click();
-        s.$$<HTMLButtonElement>('.vela-dsp-mi').find((m) => m.textContent === 'Save as style…')!.click();
-        const name = s.$<HTMLInputElement>('.vela-dsp-mname input')!;
+        const rows = (): string[] => s.$$('.vela-dsp-menu[role="menu"] .vela-dsp-mi-t').map((n) => n.textContent ?? '');
+        expect(rows().slice(0, 2)).toEqual(['Save drawing template as…', 'Apply default drawing template']);
+        s.$$<HTMLButtonElement>('.vela-dsp-mi').find((m) => m.textContent === 'Save drawing template as…')!.click();
+        const name = document.querySelector<HTMLInputElement>('.vela-dsp-tname input')!;
+        const save = [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'Save')!;
+        expect(save.disabled).toBe(true); // nothing typed yet
         name.value = 'Weekly';
+        name.dispatchEvent(new Event('input'));
+        expect(save.disabled).toBe(false);
         name.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-        const names = s.$$('.vela-dsp-mi .vela-dsp-mi-t').map((n) => n.textContent);
-        expect(names).toContain('Weekly');
+        s.$<HTMLButtonElement>('.vela-dsp-style')!.click();
+        expect(rows()).toContain('Weekly');
         expect(s.$('.vela-dsp-style')?.title).toBe('Style: Weekly');
+        s.popup.destroy();
+    });
+
+    it('asks before a saved name replaces its template, and suggests the saved names as you type', async () => {
+        const s = setup(make('trendline'));
+        await s.openPanel();
+        const saveAs = (typed: string): HTMLInputElement => {
+            s.$<HTMLButtonElement>('.vela-dsp-style')!.click();
+            s.$$<HTMLButtonElement>('.vela-dsp-mi').find((m) => m.textContent === 'Save drawing template as…')!.click();
+            const all = document.querySelectorAll<HTMLInputElement>('.vela-dsp-tname input');
+            const name = all[all.length - 1]!;
+            name.value = typed;
+            name.dispatchEvent(new Event('input'));
+            return name;
+        };
+        const button = (text: string): HTMLButtonElement => [...document.querySelectorAll<HTMLButtonElement>('button')].filter((b) => b.textContent === text).pop()!;
+        saveAs('Daily POI').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        const name = saveAs('poi');
+        expect([...document.querySelectorAll('.vela-dsp-tname-list .vela-dsp-mi-t')].map((n) => n.textContent)).toContain('Daily POI');
+        name.value = 'Daily POI';
+        name.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        expect(document.querySelector('.vela-dsp-tname-msg')?.textContent).toBe('Drawing template "Daily POI" already exists. Do you really want to replace it?');
+        button('No').click();
+        expect(name.isConnected).toBe(true); // back to the name
+        name.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        button('Yes').click();
+        s.$<HTMLButtonElement>('.vela-dsp-style')!.click();
+        // The test store appends on every save, so a second row is the replace going through.
+        expect(s.$$('.vela-dsp-menu[role="menu"] .vela-dsp-mi-t').filter((n) => n.textContent === 'Daily POI')).toHaveLength(2);
         s.popup.destroy();
     });
 

@@ -5,6 +5,9 @@ export interface TauriWindow {
     close(): Promise<void>;
     isMaximized(): Promise<boolean>;
     onResized(handler: () => void): Promise<() => void>;
+    /** A system backdrop behind the window's transparent parts; `color` tints it, RGBA 0-255. */
+    setEffects(effects: { effects: string[]; color?: [number, number, number, number] }): Promise<void>;
+    clearEffects(): Promise<void>;
 }
 
 /** The parts of the shell's bridge Zentra uses. */

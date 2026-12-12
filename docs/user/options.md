@@ -147,7 +147,7 @@ new Vela('#chart', {
 Each motion is also a live renderer feature — `animZoom`, `animPan`, `animScroll`,
 `animAutoscale`, `animLiveBar`, `intro` — so `chart.renderer.set('animZoom', 0)` switches
 it off at runtime (see [Renderer features](./renderer-features.md#interaction)). The
-settings dialog's *Symbol → Animation* group carries on/off switches for zoom, pan
+settings dialog's *Appearance → Animation* group carries on/off switches for zoom, pan
 momentum (inertia and scroll glide together), the price scale, price changes (the live
 bar) and the reveal; switching one back on restores the duration configured here. In the
 rich config they are `animations.{zoom, pan, autoscale, intro}` plus
@@ -190,7 +190,7 @@ new VelaWorkspace('#chart', {
   settings: {
     hidden: [
       // Each id keeps the name it had before the dialog's tabs were regrouped, so a
-      // prefix names a family of entries, not a tab: `symbol.animation` lives in Advanced.
+      // prefix names a family of entries, not a tab: `symbol.animation` lives in Appearance.
       // ══ Symbol tab ════════════════════════════════════════════════
       'symbol',                              // the whole tab, with the animation and time zone entries
       'symbol.type',                         //   the Type select (chart style)
@@ -227,6 +227,7 @@ new VelaWorkspace('#chart', {
       'canvas.background.text-color',        //     Text color
       'canvas.background.text-size',         //     Text size
       'canvas.background.pane-separator',    //     Panel separator color
+      'scales.price-scale.border-color',     //     Scale border color
       'canvas.grid',                         //   Grid group
       'canvas.grid.vertical',                //     Vertical lines toggle + color
       'canvas.grid.horizontal',              //     Horizontal lines toggle + color
@@ -235,6 +236,12 @@ new VelaWorkspace('#chart', {
       'scales.crosshair.width',              //     Width
       'scales.crosshair.style',              //     Solid/Dashed/Dotted
       // (the Watermark group, a workspace section, sits here too — see below)
+      'symbol.animation',                    //   Animation group
+      'symbol.animation.zoom',               //     Animate zoom (the wheel-zoom glide)
+      'symbol.animation.pan',                //     Pan momentum (drag-release inertia + scroll glide)
+      'symbol.animation.autoscale',          //     Animate price scale (the autoscale glide)
+      'symbol.animation.price-changes',      //     Animate price changes (the live-bar glide)
+      'symbol.animation.intro',              //     Reveal on load (the first-paint candle reveal)
 
       // ══ Scales tab ═════════════════════════════════════════════════
       'scales',                              // every scales.* entry (here, and Crosshair in Appearance)
@@ -247,7 +254,6 @@ new VelaWorkspace('#chart', {
       'scales.price-scale.countdown',        //     Countdown to bar close
       'scales.price-scale.bid-ask-lines',    //     Bid and ask lines
       'scales.price-scale.axis-labels',      //     Axis labels
-      'scales.price-scale.border-color',     //     Scale border color
       'symbol.timezone',                     //   Time zone group
       'canvas.margins',                      //   Margins group
       'canvas.margins.top',                  //     Top (% of pane height)
@@ -255,19 +261,13 @@ new VelaWorkspace('#chart', {
       'canvas.margins.right',                //     Right (bars after the newest bar)
 
       // ══ Advanced tab ══════════════════════════════════════════════
-      'symbol.animation',                    //   Animation group
-      'symbol.animation.zoom',               //     Animate zoom (the wheel-zoom glide)
-      'symbol.animation.pan',                //     Pan momentum (drag-release inertia + scroll glide)
-      'symbol.animation.autoscale',          //     Animate price scale (the autoscale glide)
-      'symbol.animation.price-changes',      //     Animate price changes (the live-bar glide)
-      'symbol.animation.intro',              //     Reveal on load (the first-paint candle reveal)
       // timeline marks — present once marks name groups:
       'events',                              //   Events group (one checkbox per mark group)
       'events.groups',                       //   (the same group)
       'events.groups.<group-id>',            //     a group's checkbox (the group id, kebab-cased)
 
       // ══ Widget & workspace tabs (shell-contributed) ═══════════════
-      'status-line',                         // the whole Status line tab
+      'status-line',                         // the Status line group in the Advanced tab
       'status-line.parts',                   //   Status line group (the five rows below)
       'status-line.logo',                    //     Symbol logo
       'status-line.name',                    //     Symbol name

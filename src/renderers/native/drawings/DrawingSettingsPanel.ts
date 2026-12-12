@@ -29,6 +29,7 @@ import { applyChromeTokens } from '../../shared/theme-tokens';
 import { Dialog } from '@luxalgo/vela-ui/dialog';
 import { createTabs } from '@luxalgo/vela-ui/tabs';
 import { createButton } from '@luxalgo/vela-ui/button';
+import { createInput } from '@luxalgo/vela-ui/input';
 import { Popover, closeOpenPopovers } from '@luxalgo/vela-ui/popover';
 import { buildFieldControl, fieldGrid } from '@luxalgo/vela-ui/field';
 import { TextArea } from '@luxalgo/vela-ui/text-area';
@@ -106,10 +107,14 @@ const TEXT = {
     hiddenOnEveryTimeframe: msg('drawing.settings.hiddenOnEveryTimeframe', 'Hidden on every timeframe.'),
     hiddenOnThisTimeframe: msg('drawing.settings.hiddenOnThisTimeframe', "Hidden on this chart's timeframe."),
     styles: msg('drawing.settings.styles', 'Styles'),
-    presets: msg('drawing.settings.presets', 'Presets'),
-    saved: msg('drawing.settings.saved', 'Saved'),
-    resetToDefault: msg('drawing.settings.resetToDefault', 'Reset to default'),
-    saveAsStyle: msg('drawing.settings.saveAsStyle', 'Save as style…'),
+    saveTemplateAs: msg('drawing.settings.saveTemplateAs', 'Save drawing template as…'),
+    applyDefaultTemplate: msg('drawing.settings.applyDefaultTemplate', 'Apply default drawing template'),
+    saveTemplateTitle: msg('drawing.settings.saveTemplateTitle', 'Save drawing template'),
+    newTemplateName: msg('drawing.settings.newTemplateName', 'New template name'),
+    confirmation: msg('drawing.settings.confirmation', 'Confirmation'),
+    replaceTemplate: msg('drawing.settings.replaceTemplate', 'Drawing template "{name}" already exists. Do you really want to replace it?'),
+    no: msg('drawing.settings.no', 'No'),
+    yes: msg('drawing.settings.yes', 'Yes'),
     pointTime: msg('drawing.settings.pointTime', 'Time'),
     pointPrice: msg('drawing.settings.pointPrice', 'Price'),
     pointPriceTitle: msg('drawing.settings.pointPriceTitle', 'Point {point} price'),
@@ -117,7 +122,6 @@ const TEXT = {
     levelColor: msg('drawing.settings.levelColor', 'Level {n} color'),
     styleTitle: msg('drawing.settings.styleTitle', 'Style: {name}'),
     deleteStyle: msg('drawing.settings.deleteStyle', 'Delete {name}'),
-    styleName: msg('drawing.settings.styleName', 'Style name'),
     save: msg('drawing.settings.save', 'Save'),
     normal: msg('drawing.settings.normal', 'Normal'),
 };
@@ -160,7 +164,7 @@ type Tab = (typeof TABS)[number];
 const TAB_LABEL: Record<Tab, MessageLike> = { inputs: TEXT.inputs, style: TEXT.style, text: TEXT.text, coordinates: TEXT.coordinates, visibility: TEXT.visibility };
 
 const STYLE_ID = 'vela-dsp-styles';
-const STYLE_REV = '3';
+const STYLE_REV = '5';
 
 const CHEVRON_DOWN = '<svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 4.5 3.5 3.5 3.5-3.5"/></svg>';
 const CROSS = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/></svg>';
@@ -253,18 +257,21 @@ function ensureStyles(): void {
 .vela-dsp-style > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vela-dsp-style:hover, .vela-dsp-style[aria-expanded='true'] { background: ${t.hover}; color: ${t.fg.bright}; }
 .vela-dsp-menu { min-width: 220px; max-height: 320px; overflow-y: auto; padding: 4px; display: flex; flex-direction: column; gap: 1px; }
-.vela-dsp-mh { padding: 6px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: ${t.fg.muted}; }
 .vela-dsp-mi { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 0 4px 0 8px; height: 30px; border-radius: 5px; color: inherit; }
 .vela-dsp-mi:hover, .vela-dsp-mi:focus-visible { background: ${t.hover.strong}; }
 .vela-dsp-mi[data-current] { color: ${t.fg.bright}; font-weight: 600; }
 .vela-dsp-mi > .vela-dsp-mi-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vela-dsp-mi-dot { flex: none; width: 14px; height: 14px; border-radius: ${t.radius.sm}; border: 1px solid ${t.border.strong}; }
 .vela-dsp-mi-x { all: unset; cursor: pointer; flex: none; width: 24px; height: 24px; border-radius: ${t.radius.sm}; display: flex; align-items: center; justify-content: center; color: ${t.fg.muted}; }
 .vela-dsp-mi-x:hover { background: ${t.hover}; color: ${t.danger}; }
 .vela-dsp-msep { height: 1px; background: ${t.border}; margin: 4px 0; }
-.vela-dsp-mname { display: flex; gap: 6px; padding: 4px; }
-.vela-dsp-mname > input { flex: 1; min-width: 0; height: 28px; box-sizing: border-box; padding: 0 8px; border-radius: ${t.radius.md}; border: 1px solid ${t.border.strong}; background: transparent; color: inherit; font: inherit; outline: none; }
-.vela-dsp-mname > input:focus { border-color: ${t.selected.bg}; }
+.vela-dsp-menu .vela-dsp-mi-x { visibility: hidden; }
+.vela-dsp-menu .vela-dsp-mi:hover .vela-dsp-mi-x, .vela-dsp-menu .vela-dsp-mi:focus-visible .vela-dsp-mi-x { visibility: visible; }
+.vela-dsp-tname { display: flex; flex-direction: column; gap: 6px; width: min(400px, 80vw); }
+.vela-dsp-tname-l { font-size: 13px; color: ${t.fg.muted}; }
+.vela-dsp-tname-f { position: relative; }
+.vela-dsp-tname-list { position: absolute; inset-inline: 0; top: calc(100% + 2px); z-index: ${t.z.popover}; max-height: 180px; overflow-y: auto; padding: 4px; display: flex; flex-direction: column; gap: 1px; background: ${t.surface.overlay}; border: 1px solid ${t.border}; border-radius: ${t.radius.md}; box-shadow: ${t.shadow}; }
+.vela-dsp-tname-list:where([hidden]) { display: none; }
+.vela-dsp-tname-msg { font-size: 14px; line-height: 1.5; max-width: 380px; }
 }`;
     if (!existing) document.head.appendChild(s);
 }
@@ -1063,25 +1070,37 @@ export class DrawingSettingsPanel {
                 this.menu.hide();
                 return;
             }
-            this.openStyleMenu(btn, b, all, refresh);
+            this.openStyleMenu(btn, b, refresh);
         });
         refresh();
         return { el: btn, refresh };
     }
 
-    private openStyleMenu(anchor: HTMLElement, b: Build, all: () => DrawingToolTemplate[], refresh: () => void): void {
+    /** The style menu for a trigger outside the panel (the quick toolbar's styles button), floated
+     *  in `host`; a second press closes it. `applied` runs after a style or a reset changed the drawing. */
+    toggleStyleMenu(anchor: HTMLElement, live: () => Drawing, actions: SettingsActions, host: HTMLElement, applied: () => void): void {
+        if (this.menu) {
+            this.menu.hide();
+            return;
+        }
+        this.openStyleMenu(anchor, { live, actions, rebuild: applied }, () => undefined, host, 'start');
+    }
+
+    private openStyleMenu(anchor: HTMLElement, b: Pick<Build, 'live' | 'actions' | 'rebuild'>, refresh: () => void, host: HTMLElement = this.host, align: 'start' | 'end' = 'end'): void {
         closeOpenPopovers();
+        // The quick toolbar opens this menu before any settings panel has put the styles in.
+        ensureStyles();
         const t = this.theme;
         const pop = new Popover({
             trigger: anchor,
-            host: this.host,
+            host,
             theme: t,
             position: 'absolute',
-            collisionBoundary: this.host,
+            collisionBoundary: host,
             boundaryInset: 4,
             viewportInset: 0,
             sideOffset: 6,
-            align: 'end',
+            align,
             zIndex: 6000,
             onClose: () => {
                 b.actions.preview?.(null);
@@ -1097,6 +1116,18 @@ export class DrawingSettingsPanel {
 
         const fill = (): void => {
             el.replaceChildren();
+            const action = (label: MessageLike, run: () => void): HTMLElement => {
+                const row = document.createElement('button');
+                row.type = 'button';
+                row.className = 'vela-dsp-mi';
+                row.setAttribute('role', 'menuitem');
+                row.appendChild(menuText(this.t(label)));
+                row.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    run();
+                });
+                return row;
+            };
             const builtins = builtinToolTemplates(b.live().type);
             const saved = b.actions.templates?.() ?? [];
             const item = (tpl: DrawingToolTemplate, removable: boolean): HTMLElement => {
@@ -1105,13 +1136,10 @@ export class DrawingSettingsPanel {
                 row.className = 'vela-dsp-mi';
                 row.setAttribute('role', 'menuitem');
                 if (matchesTemplate(b.live(), tpl.settings)) row.dataset.current = '';
-                const dot = document.createElement('span');
-                dot.className = 'vela-dsp-mi-dot';
-                dot.style.background = templateColor(tpl.settings) ?? 'transparent';
                 const name = document.createElement('span');
                 name.className = 'vela-dsp-mi-t';
                 name.textContent = this.templateName(tpl);
-                row.append(dot, name);
+                row.append(name);
                 if (removable) {
                     const x = document.createElement('span');
                     x.className = 'vela-dsp-mi-x';
@@ -1137,27 +1165,28 @@ export class DrawingSettingsPanel {
                 });
                 return row;
             };
-            if (builtins.length) {
-                el.appendChild(menuHeading(this.t(TEXT.presets)));
-                for (const tpl of builtins) el.appendChild(item(tpl, false));
+            const save = b.actions.saveTemplate;
+            if (save) {
+                el.appendChild(
+                    action(TEXT.saveTemplateAs, () => {
+                        pop.hide();
+                        this.askTemplateName(host, saved.map((tpl) => tpl.name), (name) => {
+                            save(name);
+                            refresh();
+                        });
+                    }),
+                );
             }
-            if (saved.length) {
-                el.appendChild(menuHeading(this.t(TEXT.saved)));
-                for (const tpl of saved) el.appendChild(item(tpl, true));
-            }
+            el.appendChild(
+                action(TEXT.applyDefaultTemplate, () => {
+                    b.actions.resetSettings();
+                    pop.hide();
+                    b.rebuild();
+                }),
+            );
             if (builtins.length || saved.length) el.appendChild(separator());
-            if (b.actions.saveTemplate) el.appendChild(this.saveRow(b, fill, refresh));
-            const reset = document.createElement('button');
-            reset.type = 'button';
-            reset.className = 'vela-dsp-mi';
-            reset.setAttribute('role', 'menuitem');
-            reset.appendChild(menuText(this.t(TEXT.resetToDefault)));
-            reset.addEventListener('click', () => {
-                b.actions.resetSettings();
-                pop.hide();
-                b.rebuild();
-            });
-            el.appendChild(reset);
+            for (const tpl of builtins) el.appendChild(item(tpl, false));
+            for (const tpl of saved) el.appendChild(item(tpl, true));
         };
         fill();
         anchor.setAttribute('aria-expanded', 'true');
@@ -1170,43 +1199,137 @@ export class DrawingSettingsPanel {
         return tpl.label ? this.t(tpl.label) : tpl.name;
     }
 
-    /** "Save as style…": a menu row that turns into a name field. */
-    private saveRow(b: Build, refill: () => void, refresh: () => void): HTMLElement {
-        const wrap = document.createElement('div');
-        const start = document.createElement('button');
-        start.type = 'button';
-        start.className = 'vela-dsp-mi';
-        start.setAttribute('role', 'menuitem');
-        start.appendChild(menuText(this.t(TEXT.saveAsStyle)));
-        start.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const form = document.createElement('div');
-            form.className = 'vela-dsp-mname';
-            const input = document.createElement('input');
-            input.type = 'text';
-            input.placeholder = this.t(TEXT.styleName);
-            input.maxLength = 60;
-            input.setAttribute('aria-label', this.t(TEXT.styleName));
-            const save = button(this.t(TEXT.save), true, () => commit());
-            save.style.height = '28px';
-            const commit = (): void => {
-                const name = input.value.trim();
-                if (!name) return;
-                b.actions.saveTemplate?.(name);
-                refill();
-                refresh();
+    /**
+     * Ask for a template's name in a modal: the saved names a typed text matches drop down under
+     * the field, Save stays off while the name is blank, and a name already saved asks first
+     * whether to replace that template.
+     */
+    private askTemplateName(host: HTMLElement, existing: readonly string[], onSave: (name: string) => void): void {
+        ensureStyles();
+        const doc = host.ownerDocument;
+        const body = doc.createElement('div');
+        body.className = 'vela-dsp-tname';
+        const label = doc.createElement('label');
+        label.className = 'vela-dsp-tname-l';
+        label.textContent = this.t(TEXT.newTemplateName);
+        const wrap = doc.createElement('div');
+        wrap.className = 'vela-dsp-tname-f';
+        const field = createInput({ fill: true });
+        const input = field.input;
+        input.maxLength = 60;
+        input.autocomplete = 'off';
+        input.id = `vela-dsp-tname-${Math.random().toString(36).slice(2)}`;
+        label.htmlFor = input.id;
+        const list = doc.createElement('div');
+        list.className = 'vela-dsp-tname-list vela-dsp-menu';
+        list.setAttribute('role', 'listbox');
+        list.hidden = true;
+        wrap.append(field.el, list);
+        body.append(label, wrap);
+
+        const suggest = (): void => {
+            const q = input.value.trim().toLowerCase();
+            const hits = q ? existing.filter((n) => n.toLowerCase().includes(q)) : [];
+            list.replaceChildren(
+                ...hits.map((name) => {
+                    const row = doc.createElement('button');
+                    row.type = 'button';
+                    row.className = 'vela-dsp-mi';
+                    row.setAttribute('role', 'option');
+                    row.appendChild(menuText(name));
+                    // Before the field's blur, which would hide the list under the pointer.
+                    row.addEventListener('pointerdown', (e) => e.preventDefault());
+                    row.addEventListener('click', () => {
+                        input.value = name;
+                        sync();
+                        input.focus();
+                    });
+                    return row;
+                }),
+            );
+            list.hidden = hits.length === 0;
+        };
+        const submit = (): void => {
+            const name = input.value.trim();
+            if (!name) return;
+            const done = (): void => {
+                dialog.hide();
+                onSave(name);
             };
-            input.addEventListener('keydown', (ev) => {
-                ev.stopPropagation();
-                if (ev.key === 'Enter') commit();
-                if (ev.key === 'Escape') refill();
+            if (!existing.includes(name)) return done();
+            // The question takes the name dialog's place; No brings it back.
+            dialog.panel.style.visibility = 'hidden';
+            this.confirmReplace(host, name, done, () => {
+                dialog.panel.style.visibility = '';
+                input.focus();
             });
-            form.append(input, save);
-            wrap.replaceChildren(form);
-            input.focus();
+        };
+        const saveBtn = button(this.t(TEXT.save), true, submit);
+        const sync = (): void => {
+            saveBtn.disabled = !input.value.trim();
+            suggest();
+        };
+        input.addEventListener('input', sync);
+        input.addEventListener('blur', () => (list.hidden = true));
+        input.addEventListener('keydown', (e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') submit();
         });
-        wrap.appendChild(start);
-        return wrap;
+        const dialog: Dialog = new Dialog({
+            host,
+            title: this.t(TEXT.saveTemplateTitle),
+            modal: true,
+            initialFocusEl: () => input,
+            content: body,
+            footer: (foot) => {
+                foot.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;';
+                foot.append(button(this.t(TEXT.cancel), false, () => dialog.hide()), saveBtn);
+            },
+            align: 'center',
+            onOpenChange: (open) => {
+                if (!open) queueMicrotask(() => dialog.destroy());
+            },
+        });
+        // The saved names drop down past the dialog's edge, over its footer.
+        dialog.panel.style.overflow = 'visible';
+        dialog.body.style.overflow = 'visible';
+        sync();
+        dialog.show();
+        // The menu that opened this hands focus back to its button as it closes, after the dialog's own focus.
+        requestAnimationFrame(() => input.focus());
+    }
+
+    /** "Replace it?": Yes runs `onYes`; No, Escape or the close button run `onNo`. */
+    private confirmReplace(host: HTMLElement, name: string, onYes: () => void, onNo: () => void): void {
+        let yes = false;
+        const text = host.ownerDocument.createElement('p');
+        text.className = 'vela-dsp-tname-msg';
+        text.style.margin = '0';
+        text.textContent = this.t(TEXT.replaceTemplate, { name });
+        const dialog: Dialog = new Dialog({
+            host,
+            title: this.t(TEXT.confirmation),
+            modal: true,
+            align: 'center',
+            content: text,
+            footer: (foot) => {
+                foot.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;';
+                foot.append(
+                    button(this.t(TEXT.no), false, () => dialog.hide()),
+                    button(this.t(TEXT.yes), true, () => {
+                        yes = true;
+                        dialog.hide();
+                        onYes();
+                    }),
+                );
+            },
+            onOpenChange: (open) => {
+                if (open) return;
+                if (!yes) onNo();
+                queueMicrotask(() => dialog.destroy());
+            },
+        });
+        dialog.show();
     }
 
     // ── controls ──
@@ -1530,13 +1653,6 @@ function chips(...items: HTMLElement[]): HTMLElement {
     return el;
 }
 
-function menuHeading(text: string): HTMLElement {
-    const el = document.createElement('div');
-    el.className = 'vela-dsp-mh';
-    el.textContent = text;
-    return el;
-}
-
 function separator(): HTMLElement {
     const el = document.createElement('div');
     el.className = 'vela-dsp-msep';
@@ -1618,9 +1734,4 @@ function matchesTemplate(d: Drawing, s: DrawingToolDefaults): boolean {
     const props = d.serialize().props ?? {};
     for (const [k, v] of Object.entries(s.props ?? {})) if (!same(props[k], v)) return false;
     return Object.keys(s.style ?? {}).length + Object.keys(s.text ?? {}).length + Object.keys(s.props ?? {}).length > 0;
-}
-
-/** The color a style is best recognized by, for its menu swatch. */
-function templateColor(s: DrawingToolDefaults): string | undefined {
-    return s.style?.lineColor ?? s.style?.fillColor ?? s.text?.color;
 }

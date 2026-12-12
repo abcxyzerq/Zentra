@@ -10,6 +10,7 @@ import { kindFor, mirrorExit, pendingSeed, ticket as ticketLines, type TicketEdi
 import { injectStyles } from '../../src/ui';
 import { formatPrice, money } from '../lib/format';
 import { el } from '../lib/dom';
+import { createSelect } from '@luxalgo/vela-ui/select';
 import { readJson, writeJson } from '../lib/storage';
 
 /** How long an armed (first-clicked) button waits for its confirming click. */
@@ -18,8 +19,8 @@ const CONFIRM_MS = 5_000;
 const RESULT_MS = 1_600;
 
 const SIZING: Record<SizingMode, { label: string; presets: number[]; initial: number }> = {
-    'risk-percent': { label: 'Risk %', presets: [0.5, 1, 2, 3], initial: 1 },
-    'risk-money': { label: 'Amount', presets: [10, 25, 50, 100], initial: 50 },
+    'risk-percent': { label: 'Risk % of balance', presets: [0.5, 1, 2, 3], initial: 1 },
+    'risk-money': { label: 'Risk amount', presets: [10, 25, 50, 100], initial: 50 },
     lots: { label: 'Lots', presets: [0.01, 0.1, 0.5, 1], initial: 0.1 },
 };
 
@@ -43,36 +44,54 @@ function saveSizing(mode: SizingMode, values: Record<SizingMode, number>): void 
 }
 
 const STYLE = `
-.vela-trade { display:flex; flex-direction:column; gap:12px; padding:12px; height:100%; box-sizing:border-box; overflow:auto; font:12px/1.4 var(--vela-font, sans-serif); color:var(--vela-fg); font-variant-numeric:tabular-nums; }
+.vela-trade { display:flex; flex-direction:column; gap:10px; padding:14px; height:100%; box-sizing:border-box; overflow:auto; font:13px/1.4 var(--vela-font, sans-serif); color:var(--vela-fg); font-variant-numeric:tabular-nums;
+    --vt-warn:#e3a13b; }
+/* The header badge sits outside the panel body, so it takes the tones too. */
+.vela-trade, .vt-acct {
+    /* Gains and losses as text: the candle colors pulled toward the ink, so they read on the panel. */
+    --vt-pos:color-mix(in srgb, var(--vela-up) 65%, var(--vela-fg-bright)); --vt-neg:color-mix(in srgb, var(--vela-down) 70%, var(--vela-fg-bright));
+    --vt-pos-bg:color-mix(in srgb, var(--vela-up) 14%, var(--vela-surface-elev)); --vt-neg-bg:color-mix(in srgb, var(--vela-down) 14%, var(--vela-surface-elev)); }
 :where(.vela-trade) button { font:inherit; color:inherit; cursor:pointer; }
 .vela-trade button:focus-visible, .vt-input:focus-within { outline:none; box-shadow:0 0 0 2px var(--vela-focus); }
 .vt-acct { display:flex; align-items:center; gap:6px; color:var(--vela-fg-muted); white-space:nowrap; }
-.vt-acct > span:last-child, .vt-side b, .vt-spread, .vt-input input, .vt-stats b, .vt-item .vt-pl { font-family:var(--vd-mono, inherit); }
-.vt-badge { font-size:10px; font-weight:600; letter-spacing:.05em; padding:1px 5px; border-radius:var(--vela-radius-sm, 4px); background:var(--vela-active); color:var(--vela-fg-bright); }
-.vt-badge[data-mode=real] { background:color-mix(in srgb, var(--vela-danger) 22%, transparent); color:var(--vela-danger); }
+.vt-badge { font-size:11px; font-weight:400; padding:2px 8px; border-radius:999px; background:var(--vela-active); color:var(--vela-fg-bright); }
+.vt-badge[data-mode=real] { background:var(--vt-neg-bg); color:var(--vt-neg); }
+.vela-trade .vt-loss { color:var(--vt-neg); }
+.vela-trade .vt-gain { color:var(--vt-pos); }
 
-.vt-sides { position:relative; display:grid; grid-template-columns:1fr 1fr; gap:2px; }
-.vt-side { display:flex; flex-direction:column; gap:1px; padding:7px 10px; border:1px solid var(--vela-border); background:var(--vela-surface-elev); text-align:left; transition:background-color .12s, border-color .12s; }
-.vt-side[data-side=sell] { border-radius:var(--vela-radius-md, 6px) 0 0 var(--vela-radius-md, 6px); }
-.vt-side[data-side=buy] { border-radius:0 var(--vela-radius-md, 6px) var(--vela-radius-md, 6px) 0; align-items:flex-end; text-align:right; }
-.vt-side span { font-size:11px; color:var(--vela-fg-muted); }
-.vt-side b { font-size:15px; font-weight:600; }
-.vt-side[data-side=sell] b { color:var(--vela-down); }
-.vt-side[data-side=buy] b { color:var(--vela-up); }
-.vt-side b { padding:0 3px; margin:0 -3px; border-radius:2px; }
+.vt-card { display:flex; flex-direction:column; padding:12px; border-radius:10px; background:var(--vela-surface-sunken); }
+.vt-card-top { display:flex; justify-content:space-between; gap:8px; font-size:12px; color:var(--vela-fg-muted); }
+.vt-value { display:flex; align-items:baseline; gap:8px; }
+.vt-value b { font-size:24px; font-weight:500; line-height:1.25; color:var(--vela-fg-bright); }
+.vt-value em { font-style:normal; font-size:12px; color:var(--vela-fg-muted); }
+.vt-card-sub { display:flex; flex-wrap:wrap; gap:0 4px; font-size:12px; color:var(--vela-fg-muted); }
+.vt-meter { margin-top:8px; }
+.vt-meter > div:first-child { display:flex; justify-content:space-between; gap:8px; font-size:11px; color:var(--vela-fg-muted); }
+.vt-meter b { font-weight:400; color:var(--vela-fg-muted); }
+.vt-bar { height:4px; margin-top:3px; border-radius:2px; background:var(--vela-border); overflow:hidden; }
+.vt-bar > i { display:block; width:0; height:100%; border-radius:inherit; background:var(--vt-pos); transition:width .2s ease-out, background-color .2s; }
+.vt-bar[data-level=warn] > i { background:var(--vt-warn); }
+.vt-bar[data-level=high] > i { background:var(--vela-danger); }
+
+.vt-sides { position:relative; display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.vt-side { display:flex; flex-direction:column; padding:8px 10px; border:1px solid color-mix(in srgb, currentColor 40%, transparent); border-radius:10px; text-align:left; transition:background-color .12s, border-color .12s, box-shadow .12s; }
+.vt-side[data-side=sell] { background:var(--vt-neg-bg); color:var(--vt-neg); }
+.vt-side[data-side=buy] { background:var(--vt-pos-bg); color:var(--vt-pos); align-items:flex-end; text-align:right; }
+.vt-side[data-side=sell]:hover { background:color-mix(in srgb, var(--vela-down) 22%, var(--vela-surface-elev)); }
+.vt-side[data-side=buy]:hover { background:color-mix(in srgb, var(--vela-up) 22%, var(--vela-surface-elev)); }
+.vt-side[aria-pressed=true] { border-color:currentColor; box-shadow:inset 0 0 0 1px currentColor; }
+.vt-side span { font-size:11px; }
+.vt-side b { font-size:13px; font-weight:500; padding:0 3px; margin:0 -3px; border-radius:2px; }
 .vt-side b[data-tick=up] { animation:vt-tick-up .7s ease-out; }
 .vt-side b[data-tick=down] { animation:vt-tick-down .7s ease-out; }
 @keyframes vt-tick-up { from { background:color-mix(in srgb, var(--vela-up) 38%, transparent); } }
 @keyframes vt-tick-down { from { background:color-mix(in srgb, var(--vela-down) 38%, transparent); } }
-.vt-side:hover { background:var(--vela-hover); }
-.vt-side[aria-pressed=true][data-side=sell] { background:color-mix(in srgb, var(--vela-down) 18%, var(--vela-surface-elev)); border-color:var(--vela-down); }
-.vt-side[aria-pressed=true][data-side=buy] { background:color-mix(in srgb, var(--vela-up) 18%, var(--vela-surface-elev)); border-color:var(--vela-up); }
-.vt-spread { position:absolute; left:50%; top:50%; translate:-50% -50%; padding:0 5px; font-size:10px; line-height:16px; border-radius:var(--vela-radius-sm, 4px); background:var(--vela-surface); border:1px solid var(--vela-border); color:var(--vela-fg-muted); pointer-events:none; }
+.vt-spread { position:absolute; left:50%; top:50%; translate:-50% -50%; padding:1px 6px; font-size:10px; line-height:14px; border-radius:999px; background:var(--vela-surface-elev); border:1px solid var(--vela-border); color:var(--vela-fg-muted); pointer-events:none; }
 
-.vt-seg { display:flex; gap:2px; padding:2px; border-radius:var(--vela-radius-md, 6px); background:var(--vela-surface-sunken); }
-.vt-seg button { flex:1; padding:5px 0; border:0; border-radius:var(--vela-radius-sm, 4px); background:transparent; color:var(--vela-fg-muted); font-weight:500; transition:background-color .12s, color .12s; }
+.vt-seg { display:flex; gap:4px; padding:3px; border-radius:999px; background:var(--vela-surface-sunken); font-size:12px; }
+.vt-seg button { flex:1; padding:3px 0; border:0; border-radius:999px; background:transparent; color:var(--vela-fg-muted); transition:background-color .12s, color .12s; }
 .vt-seg button:hover { color:var(--vela-fg); }
-.vt-seg button[aria-selected=true] { background:var(--vela-surface-elev); color:var(--vela-fg-bright); box-shadow:0 1px 2px rgb(0 0 0 / .3); animation:vt-seg-in .32s var(--vd-spring, ease-out); }
+.vt-seg button[aria-selected=true] { background:var(--vela-surface-elev); color:var(--vela-fg-bright); animation:vt-seg-in .32s var(--vd-spring, ease-out); }
 @keyframes vt-seg-in { from { scale:.9; opacity:.5; } }
 
 .vt-field { display:flex; flex-direction:column; gap:5px; min-width:0; }
@@ -81,7 +100,7 @@ const STYLE = `
 .vt-label > .vt-link { margin-left:auto; }
 .vt-link { border:0; padding:0; background:none; color:var(--vela-fg-muted); }
 .vt-link:hover { color:var(--vela-fg-bright); }
-.vt-input { display:flex; align-items:center; border:1px solid var(--vela-border); border-radius:var(--vela-radius-md, 6px); background:var(--vela-surface-sunken); transition:border-color .12s, opacity .12s; }
+.vt-input { display:flex; align-items:center; border:1px solid var(--vela-border); border-radius:8px; background:var(--vela-surface-sunken); transition:border-color .12s, opacity .12s; }
 .vt-input:hover { border-color:var(--vela-border-strong); }
 .vt-input input { flex:1; min-width:0; padding:7px 9px; border:0; outline:0; background:transparent; color:var(--vela-fg-bright); font:inherit; font-size:13px; }
 .vt-input input::-webkit-inner-spin-button, .vt-input input::-webkit-outer-spin-button { appearance:none; margin:0; }
@@ -89,29 +108,53 @@ const STYLE = `
 .vt-input em { padding-right:9px; font-style:normal; font-size:11px; color:var(--vela-fg-faint); white-space:nowrap; }
 .vt-input.vt-flash { animation:vt-flash .7s ease-out; }
 @keyframes vt-flash { from { border-color:var(--vela-accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--vela-accent) 35%, transparent); } }
-.vt-chips { display:flex; gap:4px; }
-.vt-chips button { flex:1; padding:3px 0; border:1px solid var(--vela-border); border-radius:var(--vela-radius-sm, 4px); background:transparent; color:var(--vela-fg-muted); font-size:11px; transition:border-color .12s, color .12s, background-color .12s; }
+
+.vt-size, .vt-exit { display:flex; flex-direction:column; min-width:0; border:1px solid var(--vela-border); border-radius:10px; background:transparent; transition:border-color .12s; }
+.vt-size { padding:10px; }
+.vt-size:focus-within, .vt-exit:focus-within { border-color:var(--vela-accent); }
+.vt-size .vt-input, .vt-exit .vt-input { border:0; border-radius:4px; background:transparent; box-shadow:none; }
+.vt-size-top { display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0; font-size:12px; }
+.vt-size-top > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11.5px; color:var(--vela-fg-muted); }
+/* The sizing mode reads as a line of text with a chevron, not a boxed field. */
+.vt-size-top .vela-select-trigger { height:auto; min-height:0; padding:0 16px 0 0; gap:4px; border:0; background:none; box-shadow:none; font-size:12px; font-weight:500; color:var(--vela-fg-bright); }
+.vt-size-top .vela-select-trigger:hover { background:none; color:var(--vela-accent); }
+.vt-size-top .vela-select-chevron { right:0; opacity:1; color:var(--vela-fg-muted); }
+.vt-size-top .vela-select { width:auto; min-width:0; }
+.vt-size-top .vela-select-sizer { display:none; }
+.vt-size .vt-input { justify-content:flex-start; gap:4px; margin-top:2px; }
+.vt-size .vt-input input { flex:none; field-sizing:content; min-width:1ch; max-width:100%; padding:0; font-size:22px; font-weight:500; line-height:1.25; }
+.vt-size .vt-input em { padding:0; font-size:13px; color:var(--vela-fg-muted); }
+.vt-chips { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
+.vt-chips button { flex:none; padding:3px 9px; border:1px solid var(--vela-border); border-radius:999px; background:transparent; color:var(--vela-fg); font-size:11px; transition:border-color .12s, color .12s, background-color .12s; }
 .vt-chips button:hover { color:var(--vela-fg-bright); border-color:var(--vela-border-strong); }
-.vt-chips button[aria-pressed=true] { border-color:var(--vela-accent); color:var(--vela-fg-bright); background:color-mix(in srgb, var(--vela-accent) 15%, transparent); animation:vt-seg-in .32s var(--vd-spring, ease-out); }
+.vt-chips button[aria-pressed=true] { border-color:transparent; background:var(--vela-fg-bright); color:var(--vela-surface-elev); animation:vt-seg-in .32s var(--vd-spring, ease-out); }
 
-.vt-exits { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.vt-exits { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.vt-exit { padding:8px 10px; }
+.vt-exit .vt-label { min-height:0; font-size:11px; }
+.vt-exit[data-exit=sl] .vt-label { color:var(--vt-neg); }
+.vt-exit[data-exit=tp] .vt-label { color:var(--vt-pos); }
+.vt-exit .vt-input input { padding:0; font-size:13px; font-weight:500; }
+.vt-exit small { min-height:15px; font-size:11px; color:var(--vela-fg-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
-.vt-stats { display:grid; grid-template-columns:repeat(3, 1fr); gap:1px; overflow:hidden; border:1px solid var(--vela-border); border-radius:var(--vela-radius-md, 6px); background:var(--vela-border); }
-.vt-stats div { display:flex; flex-direction:column; gap:1px; padding:6px 9px; background:var(--vela-surface-elev); }
-.vt-stats span { font-size:10px; letter-spacing:.04em; text-transform:uppercase; color:var(--vela-fg-muted); }
-.vt-stats b { font-size:13px; font-weight:600; color:var(--vela-fg-bright); }
-.vela-trade .vt-loss { color:var(--vela-down); }
-.vela-trade .vt-gain { color:var(--vela-up); }
+.vt-rr { display:flex; align-items:center; gap:8px; font-size:12px; }
+.vt-rr:where([hidden]) { display:none; }
+.vt-rr > span { color:var(--vela-fg-muted); }
+.vt-rr > div { flex:1; display:flex; height:6px; overflow:hidden; border-radius:3px; }
+.vt-rr > div > i { flex:1 1 0; min-width:4px; transition:flex-grow .2s ease-out; }
+.vt-rr > div > i:first-child { background:var(--vt-neg); }
+.vt-rr > div > i:last-child { background:var(--vt-pos); }
+.vt-rr b { font-weight:500; color:var(--vela-fg-bright); }
 .vt-msg:where(:not([hidden])) { display:flex; gap:6px; align-items:baseline; color:var(--vela-danger); font-size:11.5px; }
 .vt-msg::before { content:''; flex:none; width:6px; height:6px; border-radius:50%; background:currentColor; translate:0 -1px; }
 
-.vt-submit { position:relative; overflow:hidden; display:flex; flex-direction:column; align-items:center; gap:1px; min-height:46px; justify-content:center; padding:7px 12px; border:0; border-radius:var(--vela-radius-md, 6px); color:#fff; transition:filter .12s, background-color .15s; }
-.vt-submit[data-side=buy] { background:var(--vela-up); }
-.vt-submit[data-side=sell] { background:var(--vela-down); }
-.vt-submit b { font-size:13.5px; font-weight:600; }
+.vt-submit { position:relative; overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:10px; border:0; border-radius:10px; color:#fff; transition:filter .12s, background-color .15s, opacity .15s; }
+.vt-submit[data-side=buy] { background:var(--vt-pos); }
+.vt-submit[data-side=sell] { background:var(--vt-neg); }
+.vt-submit b { font-size:13px; font-weight:500; }
 .vt-submit small { font-size:11px; opacity:.85; }
 .vt-submit:hover:not(:disabled) { filter:brightness(1.08); }
-.vt-submit:disabled { opacity:.38; cursor:not-allowed; }
+.vt-submit:disabled { opacity:.45; cursor:not-allowed; }
 .vt-submit[data-state=armed] { animation:vt-pulse 1s ease-in-out infinite; }
 .vt-submit[data-state=done] { animation:vt-pop .35s ease-out; }
 .vt-submit[data-state=fail] { animation:vt-shake .4s ease-in-out; }
@@ -124,35 +167,43 @@ const STYLE = `
 @keyframes vt-shake { 20%, 60% { transform:translateX(-4px); } 40%, 80% { transform:translateX(4px); } }
 @keyframes vt-spin { to { transform:rotate(360deg); } }
 
-.vt-list { display:flex; flex-direction:column; gap:6px; }
-.vt-item { animation:vt-item-in .36s var(--vd-spring, ease-out) backwards; display:grid; grid-template-columns:1fr auto auto; grid-template-areas:"t pl x" "s s x"; align-items:center; column-gap:8px; row-gap:2px; padding:7px 8px 7px 10px; border:1px solid var(--vela-border); border-radius:var(--vela-radius-md, 6px); background:var(--vela-surface-elev); }
-.vt-item .vt-t { grid-area:t; display:flex; align-items:center; gap:6px; color:var(--vela-fg-bright); font-weight:600; }
-.vt-item .vt-s { grid-area:s; color:var(--vela-fg-muted); font-size:11px; }
-.vt-item .vt-pl { grid-area:pl; font-weight:600; }
-.vt-tag { padding:0 5px; border-radius:3px; font-size:10px; font-weight:600; line-height:16px; text-transform:uppercase; }
-.vt-tag[data-side=buy] { background:color-mix(in srgb, var(--vela-up) 18%, transparent); color:var(--vela-up); }
-.vt-tag[data-side=sell] { background:color-mix(in srgb, var(--vela-down) 18%, transparent); color:var(--vela-down); }
-.vt-x { grid-area:x; position:relative; overflow:hidden; min-width:26px; height:26px; padding:0 6px; border:1px solid transparent; border-radius:var(--vela-radius-sm, 4px); background:transparent; color:var(--vela-fg-muted); font-size:15px; line-height:1; transition:background-color .12s, color .12s, border-color .12s; }
+.vt-tabbar { display:flex; align-items:flex-end; gap:12px; margin-top:2px; border-bottom:1px solid var(--vela-border); font-size:12px; }
+.vt-seg.vt-tabs { gap:12px; padding:0; border-radius:0; background:none; }
+.vt-tabs button { flex:none; margin-bottom:-1px; padding:0 0 6px; border-bottom:2px solid transparent; border-radius:0; }
+.vt-tabs button[aria-selected=true] { border-bottom-color:var(--vela-fg-bright); background:none; animation:none; }
+.vt-tabbar > em { margin-left:auto; padding-bottom:6px; font-style:normal; font-size:11px; color:var(--vela-fg-muted); }
+.vt-list { display:flex; flex-direction:column; gap:4px; }
+.vt-item { animation:vt-item-in .36s var(--vd-spring, ease-out) backwards; display:grid; grid-template-columns:auto minmax(0, 1fr) auto auto; grid-template-areas:"g t pl x" "g s pl x"; align-items:center; column-gap:8px; padding:6px 4px 6px 8px; border:1px solid var(--vela-border); border-radius:8px; background:transparent; }
+.vt-item .vt-tag { grid-area:g; }
+.vt-item .vt-t { grid-area:t; min-width:0; color:var(--vela-fg-bright); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.vt-item .vt-s { grid-area:s; min-width:0; color:var(--vela-fg-muted); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.vt-item .vt-pl { grid-area:pl; font-weight:500; }
+.vt-tag { padding:1px 6px; border-radius:4px; font-size:11px; text-transform:uppercase; white-space:nowrap; }
+.vt-tag[data-side=buy] { background:var(--vt-pos-bg); color:var(--vt-pos); }
+.vt-tag[data-side=sell] { background:var(--vt-neg-bg); color:var(--vt-neg); }
+.vt-x { grid-area:x; position:relative; overflow:hidden; min-width:24px; height:24px; padding:0 5px; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--vela-fg-muted); font-size:15px; line-height:1; transition:background-color .12s, color .12s, border-color .12s; }
 .vt-x:hover { background:var(--vela-hover); color:var(--vela-fg-bright); }
 .vt-x[data-armed] { border-color:var(--vela-danger); background:color-mix(in srgb, var(--vela-danger) 18%, transparent); color:var(--vela-danger); font-size:11px; font-weight:600; }
 .vt-x[data-armed] .vt-drain { height:2px; background:var(--vela-danger); }
-.vt-guards { border:1px solid var(--vela-border); border-radius:var(--vela-radius-md, 6px); background:var(--vela-surface-elev); }
-.vt-guards summary { display:flex; align-items:center; gap:6px; padding:7px 10px; cursor:pointer; color:var(--vela-fg-muted); list-style:none; }
+.vt-guards { margin-top:2px; border-top:1px solid var(--vela-border); }
+.vt-guards summary { display:flex; align-items:center; gap:6px; padding:10px 0 2px; cursor:pointer; color:var(--vela-fg-muted); font-size:12px; list-style:none; }
 .vt-guards summary::-webkit-details-marker { display:none; }
-.vt-guards summary::after { content:'▾'; margin-left:auto; transition:rotate .15s; }
-.vt-guards:not([open]) summary::after { rotate:-90deg; }
+.vt-guards summary::before { content:''; width:5px; height:5px; margin:0 3px 0 1px; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; rotate:-45deg; transition:rotate .15s; }
+.vt-guards[open] summary::before { rotate:45deg; }
 .vt-guards summary:hover { color:var(--vela-fg-bright); }
-.vt-guards summary b { font-weight:500; color:var(--vela-fg); }
-.vt-guards summary .vt-badge:where(:not([hidden])) { background:color-mix(in srgb, var(--vela-accent) 22%, transparent); color:var(--vela-fg-bright); }
-.vt-guard { padding:3px 10px 3px 30px; text-indent:-20px; line-height:22px; }
+.vt-guards summary b { font-weight:400; }
+.vt-guards summary .vt-badge { margin-left:auto; }
+.vt-guards summary .vt-badge[data-state=clear] { background:var(--vt-pos-bg); color:var(--vt-pos); }
+.vt-guards summary .vt-badge[data-state=block] { background:var(--vt-neg-bg); color:var(--vela-danger); }
+.vt-guard { padding:3px 0 3px 20px; text-indent:-20px; line-height:22px; font-size:12px; }
 .vt-guard label { cursor:pointer; }
 .vt-guard input[type=checkbox] { margin:0 6px 0 0; vertical-align:-2px; accent-color:var(--vela-accent); }
-.vt-guard input[type=number] { width:46px; margin:0 5px; padding:1px 5px; text-indent:0; border:1px solid var(--vela-border); border-radius:var(--vela-radius-sm, 4px); background:var(--vela-surface-sunken); color:var(--vela-fg-bright); font:inherit; font-family:var(--vd-mono, inherit); }
+.vt-guard input[type=number] { width:46px; margin:0 5px; padding:1px 5px; text-indent:0; border:1px solid var(--vela-border); border-radius:4px; background:var(--vela-surface-sunken); color:var(--vela-fg-bright); font:inherit; }
 .vt-guard input[type=number]:disabled { opacity:.45; }
 .vt-guard span { color:var(--vela-fg-muted); }
-.vt-guard-status { display:flex; flex-direction:column; gap:2px; margin-top:4px; padding:6px 10px 8px; border-top:1px solid var(--vela-border); color:var(--vela-fg-muted); font-size:11px; }
+.vt-guard-status { display:flex; flex-direction:column; gap:2px; margin-top:4px; padding:6px 0 4px; border-top:1px solid var(--vela-border); color:var(--vela-fg-muted); font-size:11px; }
 .vt-guard-status:empty { display:none; }
-.vt-empty { padding:14px 0; border:1px dashed var(--vela-border); border-radius:var(--vela-radius-md, 6px); color:var(--vela-fg-faint); text-align:center; }
+.vt-empty { padding:14px 0; border:1px dashed var(--vela-border); border-radius:8px; color:var(--vela-fg-faint); font-size:12px; text-align:center; }
 @media (prefers-reduced-motion: reduce) { .vela-trade *, .vela-trade *::before, .vela-trade *::after { animation:none !important; transition:none !important; } }
 `;
 
@@ -164,6 +215,8 @@ interface Done {
     text?: string;
 }
 const num = (input: HTMLInputElement): number => (input.value.trim() === '' ? 0 : Number(input.value));
+const signed = (v: number): string => `${v > 0 ? '+' : v < 0 ? '−' : ''}${money(Math.abs(v))}`;
+const tone = (v: number): string => (v > 0 ? 'vt-gain' : v < 0 ? 'vt-loss' : '');
 
 interface Ticket {
     type: Mt5OrderType;
@@ -255,10 +308,26 @@ export function registerTradePanel(router: TradeRouter, guard?: TradeGuard): voi
             let result: { state: 'done' | 'fail'; text: string; timer: ReturnType<typeof setTimeout> } | null = null;
             const sizeValues = saved.values;
 
-            // ── header: account ──
+            // ── header: the account the orders go to ──
             const badge = el('span', { className: 'vt-badge' });
-            const acct = el('span');
-            header.slot.append(el('span', { className: 'vt-acct' }, badge, acct));
+            header.slot.append(el('span', { className: 'vt-acct' }, badge));
+
+            // ── the account at a glance: equity, balance, open result, and the day's loss room ──
+            const equity = el('b');
+            const currency = el('em');
+            const balanceText = el('span');
+            const floating = el('span');
+            const today = el('span');
+            const dayLeft = el('b');
+            const dayFill = el('i');
+            const dayBar = el('div', { className: 'vt-bar' }, dayFill);
+            const dayMeter = el('div', { className: 'vt-meter' }, el('div', {}, el('span', { textContent: 'Daily loss guard' }), dayLeft), dayBar);
+            const card = el('div', { className: 'vt-card' },
+                el('div', { className: 'vt-card-top' }, el('span', { textContent: 'Equity' }), balanceText),
+                el('div', { className: 'vt-value' }, equity, currency),
+                el('div', { className: 'vt-card-sub' }, floating, today),
+                dayMeter,
+            );
 
             // ── side tiles ──
             const tile = (s: 'buy' | 'sell'): { btn: HTMLButtonElement; price: HTMLElement } => {
@@ -350,41 +419,52 @@ export function registerTradePanel(router: TradeRouter, guard?: TradeGuard): voi
             const priceField = el('div', { className: 'vt-field' }, el('div', { className: 'vt-label' }, el('span', { textContent: 'Price' }), priceHint), field(price));
 
             // ── size ──
-            const modes = segmented<SizingMode>([['risk-percent', SIZING['risk-percent'].label], ['risk-money', SIZING['risk-money'].label], ['lots', SIZING.lots.label]], (m) => {
-                sizeValues[mode] = num(size);
-                mode = m;
-                size.value = String(sizeValues[m]);
-                edit();
+            const modes = createSelect({
+                options: (Object.keys(SIZING) as SizingMode[]).map((m) => ({ value: m, label: SIZING[m].label })),
+                value: mode,
+                size: 'sm',
+                list: { host: ctx.host },
+                onValueChange: (v) => {
+                    sizeValues[mode] = num(size);
+                    mode = v as SizingMode;
+                    size.value = String(sizeValues[mode]);
+                    edit();
+                },
             });
+            modes.el.setAttribute('aria-label', 'Size by');
             const size = numberInput('Size');
             size.value = String(sizeValues[mode]);
             const sizeUnit = el('em');
+            /** What the size comes to: the money at risk and the lots. */
+            const sizeEq = el('span');
             const chips = el('div', { className: 'vt-chips' });
 
             // ── exits: a price sets one, an empty field (or × on its line) leaves it out ──
-            const exit = (label: string): { root: HTMLElement; input: HTMLInputElement; hint: HTMLElement; box: HTMLElement } => {
+            const exit = (label: string, which: 'sl' | 'tp'): { root: HTMLElement; input: HTMLInputElement; hint: HTMLElement; box: HTMLElement } => {
                 const input = numberInput(label);
                 input.placeholder = 'None';
-                const hint = el('em');
-                const box = field(input, hint);
-                return { root: el('div', { className: 'vt-field' }, el('div', { className: 'vt-label' }, el('span', { textContent: label })), box), input, hint, box };
+                const hint = el('small');
+                const box = field(input);
+                const root = el('div', { className: 'vt-exit' }, el('div', { className: 'vt-label' }, el('span', { textContent: label })), box, hint);
+                root.dataset.exit = which;
+                return { root, input, hint, box };
             };
-            const sl = exit('Stop loss');
-            const tp = exit('Take profit');
+            const sl = exit('Stop loss', 'sl');
+            const tp = exit('Take profit', 'tp');
 
-            // ── summary + submit ──
-            const stat = (label: string): HTMLElement & { value: HTMLElement } => {
-                const value = el('b', { textContent: '—' });
-                return Object.assign(el('div', {}, el('span', { textContent: label }), value), { value });
-            };
-            const loss = stat('Est. loss');
-            const gain = stat('Est. profit');
-            const rr = stat('R:R');
+            // ── reward to risk + submit ──
+            const riskPart = el('i');
+            const rewardPart = el('i');
+            const rrValue = el('b');
+            const rr = el('div', { className: 'vt-rr' }, el('span', { textContent: 'R:R' }), el('div', {}, riskPart, rewardPart), rrValue);
             const msg = el('div', { className: 'vt-msg', hidden: true });
             const submit = el('button', { type: 'button', className: 'vt-submit' });
 
             // ── lists ──
             const lists = segmented<'positions' | 'orders'>([['positions', 'Positions'], ['orders', 'Orders']], (l) => { list = l; renderLists(); });
+            lists.root.classList.add('vt-tabs');
+            /** The open positions' result together. */
+            const listTotal = el('em');
             const items = el('div', { className: 'vt-list' });
 
             // ── account guards: saved per account, applied to the terminal's account only ──
@@ -405,6 +485,8 @@ export function registerTradePanel(router: TradeRouter, guard?: TradeGuard): voi
             );
             /** The account whose guards the inputs show; inputs are only rewritten when it changes. */
             let guardAccount: string | null = null;
+            /** How many guards are on for that account. */
+            let guardsOn = 0;
             const saveGuards = (): void => {
                 if (!guard || !guardAccount) return;
                 const next: GuardSettings = { ...guard.settings(guardAccount) };
@@ -422,17 +504,18 @@ export function registerTradePanel(router: TradeRouter, guard?: TradeGuard): voi
             }
 
             body.append(el('div', { className: 'vela-trade' },
+                card,
                 el('div', { className: 'vt-sides' }, sell.btn, buy.btn, spread),
                 kinds.root,
                 priceField,
-                el('div', { className: 'vt-field' }, modes.root, field(size, sizeUnit), chips),
+                el('div', { className: 'vt-size' }, el('div', { className: 'vt-size-top' }, modes.el, sizeEq), field(size, sizeUnit), chips),
                 el('div', { className: 'vt-exits' }, sl.root, tp.root),
-                el('div', { className: 'vt-stats' }, loss, gain, rr),
+                rr,
                 msg,
                 submit,
-                ...(guard ? [guards] : []),
-                lists.root,
+                el('div', { className: 'vt-tabbar' }, lists.root, listTotal),
                 items,
+                ...(guard ? [guards] : []),
             ));
 
             const spec = (): Mt5SymbolSpec | undefined => (symbol ? feed.specOf(symbol) : undefined);
@@ -453,9 +536,7 @@ export function registerTradePanel(router: TradeRouter, guard?: TradeGuard): voi
                         if (value && r.value) value.value = String(g[r.value]);
                     }
                 }
-                const on = GUARD_ROWS.filter((r) => g[r.on]).length;
-                guardCount.textContent = `${on} on`;
-                guardCount.hidden = !on;
+                guardsOn = GUARD_ROWS.filter((r) => g[r.on]).length;
                 for (const { box, value } of guardInputs) {
                     box.disabled = !key;
                     if (value) value.disabled = !key || !box.checked;
@@ -546,9 +627,9 @@ export function registerTradePanel(router: TradeRouter, guard?: TradeGuard): voi
                 if (pending && s && !(num(price) > 0)) price.value = String(pendingSeed(side, s.bid, s.ask, s.digits, s.tickSize));
                 const t = ticket();
                 const a = feed.snapshot?.account;
-                badge.textContent = a ? a.mode.toUpperCase() : 'OFFLINE';
+                badge.textContent = a ? `${a.mode.charAt(0).toUpperCase()}${a.mode.slice(1)} · ${a.server.split(/[-\s]/)[0]}` : 'Offline';
                 badge.dataset.mode = a?.mode ?? '';
-                acct.textContent = a ? `${money(a.equity)} ${a.currency}` : '';
+                renderCard();
                 header.slot.title = a ? `${a.server} · #${a.login} · Balance ${money(a.balance)} ${a.currency}` : 'MetaTrader 5 is not connected';
 
                 sell.btn.setAttribute('aria-pressed', String(side === 'sell'));
@@ -564,7 +645,7 @@ export function registerTradePanel(router: TradeRouter, guard?: TradeGuard): voi
                 priceHint.textContent = s ? `${side === 'buy' ? 'Ask' : 'Bid'} ${formatPrice(side === 'buy' ? s.ask : s.bid, s.digits)}` : '';
                 price.placeholder = s ? formatPrice(side === 'buy' ? s.ask : s.bid, s.digits) : '';
 
-                modes.set(mode);
+                if (modes.value !== mode) modes.setValue(mode);
                 sizeUnit.textContent = mode === 'risk-percent' ? '%' : mode === 'risk-money' ? (a?.currency ?? '') : 'lots';
                 if (chips.dataset.mode !== mode) {
                     chips.dataset.mode = mode;
@@ -577,22 +658,31 @@ export function registerTradePanel(router: TradeRouter, guard?: TradeGuard): voi
                 }
                 for (const b of chips.children) b.setAttribute('aria-pressed', String(num(size) === Number((b as HTMLElement).dataset.value)));
 
-                for (const x of [sl, tp]) {
-                    const v = num(x.input);
-                    x.hint.textContent = v > 0 && t.entry > 0 && s ? `${v > t.entry ? '+' : '−'}${formatPrice(Math.abs(v - t.entry), s.digits)}` : '';
-                }
-
                 const lots = t.sizing?.lots ?? 0;
                 const risk = t.sizing?.risk ?? null;
                 const reward = s && lots > 0 && t.tp > 0 ? (Math.abs(t.tp - t.entry) / s.tickSize) * s.tickValueProfit * lots : null;
-                loss.value.textContent = risk != null && lots > 0 ? `−${money(risk)}` : '—';
-                loss.value.className = risk != null && lots > 0 ? 'vt-loss' : '';
-                gain.value.textContent = reward != null ? `+${money(reward)}` : '—';
-                gain.value.className = reward != null ? 'vt-gain' : '';
-                rr.value.textContent = t.sl > 0 && t.tp > 0 && t.entry > 0 ? (Math.abs(t.tp - t.entry) / Math.abs(t.entry - t.sl)).toFixed(2) : '—';
+                // Each exit's distance from the entry, and what it books at the ticket's size.
+                for (const [x, booked, sign] of [[sl, lots > 0 ? risk : null, '−'], [tp, reward, '+']] as const) {
+                    const v = num(x.input);
+                    const dist = v > 0 && t.entry > 0 && s ? `${v > t.entry ? '+' : '−'}${formatPrice(Math.abs(v - t.entry), s.digits)}` : '';
+                    setText(x.hint, dist && booked != null ? `${dist} · ${sign}${money(booked)}` : dist);
+                }
+                const comes = [mode !== 'risk-money' && risk != null && lots > 0 ? `${money(risk)} ${a?.currency ?? ''}`.trim() : '', mode !== 'lots' && lots > 0 ? `${lots} lots` : ''].filter(Boolean);
+                setText(sizeEq, comes.length ? `= ${comes.join(' · ')}` : '');
+                sizeEq.title = sizeEq.textContent ?? '';
+                const ratio = t.sl > 0 && t.tp > 0 && t.entry > 0 ? Math.abs(t.tp - t.entry) / Math.abs(t.entry - t.sl) : null;
+                rr.hidden = ratio == null;
+                if (ratio != null) {
+                    rewardPart.style.flexGrow = String(ratio);
+                    setText(rrValue, `1 : ${ratio.toFixed(1)}`);
+                }
 
                 renderGuards();
                 const blocked = guardError(t);
+                // The guards hold on the terminal's account only: a replaying tab shows just how many are on.
+                setText(guardCount, guardsOn ? `${guardsOn} on${live() && a ? (blocked ? ' · blocking' : ' · all clear') : ''}` : '');
+                guardCount.hidden = !guardsOn;
+                guardCount.dataset.state = live() && a ? (blocked ? 'block' : 'clear') : '';
                 // Without a calendar the news guard lets orders through: say so where the order is sent.
                 const newsDown = guard && live() && a && guard.settings(`${a.login}@${a.server}`).news && guard.calendar.error && !guard.calendar.events().length ? 'The news guard is not holding: the news calendar could not load.' : '';
                 const warn = t.error || blocked || newsDown || (t.sizing?.problem === 'above-max' ? `Cut to the ${s?.volumeMax} lot maximum.` : '');
@@ -607,7 +697,7 @@ export function registerTradePanel(router: TradeRouter, guard?: TradeGuard): voi
                 const face: [string, string] = busy === 'place' ? ['', '']
                     : result ? [result.state === 'done' ? '✓ Sent' : '✕ Rejected', result.text]
                         : armed?.key === 'place' ? [`Confirm ${verb.toLowerCase()} ${lots}`, `${symbol} ${at} · click again`]
-                            : [`${verb} ${lots > 0 ? lots : ''}`.trim(), `${symbol} ${at}`.trim()];
+                            : [`${verb} ${lots > 0 ? `${lots} lots` : ''}`.trim(), `${symbol} ${at}`.trim()];
                 const key = `${submit.dataset.state}|${face.join('|')}`;
                 if (submit.dataset.key !== key) {
                     submit.dataset.key = key;
@@ -617,15 +707,15 @@ export function registerTradePanel(router: TradeRouter, guard?: TradeGuard): voi
             };
 
             /** List rows by action key, updated in place: a row rebuilt under the pointer would eat the click. */
-            const rows = new Map<string, { root: HTMLElement; title: HTMLElement; pl: HTMLElement; sub: HTMLElement; btn: HTMLButtonElement; run: () => Promise<Done>; state: string }>();
-            const row = (key: string, label: string, run: () => Promise<Done>): { title: HTMLElement; pl: HTMLElement; sub: HTMLElement; root: HTMLElement } => {
+            const rows = new Map<string, { root: HTMLElement; tag: HTMLElement; title: HTMLElement; pl: HTMLElement; sub: HTMLElement; btn: HTMLButtonElement; run: () => Promise<Done>; state: string }>();
+            const row = (key: string, label: string, run: () => Promise<Done>): { tag: HTMLElement; title: HTMLElement; pl: HTMLElement; sub: HTMLElement; root: HTMLElement } => {
                 let r = rows.get(key);
                 if (!r) {
                     const btn = el('button', { type: 'button', className: 'vt-x' });
                     btn.setAttribute('aria-label', label);
                     btn.onclick = () => confirmThen(key, () => rows.get(key)!.run());
-                    const parts = { title: el('div', { className: 'vt-t' }), pl: el('div', { className: 'vt-pl' }), sub: el('div', { className: 'vt-s' }) };
-                    r = { ...parts, btn, run, state: '', root: el('div', { className: 'vt-item' }, parts.title, parts.pl, parts.sub, btn) };
+                    const parts = { tag: el('span', { className: 'vt-tag' }), title: el('div', { className: 'vt-t' }), pl: el('div', { className: 'vt-pl' }), sub: el('div', { className: 'vt-s' }) };
+                    r = { ...parts, btn, run, state: '', root: el('div', { className: 'vt-item' }, parts.tag, parts.title, parts.pl, parts.sub, btn) };
                     rows.set(key, r);
                 }
                 r.run = run;
@@ -643,13 +733,32 @@ export function registerTradePanel(router: TradeRouter, guard?: TradeGuard): voi
                 if (node.textContent !== text) node.textContent = text;
                 if (className !== undefined && node.className !== className) node.className = className;
             };
-            const setTitle = (node: HTMLElement, symbol: string, side: string, text: string): void => {
-                const key = `${symbol}|${side}|${text}`;
-                if (node.dataset.key === key) return;
-                node.dataset.key = key;
-                const tag = el('span', { className: 'vt-tag', textContent: text });
-                tag.dataset.side = side;
-                node.replaceChildren(symbol, tag);
+            const setTag = (node: HTMLElement, side: string, text: string): void => {
+                if (node.dataset.side !== side) node.dataset.side = side;
+                setText(node, text);
+            };
+
+            /** The account card: equity, balance, the open trades' result and, with its guard on, the day's loss room. */
+            const renderCard = (): void => {
+                const a = feed.snapshot?.account;
+                setText(equity, a ? money(a.equity) : '—');
+                setText(currency, a?.currency ?? '');
+                setText(balanceText, a ? `Balance ${money(a.balance)}` : '');
+                const open = a ? a.equity - a.balance : 0;
+                setText(floating, a ? `Floating ${signed(open)}` : 'MetaTrader 5 is not connected', tone(open));
+                const g = guard && live() && a ? guard.settings(`${a.login}@${a.server}`) : null;
+                const ref = guard && g ? guard.day().ref : null;
+                const day = a && ref != null ? a.equity - ref : null;
+                setText(today, day != null ? `· Today ${signed(day)}` : '', tone(day ?? 0));
+                const budget = g?.dailyLoss && ref != null ? (ref * g.dailyLossPercent) / 100 : 0;
+                dayMeter.hidden = !(a && budget > 0);
+                if (a && ref != null && budget > 0) {
+                    const lost = Math.max(0, ref - a.equity);
+                    const used = Math.min(1, lost / budget);
+                    setText(dayLeft, `${money(Math.max(0, budget - lost))} left`);
+                    dayFill.style.width = `${used * 100}%`;
+                    dayBar.dataset.level = used >= 0.8 ? 'high' : used >= 0.5 ? 'warn' : '';
+                }
             };
             const empty = el('div', { className: 'vt-empty' });
 
@@ -657,20 +766,24 @@ export function registerTradePanel(router: TradeRouter, guard?: TradeGuard): voi
                 const snap = feed.snapshot;
                 const positions = snap?.positions ?? [];
                 const orders = snap?.orders ?? [];
-                lists.set(list, { positions: `Positions${positions.length ? ` · ${positions.length}` : ''}`, orders: `Orders${orders.length ? ` · ${orders.length}` : ''}` });
+                lists.set(list, { positions: `Positions${positions.length ? ` ${positions.length}` : ''}`, orders: `Orders${orders.length ? ` ${orders.length}` : ''}` });
+                const total = positions.reduce((sum, p) => sum + p.profit + p.swap, 0);
+                setText(listTotal, positions.length ? signed(total) : '', tone(total));
                 const stopsOf = (sl: number, tp: number, digits: number): string => [sl > 0 ? `SL ${formatPrice(sl, digits)}` : '', tp > 0 ? `TP ${formatPrice(tp, digits)}` : ''].filter(Boolean).join(' · ');
                 const shown = list === 'positions'
                     ? positions.map((p) => {
                         const r = row(`close:${p.ticket}`, 'Close', () => feed.trading.closePosition(p.ticket).then(() => ({ notice: tradeNotice('Position closed on', p.symbol, p.side, p.volume) })));
                         const pl = p.profit + p.swap;
-                        setTitle(r.title, p.symbol, p.side, `${p.side} ${p.volume}`);
+                        setTag(r.tag, p.side, p.side);
+                        setText(r.title, `${p.symbol} ${p.volume}`);
                         setText(r.pl, `${pl >= 0 ? '+' : ''}${money(pl)}`, `vt-pl ${pl >= 0 ? 'vt-gain' : 'vt-loss'}`);
-                        setText(r.sub, [`@ ${formatPrice(p.price, p.digits)}`, stopsOf(p.sl, p.tp, p.digits)].filter(Boolean).join(' · '));
+                        setText(r.sub, [formatPrice(p.price, p.digits), stopsOf(p.sl, p.tp, p.digits)].filter(Boolean).join(' · '));
                         return r.root;
                     })
                     : orders.map((o) => {
                         const r = row(`cancel:${o.ticket}`, 'Cancel', () => feed.trading.cancelOrder(o.ticket).then(() => ({ notice: tradeNotice(`${o.type.endsWith('limit') ? 'Limit' : 'Stop'} order cancelled on`, o.symbol, o.type.startsWith('sell') ? 'sell' : 'buy', o.volume, formatPrice(o.price, o.digits)) })));
-                        setTitle(r.title, o.symbol, o.type.split('_')[0] ?? '', `${o.type.replace('_', ' ')} ${o.volume}`);
+                        setTag(r.tag, o.type.split('_')[0] ?? '', o.type.replace('_', ' '));
+                        setText(r.title, `${o.symbol} ${o.volume}`);
                         setText(r.pl, formatPrice(o.price, o.digits));
                         setText(r.sub, stopsOf(o.sl, o.tp, o.digits) || 'No stop loss or take profit');
                         return r.root;

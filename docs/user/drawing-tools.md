@@ -94,10 +94,13 @@ Sections fold to a one-line summary and reopen as you left them. Edits are live;
 Escape) puts the drawing back as it was when the panel opened, points and timeframes included.
 The panel leaves the chart usable: you can still drag the drawing's points while it is open.
 
-**Styles.** The panel's header menu lists the tool's styles: ready-made looks (support,
-resistance and projection for line tools; demand and supply for areas) and the ones you saved
-with **Save as style…**. Hover a style to preview it on the drawing and click it to apply it.
-**Reset to default** returns the drawing to the tool's factory look.
+**Templates.** The panel's header menu, and **Templates** on the drawing's toolbar, start with
+**Save drawing template as…**, which asks for a name (the names you saved drop down as you type;
+reusing one asks before it replaces that template), and **Apply default drawing template**, which
+returns the drawing to the tool's factory look. Below them come the tool's ready-made looks
+(support, resistance and projection for line tools; demand and supply for areas) and the
+templates you saved; **×** beside a saved one deletes it. Hover a template to preview it on the
+drawing and click it to apply it.
 
 **Text is typed on the chart.** Placing a text annotation opens a blinking caret at the click point
 next to an `Enter Text` placeholder, framed by a thin gray box that marks the text as being edited,
@@ -468,7 +471,8 @@ chart.on('drawing:position-alert', ({ id, side, price, time }) => { /* an alert 
   snapshot history. A multi-target action (multi-drag, multi-delete, duplicate, paste) is one
   undo step.
 - **Clipboard.** `copyToClipboard(ids)` + `paste()`, or `duplicate(ids)` / `clone(id)`, mint fresh
-  copies (new ids) and select them — an in-memory, per-chart clipboard. On the chart, the
+  copies (new ids) and select them — an in-memory clipboard that every chart on the page
+  shares, so a drawing copied on one chart pastes on another at the same times and prices. On the chart, the
   popup's overflow menu, **Ctrl/Cmd+D**, and a **Ctrl/Cmd+drag** of the body do the same.
 
 ---

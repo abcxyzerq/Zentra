@@ -46,6 +46,10 @@ export interface AddInit {
     zIndex?: number;
 }
 
+/** The copy buffer every chart on the page shares: drawings copied on one chart paste on any
+ *  other, at the same times and prices. */
+let clipboard: SerializedDrawing[] = [];
+
 /**
  * Renderer-agnostic owner of the user-drawing model + tool/selection state. Holds
  * the {@link DrawingStore} (source of truth), pushes snapshots to the renderer
@@ -70,7 +74,6 @@ export class DrawingController {
     /** FAVORITE tool types (insertion-ordered) — user prefs, not document data. */
     private favs = new Set<DrawingTypeKey>();
     private selectedIds: string[] = []; // ordered; [0] is the primary (settings-popup) selection
-    private clipboard: SerializedDrawing[] = []; // in-memory copy buffer (per chart)
     /** Per-tool remembered settings — the last drawing of each type the user styled seeds the next. */
     private readonly defaults = new Map<DrawingTypeKey, DrawingToolDefaults>();
     /** Per-tool saved looks ("styles"), in the order they were saved. */
@@ -459,15 +462,15 @@ export class DrawingController {
         return this.duplicate([id])[0] ?? null;
     }
 
-    /** Copy drawings into the in-memory clipboard (no model change, no event). */
+    /** Copy drawings into the page's shared clipboard (no model change, no event). */
     copy(ids: readonly string[]): void {
         const docs = this.resolve(ids).map((d) => clonePlain(d.serialize()));
-        if (docs.length) this.clipboard = docs;
+        if (docs.length) clipboard = docs;
     }
 
     paste(): Drawing[] {
-        if (!this.enabled || this.clipboard.length === 0) return [];
-        return this.insertClones(this.clipboard);
+        if (!this.enabled || clipboard.length === 0) return [];
+        return this.insertClones(clipboard);
     }
 
     all(): SerializedDrawing[] {

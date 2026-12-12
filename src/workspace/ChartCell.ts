@@ -903,7 +903,8 @@ export class ChartCell {
             sections.push({
                 title: TEXT.statusLine,
                 id: 'status-line',
-                placement: 'advanced',
+                // Right under the price lines: both say what the chart reads out.
+                placement: 'scales',
                 rows: [
                     { kind: 'heading', label: TEXT.statusLineParts, id: 'parts' },
                     {

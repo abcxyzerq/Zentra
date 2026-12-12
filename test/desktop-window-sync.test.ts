@@ -44,9 +44,9 @@ function workspace(symbol: string, links: Record<string, boolean> = {}) {
     };
     const root = document.body.appendChild(document.createElement('div'));
     // The favorites lists, each with its setter: a new list raises its change event, the same one is a no-op.
-    const lists: Record<string, unknown[]> = { drawingFavorites: [], timeframeFavorites: [], symbolFavorites: [], indicatorTemplates: [] };
+    const lists: Record<string, unknown> = { drawingFavorites: [], timeframeFavorites: [], symbolFavorites: [], indicatorTemplates: [], drawingTemplates: {} };
     const setter = (name: string) =>
-        vi.fn((next: unknown[]) => {
+        vi.fn((next: unknown) => {
             if (JSON.stringify(next) === JSON.stringify(lists[name])) return;
             lists[name] = structuredClone(next);
             wsEvents.get(`${name}:changed`)?.();
@@ -62,10 +62,12 @@ function workspace(symbol: string, links: Record<string, boolean> = {}) {
         get timeframeFavorites() { return lists.timeframeFavorites; },
         get symbolFavorites() { return lists.symbolFavorites; },
         get indicatorTemplates() { return lists.indicatorTemplates; },
+        get drawingTemplates() { return lists.drawingTemplates; },
         setDrawingFavorites: setter('drawingFavorites'),
         setTimeframeFavorites: setter('timeframeFavorites'),
         setSymbolFavorites: setter('symbolFavorites'),
         setIndicatorTemplates: setter('indicatorTemplates'),
+        setDrawingTemplates: setter('drawingTemplates'),
     };
     return {
         ws: ws as never,
@@ -102,6 +104,10 @@ describe('charts popped out of Zentra', () => {
         expect(pop.lists.indicatorTemplates).toEqual([{ name: 'Sessions', indicators: [] }]);
         main.fake.setSymbolFavorites(['XAUUSD']);
         expect(pop.lists.symbolFavorites).toEqual(['XAUUSD']);
+        // A drawing style saved in the pop-out reaches the tab.
+        const styles = { trendline: [{ name: 'Weekly', settings: { style: { lineWidth: 3 } } }] };
+        pop.fake.setDrawingTemplates(styles);
+        expect(main.lists.drawingTemplates).toEqual(styles);
     });
 
     it('follow the main window\'s symbol and interval once, without sending them back', () => {

@@ -571,8 +571,8 @@ export class SettingsDialog {
             return el;
         };
 
-        // ══ APPEARANCE — chart type + per-style cosmetics, then theme, background and text,
-        //    grid, crosshair, watermark. Symbol and Canvas were tabs of their own once. ══
+        // ══ APPEARANCE — chart type + per-style cosmetics, then theme, colors and text, grid,
+        //    crosshair, watermark, motion. Symbol and Canvas were tabs of their own once. ══
         body.append(this.section(TEXT.appearance, ['Symbol', 'Canvas']));
         body.append(sid(this.sectionTitle(TEXT.chartType), 'symbol.type'));
         const groups: Partial<Record<string, HTMLElement>> = {};
@@ -742,6 +742,7 @@ export class SettingsDialog {
         body.append(sid(this.numberRow(TEXT.textSize, config.layout.fontSize, 6, 32, 1, (v) => this.emit({ layout: { fontSize: v } })), 'canvas.background.text-size'));
         body.append(sid(this.numberRow(TEXT.indicatorTextSize, config.layout.indicatorTextSize, 50, 200, 5, (v) => this.emit({ layout: { indicatorTextSize: v } }), '%'), 'canvas.background.indicator-text-size'));
         body.append(sid(this.colorRow(TEXT.paneSeparatorColor, config.panes.separatorColor, (v) => this.emit({ panes: { separatorColor: v } })), 'canvas.background.pane-separator'));
+        body.append(sid(this.colorRow(TEXT.scaleBorderColor, config.priceScale.borderColor, (v) => this.emit({ priceScale: { borderColor: v } })), 'scales.price-scale.border-color'));
         body.append(sid(this.sectionTitle(TEXT.grid), 'canvas.grid'));
         body.append(sid(this.toggleRow(TEXT.vertical, config.grid.vertLines.visible, (v) => this.emit({ grid: { vertLines: { visible: v } } }), [
             this.swatch(config.grid.vertLines.color, (v) => this.emit({ grid: { vertLines: { color: v } } })),
@@ -754,40 +755,6 @@ export class SettingsDialog {
         body.append(sid(this.numberRow(TEXT.width, config.crosshair.width, 0.5, 8, 0.5, (v) => this.emit({ crosshair: { width: v } })), 'scales.crosshair.width'));
         body.append(sid(this.selectRowLabeled(TEXT.style, config.crosshair.style, [['solid', TEXT.solid], ['dashed', TEXT.dashed], ['dotted', TEXT.dotted]] as const, (v) => this.emit({ crosshair: { style: v } })), 'scales.crosshair.style'));
         renderHostSections('appearance');
-
-        // An active style's own tab sits DIRECTLY under Appearance.
-        renderChartTypeSections('after-symbol');
-        renderHostSections('after-symbol');
-
-        // ══ ADVANCED — the price scale, the lines at the latest price, time zone, margins,
-        //    motion, timeline-mark groups (present only while marks name groups), data.
-        //    Scales was a tab of its own once. ══
-        body.append(this.section(TEXT.advanced, ['Events', 'Scales', 'Scales and lines']));
-        body.append(sid(this.sectionTitle(TEXT.priceScale), 'scales.price-scale'));
-        body.append(
-            sid(this.selectRowLabeled(
-                TEXT.mode,
-                config.priceScale.log ? 'log' : config.priceScale.mode,
-                [['price', TEXT.regular], ['percent', TEXT.percent], ['indexed', TEXT.indexedTo100], ['log', TEXT.logarithmic]] as const,
-                (v) => this.emit({ priceScale: v === 'log' ? { mode: 'price', log: true } : { mode: v, log: false } }),
-            ), 'scales.price-scale.mode'),
-        );
-        body.append(sid(this.boolRow(TEXT.invertScale, config.priceScale.invert, (v) => this.emit({ priceScale: { invert: v } })), 'scales.price-scale.invert'));
-        body.append(sid(this.boolRow(TEXT.scalePriceOnly, config.priceScale.priceOnly, (v) => this.emit({ priceScale: { priceOnly: v } })), 'scales.price-scale.price-only'));
-        body.append(sid(this.boolRow(TEXT.axisLabels, config.priceScale.labelsVisible, (v) => this.emit({ priceScale: { labelsVisible: v } })), 'scales.price-scale.axis-labels'));
-        body.append(sid(this.colorRow(TEXT.scaleBorderColor, config.priceScale.borderColor, (v) => this.emit({ priceScale: { borderColor: v } })), 'scales.price-scale.border-color'));
-        body.append(sid(this.sectionTitle(TEXT.priceLines), 'scales.price-scale'));
-        body.append(sid(this.boolRow(TEXT.lastPriceLine, config.priceScale.currentPriceLine, (v) => this.emit({ priceScale: { currentPriceLine: v } })), 'scales.price-scale.last-price-line'));
-        body.append(sid(this.boolRow(TEXT.lastPriceLabel, config.priceScale.priceLabel, (v) => this.emit({ priceScale: { priceLabel: v } })), 'scales.price-scale.last-price-label'));
-        body.append(sid(this.boolRow(TEXT.countdownToBarClose, config.priceScale.countdown, (v) => this.emit({ priceScale: { countdown: v } })), 'scales.price-scale.countdown'));
-        body.append(sid(this.boolRow(TEXT.bidAskLines, config.priceScale.bidAskLines, (v) => this.emit({ priceScale: { bidAskLines: v } })), 'scales.price-scale.bid-ask-lines'));
-        body.append(sid(this.sectionTitle(TEXT.timeZone), 'symbol.timezone'));
-        body.append(sid(this.selectRowLabeled(TEXT.timeZone, normalizeTimezone(config.timeScale.timezone), this.timezoneOptions(config.timeScale.timezone), (v) => this.emit({ timeScale: { timezone: v } })), 'symbol.timezone'));
-        renderHostSections('scales');
-        body.append(sid(this.sectionTitle(TEXT.margins), 'canvas.margins'));
-        body.append(sid(this.numberRow(TEXT.top, config.margins.top, 0, 40, 1, (v) => this.emit({ margins: { top: v } }), '%'), 'canvas.margins.top'));
-        body.append(sid(this.numberRow(TEXT.bottom, config.margins.bottom, 0, 40, 1, (v) => this.emit({ margins: { bottom: v } }), '%'), 'canvas.margins.bottom'));
-        body.append(sid(this.numberRow(TEXT.right, config.margins.right, 0, 200, 1, (v) => this.emit({ margins: { right: v } }), TEXT_UNITS.bars), 'canvas.margins.right'));
 
         // Style-independent (every motion applies to every price style), so it gets its own
         // group. On/off switches only — the durations stay the host's.
@@ -822,6 +789,40 @@ export class SettingsDialog {
             (v) => this.emit({ animations: { intro: v } }),
             this.hint(TEXT.revealOnLoadHint),
         ), 'symbol.animation.intro'));
+
+        // An active style's own tab sits DIRECTLY under Appearance.
+        renderChartTypeSections('after-symbol');
+        renderHostSections('after-symbol');
+
+        // ══ ADVANCED — what the chart reads out: the price scale, the lines at the latest
+        //    price, then time zone, margins, timeline-mark groups (present only while marks
+        //    name groups), data. Scales was a tab of its own once. ══
+        body.append(this.section(TEXT.advanced, ['Events', 'Scales', 'Scales and lines']));
+        body.append(sid(this.sectionTitle(TEXT.priceScale), 'scales.price-scale'));
+        body.append(
+            sid(this.selectRowLabeled(
+                TEXT.mode,
+                config.priceScale.log ? 'log' : config.priceScale.mode,
+                [['price', TEXT.regular], ['percent', TEXT.percent], ['indexed', TEXT.indexedTo100], ['log', TEXT.logarithmic]] as const,
+                (v) => this.emit({ priceScale: v === 'log' ? { mode: 'price', log: true } : { mode: v, log: false } }),
+            ), 'scales.price-scale.mode'),
+        );
+        body.append(sid(this.boolRow(TEXT.invertScale, config.priceScale.invert, (v) => this.emit({ priceScale: { invert: v } })), 'scales.price-scale.invert'));
+        body.append(sid(this.boolRow(TEXT.scalePriceOnly, config.priceScale.priceOnly, (v) => this.emit({ priceScale: { priceOnly: v } })), 'scales.price-scale.price-only'));
+        body.append(sid(this.boolRow(TEXT.axisLabels, config.priceScale.labelsVisible, (v) => this.emit({ priceScale: { labelsVisible: v } })), 'scales.price-scale.axis-labels'));
+        body.append(sid(this.sectionTitle(TEXT.priceLines), 'scales.price-scale'));
+        body.append(sid(this.boolRow(TEXT.lastPriceLine, config.priceScale.currentPriceLine, (v) => this.emit({ priceScale: { currentPriceLine: v } })), 'scales.price-scale.last-price-line'));
+        body.append(sid(this.boolRow(TEXT.lastPriceLabel, config.priceScale.priceLabel, (v) => this.emit({ priceScale: { priceLabel: v } })), 'scales.price-scale.last-price-label'));
+        body.append(sid(this.boolRow(TEXT.countdownToBarClose, config.priceScale.countdown, (v) => this.emit({ priceScale: { countdown: v } })), 'scales.price-scale.countdown'));
+        body.append(sid(this.boolRow(TEXT.bidAskLines, config.priceScale.bidAskLines, (v) => this.emit({ priceScale: { bidAskLines: v } })), 'scales.price-scale.bid-ask-lines'));
+        body.append(sid(this.sectionTitle(TEXT.timeZone), 'symbol.timezone'));
+        body.append(sid(this.selectRowLabeled(TEXT.timeZone, normalizeTimezone(config.timeScale.timezone), this.timezoneOptions(config.timeScale.timezone), (v) => this.emit({ timeScale: { timezone: v } })), 'symbol.timezone'));
+        renderHostSections('scales');
+        body.append(sid(this.sectionTitle(TEXT.margins), 'canvas.margins'));
+        body.append(sid(this.numberRow(TEXT.top, config.margins.top, 0, 40, 1, (v) => this.emit({ margins: { top: v } }), '%'), 'canvas.margins.top'));
+        body.append(sid(this.numberRow(TEXT.bottom, config.margins.bottom, 0, 40, 1, (v) => this.emit({ margins: { bottom: v } }), '%'), 'canvas.margins.bottom'));
+        body.append(sid(this.numberRow(TEXT.right, config.margins.right, 0, 200, 1, (v) => this.emit({ margins: { right: v } }), TEXT_UNITS.bars), 'canvas.margins.right'));
+
         if (this.markGroups.length > 0) {
             body.append(sid(this.sectionTitle(TEXT.events), MARKS_GROUPS_SETTINGS_ID));
             // Children list indented under their parent and dim while the parent is off — the

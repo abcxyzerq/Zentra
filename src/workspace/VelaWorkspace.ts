@@ -56,7 +56,7 @@ import { DrawingToolbar } from '../renderers/native/drawings/DrawingToolbar';
 import { FavoritesBar } from '../widget/favorites-bar';
 import { applyAttributionMarkTheme, createAttributionMark, createCustomMark, relabelAttributionMark } from '../renderers/native/chrome/AttributionMark';
 import { rendererDefaults } from '../core/renderer-defaults';
-import { buildToolbar, type DrawingTypeKey, type SerializedDrawing, type SnapMode, type ToolbarDefinition } from '../core/drawings';
+import { buildToolbar, type DrawingToolTemplate, type DrawingTypeKey, type SerializedDrawing, type SnapMode, type ToolbarDefinition } from '../core/drawings';
 import { timeframeToMs } from '../data/timeframe';
 import { timeframeLabel } from '../widget/timeframe';
 import { registerBuiltinChartTypes } from '../chart-types/builtins';
@@ -175,6 +175,9 @@ export interface WorkspaceEventMap extends Record<string, unknown> {
     /** The saved indicator templates changed — one saved or deleted in the top bar's templates
      *  menu, or `setIndicatorTemplates`. */
     'indicatorTemplates:changed': { templates: IndicatorTemplate[] };
+    /** The drawing tools' saved styles changed — one saved or deleted on any chart, or
+     *  `setDrawingTemplates`. */
+    'drawingTemplates:changed': { templates: Partial<Record<DrawingTypeKey, DrawingToolTemplate[]>> };
     /** The persistable state changed (debounced ~500ms) — re-pull `getState()` if you
      *  consume it. The signal custom persistence flows build on. */
     'state:changed': undefined;
@@ -1582,6 +1585,39 @@ export class VelaWorkspace {
         this.markStateDirty();
     }
 
+    /** The drawing tools' saved styles, by tool (see {@link setDrawingTemplates}). */
+    get drawingTemplates(): Partial<Record<DrawingTypeKey, DrawingToolTemplate[]>> {
+        return structuredClone(this.toolTemplates) as Partial<Record<DrawingTypeKey, DrawingToolTemplate[]>>;
+    }
+
+    /**
+     * Replace the drawing tools' saved styles on every chart — by tool type, each a unique `name`
+     * and the `settings` it applies. Malformed entries are dropped. Emits `drawingTemplates:changed`
+     * and saves with the workspace; the same styles are a no-op.
+     */
+    setDrawingTemplates(templates: Readonly<Record<string, unknown>>): void {
+        if (this.destroyed || !this.activeId) return;
+        // The cells sanitize: take the list back from one, so the mirror holds what they hold.
+        const probe = this.active.chart.drawings;
+        const before = JSON.stringify(probe.toolTemplates());
+        this.toolDefsBusy = true;
+        try {
+            probe.setToolTemplates(templates);
+        } finally {
+            this.toolDefsBusy = false;
+        }
+        if (JSON.stringify(probe.toolTemplates()) === before) return;
+        this.adoptToolTemplates(this.active);
+    }
+
+    /** Take `from`'s saved styles as the workspace's, hand them to the other cells, and say so. */
+    private adoptToolTemplates(from: ChartCell): void {
+        this.toolTemplates = from.chart.drawings.toolTemplates() as Record<string, unknown>;
+        this.pushToolDefaults(from);
+        this.events.emit('drawingTemplates:changed', { templates: this.drawingTemplates });
+        this.markStateDirty();
+    }
+
     /** Save the active chart's indicators, each with its inputs and style, as a template under
      *  `name` (trimmed). A template of the same name is replaced in place. */
     saveIndicatorTemplate(name: string): void {
@@ -2227,10 +2263,7 @@ export class VelaWorkspace {
             this.markStateDirty();
         });
         chart.on('drawing:templates', () => {
-            if (this.toolDefsBusy) return;
-            this.toolTemplates = chart.drawings.toolTemplates() as Record<string, unknown>;
-            this.pushToolDefaults(cell);
-            this.markStateDirty();
+            if (!this.toolDefsBusy) this.adoptToolTemplates(cell);
         });
         // Crosshair sync: mirror THIS cell's pointer time onto its same-group followers
         // as ghost markers. Leave already emits `time: null` — the clear rides along.

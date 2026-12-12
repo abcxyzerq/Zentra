@@ -11,6 +11,7 @@ export interface WindowPrefs {
     timeframeFavorites: string[];
     symbolFavorites: string[];
     indicatorTemplates: IndicatorTemplate[];
+    drawingTemplates: VelaWorkspace['drawingTemplates'];
 }
 
 export type WindowMessage =
@@ -25,7 +26,7 @@ export type WindowPort = Pick<BroadcastChannel, 'postMessage' | 'addEventListene
 
 /**
  * Link a workspace to the other windows on `port`. The starred drawing tools, timeframes and
- * symbols and the indicator templates always travel, both ways. The main window's sync switches
+ * symbols, the indicator templates and the drawing styles always travel, both ways. The main window's sync switches
  * decide what else does: it answers a pop-out's hello with them and sends them again when its
  * state changes.
  * Symbol, interval and style apply to the active chart (the main window's own links take them on
@@ -54,6 +55,7 @@ export function linkWindow(ws: VelaWorkspace, port: WindowPort, role: 'main' | '
                 timeframeFavorites: [...ws.timeframeFavorites],
                 symbolFavorites: [...ws.symbolFavorites],
                 indicatorTemplates: [...ws.indicatorTemplates],
+                drawingTemplates: ws.drawingTemplates,
             },
         });
     };
@@ -78,6 +80,7 @@ export function linkWindow(ws: VelaWorkspace, port: WindowPort, role: 'main' | '
         ws.on('timeframeFavorites:changed', sendPrefs),
         ws.on('symbolFavorites:changed', sendPrefs),
         ws.on('indicatorTemplates:changed', sendPrefs),
+        ws.on('drawingTemplates:changed', sendPrefs),
         ws.on('cell:created', ({ id }) => {
             const cell = ws.cell(id);
             if (cell) watch(cell);
@@ -115,6 +118,8 @@ export function linkWindow(ws: VelaWorkspace, port: WindowPort, role: 'main' | '
                 ws.setTimeframeFavorites(m.prefs.timeframeFavorites);
                 ws.setSymbolFavorites(m.prefs.symbolFavorites);
                 ws.setIndicatorTemplates(m.prefs.indicatorTemplates);
+                // A window on an earlier build sends none.
+                if (m.prefs.drawingTemplates) ws.setDrawingTemplates(m.prefs.drawingTemplates);
             } finally {
                 applyingPrefs = false;
             }

@@ -11,7 +11,7 @@ import { LIVE_BAR_EASE_DEFAULT_MS } from '../../src/core/options';
 import { Dialog } from '@luxalgo/vela-ui/dialog';
 import { createInput } from '@luxalgo/vela-ui/input';
 import { fromLocalInput, nextDay, nextSessionOpen, nextWeek, toLocalInput, type SessionId } from './sessions';
-import { followReplay } from './replay-account';
+import { REPLAY_OPEN_ATTR, followReplay } from './replay-account';
 import type { TradeRouter } from '../trading/trade-route';
 
 const ACTION_ID = 'desktop.replay';
@@ -534,6 +534,7 @@ function openReplay(ctx: WorkspaceWidgetContext, router: TradeRouter): void {
     });
 
     const undock = ctx.dockStrip(bar);
+    ctx.host.setAttribute(REPLAY_OPEN_ATTR, '');
     closeReplay = () => {
         closeReplay = null;
         openReplays.delete(ctx.host);
@@ -551,6 +552,8 @@ function openReplay(ctx: WorkspaceWidgetContext, router: TradeRouter): void {
         paper.stop();
         replay.setUpdateInterval(null);
         undock();
+        ctx.host.removeAttribute(REPLAY_OPEN_ATTR);
+        ctx.togglePanel('desktop.account', false);
     };
     openReplays.set(ctx.host, closeReplay);
     applyInterval();

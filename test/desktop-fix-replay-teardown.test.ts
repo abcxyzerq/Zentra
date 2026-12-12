@@ -74,6 +74,7 @@ describe('closing a tab while its replay strip is open', () => {
             cells: [{ id: 'c1', chart }],
             replay,
             toast: () => {},
+            togglePanel: vi.fn(),
             dockStrip: (el: HTMLElement) => {
                 host.append(el);
                 return () => el.remove();
@@ -90,6 +91,8 @@ describe('closing a tab while its replay strip is open', () => {
         await Promise.resolve();
         expect(router.feedFor(host)).not.toBe(live);
         expect(watching).toBe(1);
+        expect(host.hasAttribute('data-vd-replay')).toBe(true); // the Account button shows
+
         const shiftDown = () => keymap.handleKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown', shiftKey: true, bubbles: true }));
         shiftDown();
         expect(replay.play).toHaveBeenCalledTimes(1);
@@ -98,6 +101,8 @@ describe('closing a tab while its replay strip is open', () => {
 
         expect(router.feedFor(host)).toBe(live);
         expect(watching).toBe(0);
+        expect(host.hasAttribute('data-vd-replay')).toBe(false);
+        expect(ctx.togglePanel).toHaveBeenCalledWith('desktop.account', false);
         expect(host.querySelector('.vr-bar')).toBeNull();
         expect(shiftDown()).toBe(false); // the key is free again for whatever else uses it
         expect(replay.play).toHaveBeenCalledTimes(1);

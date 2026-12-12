@@ -26,6 +26,7 @@ const feedOf = (mode: string, placeOrder: ReturnType<typeof vi.fn>) => {
 };
 
 function mount(live: ReturnType<typeof feedOf>) {
+    localStorage.setItem('vela-desktop-trade-sizing', JSON.stringify({ mode: 'lots' })); // size in lots: no stop loss needed
     const router = createTradeRouter(live);
     registerTradePanel(router);
     const desc = sidePanels().find((p) => p.id === 'desktop.trade')!;
@@ -36,7 +37,6 @@ function mount(live: ReturnType<typeof feedOf>) {
     document.body.append(ws);
     const handle = desc.mount({ host: ws, toast() {}, togglePanel() {} } as never, body, { slot: document.createElement('div'), close() {} } as never)!;
     handle.onChart!({ market: { symbol: 'mt5:XAUUSD' }, data: { resolve: () => ({ ticker: 'XAUUSD' }) }, drawings: { all: () => [] }, on: () => () => {} } as never);
-    body.querySelectorAll<HTMLButtonElement>('.vt-seg button')[4]!.click(); // size in lots: no stop loss needed
     return { router, ws, submit: body.querySelector<HTMLButtonElement>('.vt-submit')! };
 }
 

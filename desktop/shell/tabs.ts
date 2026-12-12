@@ -2,7 +2,7 @@ import type { Vela } from '../../src/Vela';
 import type { VelaWorkspace, WorkspaceStorage } from '../../src/workspace';
 import { tickerIconEl } from '../../src/widget/symbol-icon';
 import { timeframeLabel } from '../../src/widget/timeframe';
-import { DESKTOP_THEME, FRAME, SANS, SHADE_ATTR } from './theme';
+import { DESKTOP_THEME, FRAME, FRAME_PAINT, SANS, SHADE_ATTR } from './theme';
 import { chartSymbol } from '../trading/trade-feed';
 import { injectStyles } from '../../src/ui';
 import { formatPrice } from '../lib/format';
@@ -76,7 +76,7 @@ const ICONS = {
 };
 
 const STYLE = `
-.vd-titlebar { flex:none; display:flex; align-items:center; height:38px; padding-left:8px; background:${FRAME}; color:#a6a8b2; font:12px/1 ${SANS}; user-select:none; -webkit-font-smoothing:antialiased; }
+.vd-titlebar { flex:none; display:flex; align-items:center; height:38px; padding-left:8px; background:${FRAME_PAINT} ${FRAME}; color:#a6a8b2; font:12px/1 ${SANS}; user-select:none; -webkit-font-smoothing:antialiased; }
 .vd-tabs { display:flex; align-items:center; gap:4px; min-width:0; height:100%; overflow-x:auto; scrollbar-width:none; }
 .vd-tab { --tab-bg:transparent; position:relative; flex:0 1 auto; display:flex; align-items:center; gap:7px; min-width:64px; max-width:260px; height:28px; padding:0 9px; overflow:hidden; border-radius:10px; background:var(--tab-bg); cursor:default; transition:background-color .12s, color .12s; }
 .vd-tab:hover { --tab-bg:rgba(255,255,255,.06); color:#e6e7ec; }
@@ -120,6 +120,10 @@ const STYLE = `
 :root[${SHADE_ATTR}='light'] .vd-titlebar .vd-tab-x:hover { color:#0d141b; background:linear-gradient(rgba(0,0,0,.1), rgba(0,0,0,.1)), ${FRAME}; }
 :root[${SHADE_ATTR}='light'] .vd-tab-add, :root[${SHADE_ATTR}='light'] .vd-win button { color:#5d6672; }
 :root[${SHADE_ATTR}='light'] .vd-tab-add:hover, :root[${SHADE_ATTR}='light'] .vd-win button:not(.vd-win-close):hover { background:rgba(0,0,0,.06); color:#0d141b; }
+/* A tinted frame: white ink, and the price moves in lighter tints that read on its mid tone. */
+:root[${SHADE_ATTR}='tint'] .vd-titlebar, :root[${SHADE_ATTR}='tint'] .vd-tab-add, :root[${SHADE_ATTR}='tint'] .vd-win button, :root[${SHADE_ATTR}='tint'] .vd-titlebar .vd-tab-x { color:rgba(255,255,255,.82); }
+:root[${SHADE_ATTR}='tint'] .vd-tab[data-dir='up'] .vd-tab-chg, :root[${SHADE_ATTR}='tint'] .vd-tab[data-dir='up'] .vd-tab-px::before { color:#c4f1e2; }
+:root[${SHADE_ATTR}='tint'] .vd-tab[data-dir='down'] .vd-tab-chg, :root[${SHADE_ATTR}='tint'] .vd-tab[data-dir='down'] .vd-tab-px::before { color:#ffd0da; }
 .vd-stage-host { position:absolute; inset:0; }
 .vd-stage-host:not([data-active]) { visibility:hidden; }
 `;

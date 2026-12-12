@@ -87,6 +87,12 @@ tabs = await installTabs({
         workspace.on('indicatorTemplates:changed', ({ templates }) => {
             for (const other of tabs?.all() ?? []) if (other !== workspace) other.setIndicatorTemplates(templates);
         });
+        // And the drawing tools' saved styles.
+        const styles = tabs?.active().drawingTemplates;
+        if (styles && Object.keys(styles).length && !Object.keys(workspace.drawingTemplates).length) workspace.setDrawingTemplates(styles);
+        workspace.on('drawingTemplates:changed', ({ templates }) => {
+            for (const other of tabs?.all() ?? []) if (other !== workspace) other.setDrawingTemplates(templates);
+        });
         unlinks.set(key, linkTab(workspace, key));
         return workspace;
     },
