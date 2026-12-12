@@ -220,20 +220,20 @@ describe('the workspace reports the drawing changes that raise no created, edite
 });
 
 describe('the drawing:history event', () => {
-    it('tells a host that an undo or a redo changed the drawings, which no other drawing event does', () => {
-        const { chart, removed, types } = drawn();
+    it('tells a host that an undo or a redo changed the drawings, after the drawings it changed are announced', () => {
+        const { chart, types } = drawn();
         const seen: string[] = [];
         chart.on('drawing:history', (e) => seen.push(e.action));
         chart.on('drawing:created', () => seen.push('created'));
+        chart.on('drawing:removed', () => seen.push('removed'));
         chart.drawings.undo();
         expect(types()).toEqual(['trendline']);
         chart.drawings.redo();
         expect(types()).toEqual(['trendline', 'hline']);
-        expect(seen).toEqual(['undo', 'redo']);
-        expect(removed).toEqual([]);
+        expect(seen).toEqual(['removed', 'undo', 'created', 'redo']);
         // Nothing left to redo: no step, no event.
         chart.drawings.redo();
-        expect(seen).toEqual(['undo', 'redo']);
+        expect(seen).toEqual(['removed', 'undo', 'created', 'redo']);
     });
 
     it('does not fire for a document put in place, nor for the removal on a symbol change', () => {

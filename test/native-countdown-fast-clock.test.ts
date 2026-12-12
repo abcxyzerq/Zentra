@@ -17,7 +17,7 @@ function chartEndingAt(newestOpen: number): NativeRenderer {
     const r = new NativeRenderer();
     const anyR = r as any;
     anyR.coords.setSize(800, 200, 1);
-    anyR.scheduler = { invalidate: () => {} };
+    anyR.scheduler = { invalidate: () => {}, invalidateLive: () => {} };
     anyR.animator = { active: false, start: () => {}, stop: () => {} };
     anyR.introPlayed = true;
     r.setBars(Array.from({ length: 100 }, (_, i) => bar(newestOpen - (99 - i) * MIN)));

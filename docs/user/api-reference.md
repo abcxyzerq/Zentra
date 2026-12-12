@@ -485,8 +485,8 @@ Drawing lifecycle is also surfaced as chart events (`drawing:created` / `drawing
 `drawing:removed` / `drawing:selected` / `drawing:settings` — `drawing:selected` carries the
 primary `id` plus `ids`, every member of a multi-selection), and the tool/mode state as
 `drawing:tool` / `drawing:snap` / `drawing:stay` / `drawing:mode` — the seam an external toolbar mirrors.
-An undo or a redo raises `drawing:history` (`{ action: 'undo' | 'redo' }`) and none of the
-created / edited / removed events, so a host that stores the drawings saves on it too.
+An undo or a redo raises `drawing:history` (`{ action: 'undo' | 'redo' }`) after the created /
+edited / removed events of the drawings it changed, so a host can tell a history step from an edit.
 `drawing:replaced` (`{ cause: 'load' | 'symbol' }`) fires when the drawings change as a whole:
 a document was put in place (`fromJSON`, a restored state), or the chart dropped them on a
 symbol change (`clearOnSymbolChange`). Whatever lists or counts drawings reads them again.

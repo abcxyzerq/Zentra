@@ -509,8 +509,8 @@ chart.on('market:changed', ({ symbol }) => chart.drawings.fromJSON(bySymbol.get(
 ```
 
 Save on the drawing events, not on `market:changed`: by then the old symbol's drawings are
-already removed. `drawing:history` is the event of an undo or a redo, which raises none of the
-other three. Do not save on `drawing:replaced` with `cause: 'symbol'`: the chart is empty then
+already removed. An undo or a redo raises the other three for the drawings it changed, then
+`drawing:history`. Do not save on `drawing:replaced` with `cause: 'symbol'`: the chart is empty then
 because the new symbol's drawings are still to come.
 
 ---

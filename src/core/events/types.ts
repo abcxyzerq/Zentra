@@ -122,10 +122,9 @@ export interface VelaEventMap extends Record<string, unknown> {
   "drawing:mode": { mode: DrawingMode };
   /** A user drawing was removed. */
   "drawing:removed": { id: string };
-  /** An undo or a redo put the drawings back to an earlier or a later state. It stands in
-   *  for the `drawing:created` / `edited` / `removed` events, which do not fire for the
-   *  drawings the step brought back, changed or took away: a host that mirrors or stores
-   *  the drawings reads them again (`drawings.all()`, `drawings.toJSON()`). */
+  /** An undo or a redo put the drawings back to an earlier or a later state. It fires after
+   *  the `drawing:created` / `edited` / `removed` events for the drawings the step brought
+   *  back, changed or took away, so a host can tell a history step from a user edit. */
   "drawing:history": { action: "undo" | "redo" };
   /** The drawings were replaced as a whole, and no `drawing:created` / `edited` /
    *  `removed` follows: a document was put in place (`drawings.fromJSON`, a restored
