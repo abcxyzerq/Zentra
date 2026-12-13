@@ -105,9 +105,21 @@ fn main() {
             journal::journal_legacy,
             news_calendar,
             notify,
-            relay_token
+            relay_token,
+            agent::agent_enable,
+            agent::agent_token,
+            agent::agent_token_reset,
+            agent::agent_reply,
+            agent::agent_cpu_sample
         ])
-        .setup(move |_app| {
+        .setup(move |app| {
+            use tauri::Emitter;
+            let handle = app.handle().clone();
+            app.manage(agent::AgentServer::new(Box::new(move |id, method, params| {
+                handle
+                    .emit_to("main", "agent://request", serde_json::json!({"id": id, "method": method, "params": params}))
+                    .map_err(|_| "Zentra window not available".to_string())
+            })));
             tauri::async_runtime::spawn(mt5_bridge::run(mt5_bridge::Config::from_env(relay.clone())));
             tauri::async_runtime::spawn(mt5_bridge::run(mt5_bridge::Config::algo_from_env(relay)));
             Ok(())

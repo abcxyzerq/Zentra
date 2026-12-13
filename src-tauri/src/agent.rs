@@ -2,8 +2,22 @@
 //! No socket and no Tauri here; `Forward` carries `tools/list` and `tools/call` to the webview.
 
 use crate::token;
+use http_body_util::{BodyExt, Full, Limited};
+use hyper::{body::Bytes, service::service_fn, Request, Response};
+use hyper_util::rt::TokioIo;
 use serde_json::{json, Value};
-use std::{future::Future, time::Duration};
+use std::{
+    collections::HashMap,
+    fs,
+    future::Future,
+    path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc, Mutex as StdMutex,
+    },
+    time::Duration,
+};
+use tokio::{net::TcpListener, sync::{oneshot, watch}, task::JoinHandle};
 
 const SUPPORTED_PROTOCOLS: [&str; 3] = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const MAX_BODY: usize = 4 * 1024 * 1024;
@@ -12,7 +26,6 @@ const BACKTEST_TIMEOUT: Duration = Duration::from_secs(600);
 const MAX_TIMEOUT: Duration = Duration::from_secs(600);
 const INSTRUCTIONS: &str = include_str!("agent_instructions.md");
 
-#[cfg_attr(not(test), allow(dead_code))]
 pub struct HttpIn<'a> {
     pub method: &'a str,
     pub path: &'a str,
@@ -23,14 +36,12 @@ pub struct HttpIn<'a> {
 }
 
 #[derive(Debug, PartialEq)]
-#[cfg_attr(not(test), allow(dead_code))]
 pub enum HttpOut {
     Json(u16, Value),
     Empty(u16),
 }
 
 /// Sends a request to the webview and waits for its reply.
-#[cfg_attr(not(test), allow(dead_code))]
 pub trait Forward: Send + Sync {
     fn call(
         &self,
@@ -41,7 +52,6 @@ pub trait Forward: Send + Sync {
 }
 
 /// How long the webview gets to answer a forwarded call.
-#[cfg_attr(not(test), allow(dead_code))]
 pub fn call_timeout(method: &str, params: &Value) -> Duration {
     if method != "tools/call" {
         return DEFAULT_TIMEOUT;
@@ -63,7 +73,6 @@ fn rpc_error(status: u16, id: Value, code: i32, message: &str) -> HttpOut {
     )
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
 pub async fn handle(req: HttpIn<'_>, port: u16, token: &str, fwd: &impl Forward) -> HttpOut {
     if req.origin.is_some() {
         return HttpOut::Empty(403);
@@ -75,7 +84,7 @@ pub async fn handle(req: HttpIn<'_>, port: u16, token: &str, fwd: &impl Forward)
         return HttpOut::Empty(403);
     }
     let bearer = req.authorization.and_then(|a| a.strip_prefix("Bearer "));
-    if !bearer.is_some_and(|b| token::same(b, token)) {
+    if token.is_empty() || !bearer.is_some_and(|b| token::same(b, token)) {
         return HttpOut::Empty(401);
     }
     if req.path != "/mcp" {
@@ -98,6 +107,9 @@ pub async fn handle(req: HttpIn<'_>, port: u16, token: &str, fwd: &impl Forward)
     let Some(id) = msg.get("id").cloned() else {
         return HttpOut::Empty(202);
     };
+    if msg.get("method").is_none() && (msg.get("result").is_some() || msg.get("error").is_some()) {
+        return HttpOut::Empty(202);
+    }
     let Some(method) = msg["method"].as_str() else {
         return rpc_error(400, id, -32600, "invalid request");
     };
@@ -134,10 +146,318 @@ pub async fn handle(req: HttpIn<'_>, port: u16, token: &str, fwd: &impl Forward)
     }
 }
 
+type Emit = Box<dyn Fn(u64, &str, Value) -> Result<(), String> + Send + Sync>;
+type Reply = Result<Value, String>;
+
+/// Calls waiting for the webview's answer. `emit` hands a request to the webview.
+pub struct Pending {
+    next: AtomicU64,
+    map: StdMutex<HashMap<u64, oneshot::Sender<Reply>>>,
+    emit: Emit,
+}
+
+/// Removes the entry however the call ends, including a dropped future.
+struct Slot<'a>(&'a Pending, u64);
+
+impl Drop for Slot<'_> {
+    fn drop(&mut self) {
+        self.0.map.lock().unwrap().remove(&self.1);
+    }
+}
+
+impl Pending {
+    pub fn new(emit: Emit) -> Self {
+        Self { next: AtomicU64::new(1), map: StdMutex::default(), emit }
+    }
+
+    pub fn reply(&self, id: u64, out: Reply) {
+        if let Some(tx) = self.map.lock().unwrap().remove(&id) {
+            let _ = tx.send(out);
+        }
+    }
+
+    pub fn fail_all(&self, message: &str) {
+        for (_, tx) in self.map.lock().unwrap().drain() {
+            let _ = tx.send(Err(message.to_string()));
+        }
+    }
+
+    #[cfg(test)]
+    fn len(&self) -> usize {
+        self.map.lock().unwrap().len()
+    }
+}
+
+impl Forward for Pending {
+    async fn call(&self, method: &str, params: Value, timeout: Duration) -> Reply {
+        let id = self.next.fetch_add(1, Ordering::Relaxed);
+        let (tx, rx) = oneshot::channel();
+        self.map.lock().unwrap().insert(id, tx);
+        let _slot = Slot(self, id);
+        (self.emit)(id, method, params)?;
+        match tokio::time::timeout(timeout, rx).await {
+            Ok(Ok(out)) => out,
+            Ok(Err(_)) => Err("agent bridge turned off".into()),
+            Err(_) => Err("Zentra did not answer in time".into()),
+        }
+    }
+}
+
+type TokenFn = Arc<dyn Fn() -> String + Send + Sync>;
+
+pub struct Running {
+    pub port: u16,
+    stop: watch::Sender<bool>,
+    task: JoinHandle<()>,
+}
+
+impl Running {
+    /// Closes the listener and every open connection, then waits until the port is free.
+    pub async fn stop(self) {
+        let _ = self.stop.send(true);
+        let _ = self.task.await;
+    }
+}
+
+fn reply_of(out: HttpOut) -> Response<Full<Bytes>> {
+    let (status, body) = match out {
+        HttpOut::Json(s, v) => (s, v.to_string()),
+        HttpOut::Empty(s) => (s, String::new()),
+    };
+    let mut res = Response::new(Full::new(Bytes::from(body)));
+    *res.status_mut() = hyper::StatusCode::from_u16(status).unwrap_or(hyper::StatusCode::INTERNAL_SERVER_ERROR);
+    if status == 200 {
+        res.headers_mut().insert("content-type", "application/json".parse().unwrap());
+    }
+    res
+}
+
+async fn serve(req: Request<hyper::body::Incoming>, port: u16, token: TokenFn, pending: Arc<Pending>) -> Response<Full<Bytes>> {
+    let (parts, body) = req.into_parts();
+    let header = |name: &str| parts.headers.get(name).and_then(|v| v.to_str().ok()).map(str::to_owned);
+    let (host, origin, auth) = (header("host"), header("origin"), header("authorization"));
+    let body = match Limited::new(body, MAX_BODY + 1).collect().await {
+        Ok(b) => b.to_bytes(),
+        Err(e) if e.downcast_ref::<http_body_util::LengthLimitError>().is_some() => return reply_of(HttpOut::Empty(413)),
+        Err(_) => return reply_of(HttpOut::Empty(400)),
+    };
+    let req = HttpIn {
+        method: parts.method.as_str(),
+        path: parts.uri.path(),
+        host: host.as_deref(),
+        origin: origin.as_deref(),
+        authorization: auth.as_deref(),
+        body: &body,
+    };
+    reply_of(handle(req, port, &token(), &*pending).await)
+}
+
+/// Binds 127.0.0.1:`port` (0 picks a free one) and serves MCP until `Running::stop`.
+pub async fn start(port: u16, token: TokenFn, pending: Arc<Pending>) -> std::io::Result<Running> {
+    let listener = TcpListener::bind(("127.0.0.1", port)).await?;
+    let port = listener.local_addr()?.port();
+    let (stop, mut stopped) = watch::channel(false);
+    let task = tokio::spawn(async move {
+        loop {
+            let stream = tokio::select! {
+                _ = stopped.changed() => break,
+                accepted = listener.accept() => match accepted {
+                    Ok((s, _)) => s,
+                    Err(_) => continue,
+                },
+            };
+            let (token, pending, mut stopped) = (token.clone(), pending.clone(), stopped.clone());
+            tokio::spawn(async move {
+                let svc = service_fn(move |r| {
+                    let (t, p) = (token.clone(), pending.clone());
+                    async move { Ok::<_, std::convert::Infallible>(serve(r, port, t, p).await) }
+                });
+                let conn = hyper::server::conn::http1::Builder::new().serve_connection(TokioIo::new(stream), svc);
+                tokio::select! {
+                    _ = conn => {}
+                    _ = stopped.changed() => {}
+                }
+            });
+        }
+    });
+    Ok(Running { port, stop, task })
+}
+
+/// Everything the Tauri commands share.
+pub struct AgentServer {
+    pub pending: Arc<Pending>,
+    running: tokio::sync::Mutex<Option<Running>>,
+}
+
+impl AgentServer {
+    pub fn new(emit: Emit) -> Self {
+        Self { pending: Arc::new(Pending::new(emit)), running: Default::default() }
+    }
+}
+
+fn configured_port() -> u16 {
+    std::env::var("ZENTRA_AGENT_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(18769)
+}
+
+fn token_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    use tauri::Manager;
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir.join("agent-token"))
+}
+
+/// Written beside the target and renamed over it, like a preset; 0600 on Unix.
+fn write_token(path: &Path, value: &str) -> Result<(), String> {
+    let tmp = path.with_extension("tmp");
+    #[cfg(unix)]
+    {
+        use std::{io::Write, os::unix::fs::OpenOptionsExt};
+        let mut f = fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&tmp).map_err(|e| e.to_string())?;
+        f.write_all(value.as_bytes()).map_err(|e| e.to_string())?;
+    }
+    #[cfg(not(unix))]
+    fs::write(&tmp, value).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, path).map_err(|e| e.to_string())
+}
+
+fn read_token(path: &Path) -> String {
+    fs::read_to_string(path).map(|t| t.trim().to_string()).unwrap_or_default()
+}
+
+fn ensure_token(path: &Path) -> Result<String, String> {
+    let current = read_token(path);
+    if !current.is_empty() {
+        return Ok(current);
+    }
+    let fresh = token::random_hex(32);
+    write_token(path, &fresh)?;
+    Ok(fresh)
+}
+
+/// Starts or stops the listener and returns the port. Stopping fails every call still waiting.
+#[tauri::command]
+pub async fn agent_enable(app: tauri::AppHandle, state: tauri::State<'_, AgentServer>, on: bool) -> Result<u16, String> {
+    let mut running = state.running.lock().await;
+    if on {
+        if let Some(r) = running.as_ref() {
+            return Ok(r.port);
+        }
+        let path = token_path(&app)?;
+        ensure_token(&path)?;
+        let token: TokenFn = Arc::new(move || read_token(&path));
+        let r = start(configured_port(), token, state.pending.clone()).await.map_err(|e| e.to_string())?;
+        let port = r.port;
+        *running = Some(r);
+        Ok(port)
+    } else {
+        if let Some(r) = running.take() {
+            r.stop().await;
+        }
+        state.pending.fail_all("agent bridge turned off");
+        Ok(configured_port())
+    }
+}
+
+#[tauri::command]
+pub fn agent_token(app: tauri::AppHandle) -> Result<String, String> {
+    ensure_token(&token_path(&app)?)
+}
+
+#[tauri::command]
+pub fn agent_token_reset(app: tauri::AppHandle) -> Result<String, String> {
+    let fresh = token::random_hex(32);
+    write_token(&token_path(&app)?, &fresh)?;
+    Ok(fresh)
+}
+
+#[tauri::command]
+pub fn agent_reply(state: tauri::State<'_, AgentServer>, id: u64, result: Option<Value>, error: Option<String>) {
+    state.pending.reply(id, match error {
+        Some(e) => Err(e),
+        None => Ok(result.unwrap_or(Value::Null)),
+    });
+}
+
+/// Cumulative CPU time in ms of this process and its descendants (the WebView2 processes).
+#[tauri::command]
+pub fn agent_cpu_sample() -> Option<f64> {
+    cpu_ms()
+}
+
+#[cfg(not(windows))]
+fn cpu_ms() -> Option<f64> {
+    None
+}
+
+#[cfg(windows)]
+fn cpu_ms() -> Option<f64> {
+    use windows_sys::Win32::{
+        Foundation::{CloseHandle, FILETIME, INVALID_HANDLE_VALUE},
+        System::{
+            Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS},
+            Threading::{GetCurrentProcessId, GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION},
+        },
+    };
+    fn ticks(f: FILETIME) -> u64 {
+        (u64::from(f.dwHighDateTime) << 32) | u64::from(f.dwLowDateTime)
+    }
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snap == INVALID_HANDLE_VALUE {
+            return None;
+        }
+        let mut parents = Vec::new();
+        let mut entry: PROCESSENTRY32W = std::mem::zeroed();
+        entry.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+        let mut more = Process32FirstW(snap, &mut entry) != 0;
+        while more {
+            parents.push((entry.th32ProcessID, entry.th32ParentProcessID));
+            more = Process32NextW(snap, &mut entry) != 0;
+        }
+        CloseHandle(snap);
+
+        let me = GetCurrentProcessId();
+        let mut family = vec![me];
+        loop {
+            let before = family.len();
+            for &(pid, parent) in &parents {
+                if family.contains(&parent) && !family.contains(&pid) {
+                    family.push(pid);
+                }
+            }
+            if family.len() == before {
+                break;
+            }
+        }
+
+        let mut total: u64 = 0;
+        for pid in family {
+            let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+            if h.is_null() {
+                if pid == me {
+                    return None;
+                }
+                continue; // a child that exited since the snapshot
+            }
+            let zero = FILETIME { dwLowDateTime: 0, dwHighDateTime: 0 };
+            let (mut created, mut exited, mut kernel, mut user) = (zero, zero, zero, zero);
+            let ok = GetProcessTimes(h, &mut created, &mut exited, &mut kernel, &mut user) != 0;
+            CloseHandle(h);
+            if ok {
+                total += ticks(kernel) + ticks(user);
+            } else if pid == me {
+                return None;
+            }
+        }
+        Some(total as f64 / 10_000.0)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::sync::Mutex;
+    use std::sync::Arc;
 
     #[derive(Default)]
     struct Fake {
@@ -291,5 +611,129 @@ mod tests {
         assert_eq!(t(call("perf_sample", json!({"durationMs": 5000}))), Duration::from_secs(35));
         assert_eq!(t(call("backtest", json!({}))), Duration::from_secs(600));
         assert_eq!(t(call("perf_sample", json!({"durationMs": 10_000_000}))), Duration::from_secs(600));
+    }
+
+    fn pending_with_log() -> (Arc<Pending>, Arc<Mutex<Vec<u64>>>) {
+        let log = Arc::new(Mutex::new(Vec::new()));
+        let l = log.clone();
+        let p = Pending::new(Box::new(move |id, _m, _p| {
+            l.lock().unwrap().push(id);
+            Ok(())
+        }));
+        (Arc::new(p), log)
+    }
+
+    async fn first_id(log: &Arc<Mutex<Vec<u64>>>) -> u64 {
+        loop {
+            if let Some(id) = log.lock().unwrap().first().copied() {
+                return id;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn reply_resolves_call() {
+        let (p, log) = pending_with_log();
+        let p2 = p.clone();
+        let call = tokio::spawn(async move { p2.call("tools/list", json!({}), Duration::from_secs(5)).await });
+        let id = first_id(&log).await;
+        p.reply(id, Ok(json!({"ok": 1})));
+        assert_eq!(call.await.unwrap(), Ok(json!({"ok": 1})));
+        assert_eq!(p.len(), 0);
+    }
+
+    #[tokio::test]
+    async fn timeout_drops_entry() {
+        let (p, _log) = pending_with_log();
+        let out = p.call("tools/list", json!({}), Duration::from_millis(50)).await;
+        assert_eq!(out, Err("Zentra did not answer in time".to_string()));
+        assert_eq!(p.len(), 0);
+    }
+
+    #[tokio::test]
+    async fn disable_fails_pending() {
+        let (p, log) = pending_with_log();
+        let p2 = p.clone();
+        let call = tokio::spawn(async move { p2.call("tools/list", json!({}), Duration::from_secs(5)).await });
+        first_id(&log).await;
+        p.fail_all("agent bridge turned off");
+        assert_eq!(call.await.unwrap(), Err("agent bridge turned off".to_string()));
+        assert_eq!(p.len(), 0);
+    }
+
+    #[tokio::test]
+    async fn dropped_call_drops_entry() {
+        let (p, log) = pending_with_log();
+        let p2 = p.clone();
+        let call = tokio::spawn(async move { p2.call("tools/list", json!({}), Duration::from_secs(5)).await });
+        first_id(&log).await;
+        call.abort();
+        let _ = call.await;
+        assert_eq!(p.len(), 0);
+    }
+
+    #[tokio::test]
+    async fn failed_emit_is_an_error() {
+        let p = Pending::new(Box::new(|_, _, _| Err("no window".into())));
+        let out = p.call("tools/list", json!({}), Duration::from_secs(5)).await;
+        assert_eq!(out, Err("no window".to_string()));
+        assert_eq!(p.len(), 0);
+    }
+
+    async fn raw(port: u16, body: &str) -> std::io::Result<String> {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let mut s = tokio::net::TcpStream::connect(("127.0.0.1", port)).await?;
+        let req = format!(
+            "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAuthorization: Bearer tok\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        );
+        s.write_all(req.as_bytes()).await?;
+        let mut out = String::new();
+        s.read_to_string(&mut out).await?;
+        Ok(out)
+    }
+
+    #[tokio::test]
+    async fn server_binds_and_closes() {
+        let (p, _log) = pending_with_log();
+        let running = start(0, Arc::new(|| "tok".to_string()), p).await.unwrap();
+        let port = running.port;
+        let out = raw(port, r#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#).await.unwrap();
+        assert!(out.starts_with("HTTP/1.1 200"), "{out}");
+        assert!(out.contains(r#""result":{}"#), "{out}");
+        running.stop().await;
+        assert!(tokio::net::TcpStream::connect(("127.0.0.1", port)).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn server_rejects_oversize_body() {
+        let (p, _log) = pending_with_log();
+        let running = start(0, Arc::new(|| "tok".to_string()), p).await.unwrap();
+        let out = raw(running.port, &" ".repeat(MAX_BODY + 10)).await.unwrap();
+        assert!(out.starts_with("HTTP/1.1 413"), "{out}");
+        running.stop().await;
+    }
+
+    #[tokio::test]
+    async fn empty_token_refuses_everything() {
+        let f = Fake::default();
+        let req = HttpIn { method: "POST", path: "/mcp", host: Some("127.0.0.1:1"), origin: None, authorization: Some("Bearer "), body: b"{}" };
+        assert_eq!(handle(req, 1, "", &f).await, HttpOut::Empty(401));
+    }
+
+    #[tokio::test]
+    async fn client_response_is_202() {
+        let f = Fake::default();
+        let out = post(r#"{"jsonrpc":"2.0","id":1,"result":{}}"#, &f).await;
+        assert_eq!(out, HttpOut::Empty(202));
+        let out = post(r#"{"jsonrpc":"2.0","id":1,"error":{"code":-1,"message":"x"}}"#, &f).await;
+        assert_eq!(out, HttpOut::Empty(202));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn cpu_sample_reads_this_process() {
+        assert!(cpu_ms().is_some_and(|ms| ms > 0.0));
     }
 }
