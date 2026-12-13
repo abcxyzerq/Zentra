@@ -93,6 +93,20 @@ describe('ui tools', () => {
         expect(remove).toHaveBeenCalledTimes(1);
         expect(h.indicators).toHaveLength(0);
     });
+    it('add_indicator never touches a script that is already on the chart', async () => {
+        for (const inputs of [{ nope: 1 }, { len: 5 }]) {
+            const h = harness();
+            const existing = { id: 'script:s1', title: 'My script', inputs: [{ key: 'len', type: 'int', defval: 9 }], setInputs: vi.fn(), remove: vi.fn(), inputValues: () => ({ len: 9 }) };
+            h.indicators.push(existing);
+            h.ctx.addIndicator.mockImplementationOnce(() => 0); // the chart refuses a second add
+            const r = await call(h.env, 'add_indicator', { type: 'script:s1', inputs });
+            expect(r.isError).toBe(true);
+            expect(r.content[0]!.text).toContain('already on the chart');
+            expect(existing.remove).not.toHaveBeenCalled();
+            expect(existing.setInputs).not.toHaveBeenCalled();
+            expect(h.indicators).toEqual([existing]);
+        }
+    });
     it('update_indicator and remove_indicator act on the handle', async () => {
         const h = harness();
         await call(h.env, 'add_indicator', { type: 'sma' });

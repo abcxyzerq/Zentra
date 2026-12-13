@@ -136,8 +136,9 @@ export const uiTools: AgentTool[] = [
             const ctx = workspace.context();
             if (script) ctx.addIndicator({ id: type, name: script.name, script: script.source, language: SCRIPT_LANGUAGE });
             else ctx.addNativeIndicator(type);
-            const handle = chart.indicators().find((i) => !before.has(i.id)) ?? (script ? chart.indicators().find((i) => i.id === type) : undefined);
-            if (!handle) throw new Error(`the chart did not take ${type}`);
+            // Only an indicator that was not there before is ours to configure or remove.
+            const handle = chart.indicators().find((i) => !before.has(i.id));
+            if (!handle) throw new Error(before.has(type) ? `${type} is already on the chart; use update_indicator` : `the chart did not take ${type}`);
             const inputs = record(params.inputs);
             if (inputs) {
                 try {
