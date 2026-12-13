@@ -1,3 +1,4 @@
+import type { SpecLookup } from '../indicators/script/engine';
 import { VelaWorkspace, type WorkspaceStorage } from '../../src/workspace';
 import { TOPBAR_DEFAULT_LEFT } from '../../src/widget';
 import type { KeyBindingDescriptor } from '../../src/ui/keymap';
@@ -57,7 +58,7 @@ export interface ChartWindowOptions {
  * connection and account feed, and the panels, chart layers and indicators every chart uses. A
  * login to another account reloads every chart of the window.
  */
-export async function installChartWindow(opts: ChartWindowOptions): Promise<ChartWindow> {
+export async function installChartWindow(opts: ChartWindowOptions): Promise<ChartWindow & { specOf: SpecLookup }> {
     await installDesktopLook();
     installChartCredit();
     // The relays let only a connection with this token trade; any other local app can only read.
@@ -111,7 +112,7 @@ export async function installChartWindow(opts: ChartWindowOptions): Promise<Char
             for (const cell of workspace.cells()) void cell.chart.setMarket({ reload: true });
         }
     });
-    return { mt5, router };
+    return { mt5, router, specOf };
 }
 
 export interface DesktopWorkspaceOptions {

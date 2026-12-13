@@ -39,6 +39,22 @@ and **Start live** runs it through the ZentraAlgo Expert Advisor (`mt5/ZentraAlg
 talks to its own relay channel (TCP 18767 for the terminal, WebSocket 18768 for Zentra). See
 [`docs/algo-trading.md`](docs/algo-trading.md); the engine is in `algo/`.
 
+## Agents
+
+Zentra can serve a local MCP endpoint, so a coding agent can write and test scripts, run
+backtests, profile the app and drive the charts. It is off by default.
+
+1. Open a chart's settings, **Advanced**, **Agents**, and switch on **Allow agents**. An
+   **Agent** chip appears in the title bar.
+2. Click the chip and copy the connect command. It carries the port and your token.
+3. Paste the command in your agent's terminal. The server listens on `127.0.0.1` only.
+
+Agents can read charts and bars, change symbol, timeframe, layout, indicators and drawings,
+save and run scripts, backtest strategies and measure performance. They cannot place, close or
+change orders, start a live strategy or open the Trade panel. The MT5 relays also let only
+Zentra's own windows trade. To cut off every agent, click **Reset token** in the chip, or
+switch the setting off. The tools are listed in [`docs/agent-bridge.md`](docs/agent-bridge.md).
+
 ## Connect MetaTrader 5
 
 The ZentraBridge Expert Advisor in [`mt5/ZentraBridge.mq5`](mt5/ZentraBridge.mq5) sends the

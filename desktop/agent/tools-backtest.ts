@@ -94,4 +94,3 @@ export function createBacktestTools(runner: ReturnType<typeof createScriptRunner
     ];
 }
 
-export const backtestTools: AgentTool[] = createBacktestTools(createScriptRunner());

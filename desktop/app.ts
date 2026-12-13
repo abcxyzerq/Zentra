@@ -13,6 +13,8 @@ import { dropTerminalInks, nameSavedThemes } from './shell/theme';
 import { installTabs, type Tabs } from './shell/tabs';
 import { addSessionIndicators } from './indicators';
 import { linkTab, registerPopOut } from './shell/popout';
+import { installAgents } from './agent';
+import { scriptStore } from './shell/script-store';
 import { buildDesktopWorkspace, installChartWindow } from './shell/workspace';
 
 // The first frames paint while the tabs are still being built, before `tabs` is assigned.
@@ -20,7 +22,7 @@ let tabs: Tabs | undefined;
 /** Each tab's link to its popped-out windows, cut when the tab closes. */
 const unlinks = new Map<string, () => void>();
 const toast: VelaWorkspace['toast'] = (...args) => tabs?.active().toast(...args);
-const { mt5, router } = await installChartWindow({ toast, workspaces: () => tabs?.all() ?? [], algo: true });
+const { mt5, router, specOf } = await installChartWindow({ toast, workspaces: () => tabs?.all() ?? [], algo: true });
 // Only the main window: one journal, and one fill sound and notification however many windows show the account.
 const journal = registerJournalPanel(mt5, router.live);
 registerFillSound(router);
@@ -115,6 +117,14 @@ tabs = await installTabs({
     },
 });
 
+installAgents({
+    tabs: () => tabs,
+    scripts: scriptStore,
+    specOf,
+    titlebar: document.getElementById('titlebar')!,
+    mt5Status: () => mt5.status,
+    toast: (message, kind) => toast(message, kind),
+});
 registerShortcutSettings(() => tabs?.all() ?? []);
 routeStrayKeys(() => tabs?.active());
 
