@@ -4760,6 +4760,7 @@ name = "zentra"
 version = "0.3.0"
 dependencies = [
  "futures-util",
+ "getrandom 0.3.4",
  "rusqlite",
  "serde_json",
  "tauri",

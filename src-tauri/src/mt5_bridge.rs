@@ -12,6 +12,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -39,9 +40,13 @@ const PENDING_TTL: Duration = Duration::from_secs(600);
 pub struct Config {
     pub terminal_addr: SocketAddr,
     pub chart_addr: SocketAddr,
-    /// Operations a chart may forward to the terminal. Everything else is dropped, except
-    /// subscribe, unsubscribe and status, which the relay handles itself.
-    pub ops: &'static [&'static str],
+    /// Operations every chart connection may forward to the terminal. Everything else is
+    /// dropped, except subscribe, unsubscribe and status, which the relay handles itself.
+    pub read_ops: &'static [&'static str],
+    /// Operations only a connection that presents `token` may forward.
+    pub trade_ops: &'static [&'static str],
+    /// Zentra's own windows pass it as `?token=` on the chart URL; other local programs cannot trade.
+    pub token: Arc<str>,
 }
 
 fn local_port(var: &str, default: u16) -> SocketAddr {
@@ -51,25 +56,35 @@ fn local_port(var: &str, default: u16) -> SocketAddr {
 
 impl Config {
     /// The ZentraBridge relay.
-    pub fn from_env() -> Self {
+    pub fn from_env(token: Arc<str>) -> Self {
         Config {
             terminal_addr: local_port("ZENTRA_MT5_TERMINAL_PORT", DEFAULT_TERMINAL_PORT),
             chart_addr: local_port("ZENTRA_MT5_CHART_PORT", DEFAULT_CHART_PORT),
-            ops: &["bars", "symbols", "info", "snapshot", "deals", "order", "close", "cancel", "modify"],
+            read_ops: &["bars", "symbols", "info", "snapshot", "deals"],
+            trade_ops: &["order", "close", "cancel", "modify"],
+            token,
         }
     }
 
     /// The ZentraAlgo relay.
-    pub fn algo_from_env() -> Self {
+    pub fn algo_from_env(token: Arc<str>) -> Self {
         Config {
             terminal_addr: local_port("ZENTRA_ALGO_TERMINAL_PORT", DEFAULT_ALGO_TERMINAL_PORT),
             chart_addr: local_port("ZENTRA_ALGO_CHART_PORT", DEFAULT_ALGO_CHART_PORT),
-            ops: &["bars", "symbols", "info", "positions", "target", "flatten"],
+            read_ops: &["bars", "symbols", "info", "positions"],
+            trade_ops: &["target", "flatten"],
+            token,
         }
     }
 }
 
 type SubKey = (String, String);
+
+struct Client {
+    tx: UnboundedSender<Message>,
+    /// Presented the relay token: may forward `trade_ops`.
+    trusted: bool,
+}
 
 struct Terminal {
     conn: u64,
@@ -80,7 +95,7 @@ struct Terminal {
 #[derive(Default)]
 struct State {
     terminal: Option<Terminal>,
-    clients: HashMap<u64, UnboundedSender<Message>>,
+    clients: HashMap<u64, Client>,
     /// Relay request id → (client, the client's own id, when it was sent).
     pending: HashMap<u64, (u64, Value, Instant)>,
     subs: HashMap<SubKey, HashSet<u64>>,
@@ -88,8 +103,10 @@ struct State {
     /// instead of waiting for the next tick (quiet markets may not tick for days).
     last_bar: HashMap<SubKey, String>,
     next_id: u64,
-    /// This instance's forwarded operations, from its `Config`.
-    ops: &'static [&'static str],
+    /// This instance's forwarded operations and relay token, from its `Config`.
+    read_ops: &'static [&'static str],
+    trade_ops: &'static [&'static str],
+    token: Arc<str>,
 }
 
 type Shared = Arc<Mutex<State>>;
@@ -103,20 +120,24 @@ impl State {
     fn status(&self) -> String {
         match &self.terminal {
             // "ops" lets other local readers see what this relay forwards before asking.
-            Some(t) => json!({ "ev": "status", "terminal": true, "hello": t.hello, "ops": self.ops }).to_string(),
-            None => json!({ "ev": "status", "terminal": false, "ops": self.ops }).to_string(),
+            Some(t) => json!({ "ev": "status", "terminal": true, "hello": t.hello, "ops": self.ops() }).to_string(),
+            None => json!({ "ev": "status", "terminal": false, "ops": self.ops() }).to_string(),
         }
+    }
+
+    fn ops(&self) -> Vec<&'static str> {
+        self.read_ops.iter().chain(self.trade_ops).copied().collect()
     }
 
     fn broadcast_status(&self) {
         let status = self.status();
-        for tx in self.clients.values() {
+        for Client { tx, .. } in self.clients.values() {
             let _ = tx.send(Message::text(status.clone()));
         }
     }
 
     fn send_client(&self, client: u64, text: String) {
-        if let Some(tx) = self.clients.get(&client) {
+        if let Some(Client { tx, .. }) = self.clients.get(&client) {
             let _ = tx.send(Message::text(text));
         }
     }
@@ -129,7 +150,7 @@ impl State {
 
     fn fail_pending(&mut self) {
         for (_, (client, id, _)) in self.pending.drain() {
-            if let Some(tx) = self.clients.get(&client) {
+            if let Some(Client { tx, .. }) = self.clients.get(&client) {
                 let reply = json!({ "id": id, "ok": false, "error": "terminal-offline", "message": "MetaTrader 5 disconnected" });
                 let _ = tx.send(Message::text(reply.to_string()));
             }
@@ -147,7 +168,7 @@ pub async fn run(config: Config) {
         Err(e) => return eprintln!("MT5 bridge: cannot listen on {}: {e}", config.chart_addr),
     };
     eprintln!("MT5 bridge: terminal on {}, charts on ws://{}", config.terminal_addr, config.chart_addr);
-    let state: Shared = Arc::new(Mutex::new(State { ops: config.ops, ..State::default() }));
+    let state: Shared = Arc::new(Mutex::new(State { read_ops: config.read_ops, trade_ops: config.trade_ops, token: config.token, ..State::default() }));
     let s = state.clone();
     tokio::spawn(async move {
         loop {
@@ -268,7 +289,15 @@ fn on_terminal_line(state: &Shared, conn: u64, line: &str) -> bool {
 
 async fn serve_client(state: Shared, stream: TcpStream) {
     let _ = stream.set_nodelay(true);
-    let handshake = tokio_tungstenite::accept_hdr_async(stream, check_origin);
+    let token = state.lock().unwrap().token.clone();
+    let trusted = Arc::new(AtomicBool::new(false));
+    let seen = trusted.clone();
+    let handshake = tokio_tungstenite::accept_hdr_async(stream, move |req: &Request, res: Response| {
+        let res = check_origin(req, res)?;
+        let presented = req.uri().query().into_iter().flat_map(|q| q.split('&')).find_map(|kv| kv.strip_prefix("token="));
+        seen.store(!token.is_empty() && presented.is_some_and(|p| crate::token::same(p, &token)), Ordering::Relaxed);
+        Ok(res)
+    });
     let Ok(Ok(ws)) = tokio::time::timeout(Duration::from_secs(5), handshake).await else { return };
     let (mut sink, mut source) = ws.split();
     let (tx, mut rx) = unbounded_channel::<Message>();
@@ -276,7 +305,7 @@ async fn serve_client(state: Shared, stream: TcpStream) {
         let mut st = state.lock().unwrap();
         let client = st.next();
         let _ = tx.send(Message::text(st.status()));
-        st.clients.insert(client, tx);
+        st.clients.insert(client, Client { tx, trusted: trusted.load(Ordering::Relaxed) });
         client
     };
     let writer = tokio::spawn(async move {
@@ -341,8 +370,13 @@ fn on_client_message(state: &Shared, client: u64, text: &str) {
             }
         }
         "status" => st.send_client(client, st.status()),
-        _ if st.ops.contains(&op.as_str()) => {
+        _ if st.read_ops.contains(&op.as_str()) || st.trade_ops.contains(&op.as_str()) => {
             let Some(original) = msg.get("id").cloned() else { return };
+            if st.trade_ops.contains(&op.as_str()) && !st.clients.get(&client).is_some_and(|c| c.trusted) {
+                let reply = json!({ "id": original, "ok": false, "error": "not-allowed", "message": "trading needs Zentra" });
+                st.send_client(client, reply.to_string());
+                return;
+            }
             if st.terminal.is_none() {
                 let reply = json!({ "id": original, "ok": false, "error": "terminal-offline", "message": "MetaTrader 5 is not connected" });
                 st.send_client(client, reply.to_string());
@@ -462,6 +496,116 @@ mod tests {
         assert_turned_away(connect(addr, json!({ "ev": "hello", "login": 3 })).await).await;
         assert_eq!(login(&state), Some(json!(2)), "the old bridge cannot take the relay back");
         drop(new);
+    }
+
+    const READ: &[&str] = &["bars", "deals"];
+    const TRADE: &[&str] = &["order", "close"];
+
+    type Ws = tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<TcpStream>>;
+
+    /// A full relay (terminal and chart sides) on free ports, with a fake terminal logged in.
+    async fn relay(read_ops: &'static [&'static str], trade_ops: &'static [&'static str], token: &str) -> (SocketAddr, Shared, tokio::io::Lines<BufReader<TcpStream>>) {
+        let terminal = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let charts = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let (term_addr, chart_addr) = (terminal.local_addr().unwrap(), charts.local_addr().unwrap());
+        let state: Shared = Arc::new(Mutex::new(State { read_ops, trade_ops, token: token.into(), ..State::default() }));
+        let s = state.clone();
+        tokio::spawn(async move {
+            while let Ok((stream, _)) = terminal.accept().await {
+                tokio::spawn(serve_terminal(s.clone(), stream));
+            }
+        });
+        let s = state.clone();
+        tokio::spawn(async move {
+            while let Ok((stream, _)) = charts.accept().await {
+                tokio::spawn(serve_client(s.clone(), stream));
+            }
+        });
+        let stream = connect(term_addr, json!({ "ev": "hello", "login": 1 })).await;
+        wait_for_login(&state, json!(1)).await;
+        (chart_addr, state, BufReader::new(stream).lines())
+    }
+
+    async fn chart(addr: SocketAddr, query: &str) -> Ws {
+        tokio_tungstenite::connect_async(format!("ws://{addr}/{query}")).await.unwrap().0
+    }
+
+    async fn terminal_gets(lines: &mut tokio::io::Lines<BufReader<TcpStream>>) -> Value {
+        let line = tokio::time::timeout(Duration::from_secs(2), lines.next_line()).await.expect("the terminal gets a line").unwrap().unwrap();
+        serde_json::from_str(&line).unwrap()
+    }
+
+    /// The first reply carrying an `id`, past status lines.
+    async fn reply(ws: &mut Ws) -> Value {
+        loop {
+            let msg = tokio::time::timeout(Duration::from_secs(2), ws.next()).await.expect("the chart gets a reply").unwrap().unwrap();
+            let v: Value = serde_json::from_str(msg.to_text().unwrap()).unwrap();
+            if v.get("id").is_some() {
+                return v;
+            }
+        }
+    }
+
+    /// Sends `read` and `trade` ops in turn; returns the ops that reached the terminal and the trade reply.
+    async fn try_ops(chart_addr: SocketAddr, query: &str, lines: &mut tokio::io::Lines<BufReader<TcpStream>>, read: &str, trade: &str) -> (Vec<String>, Value) {
+        let mut ws = chart(chart_addr, query).await;
+        ws.send(Message::text(json!({ "op": read, "id": 1 }).to_string())).await.unwrap();
+        ws.send(Message::text(json!({ "op": trade, "id": 2 }).to_string())).await.unwrap();
+        // The trailing read op shows whether the trade op was dropped or still queued.
+        ws.send(Message::text(json!({ "op": read, "id": 3 }).to_string())).await.unwrap();
+        let mut seen = Vec::new();
+        for _ in 0..2 {
+            seen.push(terminal_gets(lines).await["op"].as_str().unwrap().to_owned());
+        }
+        let trade_reply = if seen.iter().any(|op| op == trade) { Value::Null } else { reply(&mut ws).await };
+        (seen, trade_reply)
+    }
+
+    #[tokio::test]
+    async fn tokenless_client_reads_but_cannot_trade() {
+        let (addr, _, mut lines) = relay(READ, TRADE, "secret").await;
+        let (seen, rejected) = try_ops(addr, "", &mut lines, "deals", "order").await;
+        assert_eq!(seen, ["deals", "deals"], "only reads reach the terminal");
+        assert_eq!(rejected, json!({ "id": 2, "ok": false, "error": "not-allowed", "message": "trading needs Zentra" }));
+    }
+
+    #[tokio::test]
+    async fn client_with_token_can_trade() {
+        let (addr, _, mut lines) = relay(READ, TRADE, "secret").await;
+        let (seen, _) = try_ops(addr, "?token=secret", &mut lines, "deals", "order").await;
+        assert_eq!(seen, ["deals", "order"]);
+    }
+
+    #[tokio::test]
+    async fn wrong_token_is_untrusted() {
+        let (addr, _, mut lines) = relay(READ, TRADE, "secret").await;
+        let (seen, rejected) = try_ops(addr, "?token=nope", &mut lines, "deals", "close").await;
+        assert_eq!(seen, ["deals", "deals"]);
+        assert_eq!(rejected["error"], "not-allowed");
+    }
+
+    #[tokio::test]
+    async fn algo_relay_guards_target_and_flatten() {
+        let algo = Config::algo_from_env(Arc::from("secret"));
+        for trade in ["target", "flatten"] {
+            let (addr, _, mut lines) = relay(algo.read_ops, algo.trade_ops, "secret").await;
+            let (seen, rejected) = try_ops(addr, "", &mut lines, "positions", trade).await;
+            assert_eq!(seen, ["positions", "positions"], "{trade}");
+            assert_eq!(rejected["error"], "not-allowed", "{trade}");
+            let (seen, _) = try_ops(addr, "?token=secret", &mut lines, "positions", trade).await;
+            assert_eq!(seen, ["positions", trade]);
+        }
+    }
+
+    #[tokio::test]
+    async fn status_never_carries_the_token() {
+        let (addr, state, _lines) = relay(READ, TRADE, "secret-token-value").await;
+        let mut ws = chart(addr, "?token=secret-token-value").await;
+        let first = ws.next().await.unwrap().unwrap();
+        assert!(!first.to_text().unwrap().contains("secret-token-value"));
+        let st = state.lock().unwrap().status();
+        assert!(!st.contains("secret-token-value"));
+        assert!(st.contains(r#""ops":["bars","deals","order","close"]"#), "{st}");
     }
 
     #[test]

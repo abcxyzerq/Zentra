@@ -2,6 +2,7 @@
 
 mod journal;
 mod mt5_bridge;
+mod token;
 
 use std::{fs, io::ErrorKind, path::PathBuf};
 use tauri::Manager;
@@ -78,8 +79,18 @@ fn notify(app: tauri::AppHandle, title: String, body: String) -> Result<(), Stri
     app.notification().builder().title(title).body(body).show().map_err(|e| e.to_string())
 }
 
+/// The in-memory token that lets Zentra's own windows trade through the MT5 relays.
+struct RelayToken(std::sync::Arc<str>);
+
+#[tauri::command]
+fn relay_token(state: tauri::State<RelayToken>) -> String {
+    state.0.to_string()
+}
+
 fn main() {
+    let relay: std::sync::Arc<str> = token::random_hex(32).into();
     tauri::Builder::default()
+        .manage(RelayToken(relay.clone()))
         .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
             read_preset,
@@ -92,11 +103,12 @@ fn main() {
             journal::journal_shot_remove,
             journal::journal_legacy,
             news_calendar,
-            notify
+            notify,
+            relay_token
         ])
-        .setup(|_app| {
-            tauri::async_runtime::spawn(mt5_bridge::run(mt5_bridge::Config::from_env()));
-            tauri::async_runtime::spawn(mt5_bridge::run(mt5_bridge::Config::algo_from_env()));
+        .setup(move |_app| {
+            tauri::async_runtime::spawn(mt5_bridge::run(mt5_bridge::Config::from_env(relay.clone())));
+            tauri::async_runtime::spawn(mt5_bridge::run(mt5_bridge::Config::algo_from_env(relay)));
             Ok(())
         })
         .run(tauri::generate_context!())
