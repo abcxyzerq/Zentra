@@ -68,6 +68,7 @@ export const scriptTools: AgentTool[] = [
         async run(params, env) {
             const s = scriptOf(env, params.id);
             if (s.author !== 'agent') throw new Error('only scripts an agent wrote can be deleted');
+            if (env.scripts.draft(s.id) !== undefined) throw new Error('the user is editing this script; it cannot be deleted');
             env.scripts.remove(s.id);
             return { removed: s.id };
         },

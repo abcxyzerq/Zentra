@@ -79,6 +79,16 @@ describe('script tools', () => {
         expect(h.scripts.get(id)).toBeUndefined();
         expect(h.scripts.get('u')).toBeDefined();
     });
+    it('delete_script refuses an agent script the user has a draft of', async () => {
+        const h = harness();
+        const { id } = json(await call(h.env, 'save_script', { name: 'A', source: IND }));
+        h.scripts.setDraft(id, 'typing');
+        const r = await call(h.env, 'delete_script', { id });
+        expect(r.isError).toBe(true);
+        expect(r.content[0]!.text).toBe('the user is editing this script; it cannot be deleted');
+        expect(h.scripts.get(id)).toBeDefined();
+        expect(h.scripts.draft(id)).toBe('typing');
+    });
     it('list_scripts and read_script', async () => {
         const h = harness();
         h.scripts.save({ id: 'u', name: 'Mine', source: 'x' });
