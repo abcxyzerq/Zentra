@@ -13,6 +13,7 @@ export interface TauriWindow {
 /** The parts of the shell's bridge Zentra uses. */
 export interface Tauri {
     core: { invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> };
+    event?: { listen<T>(name: string, handler: (e: { payload: T }) => void): Promise<() => void> };
     window?: { getCurrentWindow(): TauriWindow };
     webviewWindow?: {
         WebviewWindow: new (label: string, options: Record<string, unknown>) => { once(event: string, handler: () => void): Promise<unknown> };
