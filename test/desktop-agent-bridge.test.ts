@@ -88,18 +88,26 @@ describe('handleRequest', () => {
 });
 
 describe('hung tools', () => {
-    it('times out a mutating tool and lets the next one run', async () => {
+    it('times out a mutating tool; a later arrival still runs, one past its own budget does not', async () => {
         vi.useFakeTimers();
         try {
+            const late = vi.fn(async () => 'ok');
+            const stale = vi.fn(async () => 'stale');
             const tools = [
                 tool('hang', () => new Promise(() => {}), { mutates: true }),
-                tool('next', async () => 'ok', { mutates: true }),
+                tool('stale', stale, { mutates: true }),
+                tool('late', late, { mutates: true }),
             ];
             const p1 = call(tools, 'hang', { symbol: 'A' });
-            const p2 = call(tools, 'next', { symbol: 'A' });
-            await vi.advanceTimersByTimeAsync(30_000);
-            expect(await p1).toEqual({ content: [{ type: 'text', text: 'Zentra did not answer in time' }], isError: true });
-            expect(await p2).toEqual({ content: [{ type: 'text', text: '"ok"' }] });
+            const p2 = call(tools, 'stale', { symbol: 'A' });
+            await vi.advanceTimersByTimeAsync(10_000);
+            const p3 = call(tools, 'late', { symbol: 'A' });
+            await vi.advanceTimersByTimeAsync(20_000);
+            const timedOut = { content: [{ type: 'text', text: 'Zentra did not answer in time' }], isError: true };
+            expect(await p1).toEqual(timedOut);
+            expect(await p2).toEqual(timedOut);
+            expect(stale).not.toHaveBeenCalled();
+            expect(await p3).toEqual({ content: [{ type: 'text', text: '"ok"' }] });
         } finally {
             vi.useRealTimers();
         }
@@ -127,5 +135,25 @@ describe('installAgentBridge', () => {
         expect(invoke).toHaveBeenCalledWith('agent_reply', { id: 2, error: 'unknown tool: zzz' });
         stop();
         await vi.waitFor(() => expect(unlisten).toHaveBeenCalled());
+    });
+    it('refuses queued mutations once the bridge is stopped', async () => {
+        let handler!: (e: { payload: unknown }) => void;
+        const invoke = vi.fn(async () => undefined);
+        (globalThis as { __TAURI__?: unknown }).__TAURI__ = {
+            core: { invoke },
+            event: { listen: vi.fn(async (_n: string, h: typeof handler) => ((handler = h), vi.fn())) },
+        };
+        let release!: () => void;
+        const gate = new Promise<void>((r) => (release = r));
+        const queued = vi.fn(async () => 'ran');
+        const stop = installAgentBridge([tool('slow', () => gate, { mutates: true }), tool('queued', queued, { mutates: true })], env);
+        await vi.waitFor(() => expect(handler).toBeDefined());
+        handler({ payload: { id: 1, method: 'tools/call', params: { name: 'slow', arguments: { symbol: 'A' } } } });
+        handler({ payload: { id: 2, method: 'tools/call', params: { name: 'queued', arguments: { symbol: 'A' } } } });
+        stop();
+        release();
+        await vi.waitFor(() => expect(invoke).toHaveBeenCalledTimes(2));
+        expect(queued).not.toHaveBeenCalled();
+        expect(invoke).toHaveBeenCalledWith('agent_reply', { id: 2, result: { content: [{ type: 'text', text: 'agent bridge turned off' }], isError: true } });
     });
 });

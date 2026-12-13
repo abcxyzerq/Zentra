@@ -53,13 +53,24 @@ function budgetMs(name: string, args: Record<string, unknown>): number {
     return Math.min(30_000 + Math.max(0, extra), MAX_MS);
 }
 
-async function runTool(tool: AgentTool, args: unknown, env: ToolEnv): Promise<ToolResult> {
+/** When the request arrived (the budget counts from here) and whether the bridge that took it still runs. */
+interface RequestOrigin {
+    arrivedAt?: number;
+    alive?: () => boolean;
+}
+
+async function runTool(tool: AgentTool, args: unknown, env: ToolEnv, origin: RequestOrigin): Promise<ToolResult> {
     const bad = validateParams(tool.inputSchema, args);
     if (bad) return textResult(bad, true);
+    const arrivedAt = origin.arrivedAt ?? Date.now();
     const go = async (): Promise<ToolResult> => {
+        // A queued call waits its turn: refuse it when the caller has given up or the bridge is off.
+        if (origin.alive && !origin.alive()) return textResult('agent bridge turned off', true);
+        const left = budgetMs(tool.name, args as Record<string, unknown>) - (Date.now() - arrivedAt);
+        if (left <= 0) return textResult('Zentra did not answer in time', true);
         let timer: ReturnType<typeof setTimeout> | undefined;
         const timeout = new Promise<never>((_, reject) => {
-            timer = setTimeout(() => reject(new Error('Zentra did not answer in time')), budgetMs(tool.name, args as Record<string, unknown>));
+            timer = setTimeout(() => reject(new Error('Zentra did not answer in time')), left);
         });
         try {
             const out = await Promise.race([tool.run(args as Record<string, unknown>, env), timeout]);
@@ -77,7 +88,7 @@ async function runTool(tool: AgentTool, args: unknown, env: ToolEnv): Promise<To
 }
 
 /** Answers one MCP request. Throws for protocol errors (unknown method or tool). */
-export async function handleRequest(tools: readonly AgentTool[], env: ToolEnv, method: string, params: unknown): Promise<unknown> {
+export async function handleRequest(tools: readonly AgentTool[], env: ToolEnv, method: string, params: unknown, origin: RequestOrigin = {}): Promise<unknown> {
     if (method === 'tools/list') {
         return { tools: tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) };
     }
@@ -87,7 +98,7 @@ export async function handleRequest(tools: readonly AgentTool[], env: ToolEnv, m
         const tool = tools.find((t) => t.name === name);
         if (!tool) throw new Error(`unknown tool: ${name}`);
         env.recordCall(name);
-        return runTool(tool, p.arguments ?? {}, env);
+        return runTool(tool, p.arguments ?? {}, env, origin);
     }
     throw new Error(`unknown method: ${method}`);
 }
@@ -103,11 +114,15 @@ export function installAgentBridge(tools: readonly AgentTool[], env: ToolEnv): (
     const t = tauri();
     if (!t?.event) return () => {};
     const { invoke } = t.core;
+    let alive = true;
     const unlisten = t.event.listen<AgentRequest>('agent://request', ({ payload: { id, method, params } }) => {
-        handleRequest(tools, env, method, params).then(
+        handleRequest(tools, env, method, params, { arrivedAt: Date.now(), alive: () => alive }).then(
             (result) => void invoke('agent_reply', { id, result }).catch(() => {}),
             (e) => void invoke('agent_reply', { id, error: e instanceof Error ? e.message : String(e) }).catch(() => {}),
         );
     });
-    return () => void unlisten.then((fn) => fn());
+    return () => {
+        alive = false;
+        void unlisten.then((fn) => fn());
+    };
 }
