@@ -97,63 +97,151 @@ const lengthOf = (n: unknown): number => {
 /** The `ta` helper library. Every helper returns a series as long as its input. */
 export function createTa(bars: readonly OHLCV[]) {
     const count = bars.length;
-    const rolling = (x: Series | number, n: unknown, fn: (w: number[]) => number): Series => {
+    /** Sliding extremum in O(N) using a monotonic deque; outputs null whenever any window value is null. */
+    const extremum = (x: Series | number, n: unknown, max: boolean): Series => {
         const p = lengthOf(n);
-        const out: Series = [];
+        const out: Series = new Array<number | null>(count);
+        const vals: Series = new Array<number | null>(count);
+        const dq: number[] = [];
+        let head = 0;
+        let lastNull = -1;
         for (let i = 0; i < count; i += 1) {
-            if (i < p - 1) {
-                out.push(null);
+            const v = at(x, i);
+            vals[i] = v;
+            if (v == null) {
+                lastNull = i;
+                head = dq.length;
+                out[i] = null;
                 continue;
             }
-            const w: number[] = [];
-            for (let j = i - p + 1; j <= i; j += 1) {
-                const v = at(x, j);
-                if (v != null) w.push(v);
+            const winStart = i - p + 1;
+            while (head < dq.length && dq[head]! < winStart) head += 1;
+            while (dq.length > head) {
+                const back = vals[dq[dq.length - 1]!]!;
+                if (max ? back <= v : back >= v) dq.pop();
+                else break;
             }
-            out.push(w.length === p ? fn(w) : null);
+            dq.push(i);
+            if (head > 1024 && head * 2 >= dq.length) {
+                dq.splice(0, head);
+                head = 0;
+            }
+            out[i] = i < p - 1 || lastNull >= winStart ? null : vals[dq[head]!]!;
         }
         return out;
     };
     /** An exponential average with smoothing `k`, seeded by the first `p` values' mean. */
     const smoothed = (x: Series | number, p: number, k: number): Series => {
-        const out: Series = [];
+        const out: Series = new Array<number | null>(count);
         let prev: number | null = null;
         let seed = 0;
         let seen = 0;
         for (let i = 0; i < count; i += 1) {
             const v = at(x, i);
             if (v == null) {
-                out.push(prev);
+                out[i] = prev;
                 continue;
             }
             if (prev == null) {
                 seed += v;
                 seen += 1;
                 if (seen === p) prev = seed / p;
-                out.push(prev);
+                out[i] = prev;
                 continue;
             }
             prev = v * k + prev * (1 - k);
-            out.push(prev);
+            out[i] = prev;
         }
         return out;
     };
     const ta = {
-        sma: (x: Series | number, n: number) => rolling(x, n, (w) => w.reduce((s, v) => s + v, 0) / w.length),
+        sma: (x: Series | number, n: number): Series => {
+            const p = lengthOf(n);
+            const out: Series = new Array<number | null>(count);
+            let sum = 0;
+            let valid = 0;
+            const resyncEvery = Math.max(p * 4, 1024);
+            for (let i = 0; i < count; i += 1) {
+                const v = at(x, i);
+                if (v != null) {
+                    sum += v;
+                    valid += 1;
+                }
+                if (i >= p) {
+                    const old = at(x, i - p);
+                    if (old != null) {
+                        sum -= old;
+                        valid -= 1;
+                    }
+                    // Periodic resync keeps floating-point drift bounded on long series while staying O(N).
+                    if (valid === p && i % resyncEvery === 0) {
+                        sum = 0;
+                        for (let j = i - p + 1; j <= i; j += 1) sum += at(x, j)!;
+                    }
+                }
+                out[i] = i >= p - 1 && valid === p ? sum / p : null;
+            }
+            return out;
+        },
         ema: (x: Series | number, n: number) => smoothed(x, lengthOf(n), 2 / (lengthOf(n) + 1)),
         rma: (x: Series | number, n: number) => smoothed(x, lengthOf(n), 1 / lengthOf(n)),
-        wma: (x: Series | number, n: number) =>
-            rolling(x, n, (w) => {
-                const sum = w.reduce((s, v, i) => s + v * (i + 1), 0);
-                return sum / ((w.length * (w.length + 1)) / 2);
-            }),
-        stdev: (x: Series | number, n: number) =>
-            rolling(x, n, (w) => {
-                const m = w.reduce((s, v) => s + v, 0) / w.length;
-                return Math.sqrt(w.reduce((s, v) => s + (v - m) ** 2, 0) / w.length);
-            }),
-        highest: (x: Series | number, n: number) => rolling(x, n, (w) => Math.max(...w)),
-        lowest: (x: Series | number, n: number) => rolling(x, n, (w) => Math.min(...w)),
+        wma: (x: Series | number, n: number): Series => {
+            const p = lengthOf(n);
+            const denom = (p * (p + 1)) / 2;
+            const out: Series = new Array<number | null>(count);
+            for (let i = 0; i < count; i += 1) {
+                if (i < p - 1) {
+                    out[i] = null;
+                    continue;
+                }
+                let sum = 0;
+                let ok = true;
+                for (let k = 0; k < p; k += 1) {
+                    const v = at(x, i - p + 1 + k);
+                    if (v == null) {
+                        ok = false;
+                        break;
+                    }
+                    sum += v * (k + 1);
+                }
+                out[i] = ok ? sum / denom : null;
+            }
+            return out;
+        },
+        stdev: (x: Series | number, n: number): Series => {
+            const p = lengthOf(n);
+            const out: Series = new Array<number | null>(count);
+            for (let i = 0; i < count; i += 1) {
+                if (i < p - 1) {
+                    out[i] = null;
+                    continue;
+                }
+                let sum = 0;
+                let ok = true;
+                for (let j = i - p + 1; j <= i; j += 1) {
+                    const v = at(x, j);
+                    if (v == null) {
+                        ok = false;
+                        break;
+                    }
+                    sum += v;
+                }
+                if (!ok) {
+                    out[i] = null;
+                    continue;
+                }
+                const m = sum / p;
+                let sq = 0;
+                for (let j = i - p + 1; j <= i; j += 1) {
+                    const d = at(x, j)! - m;
+                    sq += d * d;
+                }
+                out[i] = Math.sqrt(sq / p);
+            }
+            return out;
+        },
+        highest: (x: Series | number, n: number) => extremum(x, n, true),
+        lowest: (x: Series | number, n: number) => extremum(x, n, false),
         change: (x: Series | number, n = 1): Series => {
             const p = lengthOf(n);
             return bars.map((_, i) => {
@@ -231,22 +319,72 @@ export function compileScript(source: string): (...args: unknown[]) => unknown {
     }
 }
 
-/**
- * Run a script over `bars` with `overrides` for its inputs. A thrown error becomes a
- * {@link ScriptError}; with `tolerant`, a runtime error returns what the script declared up to
- * that point instead (how `prepare` reads a script's inputs on empty series).
- */
-export function runScript(source: string, bars: readonly OHLCV[], overrides: Record<string, InputValue> = {}, tolerant = false): ScriptResult {
-    const fn = compileScript(source);
+/** Pre-extracted bar series shared across every combination of a parameter sweep. */
+export interface PreparedBars {
+    readonly bars: readonly OHLCV[];
+    readonly ta: ReturnType<typeof createTa>;
+    readonly open: number[];
+    readonly high: number[];
+    readonly low: number[];
+    readonly close: number[];
+    readonly volume: number[];
+    readonly time: number[];
+    readonly hl2: number[];
+    readonly hlc3: number[];
+    readonly ohlc4: number[];
+}
+
+export function prepareBars(bars: readonly OHLCV[]): PreparedBars {
+    const n = bars.length;
+    const open = new Array<number>(n);
+    const high = new Array<number>(n);
+    const low = new Array<number>(n);
+    const close = new Array<number>(n);
+    const volume = new Array<number>(n);
+    const time = new Array<number>(n);
+    const hl2 = new Array<number>(n);
+    const hlc3 = new Array<number>(n);
+    const ohlc4 = new Array<number>(n);
+    for (let i = 0; i < n; i += 1) {
+        const b = bars[i]!;
+        open[i] = b.open;
+        high[i] = b.high;
+        low[i] = b.low;
+        close[i] = b.close;
+        volume[i] = b.volume ?? 0;
+        time[i] = b.time;
+        hl2[i] = (b.high + b.low) / 2;
+        hlc3[i] = (b.high + b.low + b.close) / 3;
+        ohlc4[i] = (b.open + b.high + b.low + b.close) / 4;
+    }
+    return { bars, ta: createTa(bars), open, high, low, close, volume, time, hl2, hlc3, ohlc4 };
+}
+
+export interface RunScriptOptions {
+    tolerant?: boolean;
+    /** Skip recording plots, boxes and labels: headless backtests only need inputs, strategy and target. */
+    headless?: boolean;
+}
+
+/** Run an already-compiled script over pre-extracted bars. Reuses compilation and OHLCV arrays across sweeps. */
+export function runPreparedScript(
+    fn: (...args: unknown[]) => unknown,
+    prepared: PreparedBars,
+    overrides: Record<string, InputValue> = {},
+    opts: RunScriptOptions = {},
+): ScriptResult {
+    const { bars } = prepared;
+    const tolerant = opts.tolerant === true;
+    const headless = opts.headless === true;
     const result: ScriptResult = { title: 'Script', overlay: true, inputs: [], plots: [], boxes: [], labels: [] };
-    const indicator = (title: unknown, opts: { overlay?: unknown; precision?: unknown } = {}): void => {
+    const indicator = (title: unknown, o: { overlay?: unknown; precision?: unknown } = {}): void => {
         if (typeof title === 'string' && title.trim()) result.title = title.trim();
-        if (opts.overlay !== undefined) result.overlay = Boolean(opts.overlay);
-        if (typeof opts.precision === 'number') result.precision = opts.precision;
+        if (o.overlay !== undefined) result.overlay = Boolean(o.overlay);
+        if (typeof o.precision === 'number') result.precision = o.precision;
     };
-    const strategy = (title: unknown, opts: { overlay?: unknown; precision?: unknown; volume?: unknown } = {}): void => {
-        indicator(title, opts);
-        result.strategy = { volume: typeof opts.volume === 'number' && opts.volume > 0 ? opts.volume : 0.1 };
+    const strategy = (title: unknown, o: { overlay?: unknown; precision?: unknown; volume?: unknown } = {}): void => {
+        indicator(title, o);
+        result.strategy = { volume: typeof o.volume === 'number' && o.volume > 0 ? o.volume : 0.1 };
     };
     const perBar = (x: unknown, name: string): Series => {
         if (x == null) return bars.map(() => null);
@@ -254,7 +392,7 @@ export function runScript(source: string, bars: readonly OHLCV[], overrides: Rec
         if (Array.isArray(x)) return bars.map((_, i) => num(typeof x[i] === 'number' ? (x[i] as number) : null));
         throw new Error(`${name} must be a number or an array`);
     };
-    const target = (signal: unknown, opts: { volume?: unknown; sl?: unknown; tp?: unknown } = {}): void => {
+    const target = (signal: unknown, o: { volume?: unknown; sl?: unknown; tp?: unknown } = {}): void => {
         if (!result.strategy) throw new Error('call strategy() before target()');
         if (result.target) throw new Error('target() can be called once');
         if (!Array.isArray(signal)) throw new Error('target needs an array: 1 long, -1 short, 0 flat, null keep');
@@ -263,44 +401,42 @@ export function runScript(source: string, bars: readonly OHLCV[], overrides: Rec
                 const v: unknown = signal[i];
                 return typeof v === 'number' && Number.isFinite(v) ? Math.sign(v) : null;
             }),
-            volume: opts.volume == null ? bars.map(() => result.strategy!.volume) : perBar(opts.volume, 'volume'),
-            sl: perBar(opts.sl, 'sl'),
-            tp: perBar(opts.tp, 'tp'),
-            sized: opts.volume != null,
+            volume: o.volume == null ? bars.map(() => result.strategy!.volume) : perBar(o.volume, 'volume'),
+            sl: perBar(o.sl, 'sl'),
+            tp: perBar(o.tp, 'tp'),
+            sized: o.volume != null,
         };
     };
-    const input = (key: unknown, defval: InputValue, opts: Record<string, unknown> = {}): InputValue => {
+    const input = (key: unknown, defval: InputValue, o: Record<string, unknown> = {}): InputValue => {
         if (typeof key !== 'string' || !key) throw new Error('input needs a key, such as input("length", 14)');
         if (result.inputs.some((i) => i.key === key)) throw new Error(`input "${key}" is declared twice`);
-        const schema: InputSchema = { key, title: typeof opts.title === 'string' ? opts.title : key, type: inputType(defval, opts.type), defval };
-        if (typeof opts.min === 'number') schema.min = opts.min;
-        if (typeof opts.max === 'number') schema.max = opts.max;
-        if (typeof opts.step === 'number') schema.step = opts.step;
-        if (Array.isArray(opts.options)) schema.options = opts.options.map(String);
-        if (typeof opts.group === 'string') schema.group = opts.group;
-        if (typeof opts.tooltip === 'string') schema.tooltip = opts.tooltip;
+        const schema: InputSchema = { key, title: typeof o.title === 'string' ? o.title : key, type: inputType(defval, o.type), defval };
+        if (typeof o.min === 'number') schema.min = o.min;
+        if (typeof o.max === 'number') schema.max = o.max;
+        if (typeof o.step === 'number') schema.step = o.step;
+        if (Array.isArray(o.options)) schema.options = o.options.map(String);
+        if (typeof o.group === 'string') schema.group = o.group;
+        if (typeof o.tooltip === 'string') schema.tooltip = o.tooltip;
         result.inputs.push(schema);
         return key in overrides ? overrides[key]! : defval;
     };
-    const plot = (values: unknown, title?: unknown, opts: Record<string, unknown> = {}): void => {
+    const plot = (values: unknown, title?: unknown, o: Record<string, unknown> = {}): void => {
+        if (typeof values !== 'number' && !Array.isArray(values)) throw new Error('plot needs an array or a number');
+        if (headless) return;
         const series: Series =
             typeof values === 'number'
                 ? bars.map(() => num(values))
-                : Array.isArray(values)
-                  ? bars.map((_, i) => {
-                        const v: unknown = values[i];
-                        return typeof v === 'boolean' ? (v ? 1 : 0) : num(typeof v === 'number' ? v : null);
-                    })
-                  : (() => {
-                        throw new Error('plot needs an array or a number');
-                    })();
-        const kind = KINDS.includes(opts.style as LineLikeKind) ? (opts.style as LineLikeKind) : 'line';
-        const lineStyle = LINE_STYLES.includes(opts.lineStyle as LineStyle) ? (opts.lineStyle as LineStyle) : 'solid';
+                : bars.map((_, i) => {
+                      const v: unknown = values[i];
+                      return typeof v === 'boolean' ? (v ? 1 : 0) : num(typeof v === 'number' ? v : null);
+                  });
+        const kind = KINDS.includes(o.style as LineLikeKind) ? (o.style as LineLikeKind) : 'line';
+        const lineStyle = LINE_STYLES.includes(o.lineStyle as LineStyle) ? (o.lineStyle as LineStyle) : 'solid';
         result.plots.push({
             title: typeof title === 'string' && title ? title : `Plot ${result.plots.length + 1}`,
             values: series,
-            color: typeof opts.color === 'string' ? opts.color : undefined,
-            width: typeof opts.width === 'number' ? opts.width : 1,
+            color: typeof o.color === 'string' ? o.color : undefined,
+            width: typeof o.width === 'number' ? o.width : 1,
             kind,
             lineStyle,
         });
@@ -310,8 +446,8 @@ export function runScript(source: string, bars: readonly OHLCV[], overrides: Rec
         return v;
     };
     const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
-    const box = (left: unknown, right: unknown, top: unknown, bottom: unknown, opts: Record<string, unknown> = {}): void => {
-        if (result.boxes.length >= MAX_DRAWINGS) return;
+    const box = (left: unknown, right: unknown, top: unknown, bottom: unknown, o: Record<string, unknown> = {}): void => {
+        if (headless || result.boxes.length >= MAX_DRAWINGS) return;
         const t = finite(top, 'box top');
         const b = finite(bottom, 'box bottom');
         result.boxes.push({
@@ -319,27 +455,26 @@ export function runScript(source: string, bars: readonly OHLCV[], overrides: Rec
             right: Math.round(finite(right, 'box right')),
             top: Math.max(t, b),
             bottom: Math.min(t, b),
-            color: str(opts.color) ?? 'rgba(41, 98, 255, 0.2)',
-            ...(str(opts.border) ? { border: str(opts.border) } : {}),
-            ...(str(opts.text) ? { text: str(opts.text) } : {}),
-            ...(str(opts.textColor) ? { textColor: str(opts.textColor) } : {}),
+            color: str(o.color) ?? 'rgba(41, 98, 255, 0.2)',
+            ...(str(o.border) ? { border: str(o.border) } : {}),
+            ...(str(o.text) ? { text: str(o.text) } : {}),
+            ...(str(o.textColor) ? { textColor: str(o.textColor) } : {}),
         });
     };
     const LABEL_STYLES = ['up', 'down', 'left', 'right', 'none'] as const;
     const LABEL_SIZES = ['tiny', 'small', 'normal', 'large'] as const;
-    const label = (bar: unknown, price: unknown, text: unknown, opts: Record<string, unknown> = {}): void => {
-        if (result.labels.length >= MAX_DRAWINGS) return;
+    const label = (bar: unknown, price: unknown, text: unknown, o: Record<string, unknown> = {}): void => {
+        if (headless || result.labels.length >= MAX_DRAWINGS) return;
         result.labels.push({
             bar: Math.round(finite(bar, 'label bar')),
             price: finite(price, 'label price'),
             text: String(text ?? ''),
-            ...(str(opts.color) ? { color: str(opts.color) } : {}),
-            ...(str(opts.textColor) ? { textColor: str(opts.textColor) } : {}),
-            style: LABEL_STYLES.find((v) => v === opts.style) ?? 'none',
-            size: LABEL_SIZES.find((v) => v === opts.size) ?? 'small',
+            ...(str(o.color) ? { color: str(o.color) } : {}),
+            ...(str(o.textColor) ? { textColor: str(o.textColor) } : {}),
+            style: LABEL_STYLES.find((v) => v === o.style) ?? 'none',
+            size: LABEL_SIZES.find((v) => v === o.size) ?? 'small',
         });
     };
-    const pick = (f: (b: OHLCV) => number) => bars.map(f);
     try {
         fn(
             indicator,
@@ -349,20 +484,29 @@ export function runScript(source: string, bars: readonly OHLCV[], overrides: Rec
             plot,
             box,
             label,
-            createTa(bars),
-            pick((b) => b.open),
-            pick((b) => b.high),
-            pick((b) => b.low),
-            pick((b) => b.close),
-            pick((b) => b.volume ?? 0),
-            pick((b) => b.time),
-            pick((b) => (b.high + b.low) / 2),
-            pick((b) => (b.high + b.low + b.close) / 3),
-            pick((b) => (b.open + b.high + b.low + b.close) / 4),
+            prepared.ta,
+            prepared.open,
+            prepared.high,
+            prepared.low,
+            prepared.close,
+            prepared.volume,
+            prepared.time,
+            prepared.hl2,
+            prepared.hlc3,
+            prepared.ohlc4,
         );
     } catch (err) {
         if (tolerant) return result;
         throw new ScriptError(err instanceof Error ? err.message : String(err), scriptLine(err));
     }
     return result;
+}
+
+/**
+ * Run a script over `bars` with `overrides` for its inputs. A thrown error becomes a
+ * {@link ScriptError}; with `tolerant`, a runtime error returns what the script declared up to
+ * that point instead (how `prepare` reads a script's inputs on empty series).
+ */
+export function runScript(source: string, bars: readonly OHLCV[], overrides: Record<string, InputValue> = {}, tolerant = false): ScriptResult {
+    return runPreparedScript(compileScript(source), prepareBars(bars), overrides, { tolerant });
 }

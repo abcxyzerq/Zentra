@@ -44,7 +44,7 @@ function niceStep(span: number): number {
     return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * mag;
 }
 
-export function backtestReport(result: BacktestResult, balance: number, symbol: string): BacktestReport {
+export function backtestReport(result: BacktestResult, balance: number, symbol: string, maxCurvePoints?: number): BacktestReport {
     const trades: JournalTrade[] = result.trades.flatMap((t) =>
         t.open || !t.exit
             ? []
@@ -73,38 +73,63 @@ export function backtestReport(result: BacktestResult, balance: number, symbol: 
 
     const equity: BacktestReport['equity'] = [];
     const drawdown: BacktestReport['drawdown'] = [];
+    const total = result.equity.length;
+    const stride = maxCurvePoints && total > maxCurvePoints ? Math.ceil(total / maxCurvePoints) : 1;
     let peak = balance;
     let maxDrawdown = 0;
     let maxDrawdownPct = 0;
-    result.equity.forEach((value, i) => {
+    for (let i = 0; i < total; i += 1) {
+        const value = result.equity[i]!;
         const x = result.equityTime[i] ?? 0;
-        peak = Math.max(peak, value);
+        if (value > peak) peak = value;
         const fall = peak - value;
         if (fall > maxDrawdown) {
             maxDrawdown = fall;
             maxDrawdownPct = peak > 0 ? fall / peak : 0;
         }
-        equity.push({ x, y: value - balance });
-        drawdown.push({ x, y: fall > 0 ? -fall : 0 });
-    });
+        if (stride === 1 || i % stride === 0 || i === total - 1) {
+            equity.push({ x, y: value - balance });
+            drawdown.push({ x, y: fall > 0 ? -fall : 0 });
+        }
+    }
 
     const pcts = trades.map((t) => (balance > 0 ? (t.net / balance) * 100 : 0));
     const returns: ReturnBucket[] = [];
     const returnMarkers: BacktestReport['returnMarkers'] = [];
     if (pcts.length) {
-        const step = niceStep(Math.max(...pcts.map(Math.abs)));
+        let maxAbs = 0;
+        for (const p of pcts) {
+            const a = Math.abs(p);
+            if (a > maxAbs) maxAbs = a;
+        }
+        const step = niceStep(maxAbs);
         // A loss falls in a bucket under zero and a win (or a flat trade) in one from zero up, so the two never share a bar.
         const index = (p: number) => (p < 0 ? -Math.ceil(-p / step) : Math.floor(p / step));
-        const lo = Math.min(...pcts.map(index));
-        const hi = Math.max(...pcts.map(index));
+        let lo = Infinity;
+        let hi = -Infinity;
+        for (const p of pcts) {
+            const idx = index(p);
+            if (idx < lo) lo = idx;
+            if (idx > hi) hi = idx;
+        }
         const decimals = Math.max(0, -Math.floor(Math.log10(step)));
         for (let k = lo; k <= hi; k += 1) returns.push({ label: `${(k * step).toFixed(decimals)}%`, value: 0, tone: k < 0 ? 'loss' : 'profit' });
         for (const p of pcts) returns[index(p) - lo]!.value += 1;
-        const mean = (list: number[]) => list.reduce((s, v) => s + v, 0) / list.length;
-        const losses = pcts.filter((p) => p < 0);
-        const wins = pcts.filter((p) => p > 0);
-        if (losses.length) returnMarkers.push({ at: mean(losses) / step - lo, tone: 'loss' });
-        if (wins.length) returnMarkers.push({ at: mean(wins) / step - lo, tone: 'profit' });
+        let lossSum = 0;
+        let lossCount = 0;
+        let winSum = 0;
+        let winCount = 0;
+        for (const p of pcts) {
+            if (p < 0) {
+                lossSum += p;
+                lossCount += 1;
+            } else if (p > 0) {
+                winSum += p;
+                winCount += 1;
+            }
+        }
+        if (lossCount) returnMarkers.push({ at: lossSum / lossCount / step - lo, tone: 'loss' });
+        if (winCount) returnMarkers.push({ at: winSum / winCount / step - lo, tone: 'profit' });
     }
 
     return {

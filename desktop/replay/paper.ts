@@ -70,10 +70,14 @@ export interface PropStatus {
     warnings: Array<{ time: number; text: string }>;
 }
 
+/** Cached formatter: constructing an Intl.DateTimeFormat with an ICU time zone per bar stalls backtests. */
+const SERVER_DAY_FMT = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+const EMPTY_OPENED: ReadonlySet<number> = new Set();
+
 /** Where the prop firm's day turns: 00:00 server time, which is 17:00 in New York on brokers that
  *  follow US daylight saving. */
 export function serverDay(time: number): string {
-    return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(time + 7 * 3_600_000);
+    return SERVER_DAY_FMT.format(time + 7 * 3_600_000);
 }
 
 const DAILY_LOSS = 0.05;
@@ -181,16 +185,28 @@ export class PaperAccount {
                   low: bar.low < prev.bar.low ? bar.low : Math.min(prev.bar.close, bar.close),
               };
         const spread = spec?.spread ?? 0;
-        this.quotes.set(key, { bid: bar.close, ask: bar.close + spread, bar: { ...bar } });
-        this.time = Math.max(this.time, bar.time);
-        this.rollDay();
+        if (prev) {
+            prev.bid = bar.close;
+            prev.ask = bar.close + spread;
+            prev.bar.time = bar.time;
+            prev.bar.open = bar.open;
+            prev.bar.high = bar.high;
+            prev.bar.low = bar.low;
+            prev.bar.close = bar.close;
+            prev.bar.volume = bar.volume;
+        } else {
+            this.quotes.set(key, { bid: bar.close, ask: bar.close + spread, bar: { ...bar } });
+        }
+        const advanced = bar.time > this.time;
+        if (advanced) this.time = bar.time;
+        if (this.prop && (advanced || !this.day)) this.rollDay();
         if (!spec || this.terminated) {
             this.revalue();
             return;
         }
-        const opened = this.fillOrders(key, span, spread);
-        this.exitPositions(key, span, spread, opened);
-        this.revalue();
+        const opened = this.orders.length ? this.fillOrders(key, span, spread) : EMPTY_OPENED;
+        if (this.positions.length) this.exitPositions(key, span, spread, opened);
+        if (this.positions.length) this.revalue();
         if (this.prop) this.checkLimits(key, span, spread);
     }
 
@@ -415,10 +431,13 @@ export class PaperAccount {
     }
 
     private revalue(): void {
+        if (!this.positions.length) return;
         for (const p of this.positions) {
-            const q = this.quote(p.symbol);
+            const key = p.symbol.toUpperCase();
+            const q = this.quotes.get(key);
             if (!q) continue;
-            p.current = p.side === 'buy' ? q.bid : q.ask;
+            const spread = this.specs.get(key)?.spread ?? 0;
+            p.current = p.side === 'buy' ? q.bid : q.bid + spread;
             p.profit = round(this.profitAt(p, p.current), 2);
         }
     }

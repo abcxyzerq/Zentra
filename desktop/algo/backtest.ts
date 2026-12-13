@@ -9,6 +9,7 @@ import { PaperAccount, type ClosedTrade, type PaperSpec, type PaperStats } from 
 import type { ScriptTarget } from '../indicators/script/runtime';
 import { commissionOf, DEFAULT_PROPS, orderVolume, pointOf, type StrategyProps } from './properties';
 import { plan, spent, wantAt, type Holding, type Want } from './reconcile';
+import type { RunFigures } from './sweep';
 
 export interface BacktestOptions {
     spec: PaperSpec;
@@ -49,7 +50,9 @@ function tradeOf(t: ClosedTrade): StrategyTrade {
     };
 }
 
-export function runBacktest(bars: readonly OHLCV[], target: ScriptTarget, opts: BacktestOptions): BacktestResult {
+const EMPTY_POSITIONS: ReadonlyArray<PaperAccount['positions'][number]> = [];
+
+function simulate(bars: readonly OHLCV[], target: ScriptTarget, opts: BacktestOptions, recordCurve: boolean) {
     const props = opts.props ?? DEFAULT_PROPS;
     const point = pointOf(opts.spec);
     const spec = props.spread === null ? opts.spec : { ...opts.spec, spread: props.spread * point };
@@ -63,10 +66,12 @@ export function runBacktest(bars: readonly OHLCV[], target: ScriptTarget, opts: 
     });
     account.setSpec(spec);
     // A script that sized its own positions keeps its volume; otherwise the order size property sizes them.
+    const slip = props.slippage * point;
     const sizeOf = (side: 'long' | 'short', fallback: number, sl: number): number => {
         if (!opts.props || target.sized !== false) return fallback;
         const q = account.quote(symbol)!;
-        return orderVolume(props, spec, account.equity(), side === 'long' ? q.ask : q.bid, sl);
+        const fill = side === 'long' ? q.ask + slip : q.bid - slip;
+        return orderVolume(props, spec, account.equity(), fill, sl);
     };
     const equity: number[] = [];
     const equityTime: number[] = [];
@@ -75,6 +80,9 @@ export function runBacktest(bars: readonly OHLCV[], target: ScriptTarget, opts: 
     const refused: BacktestResult['refused'] = [];
     let want: Want | null = null;
     let filled: number | null = null;
+    let peak = props.capital;
+    let maxDrawdown = 0;
+    const openBar: OHLCV = { time: 0, open: 0, high: 0, low: 0, close: 0, volume: 0 };
 
     for (let i = 0; i < bars.length; i += 1) {
         const bar = bars[i]!;
@@ -83,11 +91,16 @@ export function runBacktest(bars: readonly OHLCV[], target: ScriptTarget, opts: 
             continue;
         }
         if (i > 0) {
-            account.bar(symbol, { time: bar.time, open: bar.open, high: bar.open, low: bar.open, close: bar.open, volume: 0 });
+            openBar.time = bar.time;
+            openBar.open = bar.open;
+            openBar.high = bar.open;
+            openBar.low = bar.open;
+            openBar.close = bar.open;
+            account.bar(symbol, openBar);
             want = wantAt(target, i - 1, want);
             // The first traded bar: what the warm-up wished for is already spent.
             if (warm) filled = want.since;
-            const held = account.positions.filter((p) => p.symbol === symbol);
+            const held = account.positions.length ? account.positions.filter((p) => p.symbol === symbol) : EMPTY_POSITIONS;
             const pos = held[0];
             const holding: Holding | null = pos ? { side: sideOf(pos), volume: pos.volume, sl: pos.sl, tp: pos.tp } : null;
             const actions = spent(holding, want, filled) ? [] : plan(holding, want, spec.tickSize);
@@ -112,9 +125,48 @@ export function runBacktest(bars: readonly OHLCV[], target: ScriptTarget, opts: 
         }
         warm = false;
         account.bar(symbol, bar);
-        equity.push(account.equity());
-        equityTime.push(bar.time);
+        const eq = account.equity();
+        if (eq > peak) peak = eq;
+        const fall = peak - eq;
+        if (fall > maxDrawdown) maxDrawdown = fall;
+        if (recordCurve) {
+            equity.push(eq);
+            equityTime.push(bar.time);
+        }
     }
+    return { account, symbol, equity, equityTime, maxDrawdown, refused };
+}
+
+/**
+ * Run a backtest and return only its ranking figures, without allocating per-bar equity series or
+ * trade objects. Matches {@link backtestReport}'s figures for every combination of a sweep.
+ */
+export function runBacktestFigures(bars: readonly OHLCV[], target: ScriptTarget, opts: BacktestOptions): RunFigures {
+    const { account, maxDrawdown } = simulate(bars, target, opts, false);
+    let trades = 0;
+    let wins = 0;
+    let grossWin = 0;
+    let grossLoss = 0;
+    for (const t of account.history) {
+        trades += 1;
+        if (t.profit > 0) {
+            wins += 1;
+            grossWin += t.profit;
+        } else if (t.profit < 0) {
+            grossLoss -= t.profit;
+        }
+    }
+    return {
+        net: grossWin - grossLoss,
+        profitFactor: grossLoss > 0 ? grossWin / grossLoss : null,
+        winRate: trades > 0 ? wins / trades : null,
+        maxDrawdown,
+        trades,
+    };
+}
+
+export function runBacktest(bars: readonly OHLCV[], target: ScriptTarget, opts: BacktestOptions): BacktestResult {
+    const { account, symbol, equity, equityTime, refused } = simulate(bars, target, opts, true);
 
     const trades = account.history.filter((t) => t.symbol === symbol).map(tradeOf);
     const executions: TradeExecution[] = [];

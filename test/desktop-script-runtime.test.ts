@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createTa, runScript, ScriptError } from '../desktop/indicators/script/runtime';
+import { compileScript, createTa, prepareBars, runPreparedScript, runScript, ScriptError } from '../desktop/indicators/script/runtime';
 import type { OHLCV } from '../src/plugin';
 
 const bars = (closes: number[]): OHLCV[] => closes.map((c, i) => ({ time: i * 60_000, open: c, high: c + 1, low: c - 1, close: c, volume: 10 }));
@@ -68,5 +68,23 @@ plot(ta.sma(close, n), 'SMA');`;
         expect(out.boxes).toEqual([{ left: 1, right: 3, top: 2, bottom: 1, color: 'red', text: 'Zone' }]);
         expect(out.labels).toEqual([{ bar: 2, price: 1.5, text: 'Here', style: 'up', size: 'small' }]);
         expect(() => runScript(`box(0, 1, null, 2);`, bars([1, 2]))).toThrow('box top must be a number');
+    });
+
+    it('keeps rolling ta helpers accurate across null gaps and skips drawings in headless mode', () => {
+        const series: Array<number | null> = [1, 2, null, 4, 6, 8, 2];
+        const ta = createTa(bars([1, 2, 3, 4, 6, 8, 2]));
+        expect(ta.sma(series, 2)).toEqual([null, 1.5, null, null, 5, 7, 5]);
+        expect(ta.highest(series, 2)).toEqual([null, 2, null, null, 6, 8, 8]);
+        expect(ta.lowest(series, 2)).toEqual([null, 1, null, null, 4, 6, 2]);
+        expect(ta.wma(series, 2)).toEqual([null, 5 / 3, null, null, 16 / 3, 22 / 3, 4]);
+        expect(ta.stdev(series, 2)).toEqual([null, 0.5, null, null, 1, 1, 3]);
+
+        const src = `strategy('H'); const x = input('x', 1); target(close.map(() => 1)); plot(close); box(0, 1, 2, 1); label(0, 1, 'a');`;
+        const prepared = prepareBars(bars([1, 2, 3]));
+        const out = runPreparedScript(compileScript(src), prepared, { x: 2 }, { headless: true });
+        expect(out.target?.signal).toEqual([1, 1, 1]);
+        expect(out.plots).toEqual([]);
+        expect(out.boxes).toEqual([]);
+        expect(out.labels).toEqual([]);
     });
 });

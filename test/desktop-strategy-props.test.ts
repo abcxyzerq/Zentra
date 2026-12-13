@@ -27,14 +27,21 @@ describe('strategy properties', () => {
         expect(strategyProps({ initial_capital: 0, pyramiding: 0, order_size_type: 'bogus' }, 0.1)).toMatchObject({ capital: 10_000, pyramiding: 1, sizing: 'lots' });
     });
 
-    it('sizes a position by lots, by a share of the equity, or by the risk to its stop', () => {
+    it('sizes a position by lots, by a share of the equity at account leverage, or by the risk to its stop', () => {
         expect(orderVolume(props({ size: 0.25 }), spec, 10_000, 1.1, 0)).toBe(0.25);
-        // 10% of 10 000 = 1 000 worth; a lot at 1.1 is worth 110 000.
-        expect(() => orderVolume(props({ sizing: 'equity', size: 10 }), spec, 10_000, 1.1, 0)).toThrow(/smallest/);
-        expect(orderVolume(props({ sizing: 'equity', size: 100 }), spec, 100_000, 1.1, 0)).toBe(0.9);
-        // 1% of 10 000 = 100 at risk over a 50-point stop: 2 lots.
+        // 10% of 10 000 = 1 000 margin; at 1:100 leverage a lot at 1.1 needs 1 100 margin -> 0.90 lots.
+        expect(orderVolume(props({ sizing: 'equity', size: 10, leverage: 100 }), spec, 10_000, 1.1, 0)).toBe(0.9);
+        // At 1:1 leverage, 10% of 10 000 = 1 000 notional is under 0.01 lots (1 100), while 100% of 100 000 is 0.90 lots.
+        expect(() => orderVolume(props({ sizing: 'equity', size: 10, leverage: 1 }), spec, 10_000, 1.1, 0)).toThrow(/smallest/);
+        expect(orderVolume(props({ sizing: 'equity', size: 100, leverage: 1 }), spec, 100_000, 1.1, 0)).toBe(0.9);
+        // XAUUSD at 3 730 (100 oz/lot -> 373 000 notional, 3 730 margin at 1:100): 1% of 10 000 = 100 margin -> 0.02 lots.
+        const xau: PaperSpec = { ...spec, symbol: 'XAUUSD', digits: 2, tickSize: 0.01, tickValueProfit: 1, tickValueLoss: 1 };
+        expect(orderVolume(props({ sizing: 'equity', size: 1, leverage: 100 }), xau, 10_000, 3730, 0)).toBe(0.02);
+        // 1% of 10 000 = 100 at risk over a 50-point stop: 2 lots; on XAUUSD over a $10 stop: 0.10 lots.
         expect(orderVolume(props({ sizing: 'risk', size: 1 }), spec, 10_000, 1.1, 1.0995)).toBe(2);
+        expect(orderVolume(props({ sizing: 'risk', size: 1 }), xau, 10_000, 3730, 3720)).toBe(0.1);
         expect(() => orderVolume(props({ sizing: 'risk', size: 1 }), spec, 10_000, 1.1, 0)).toThrow(/stop loss/);
+        expect(() => orderVolume(props({ sizing: 'risk', size: 1 }), spec, 10_000, 1.1, 1.1)).toThrow(/away from the entry/);
     });
 });
 

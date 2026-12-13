@@ -127,11 +127,12 @@ pays the account's real costs, one position per signal.
 
 The **Backtest** tab in the right sidebar tests a strategy over a range you pick. Click
 **Backtest** at the foot of the Script tab to open it on the strategy you are writing, or pick a
-strategy from the list at its top. Choose the last month, 3 months, 6 months or year, or
-**Custom** and two dates.
+strategy from the list at its top. The range list beside it holds the last month, 3 months,
+6 months or year, and **Custom** for two dates.
 
 The test runs by itself, and again whenever you change the range, the strategy, its code, or
-its inputs and properties. It uses the chart's symbol and timeframe, and the inputs and
+its inputs and properties. Changes in the settings dialog run it once, when you click **OK**;
+**Cancel** leaves the result as it was. It uses the chart's symbol and timeframe, and the inputs and
 properties of the strategy on the chart, or the script's defaults when it is not on it. The
 button beside the strategy opens its settings, adding it to the chart first when needed. The
 test loads the range's bars from MetaTrader 5, so it can reach further back than the chart
@@ -146,6 +147,18 @@ The result has three tabs:
 - **Report**: the gross profit and loss, average win and loss, longest streaks, average holding
   time, long and short trades, how the trades' returns are spread, and the account and costs
   the test assumed.
+
+### Test several inputs
+
+Turn on **Test several inputs** to run the strategy over many input values at once. Each number
+input gets a **From**, a **To** and a **Step**; the test runs every combination of their values,
+and inputs left empty keep their value. A test runs at most 200 combinations.
+
+The tabs then show the best run, and the list above them names its inputs. Pick what "best"
+means from that list: the net P&L, the profit factor, the win rate or the smallest maximum
+drawdown. **Show more runs** lists every run with its net P&L, profit factor, win rate, maximum
+drawdown and number of trades, best first; click one to show it in the tabs. The ranges do not
+change the strategy's inputs on the chart.
 
 ## Run live
 

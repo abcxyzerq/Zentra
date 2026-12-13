@@ -41,7 +41,7 @@ export function strategyPropSchema(volume: number): InputSchema[] {
     return [
         { key: 'initial_capital', title: 'Initial capital', type: 'float', defval: DEFAULT_PROPS.capital, min: 1, step: 1000, group: ACCOUNT },
         { key: 'order_size', title: 'Order size', type: 'float', defval: volume, min: 0, step: 0.01, group: ACCOUNT, inline: 'size', tooltip: 'Used when the script gives target() no volume.' },
-        { key: 'order_size_type', title: '', type: 'string', defval: 'Lots', options: Object.keys(SIZINGS), group: ACCOUNT, inline: 'size', tooltip: '% risk sizes each position so its stop loss costs that share of the equity.' },
+        { key: 'order_size_type', title: '', type: 'string', defval: 'Lots', options: Object.keys(SIZINGS), group: ACCOUNT, inline: 'size', tooltip: '% of equity uses that share of equity as margin at the account leverage. % risk sizes each position so its stop loss costs that share of equity.' },
         { key: 'pyramiding', title: 'Pyramiding', type: 'int', defval: 1, min: 1, max: 50, group: ACCOUNT, tooltip: 'Positions the strategy may hold in one direction. A new signal adds one while fewer are open.' },
         { key: 'leverage', title: 'Leverage, 1:', type: 'int', defval: DEFAULT_PROPS.leverage, min: 1, max: 5000, group: ACCOUNT },
         { key: 'spread_type', title: 'Spread', type: 'string', defval: 'Symbol', options: SPREADS, group: COSTS, inline: 'spread' },
@@ -84,10 +84,14 @@ const lotWorth = (spec: PaperSpec, price: number): number => (spec.tickSize > 0 
 export function orderVolume(p: StrategyProps, spec: PaperSpec, equity: number, entry: number, sl: number): number {
     let lots = p.size;
     if (p.sizing === 'equity') {
-        lots = (equity * p.size) / 100 / lotWorth(spec, entry);
+        const worth = lotWorth(spec, entry);
+        const marginPerLot = worth > 0 ? worth / Math.max(1, p.leverage) : 0;
+        if (!(marginPerLot > 0)) throw new Error(`Cannot size ${spec.symbol} by % of equity at price ${entry}.`);
+        lots = (equity * p.size) / 100 / marginPerLot;
     } else if (p.sizing === 'risk') {
         if (!(sl > 0)) throw new Error('% risk sizing needs a stop loss: give target() an sl.');
-        const lossPerLot = (Math.abs(entry - sl) / spec.tickSize) * spec.tickValueLoss;
+        const lossPerLot = spec.tickSize > 0 ? (Math.abs(entry - sl) / spec.tickSize) * spec.tickValueLoss : 0;
+        if (!(lossPerLot > 0)) throw new Error('% risk sizing needs a stop loss away from the entry price.');
         lots = (equity * p.size) / 100 / lossPerLot;
     }
     const step = spec.volumeStep > 0 ? spec.volumeStep : 0.01;

@@ -123,6 +123,10 @@ export function createScriptRunner() {
             queue = next.catch(() => undefined);
             return next;
         },
+        destroy(): void {
+            worker?.terminate();
+            worker = null;
+        },
     };
 }
 
