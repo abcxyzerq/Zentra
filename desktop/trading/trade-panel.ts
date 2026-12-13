@@ -13,10 +13,10 @@ import { el } from '../lib/dom';
 import { createSelect } from '@luxalgo/vela-ui/select';
 import { readJson, writeJson } from '../lib/storage';
 
-/** How long an armed (first-clicked) button waits for its confirming click. */
 /** The Trade panel's id in the side-panel dock. */
 export const TRADE_PANEL_ID = 'desktop.trade';
 
+/** How long an armed (first-clicked) button waits for its confirming click. */
 const CONFIRM_MS = 5_000;
 /** How long a sent order's result stays on the button. */
 const RESULT_MS = 1_600;

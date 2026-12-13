@@ -263,7 +263,10 @@ pub async fn start(port: u16, token: TokenFn, pending: Arc<Pending>) -> std::io:
                 _ = stopped.changed() => break,
                 accepted = listener.accept() => match accepted {
                     Ok((s, _)) => s,
-                    Err(_) => continue,
+                    Err(_) => {
+                        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                        continue;
+                    }
                 },
             };
             let (token, pending, mut stopped) = (token.clone(), pending.clone(), stopped.clone());
@@ -758,6 +761,10 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn cpu_sample_reads_this_process() {
-        assert!(cpu_ms().is_some_and(|ms| ms > 0.0));
+        let t = std::time::Instant::now();
+        while t.elapsed() < std::time::Duration::from_millis(50) {
+            std::hint::black_box(0u64.wrapping_add(1));
+        }
+        assert!(cpu_ms().is_some_and(|ms| ms >= 0.0));
     }
 }

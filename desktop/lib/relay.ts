@@ -4,7 +4,8 @@ import { tauri } from './tauri';
 export async function relayToken(): Promise<string | null> {
     try {
         return (await tauri()?.core.invoke<string>('relay_token')) ?? null;
-    } catch {
+    } catch (e) {
+        console.warn('relay_token failed; trading stays read-only in this window', e);
         return null;
     }
 }
