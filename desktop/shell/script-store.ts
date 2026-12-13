@@ -9,6 +9,8 @@ export interface SavedScript {
     favorite?: boolean;
     /** When it was last saved. */
     updatedAt?: number;
+    /** Set while an agent wrote the saved text; absent means the user did. */
+    author?: 'agent';
 }
 
 const STORE_KEY = 'zentra.scripts';
@@ -69,9 +71,10 @@ export function createScriptStore() {
         get(id: string): SavedScript | undefined {
             return scripts.find((s) => s.id === id);
         },
-        /** Add or replace a script; its draft is gone, since the saved text is now the editor's. */
-        save(script: SavedScript): void {
-            const next = { ...script, updatedAt: Date.now() };
+        /** Add or replace a script; its draft is gone, since the saved text is now the editor's. A user save clears the agent mark. */
+        save(script: SavedScript, by: 'user' | 'agent' = 'user'): void {
+            const { author: _author, ...rest } = script;
+            const next: SavedScript = { ...rest, ...(by === 'agent' ? { author: 'agent' as const } : {}), updatedAt: Date.now() };
             const i = scripts.findIndex((s) => s.id === script.id);
             scripts = i < 0 ? [...scripts, next] : scripts.map((s, n) => (n === i ? next : s));
             this.setDraft(script.id, undefined);

@@ -24,6 +24,15 @@ describe('script store', () => {
         expect(createScriptStore().get('a')!.source).toBe('two');
     });
 
+    it('marks agent scripts and drops the mark once the user saves', () => {
+        const store = createScriptStore();
+        store.save({ id: 'a', name: 'A', source: 'one' }, 'agent');
+        expect(createScriptStore().get('a')!.author).toBe('agent');
+        store.save({ ...store.get('a')!, source: 'x' });
+        expect(store.get('a')!.author).toBeUndefined();
+        expect('author' in store.get('a')!).toBe(false);
+    });
+
     it('renames a script without dropping its draft', () => {
         const store = createScriptStore();
         store.save({ id: 'a', name: 'A', source: 'one' });
