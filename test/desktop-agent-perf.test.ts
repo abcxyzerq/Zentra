@@ -98,6 +98,30 @@ describe('perf_sample', () => {
         expect(proto2d.clearRect).toBe(stub2d);
     });
 
+    it('rejects an overlapping sample and leaves the prototypes as they were', async () => {
+        const stub2d = proto2d.clearRect;
+        const stubGl = GL.prototype.clear;
+        const { env } = mkEnv();
+        const first = samplePerf(1000, env);
+        await vi.advanceTimersByTimeAsync(10);
+        await expect(samplePerf(1000, env)).rejects.toThrow('a performance sample is already running');
+        await vi.advanceTimersByTimeAsync(1000);
+        await first;
+        expect(proto2d.clearRect).toBe(stub2d);
+        expect(GL.prototype.clear).toBe(stubGl);
+        await expect(run(env)).resolves.toBeTruthy();
+    });
+
+    it('settles with cpu null when cpuMs never resolves', async () => {
+        const stub2d = proto2d.clearRect;
+        const { env } = mkEnv();
+        env.cpuMs = () => new Promise(() => {});
+        const p = samplePerf(1000, env);
+        await vi.advanceTimersByTimeAsync(12_000);
+        expect((await p).cpuPercent).toBeNull();
+        expect(proto2d.clearRect).toBe(stub2d);
+    });
+
     it('groups long frames by source and invoker and disconnects', async () => {
         const { env } = mkEnv();
         const rep = await run(env, () => {

@@ -52,7 +52,22 @@ function watchLongFrames(): { frames: Loaf[]; stop: () => void } {
     return { frames, stop: () => obs.disconnect() };
 }
 
+let sampling = false;
+const CPU_READ_TIMEOUT_MS = 5000;
+/** A read that never settles counts as unavailable, so the sample always ends. */
+const readCpu = (env: ToolEnv): Promise<number | null> =>
+    new Promise((resolve, reject) => {
+        const timer = setTimeout(() => resolve(null), CPU_READ_TIMEOUT_MS);
+        env.cpuMs().then(
+            (v) => (clearTimeout(timer), resolve(v)),
+            (e: unknown) => (clearTimeout(timer), reject(e)),
+        );
+    });
+
 export async function samplePerf(durationMs: number, env: ToolEnv): Promise<PerfReport> {
+    // Wrappers and run stats are shared state: a second sample would clobber the first.
+    if (sampling) throw new Error('a performance sample is already running');
+    sampling = true;
     const clears = countClears();
     const loaf = watchLongFrames();
     const stopStats = startRunStats();
@@ -60,10 +75,10 @@ export async function samplePerf(durationMs: number, env: ToolEnv): Promise<Perf
     let scripts: ReturnType<typeof stopStats>;
     let cpuPercent: number | null = null;
     try {
-        const cpu0 = await env.cpuMs();
+        const cpu0 = await readCpu(env);
         const t0 = Date.now();
         await new Promise((r) => setTimeout(r, durationMs));
-        const cpu1 = await env.cpuMs();
+        const cpu1 = await readCpu(env);
         const wall = Math.max(1, Date.now() - t0);
         // A child process exiting can make the cumulative value drop.
         if (cpu0 !== null && cpu1 !== null) cpuPercent = (Math.max(0, cpu1 - cpu0) / wall) * 100;
@@ -71,6 +86,7 @@ export async function samplePerf(durationMs: number, env: ToolEnv): Promise<Perf
         clears.restore();
         loaf.stop();
         scripts = stopStats();
+        sampling = false;
     }
 
     const tabs = env.tabs();
