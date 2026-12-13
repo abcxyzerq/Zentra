@@ -14,6 +14,9 @@ import { createSelect } from '@luxalgo/vela-ui/select';
 import { readJson, writeJson } from '../lib/storage';
 
 /** How long an armed (first-clicked) button waits for its confirming click. */
+/** The Trade panel's id in the side-panel dock. */
+export const TRADE_PANEL_ID = 'desktop.trade';
+
 const CONFIRM_MS = 5_000;
 /** How long a sent order's result stays on the button. */
 const RESULT_MS = 1_600;
@@ -279,7 +282,7 @@ const GUARD_ROWS: Array<{ on: keyof GuardSettings; value?: keyof GuardSettings; 
 export function registerTradePanel(router: TradeRouter, guard?: TradeGuard): void {
     registerIcon('desktop-trade', '<svg viewBox="0 0 16 16" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13V3M2.5 5.5 5 3l2.5 2.5M11 3v10M8.5 10.5 11 13l2.5-2.5"/></svg>');
     registerSidePanel({
-        id: 'desktop.trade',
+        id: TRADE_PANEL_ID,
         title: 'Trade',
         icon: 'desktop-trade',
         width: 300,
@@ -968,7 +971,7 @@ export function registerTradePanel(router: TradeRouter, guard?: TradeGuard): voi
                         // sent until the ticket's own Buy / Sell is pressed twice.
                         next.on('drawing:position-order', ({ id }) => {
                             drawingId = id;
-                            ctx.togglePanel('desktop.trade', true);
+                            ctx.togglePanel(TRADE_PANEL_ID, true);
                             feed.refresh();
                             fillFromDrawing();
                         }),
