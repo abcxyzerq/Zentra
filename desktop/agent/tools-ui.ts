@@ -142,11 +142,11 @@ export const uiTools: AgentTool[] = [
             if (inputs) {
                 try {
                     checkInputs(handle, inputs);
+                    handle.setInputs(inputs);
                 } catch (e) {
                     handle.remove(); // a failed call leaves the chart as it was
                     throw e;
                 }
-                handle.setInputs(inputs);
             }
             return { tab, cell, id: handle.id, name: handle.title, inputs: handle.inputs };
         },

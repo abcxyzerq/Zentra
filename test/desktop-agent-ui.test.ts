@@ -81,6 +81,18 @@ describe('ui tools', () => {
         const gone = await call(h.env, 'update_indicator', { id: 'zz', inputs: {} });
         expect(gone.content[0]!.text).toBe('no indicator zz');
     });
+    it('a setInputs that throws during add removes the indicator', async () => {
+        const h = harness();
+        const remove = vi.fn(() => { h.indicators.pop(); });
+        h.ctx.addNativeIndicator.mockImplementationOnce(() => {
+            h.indicators.push({ id: 'sma-1', title: 'sma-1', inputs: [{ key: 'len', type: 'int', defval: 9 }], setInputs: vi.fn(() => { throw new Error('boom'); }), remove, inputValues: () => ({}) });
+        });
+        const r = await call(h.env, 'add_indicator', { type: 'sma', inputs: { len: 5 } });
+        expect(r.isError).toBe(true);
+        expect(r.content[0]!.text).toBe('boom');
+        expect(remove).toHaveBeenCalledTimes(1);
+        expect(h.indicators).toHaveLength(0);
+    });
     it('update_indicator and remove_indicator act on the handle', async () => {
         const h = harness();
         await call(h.env, 'add_indicator', { type: 'sma' });
