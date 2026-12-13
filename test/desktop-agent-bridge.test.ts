@@ -87,6 +87,25 @@ describe('handleRequest', () => {
     });
 });
 
+describe('hung tools', () => {
+    it('times out a mutating tool and lets the next one run', async () => {
+        vi.useFakeTimers();
+        try {
+            const tools = [
+                tool('hang', () => new Promise(() => {}), { mutates: true }),
+                tool('next', async () => 'ok', { mutates: true }),
+            ];
+            const p1 = call(tools, 'hang', { symbol: 'A' });
+            const p2 = call(tools, 'next', { symbol: 'A' });
+            await vi.advanceTimersByTimeAsync(30_000);
+            expect(await p1).toEqual({ content: [{ type: 'text', text: 'Zentra did not answer in time' }], isError: true });
+            expect(await p2).toEqual({ content: [{ type: 'text', text: '"ok"' }] });
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+});
+
 describe('installAgentBridge', () => {
     it('is a no-op without a Tauri bridge', () => {
         expect(typeof installAgentBridge([], env)).toBe('function');

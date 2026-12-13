@@ -44,15 +44,30 @@ const isToolResult = (v: unknown): v is ToolResult => isObject(v) && Array.isArr
 // One queue for every mutating tool, so agent edits apply in call order.
 let mutating: Promise<unknown> = Promise.resolve();
 
+const MAX_MS = 600_000;
+
+/** Same budget as the Rust side, so a hung tool cannot hold the queue past the caller's own timeout. */
+function budgetMs(name: string, args: Record<string, unknown>): number {
+    if (name === 'backtest') return MAX_MS;
+    const extra = name === 'perf_sample' && typeof args.durationMs === 'number' ? args.durationMs : 0;
+    return Math.min(30_000 + Math.max(0, extra), MAX_MS);
+}
+
 async function runTool(tool: AgentTool, args: unknown, env: ToolEnv): Promise<ToolResult> {
     const bad = validateParams(tool.inputSchema, args);
     if (bad) return textResult(bad, true);
     const go = async (): Promise<ToolResult> => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const timeout = new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error('Zentra did not answer in time')), budgetMs(tool.name, args as Record<string, unknown>));
+        });
         try {
-            const out = await tool.run(args as Record<string, unknown>, env);
+            const out = await Promise.race([tool.run(args as Record<string, unknown>, env), timeout]);
             return isToolResult(out) ? out : textResult(JSON.stringify(out) ?? 'null');
         } catch (e) {
             return textResult(e instanceof Error ? e.message : String(e), true);
+        } finally {
+            clearTimeout(timer);
         }
     };
     if (!tool.mutates) return go();
