@@ -9,7 +9,7 @@ registerNativeIndicator({ type: 'sma', title: 'SMA', paneHint: 'price', overlay:
 
 const harness = () => {
     const indicators: Array<{ id: string; title: string; inputs: unknown[]; setInputs: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn>; inputValues: () => unknown }> = [];
-    const addInd = (id: string) => indicators.push({ id, title: id, inputs: [], setInputs: vi.fn(), remove: vi.fn(), inputValues: () => ({}) });
+    const addInd = (id: string) => indicators.push({ id, title: id, inputs: [{ key: 'len', type: 'int', defval: 9 }, { key: 'src', type: 'string', defval: 'close', options: ['close', 'open'] }], setInputs: vi.fn(), remove: vi.fn(() => { indicators.splice(indicators.findIndex((i) => i.id === id), 1); }), inputValues: () => ({}) });
     const drawings = {
         add: vi.fn(() => ({ id: 'd1' })),
         remove: vi.fn(),
@@ -64,13 +64,31 @@ describe('ui tools', () => {
         expect(bad.content[0]!.text).toContain('nope');
         expect(h.ctx.addNativeIndicator).toHaveBeenCalledTimes(1);
     });
+    it('rejects bad inputs; a failed add leaves no indicator', async () => {
+        const h = harness();
+        h.indicators.length = 0;
+        for (const [inputs, msg] of [[{ nope: 1 }, 'unknown input nope'], [{ len: 'x' }, 'input len must be an integer'], [{ src: 'high' }, 'input src must be one of close, open']] as const) {
+            const r = await call(h.env, 'add_indicator', { type: 'sma', inputs });
+            expect(r.isError).toBe(true);
+            expect(r.content[0]!.text).toBe(msg);
+        }
+        expect(h.ctx.addNativeIndicator).toHaveBeenCalledTimes(3);
+        expect(h.indicators).toHaveLength(0);
+        await call(h.env, 'add_indicator', { type: 'sma' });
+        const u = await call(h.env, 'update_indicator', { id: 'sma-1', inputs: { len: 1.5 } });
+        expect(u.isError).toBe(true);
+        expect(h.indicators[0]!.setInputs).not.toHaveBeenCalled();
+        const gone = await call(h.env, 'update_indicator', { id: 'zz', inputs: {} });
+        expect(gone.content[0]!.text).toBe('no indicator zz');
+    });
     it('update_indicator and remove_indicator act on the handle', async () => {
         const h = harness();
         await call(h.env, 'add_indicator', { type: 'sma' });
+        const ind = h.indicators[0]!;
         await call(h.env, 'update_indicator', { id: 'sma-1', inputs: { len: 20 } });
-        expect(h.indicators[0]!.setInputs).toHaveBeenLastCalledWith({ len: 20 });
+        expect(ind.setInputs).toHaveBeenLastCalledWith({ len: 20 });
         await call(h.env, 'remove_indicator', { id: 'sma-1' });
-        expect(h.indicators[0]!.remove).toHaveBeenCalled();
+        expect(ind.remove).toHaveBeenCalled();
         expect((await call(h.env, 'remove_indicator', { id: 'zz' })).isError).toBe(true);
     });
     it('add_drawing, list_drawings and remove_drawing use chart.drawings', async () => {

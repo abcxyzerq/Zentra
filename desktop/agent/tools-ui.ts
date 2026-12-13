@@ -23,6 +23,20 @@ const handleOf = (chart: ReturnType<typeof resolveTarget>['chart'], id: string) 
     return h;
 };
 
+type Handle = ReturnType<typeof handleOf>;
+const NUMERIC = new Set(['int', 'float', 'price', 'time']);
+
+/** Throws on the first key the indicator does not declare, or whose value has the wrong type. */
+function checkInputs(handle: Handle, inputs: Record<string, InputValue>): void {
+    for (const [key, value] of Object.entries(inputs)) {
+        const schema = handle.inputs.find((i) => i.key === key);
+        if (!schema) throw new Error(`unknown input ${key}`);
+        const want = NUMERIC.has(schema.type) ? 'number' : schema.type === 'bool' ? 'boolean' : 'string';
+        const ok = typeof value === want && (schema.type !== 'int' || Number.isInteger(value)) && (!schema.options?.length || schema.options.includes(value as string));
+        if (!ok) throw new Error(`input ${key} must be ${schema.options?.length ? `one of ${schema.options.join(', ')}` : schema.type === 'int' ? 'an integer' : `a ${want}`}`);
+    }
+}
+
 const inputsProp = { type: 'object', description: 'Input values by key.' } as const;
 const ACTIVE_NOTE = ' Makes the target cell the active one first.';
 
@@ -125,7 +139,15 @@ export const uiTools: AgentTool[] = [
             const handle = chart.indicators().find((i) => !before.has(i.id)) ?? (script ? chart.indicators().find((i) => i.id === type) : undefined);
             if (!handle) throw new Error(`the chart did not take ${type}`);
             const inputs = record(params.inputs);
-            if (inputs) handle.setInputs(inputs);
+            if (inputs) {
+                try {
+                    checkInputs(handle, inputs);
+                } catch (e) {
+                    handle.remove(); // a failed call leaves the chart as it was
+                    throw e;
+                }
+                handle.setInputs(inputs);
+            }
             return { tab, cell, id: handle.id, name: handle.title, inputs: handle.inputs };
         },
     },
@@ -137,7 +159,9 @@ export const uiTools: AgentTool[] = [
         async run(params, env) {
             const { tab, cell, chart } = resolveTarget(env, params);
             const handle = handleOf(chart, str(params.id, 'id'));
-            handle.setInputs(record(params.inputs) ?? {});
+            const inputs = record(params.inputs) ?? {};
+            checkInputs(handle, inputs);
+            handle.setInputs(inputs);
             return { tab, cell, id: handle.id, inputs: handle.inputValues() };
         },
     },
