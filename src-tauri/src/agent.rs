@@ -273,9 +273,14 @@ pub async fn start(port: u16, token: TokenFn, pending: Arc<Pending>) -> std::io:
                     async move { Ok::<_, std::convert::Infallible>(serve(r, port, t, p).await) }
                 });
                 let conn = hyper::server::conn::http1::Builder::new().serve_connection(TokioIo::new(stream), svc);
+                tokio::pin!(conn);
                 tokio::select! {
-                    _ = conn => {}
-                    _ = stopped.changed() => {}
+                    _ = conn.as_mut() => {}
+                    _ = stopped.changed() => {
+                        // Let a reply that is already resolved reach the client before the socket closes.
+                        conn.as_mut().graceful_shutdown();
+                        let _ = tokio::time::timeout(Duration::from_secs(2), conn).await;
+                    }
                 }
             });
         }
@@ -334,6 +339,14 @@ fn ensure_token(path: &Path) -> Result<String, String> {
     Ok(fresh)
 }
 
+/// Fails the waiting calls first so their clients get the error, then closes the listener.
+async fn disable(running: Option<Running>, pending: &Pending) {
+    pending.fail_all("agent bridge turned off");
+    if let Some(r) = running {
+        r.stop().await;
+    }
+}
+
 /// Starts or stops the listener and returns the port. Stopping fails every call still waiting.
 #[tauri::command]
 pub async fn agent_enable(app: tauri::AppHandle, state: tauri::State<'_, AgentServer>, on: bool) -> Result<u16, String> {
@@ -350,10 +363,7 @@ pub async fn agent_enable(app: tauri::AppHandle, state: tauri::State<'_, AgentSe
         *running = Some(r);
         Ok(port)
     } else {
-        if let Some(r) = running.take() {
-            r.stop().await;
-        }
-        state.pending.fail_all("agent bridge turned off");
+        disable(running.take(), &state.pending).await;
         Ok(configured_port())
     }
 }
@@ -713,6 +723,20 @@ mod tests {
         let out = raw(running.port, &" ".repeat(MAX_BODY + 10)).await.unwrap();
         assert!(out.starts_with("HTTP/1.1 413"), "{out}");
         running.stop().await;
+    }
+
+    #[tokio::test]
+    async fn disable_answers_in_flight_call() {
+        let (p, log) = pending_with_log();
+        let running = start(0, Arc::new(|| "tok".to_string()), p.clone()).await.unwrap();
+        let port = running.port;
+        let body = r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_state"}}"#;
+        let client = tokio::spawn(async move { raw(port, body).await });
+        first_id(&log).await;
+        disable(Some(running), &p).await;
+        let out = client.await.unwrap().unwrap();
+        assert!(out.contains("agent bridge turned off"), "{out}");
+        assert_eq!(p.len(), 0);
     }
 
     #[tokio::test]
