@@ -126,6 +126,18 @@ export function createScriptRunner() {
     };
 }
 
+let runStats: Map<string, { name: string; runs: number; ms: number }> | null = null;
+
+/** Records each indicator's script runs until the returned function is called, which stops and returns them. Costs one null check per run when idle. */
+export function startRunStats(): () => Map<string, { name: string; runs: number; ms: number }> {
+    const mine = new Map<string, { name: string; runs: number; ms: number }>();
+    runStats = mine;
+    return () => {
+        if (runStats === mine) runStats = null;
+        return mine;
+    };
+}
+
 /** The `js` engine: runs the indicator scripts the Script panel writes. */
 export class ScriptEngine implements ScriptingEngine {
     readonly language = SCRIPT_LANGUAGE;
@@ -215,9 +227,17 @@ export class ScriptEngine implements ScriptingEngine {
             }
             running = true;
             const bars = req.getBars?.() ?? req.bars;
+            const stats = runStats;
+            const t0 = stats ? performance.now() : 0;
             this.runner
                 .run(source, bars, values)
                 .then(async (out) => {
+                    if (stats && runStats === stats) {
+                        const row = stats.get(instanceId) ?? { name: out.title, runs: 0, ms: 0 };
+                        row.runs += 1;
+                        row.ms += performance.now() - t0;
+                        stats.set(instanceId, row);
+                    }
                     const test = out.target && out.strategy ? runBacktest(bars, out.target, { spec: await this.spec(req.market.symbol, bars), props: strategyProps(props, out.strategy.volume) }) : null;
                     if (stopped) return;
                     handlers.onModel(toModel(bars, out, test));
