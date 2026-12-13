@@ -30,7 +30,7 @@ const CSS = `
 `;
 
 /** The titlebar's Agent chip: lit while a call ran in the last 10 s; a click opens the connect command, Reset token and the last calls. */
-export function createAgentChip(titlebar: HTMLElement, invoke: Invoke): AgentChip {
+export function createAgentChip(titlebar: HTMLElement, invoke: Invoke, onError: (e: unknown) => void): AgentChip {
     injectStyles('vd-agent-chip', CSS);
     const root = el('div', 'vd-agent');
     root.hidden = true;
@@ -49,10 +49,10 @@ export function createAgentChip(titlebar: HTMLElement, invoke: Invoke): AgentChi
         const command = `claude mcp add --transport http zentra http://127.0.0.1:${port}/mcp --header "Authorization: Bearer ${token}"`;
         const code = el('code', {}, command);
         const copy = attrs(el('button', {}, 'Copy'), { type: 'button' });
-        copy.addEventListener('click', () => void navigator.clipboard?.writeText(command));
+        copy.addEventListener('click', () => void navigator.clipboard?.writeText(command).catch(onError));
         const reset = attrs(el('button', {}, 'Reset token'), { type: 'button' });
         reset.addEventListener('click', () => {
-            void invoke('agent_token_reset').then(render);
+            void invoke('agent_token_reset').then(render).catch(onError);
         });
         const list = el('ul');
         for (const c of calls.slice(-RECENT).reverse()) list.append(el('li', {}, el('span', {}, c.name), el('span', {}, new Date(c.at).toLocaleTimeString())));

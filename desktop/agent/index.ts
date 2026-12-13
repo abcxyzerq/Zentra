@@ -34,7 +34,7 @@ export function installAgents(opts: InstallAgentsOptions): void {
     const t = tauri();
     if (!t) return;
     const { invoke } = t.core;
-    const chip = createAgentChip(opts.titlebar, invoke);
+    const chip = createAgentChip(opts.titlebar, invoke, (e) => opts.toast?.(`Agents: ${e instanceof Error ? e.message : String(e)}`, 'error'));
     const log = createAgentLog();
     const entries = () => opts.tabs()?.entries() ?? [];
     const env: ToolEnv = {
@@ -68,10 +68,14 @@ export function installAgents(opts: InstallAgentsOptions): void {
         }
         enabled = on;
     };
+    // One change at a time: each runs after the last settled, so the last request decides the state.
+    let chain: Promise<void> = Promise.resolve();
     const set = (on: boolean): void => {
-        void apply(on).then(
-            () => writeJson(ENABLED_KEY, on),
-            (e) => opts.toast?.(`Agents: ${e instanceof Error ? e.message : String(e)}`, 'error'),
+        chain = chain.then(() =>
+            apply(on).then(
+                () => writeJson(ENABLED_KEY, on),
+                (e) => opts.toast?.(`Agents: ${e instanceof Error ? e.message : String(e)}`, 'error'),
+            ),
         );
     };
 
