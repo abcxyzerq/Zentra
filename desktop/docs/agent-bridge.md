@@ -62,10 +62,12 @@ Capture a chart as a PNG, or with whole: true the visible layout of the tab.
 
 ### `get_bars`
 
-Read price bars of the chart's symbol and timeframe from its data provider. limit defaults to 500, at most 20000.
+Read price bars from a data provider, for the chart's symbol and timeframe unless symbol or timeframe is given (the chart does not change). limit defaults to 500, at most 20000.
 
 - `tab` (string): Tab id from get_state. Defaults to the tab in front.
 - `cell` (string): Chart id within the tab. Defaults to the tab's active chart.
+- `symbol` (string): Symbol to read. Defaults to the chart's.
+- `timeframe` (string): Timeframe to read, such as 15, 60 or 1D. Defaults to the chart's.
 - `from` (number): Start time, as the provider takes it.
 - `to` (number): End time, as the provider takes it.
 - `limit` (integer): Bar count, default 500, max 20000.

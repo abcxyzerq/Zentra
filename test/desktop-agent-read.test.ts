@@ -96,6 +96,17 @@ describe('read tools', () => {
         expect(r.isError).toBe(true);
         expect(r.content[0]!.text).toBe('No data provider serves NOPE.');
     });
+    it('get_bars reads another symbol and timeframe without changing the chart', async () => {
+        const { env } = entriesFor(entries);
+        const setSymbol = vi.fn();
+        (entries[0]!.workspace.cell('c1') as unknown as { setSymbol: unknown }).setSymbol = setSymbol;
+        const r = json(await call(env, 'get_bars', { symbol: 'GBPUSD', timeframe: '15', limit: 5 }));
+        expect(getBars).toHaveBeenLastCalledWith('GBPUSD', '15', { limit: 5 });
+        expect(r).toMatchObject({ symbol: 'GBPUSD', timeframe: '15' });
+        expect(setSymbol).not.toHaveBeenCalled();
+        const bad = await call(env, 'get_bars', { symbol: 'NOPE' });
+        expect(bad.content[0]!.text).toBe('No data provider serves NOPE.');
+    });
     it('get_logs passes since and level through', async () => {
         const { env, logEntries } = entriesFor(entries);
         await call(env, 'get_logs', { since: 7, level: 'warn' });

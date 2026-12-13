@@ -65,11 +65,13 @@ export const readTools: AgentTool[] = [
     },
     {
         name: 'get_bars',
-        description: `Read price bars of the chart's symbol and timeframe from its data provider. limit defaults to ${DEFAULT_BARS}, at most ${MAX_BARS}.`,
+        description: `Read price bars from a data provider, for the chart's symbol and timeframe unless symbol or timeframe is given (the chart does not change). limit defaults to ${DEFAULT_BARS}, at most ${MAX_BARS}.`,
         inputSchema: {
             type: 'object',
             properties: {
                 ...TARGET_PROPS,
+                symbol: { type: 'string', description: "Symbol to read. Defaults to the chart's." },
+                timeframe: { type: 'string', description: "Timeframe to read, such as 15, 60 or 1D. Defaults to the chart's." },
                 from: { type: 'number', description: 'Start time, as the provider takes it.' },
                 to: { type: 'number', description: 'End time, as the provider takes it.' },
                 limit: { type: 'integer', description: `Bar count, default ${DEFAULT_BARS}, max ${MAX_BARS}.` },
@@ -77,8 +79,8 @@ export const readTools: AgentTool[] = [
         },
         async run(params, env) {
             const { tab, cell, chart } = resolveTarget(env, params);
-            const symbol = chart.market.symbol ?? '';
-            const timeframe = chart.market.timeframe ?? '60';
+            const symbol = typeof params.symbol === 'string' && params.symbol ? params.symbol : (chart.market.symbol ?? '');
+            const timeframe = typeof params.timeframe === 'string' && params.timeframe ? params.timeframe : (chart.market.timeframe ?? '60');
             const resolved = chart.data.resolve(symbol);
             const provider = resolved && chart.data.providerInstance(resolved.provider);
             if (!resolved || !provider) throw new Error(`No data provider serves ${symbol}.`);
