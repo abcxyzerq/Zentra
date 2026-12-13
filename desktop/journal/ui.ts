@@ -9,6 +9,8 @@ import type { JournalStore } from './store';
 
 export const STYLE = `
 .vela-panel-body:has(> .zj) { padding:0; overflow:hidden; }
+/* In a side panel the journal sits on the panel's own surface, with its cards raised off it. */
+.vela-panel-body > .zj { background:transparent; --zj-card:var(--vela-surface); }
 .zj {
   --zj-card: color-mix(in srgb, var(--vela-fg) 3.5%, var(--vela-surface));
   --zj-line: var(--vela-border);

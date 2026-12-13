@@ -105,11 +105,13 @@ ws.setSymbolFavorites(['NASDAQ:AAPL', 'binance:BTCUSDT']); // the starred symbol
 ws.symbolFavorites;      //  (a star on a search row adds or removes one; saved with the state)
 ws.setTimeframeFavorites(['15', '60', 'D']); // the starred timeframes: the top bar's quick-switch chips
 ws.setDrawingFavorites(['trendline', 'hline']); // the starred drawing tools: every chart's toolbar stars and the favorites bar
+ws.setIndicatorFavorites(['rsi', 'My script']); // the starred indicators (a built-in's type, a script's name),
+ws.indicatorFavorites;   //  listed first in the Indicators dialog; a star on a row adds or removes one
 ws.saveIndicatorTemplate('Trend'); // the active chart's indicators, with their inputs and style, under a name
 ws.applyIndicatorTemplate('Trend'); // replaces the active chart's indicators with the template's (false: no such name)
 ws.indicatorTemplates;   // [{ name, indicators }] — also the top bar's templates menu, beside Indicators
 ws.setIndicatorTemplates([]); // replace the list (delete = set it without one); saved with the state
-ws.on('cell:active' | 'layout:changed' | 'cell:maximized' | 'cell:created' | 'cell:destroyed' | 'cell:priceStyle' | 'symbolFavorites:changed' | 'timeframeFavorites:changed' | 'drawingFavorites:changed' | 'indicatorTemplates:changed' | 'state:changed' | 'locale:changed', cb);
+ws.on('cell:active' | 'layout:changed' | 'cell:maximized' | 'cell:created' | 'cell:destroyed' | 'cell:priceStyle' | 'symbolFavorites:changed' | 'indicatorFavorites:changed' | 'timeframeFavorites:changed' | 'drawingFavorites:changed' | 'indicatorTemplates:changed' | 'state:changed' | 'locale:changed', cb);
 ```
 
 **Rule of thumb:** hold the cell (or its identity), read `cell.chart` at the point of
@@ -312,10 +314,11 @@ The state SURFACE is the product; persistence is an adapter on top of it.
 ```ts
 const state = ws.getState();
 // → { version: 1, layout, trackSizes?, activeCellId?, sync?, timezone?, theme?, favorites?,
-//     timeframeFavorites?, symbolFavorites?, indicatorTemplates?, drawingTools?, charts: […], ext? }
+//     timeframeFavorites?, symbolFavorites?, indicatorFavorites?, indicatorTemplates?, drawingTools?, charts: […], ext? }
 // `theme` = the color theme by id ('dark', 'light' or a registered theme's id; a custom
 // theme object has none and is not saved). It applies before the charts, so each chart's
-// own saved colors stay on top of it. `symbolFavorites` = the starred symbols, in order.
+// own saved colors stay on top of it. `symbolFavorites` = the starred symbols, in order;
+// `indicatorFavorites` = the starred indicators, in order.
 // `indicatorTemplates` = [{ name, indicators }], each `indicators` in a chart's own shape
 // below — shared by every chart, applied to one at a time.
 // `drawingTools` = { defaults?, templates?, magnet?, stay? }: each drawing tool's remembered

@@ -1,13 +1,18 @@
 import { VelaWorkspace, type WorkspaceStorage } from '../../src/workspace';
 import { TOPBAR_DEFAULT_LEFT } from '../../src/widget';
 import type { KeyBindingDescriptor } from '../../src/ui/keymap';
-import { Mt5Provider } from '../../src/data/providers/mt5';
+import { Mt5Provider, Mt5Trading } from '../../src/data/providers/mt5';
 import { registerDesktopIndicators } from '../indicators';
 import { registerReplay, replayShortcuts } from '../replay/replay';
 import { registerReplayAccount } from '../replay/replay-account';
 import { createTradeFeed } from '../trading/trade-feed';
 import { createTradeRouter, type TradeRouter } from '../trading/trade-route';
 import { registerTradePanel } from '../trading/trade-panel';
+import { registerScriptPanel } from './script-panel';
+import { registerScriptLibrary } from './script-library';
+import { registerBacktestPanel } from './backtest-panel';
+import { ALGO_BRIDGE_URL, createAlgoRunner } from '../algo/runner';
+import { notifySystem } from '../lib/notify';
 import { createTradeGuard } from '../trading/guard';
 import { createNewsCalendar } from '../trading/news';
 import { registerOneClick } from '../trading/one-click';
@@ -42,6 +47,8 @@ export interface ChartWindowOptions {
     toast: Toast;
     /** The window's workspaces; the one an element of the page belongs to decides its chart. */
     workspaces(): VelaWorkspace[];
+    /** Run strategies live from this window: the main window only. */
+    algo?: boolean;
 }
 
 /**
@@ -72,6 +79,25 @@ export async function installChartWindow(opts: ChartWindowOptions): Promise<Char
     registerPriceAlertTools(router, chartOf);
     registerClosedTrades(router, mt5, chartOf);
     registerDesktopIndicators((text) => opts.toast(text, 'info', 4000));
+    const trading = new Mt5Trading(mt5);
+    const specOf = async (symbol: string) => {
+        const spec = (await trading.snapshot(symbol.replace(/^[^:]*:/, ''))).spec;
+        return spec && { ...spec, spread: Math.max(0, spec.ask - spec.bid) };
+    };
+    registerScriptLibrary();
+    registerBacktestPanel(specOf);
+    registerScriptPanel(
+        specOf,
+        // One window runs strategies live, or a pop-out would send every wish twice.
+        opts.algo
+            ? createAlgoRunner(new Mt5Provider({ url: ALGO_BRIDGE_URL, expertAdvisor: 'ZentraAlgo' }), (state, reason) => {
+                  // The panel may be closed while the position stays open: say so outside it too.
+                  const text = `${state.strategy.name} on ${state.strategy.symbol} stopped: ${reason}. Its position stays open.`;
+                  opts.toast(text, 'error', 10_000);
+                  notifySystem('Strategy stopped', text);
+              })
+            : undefined,
+    );
     // A login to another account changes the symbols, prices and server clock: re-index the
     // provider (which drops its cached history) and reload every chart from it.
     mt5.onAccountChange((status) => {

@@ -96,6 +96,7 @@ fn main() {
         ])
         .setup(|_app| {
             tauri::async_runtime::spawn(mt5_bridge::run(mt5_bridge::Config::from_env()));
+            tauri::async_runtime::spawn(mt5_bridge::run(mt5_bridge::Config::algo_from_env()));
             Ok(())
         })
         .run(tauri::generate_context!())

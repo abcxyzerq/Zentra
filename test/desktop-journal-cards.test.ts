@@ -35,6 +35,24 @@ describe('Zentra Journal cards', () => {
         expect(svg).toContain('>1 position<');
     });
 
+    it('draws the curve over zero in green and under it in red', () => {
+        const dip = emptyJournal();
+        dip.accounts['1@S'] = {
+            login: 1,
+            server: 'S',
+            currency: 'USD',
+            deals: mergeDeals([], [
+                deal({ ticket: 1, position: 8, type: 'buy', price: 100 }),
+                deal({ ticket: 2, position: 8, type: 'sell', entry: 'out', price: 98, profit: -20, time: NOON + HOUR }),
+                deal({ ticket: 3, position: 7, type: 'buy', price: 100, time: NOON + 2 * HOUR }),
+                deal({ ticket: 4, position: 7, type: 'sell', entry: 'out', price: 105, profit: 50, time: NOON + 3 * HOUR }),
+            ]),
+        };
+        const { svg } = summaryCard({ account: 'A', currency: 'USD', trades: accountTrades(dip, '1@S'), balance: 0, equity: 0, floating: 0, positions: 0, now: NOON });
+        const strokes = [...svg.matchAll(/<path d="M[^"]*" fill="none" stroke="([^"]+)"[^>]*clip-path/g)].map((m) => m[1]);
+        expect(strokes).toEqual(['#089981', '#f23645']);
+    });
+
     it('shows the figures as tiles', () => {
         const { svg } = statsCard('The5er · 1', trades);
         expect(svg).toContain('>50.0%<');

@@ -68,8 +68,9 @@ function frame(height: number, title: string, note: string, body: string): Card 
     return { svg, width: W, height };
 }
 
-/** The running net P&L as a line over an area that runs to zero, with the high, zero and low at the right. */
-function curve(points: Array<{ x: number; y: number }>, box: { x: number; y: number; w: number; h: number }, color: string): string {
+/** The running net P&L as a line over an area that runs to zero, green over zero and red under it,
+ *  with the high, zero and low at the right. */
+function curve(points: Array<{ x: number; y: number }>, box: { x: number; y: number; w: number; h: number }): string {
     if (!points.length) return '';
     const pts = points.length === 1 ? [{ x: points[0]!.x - 1, y: 0 }, points[0]!] : [{ x: points[0]!.x, y: 0 }, ...points];
     const x0 = pts[0]!.x;
@@ -83,11 +84,21 @@ function curve(points: Array<{ x: number; y: number }>, box: { x: number; y: num
     const zero = py(0).toFixed(1);
     const area = `${line}L${px(x1).toFixed(1)} ${zero}L${px(x0).toFixed(1)} ${zero}Z`;
     const ax = box.x + box.w + 14;
+    // Each half is the same line and area clipped at zero, its fade densest away from zero.
+    const halves = (['up', 'down'] as const).map((side) => {
+        const up = side === 'up';
+        const color = up ? C.profit : C.loss;
+        const [y0, y1] = up ? [box.y - 4, Number(zero)] : [Number(zero), box.y + box.h + 4];
+        return (
+            `<defs><linearGradient id="fade-${side}" gradientUnits="userSpaceOnUse" x1="0" y1="${up ? y0 : y1}" x2="0" y2="${up ? y1 : y0}"><stop offset="0" stop-color="${color}" stop-opacity="0.45"/><stop offset="1" stop-color="${color}" stop-opacity="0.04"/></linearGradient>` +
+            `<clipPath id="clip-${side}"><rect x="${box.x - 4}" y="${y0}" width="${box.w + 8}" height="${Math.max(0, y1 - y0)}"/></clipPath></defs>` +
+            `<path d="${area}" fill="url(#fade-${side})" clip-path="url(#clip-${side})"/>` +
+            `<path d="${line}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" clip-path="url(#clip-${side})"/>`
+        );
+    });
     return [
-        `<defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity="0.45"/><stop offset="1" stop-color="${color}" stop-opacity="0.04"/></linearGradient></defs>`,
         `<line x1="${box.x}" y1="${zero}" x2="${box.x + box.w}" y2="${zero}" stroke="${C.line}" stroke-dasharray="4 4"/>`,
-        `<path d="${area}" fill="url(#fade)"/>`,
-        `<path d="${line}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>`,
+        ...halves,
         hi > 0 ? text(ax, box.y + 5, money(hi), { size: 12, fill: C.muted }) : '',
         text(ax, Number(zero) + 4, '0.00', { size: 12, fill: C.muted }),
         lo < 0 ? text(ax, box.y + box.h + 4, `−${money(-lo)}`, { size: 12, fill: C.muted }) : '',
@@ -125,7 +136,7 @@ export function summaryCard(input: SummaryInput): Card {
         bigMoney(PAD, 140, s.net, 64),
         text(PAD, 178, range, { size: 14, fill: C.muted }),
         text(PAD, 200, `${s.trades} trades (${s.wins}W / ${s.losses}L) · ${signedMoney(s.expectancy ?? 0)} per trade`, { size: 14, fill: C.muted }),
-        curve(equityCurve(trades), { x: 430, y: 84, w: 400, h: 150 }, s.net < 0 ? C.loss : C.profit),
+        curve(equityCurve(trades), { x: 430, y: 84, w: 400, h: 150 }),
         `<line x1="${PAD}" y1="282" x2="${W - PAD}" y2="282" stroke="${C.line}"/>`,
         cell(0, 'Today', signedMoney(today?.net ?? 0), `${today?.trades ?? 0} closed`, toneOf(today?.net ?? 0)),
         cell(1, 'Open', signedMoney(input.floating), `${input.positions} position${input.positions === 1 ? '' : 's'}`, toneOf(input.floating)),

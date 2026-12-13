@@ -91,3 +91,20 @@ describe('the workspace starred symbols', () => {
         expect(other.symbolFavorites).toEqual(['mt5:GBPUSD']);
     });
 });
+
+describe('starred indicators', () => {
+    it('ride the state, come back on applyState and announce a change once', () => {
+        const ws = mountWorkspace({ layout: '1' });
+        const seen: string[][] = [];
+        ws.on('indicatorFavorites:changed', ({ favorites }) => seen.push(favorites));
+        ws.setIndicatorFavorites(['rsi', 'macd', 'rsi']);
+        ws.setIndicatorFavorites(['rsi', 'macd']);
+        expect(seen).toEqual([['rsi', 'macd']]);
+        const doc = ws.getState();
+        expect(doc.indicatorFavorites).toEqual(['rsi', 'macd']);
+
+        const other = mountWorkspace({ layout: '1' });
+        other.applyState({ ...doc, indicatorFavorites: ['bb', 42] as never });
+        expect(other.indicatorFavorites).toEqual(['bb']);
+    });
+});

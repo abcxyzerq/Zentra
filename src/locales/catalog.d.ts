@@ -2094,7 +2094,11 @@ export interface VelaCoreMessageCatalog {
     'widget.favoritesBar.move': string;
     'widget.favoritesBar.reorder': string;
     'widget.indicatorPicker.beta': string;
+    'widget.indicatorPicker.builtinSection': string;
+    'widget.indicatorPicker.builtinTab': string;
     'widget.indicatorPicker.empty': string;
+    'widget.indicatorPicker.favorite': string;
+    'widget.indicatorPicker.favorites': string;
     'widget.indicatorPicker.general': string;
     'widget.indicatorPicker.noMatch': string;
     'widget.indicatorPicker.onChart': string;

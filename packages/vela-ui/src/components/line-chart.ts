@@ -1,6 +1,6 @@
 // LineChart: a compact area chart with a hover readout (equity curves, P&L over time): one line
-// over a fading area, in the profit tone when its last point ends at or above the baseline and
-// the loss tone below it, with optional axis labels under and beside the plot.
+// over a fading area, in the profit tone over the baseline and the loss tone under it, with
+// optional axis labels under and beside the plot.
 import { css, defineStyles } from '../lib/css';
 import { chartFrame, escapeXml, niceStep, showTip } from '../lib/chart';
 import { defineComponent } from '../lib/define';
@@ -46,14 +46,12 @@ const injectStyles = defineStyles(
     css`
         @layer vela.ui {
             [data-slot='line-chart'] {
-                --_ink: ${t.profit};
+                --_up: ${t.profit};
+                --_down: ${t.loss};
                 position: relative;
                 width: 100%;
                 height: 100%;
 
-                &[data-tone='loss'] {
-                    --_ink: ${t.loss};
-                }
                 & > svg {
                     display: block;
                     width: 100%;
@@ -66,14 +64,21 @@ const injectStyles = defineStyles(
             }
             [data-slot='line-chart-line'] {
                 fill: none;
-                stroke: var(--_ink);
+                stroke: var(--_up);
                 stroke-width: ${lineChartDef.vars['stroke-width']};
                 stroke-linejoin: round;
                 vector-effect: non-scaling-stroke;
             }
+            [data-slot='line-chart-line'][data-side='down'] {
+                stroke: var(--_down);
+            }
             [data-slot='line-chart-dot'] {
-                fill: var(--_ink);
+                fill: var(--_up);
                 opacity: 0;
+
+                &[data-side='down'] {
+                    fill: var(--_down);
+                }
 
                 &[data-on] {
                     opacity: 1;
@@ -143,11 +148,30 @@ export function createLineChart(props: LineChartProps = {}): LineChartHandle {
         const base = sy(props.baseline ?? 0);
         const line = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join('');
         const area = `${line}L${sx(d.maxX).toFixed(1)},${base.toFixed(1)}L0,${base.toFixed(1)}Z`;
-        const gain = points[points.length - 1]!.y >= (props.baseline ?? 0);
-        frame.el.dataset.tone = gain ? 'profit' : 'loss';
-        // Denser toward the line: the top for a gain, the bottom for a loss.
+        // The whole curve's tone, for a reader that colors around it: where it ends.
+        frame.el.dataset.tone = points[points.length - 1]!.y >= (props.baseline ?? 0) ? 'profit' : 'loss';
+        // Over the baseline in the profit tone, under it in the loss tone: each half is the same
+        // line and area clipped at the baseline, its fade densest away from it.
+        const cut = Math.min(Math.max(base, 0), d.h);
         const fade = [0.85, 0.65, 0.45, 0.3, 0.15, 0.05];
-        const stops = (gain ? fade : [...fade].reverse()).map((o, i) => `<stop offset="${i / 5}" style="stop-color: var(--_ink); stop-opacity: ${o}"/>`).join('');
+        const half = (side: 'up' | 'down'): { defs: string; body: string } => {
+            const up = side === 'up';
+            const ink = up ? 'var(--_up)' : 'var(--_down)';
+            const stops = (up ? fade : [...fade].reverse()).map((o, i) => `<stop offset="${i / 5}" style="stop-color: ${ink}; stop-opacity: ${o}"/>`).join('');
+            const [y0, y1] = up ? [0, cut] : [cut, d.h];
+            // The clip reaches past the plot so the stroke's half-width at the edges stays whole.
+            const [top, height] = up ? [-8, cut + 8] : [cut, d.h - cut + 8];
+            return {
+                defs:
+                    `<linearGradient id="${id}-${side}-g" gradientUnits="userSpaceOnUse" x1="0" y1="${y0.toFixed(1)}" x2="0" y2="${Math.max(y1, y0 + 1).toFixed(1)}">${stops}</linearGradient>` +
+                    `<clipPath id="${id}-${side}"><rect x="-8" y="${top.toFixed(1)}" width="${(d.w + 16).toFixed(1)}" height="${height.toFixed(1)}"/></clipPath>`,
+                body:
+                    `<path ${slot('area')} data-side="${side}" clip-path="url(#${id}-${side})" d="${area}" fill="url(#${id}-${side}-g)"/>` +
+                    `<path ${slot('line')} data-side="${side}" clip-path="url(#${id}-${side})" d="${line}"/>`,
+            };
+        };
+        const up = half('up');
+        const down = half('down');
         let labels = '';
         if (axes) {
             const label = (x: number, y: number, text: string, anchor: string): string => `<text ${slot('label')} x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${font}" text-anchor="${anchor}">${escapeXml(text)}</text>`;
@@ -169,10 +193,10 @@ export function createLineChart(props: LineChartProps = {}): LineChartHandle {
         }
         frame.svg.setAttribute('viewBox', `0 0 ${d.w + axisRight()} ${d.h + axisBottom()}`);
         frame.svg.innerHTML =
-            `<defs><linearGradient id="${id}-g" x1="0" y1="0" x2="0" y2="1">${stops}</linearGradient></defs>` +
+            `<defs>${up.defs}${down.defs}</defs>` +
             labels +
-            `<path ${slot('area')} d="${area}" fill="url(#${id}-g)"/>` +
-            `<path ${slot('line')} d="${line}"/>` +
+            up.body +
+            down.body +
             `<circle ${slot('dot')} r="4"/>`;
     };
 
@@ -193,6 +217,7 @@ export function createLineChart(props: LineChartProps = {}): LineChartHandle {
         const py = d.h - ((best.y - d.minY) / (d.maxY - d.minY)) * d.h;
         dot.setAttribute('cx', String(px));
         dot.setAttribute('cy', String(py));
+        dot.setAttribute('data-side', best.y >= (props.baseline ?? 0) ? 'up' : 'down');
         dot.setAttribute('data-on', '');
         showTip(frame.tip, props.format ? props.format(best, index) : String(best.y), { w: d.w + axisRight(), h: d.h + axisBottom() }, px, py);
     };

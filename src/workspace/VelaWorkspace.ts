@@ -38,7 +38,7 @@ import { ShortcutsHelp } from '../widget/shortcuts-help';
 import { Toast, type ToastContent } from '../widget/toast';
 import { Glider, ZOOM_IN, ZOOM_OUT, PAN_FAST } from '../widget/glide';
 import { toolShortcutHints } from '../widget/tool-shortcuts';
-import { legendActionsProviderFor, legendCalloutsProviderFor, mobilePlacement, statePersistenceHandlers, topbarActionOverride, widgetActions, widgetAttachments, type DockedStrip, type DockStripOptions, type PanelDockView, type TopbarItems, type WidgetActionDescriptor } from '../widget/contributions';
+import { indicatorPickerTabs, legendActionsProviderFor, legendCalloutsProviderFor, mobilePlacement, statePersistenceHandlers, topbarActionOverride, widgetActions, widgetAttachments, type DockedStrip, type DockStripOptions, type PanelDockView, type TopbarItems, type WidgetActionDescriptor } from '../widget/contributions';
 import { resolveTopbarComposition, topbarHas, TOPBAR_BUILTIN_IDS, type ResolvedTopbarComposition } from '../widget/topbar-composition';
 import { LayoutModeController, type LayoutMode } from '../widget/layout-mode';
 import { Sidebar, sidebarActions, sidebarControl } from '../widget/sidebar';
@@ -167,6 +167,9 @@ export interface WorkspaceEventMap extends Record<string, unknown> {
     /** The starred symbols changed — a star pressed in the symbol search, or
      *  `setSymbolFavorites`. */
     'symbolFavorites:changed': { favorites: string[] };
+    /** The starred indicators changed — a star pressed in the Indicators dialog, or
+     *  `setIndicatorFavorites`. */
+    'indicatorFavorites:changed': { favorites: string[] };
     /** The starred timeframes changed — a star pressed in the timeframe menu, or
      *  `setTimeframeFavorites`. */
     'timeframeFavorites:changed': { favorites: string[] };
@@ -447,6 +450,7 @@ export class VelaWorkspace {
     /** Favorite timeframes — the shared topbar's quick-switch chips, one set for the grid. */
     private tfFavs: string[] = [];
     private symbolFavs: string[] = [];
+    private indFavs: string[] = [];
     private indTemplates: IndicatorTemplate[] = [];
     /** Live sync configuration (mutable copy of the option). */
     private readonly syncOpts: SyncOptions = {};
@@ -589,6 +593,7 @@ export class VelaWorkspace {
         if (boot?.favorites) this.favs = [...boot.favorites];
         if (boot?.timeframeFavorites) this.tfFavs = [...boot.timeframeFavorites];
         if (boot?.symbolFavorites) this.symbolFavs = [...boot.symbolFavorites];
+        if (boot?.indicatorFavorites) this.indFavs = [...boot.indicatorFavorites];
         if (boot?.indicatorTemplates) this.indTemplates = boot.indicatorTemplates;
         if (boot?.drawingTools) this.adoptDrawingTools(boot.drawingTools);
         // A stored document is the user's word: no `sync` in it means every link off (as applyState reads it).
@@ -661,6 +666,10 @@ export class VelaWorkspace {
                       onChart: () => this.active.onChartRows(),
                       onAdd: (i) => this.active.addFromLibrary(i),
                       onRemove: (i) => this.active.removeFromChart(i),
+                      tabs: indicatorPickerTabs,
+                      context: () => this.context(),
+                      favorites: () => this.indFavs,
+                      onFavorite: (key, on) => this.setIndicatorFavorites(on ? [...this.indFavs, key] : this.indFavs.filter((f) => f !== key)),
                       onOpenChange: (open) => {
                           // Same rule as the symbol search: the renderer's in-chart dialogs never see
                           // an outside-dismiss from a topbar dialog — close them on every cell.
@@ -1336,6 +1345,7 @@ export class VelaWorkspace {
         if (this.favs.length > 0) state.favorites = [...this.favs];
         if (this.tfFavs.length > 0) state.timeframeFavorites = [...this.tfFavs];
         if (this.symbolFavs.length > 0) state.symbolFavorites = [...this.symbolFavs];
+        if (this.indFavs.length > 0) state.indicatorFavorites = [...this.indFavs];
         if (this.indTemplates.length > 0) state.indicatorTemplates = structuredClone(this.indTemplates);
         const tools = this.drawingToolsState();
         if (tools) state.drawingTools = tools;
@@ -1386,6 +1396,7 @@ export class VelaWorkspace {
             this.topbar.setTimeframeFavorites(this.tfFavs);
         }
         if (st.symbolFavorites) this.setSymbolFavorites(st.symbolFavorites);
+        if (st.indicatorFavorites) this.setIndicatorFavorites(st.indicatorFavorites);
         if (st.indicatorTemplates) this.setIndicatorTemplates(st.indicatorTemplates);
         // Absent in documents written before the dock existed — those leave the column closed.
         this.dock.applyState(st.panels);
@@ -1529,6 +1540,27 @@ export class VelaWorkspace {
         if (next.length === this.symbolFavs.length && next.every((f, i) => f === this.symbolFavs[i])) return;
         this.symbolFavs = next;
         this.events.emit('symbolFavorites:changed', { favorites: [...next] });
+        this.markStateDirty();
+    }
+
+    /** The starred indicators, listed first in the Indicators dialog (see {@link setIndicatorFavorites}). */
+    get indicatorFavorites(): readonly string[] {
+        return this.indFavs;
+    }
+
+    /**
+     * Replace the starred indicators — a built-in indicator's type (`'rsi'`) or a script
+     * indicator's name. They list first in the Indicators dialog, in this order, each with a
+     * filled star. Emits `indicatorFavorites:changed` and saves with the workspace; the same
+     * list is a no-op.
+     */
+    setIndicatorFavorites(favorites: readonly string[]): void {
+        if (this.destroyed) return;
+        const next = [...new Set(favorites.filter((f) => typeof f === 'string' && f.length > 0))];
+        if (next.length === this.indFavs.length && next.every((f, i) => f === this.indFavs[i])) return;
+        this.indFavs = next;
+        this.indicatorPicker?.sync();
+        this.events.emit('indicatorFavorites:changed', { favorites: [...next] });
         this.markStateDirty();
     }
 

@@ -165,6 +165,9 @@ export interface WorkspaceState {
     /** Starred symbols (`VENUE:TICKER`, or a bare ticker), listed first in the symbol search,
      *  in the order they were starred — a SHARED preference. */
     symbolFavorites?: string[];
+    /** Starred indicators (a built-in one's type, a script one's name), listed first in the
+     *  Indicators dialog in the order they were starred — a SHARED preference. */
+    indicatorFavorites?: string[];
     /** Saved indicator templates, by unique name, in the order they were saved — a SHARED
      *  preference: each applies to any chart, replacing its indicators. */
     indicatorTemplates?: IndicatorTemplate[];
@@ -240,6 +243,10 @@ export function sanitizeState(doc: unknown): WorkspaceState | null {
     if (Array.isArray(d.symbolFavorites)) {
         const favs = [...new Set(d.symbolFavorites.filter((f): f is string => typeof f === 'string' && f.length > 0))];
         if (favs.length > 0) out.symbolFavorites = favs;
+    }
+    if (Array.isArray(d.indicatorFavorites)) {
+        const favs = [...new Set(d.indicatorFavorites.filter((f): f is string => typeof f === 'string' && f.length > 0))];
+        if (favs.length > 0) out.indicatorFavorites = favs;
     }
     const templates = sanitizeIndicatorTemplates(d.indicatorTemplates);
     if (templates.length > 0) out.indicatorTemplates = templates;

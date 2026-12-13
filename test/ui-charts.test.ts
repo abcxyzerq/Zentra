@@ -86,12 +86,30 @@ describe('line-chart', () => {
         const chart = sized(createLineChart({ axes: true }));
         chart.setData([{ x: 0, y: 0 }, { x: 1, y: 5 }, { x: 2, y: 3 }]);
         expect(chart.el.dataset.tone).toBe('profit');
-        expect(all(chart.el, 'line-chart-line')).toHaveLength(1);
         expect(all(chart.el, 'line-chart-label').length).toBeGreaterThan(0);
         chart.setData([{ x: 0, y: 0 }, { x: 1, y: -2 }]);
         expect(chart.el.dataset.tone).toBe('loss');
         chart.setAxes(false);
         expect(all(chart.el, 'line-chart-label')).toHaveLength(0);
+    });
+
+    it('draws what is over its baseline in the profit tone and what is under it in the loss tone', () => {
+        const chart = sized(createLineChart());
+        chart.setData([{ x: 0, y: 0 }, { x: 1, y: 6 }, { x: 2, y: -2 }]);
+        const lines = all(chart.el, 'line-chart-line');
+        const areas = all(chart.el, 'line-chart-area');
+        expect(lines.map((l) => l.getAttribute('data-side'))).toEqual(['up', 'down']);
+        expect(areas.map((a) => a.getAttribute('data-side'))).toEqual(['up', 'down']);
+        // Each half is clipped at the baseline: the profit half ends where the loss half starts.
+        const rect = (side: string) => {
+            const clip = lines.find((l) => l.getAttribute('data-side') === side)!.getAttribute('clip-path')!.match(/#([^)]+)/)![1]!;
+            const r = chart.el.querySelector(`[id="${clip}"] rect`)!;
+            return { y: Number(r.getAttribute('y')), h: Number(r.getAttribute('height')) };
+        };
+        // 6 over 0 over -2, padded by 8% of the 8 span, on a 200px plot: zero sits at 54/200 of the height.
+        const zero = 200 - ((0 - -2.64) / (8 * 1.16)) * 200;
+        expect(rect('up').y + rect('up').h).toBeCloseTo(zero, 0);
+        expect(rect('down').y).toBeCloseTo(zero, 0);
     });
 });
 

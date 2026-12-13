@@ -21,7 +21,6 @@ export function registerJournalPanel(mt5: Pick<Mt5Provider, 'call'>, live: Trade
         id: 'desktop.journal',
         title: 'Journal',
         icon: 'desktop-journal',
-        placement: 'column',
         maximizable: true,
         // The journal draws its own top bar, with the dock and close buttons.
         header: 'none',

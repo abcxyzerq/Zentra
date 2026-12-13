@@ -1,4 +1,8 @@
-//! Relay between the ZentraBridge Expert Advisor and the charts in the webview.
+//! Relay between a Zentra Expert Advisor and the charts in the webview.
+//!
+//! The app runs two instances on separate ports: one for ZentraBridge (charts, trading,
+//! the journal) and one for ZentraAlgo (algo trading), so the two EAs never share a
+//! connection. Each instance forwards only its own list of operations.
 //!
 //! MQL5 sockets can only connect out, and a webview cannot open raw TCP, so this
 //! process listens on both sides: the terminal connects over TCP (newline-delimited
@@ -22,6 +26,8 @@ use tokio_tungstenite::tungstenite::Message;
 
 pub const DEFAULT_TERMINAL_PORT: u16 = 18765;
 pub const DEFAULT_CHART_PORT: u16 = 18766;
+pub const DEFAULT_ALGO_TERMINAL_PORT: u16 = 18767;
+pub const DEFAULT_ALGO_CHART_PORT: u16 = 18768;
 
 /// The EA pings every 5 s while idle, but the terminal blocks it while it builds a
 /// timeframe's history for the first time (tens of seconds for weekly bars). A closed
@@ -30,22 +36,35 @@ const TERMINAL_IDLE: Duration = Duration::from_secs(120);
 /// A request the terminal never answers is dropped after this; the chart gave up long before
 /// (its own timeout defaults to 120 s), and the terminal may stay connected for days.
 const PENDING_TTL: Duration = Duration::from_secs(600);
-/// Operations a chart may forward to the terminal. Everything else is dropped.
-const FORWARDED_OPS: [&str; 9] = ["bars", "symbols", "info", "snapshot", "deals", "order", "close", "cancel", "modify"];
-
 pub struct Config {
     pub terminal_addr: SocketAddr,
     pub chart_addr: SocketAddr,
+    /// Operations a chart may forward to the terminal. Everything else is dropped, except
+    /// subscribe, unsubscribe and status, which the relay handles itself.
+    pub ops: &'static [&'static str],
+}
+
+fn local_port(var: &str, default: u16) -> SocketAddr {
+    let port = std::env::var(var).ok().and_then(|v| v.parse().ok()).unwrap_or(default);
+    SocketAddr::from(([127, 0, 0, 1], port))
 }
 
 impl Config {
+    /// The ZentraBridge relay.
     pub fn from_env() -> Self {
-        let port = |var: &str, default: u16| {
-            std::env::var(var).ok().and_then(|v| v.parse().ok()).unwrap_or(default)
-        };
         Config {
-            terminal_addr: SocketAddr::from(([127, 0, 0, 1], port("ZENTRA_MT5_TERMINAL_PORT", DEFAULT_TERMINAL_PORT))),
-            chart_addr: SocketAddr::from(([127, 0, 0, 1], port("ZENTRA_MT5_CHART_PORT", DEFAULT_CHART_PORT))),
+            terminal_addr: local_port("ZENTRA_MT5_TERMINAL_PORT", DEFAULT_TERMINAL_PORT),
+            chart_addr: local_port("ZENTRA_MT5_CHART_PORT", DEFAULT_CHART_PORT),
+            ops: &["bars", "symbols", "info", "snapshot", "deals", "order", "close", "cancel", "modify"],
+        }
+    }
+
+    /// The ZentraAlgo relay.
+    pub fn algo_from_env() -> Self {
+        Config {
+            terminal_addr: local_port("ZENTRA_ALGO_TERMINAL_PORT", DEFAULT_ALGO_TERMINAL_PORT),
+            chart_addr: local_port("ZENTRA_ALGO_CHART_PORT", DEFAULT_ALGO_CHART_PORT),
+            ops: &["bars", "symbols", "info", "positions", "target", "flatten"],
         }
     }
 }
@@ -69,6 +88,8 @@ struct State {
     /// instead of waiting for the next tick (quiet markets may not tick for days).
     last_bar: HashMap<SubKey, String>,
     next_id: u64,
+    /// This instance's forwarded operations, from its `Config`.
+    ops: &'static [&'static str],
 }
 
 type Shared = Arc<Mutex<State>>;
@@ -82,8 +103,8 @@ impl State {
     fn status(&self) -> String {
         match &self.terminal {
             // "ops" lets other local readers see what this relay forwards before asking.
-            Some(t) => json!({ "ev": "status", "terminal": true, "hello": t.hello, "ops": FORWARDED_OPS }).to_string(),
-            None => json!({ "ev": "status", "terminal": false, "ops": FORWARDED_OPS }).to_string(),
+            Some(t) => json!({ "ev": "status", "terminal": true, "hello": t.hello, "ops": self.ops }).to_string(),
+            None => json!({ "ev": "status", "terminal": false, "ops": self.ops }).to_string(),
         }
     }
 
@@ -126,7 +147,7 @@ pub async fn run(config: Config) {
         Err(e) => return eprintln!("MT5 bridge: cannot listen on {}: {e}", config.chart_addr),
     };
     eprintln!("MT5 bridge: terminal on {}, charts on ws://{}", config.terminal_addr, config.chart_addr);
-    let state: Shared = Arc::default();
+    let state: Shared = Arc::new(Mutex::new(State { ops: config.ops, ..State::default() }));
     let s = state.clone();
     tokio::spawn(async move {
         loop {
@@ -320,7 +341,7 @@ fn on_client_message(state: &Shared, client: u64, text: &str) {
             }
         }
         "status" => st.send_client(client, st.status()),
-        _ if FORWARDED_OPS.contains(&op.as_str()) => {
+        _ if st.ops.contains(&op.as_str()) => {
             let Some(original) = msg.get("id").cloned() else { return };
             if st.terminal.is_none() {
                 let reply = json!({ "id": original, "ok": false, "error": "terminal-offline", "message": "MetaTrader 5 is not connected" });

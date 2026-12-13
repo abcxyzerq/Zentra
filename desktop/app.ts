@@ -20,7 +20,7 @@ let tabs: Tabs | undefined;
 /** Each tab's link to its popped-out windows, cut when the tab closes. */
 const unlinks = new Map<string, () => void>();
 const toast: VelaWorkspace['toast'] = (...args) => tabs?.active().toast(...args);
-const { mt5, router } = await installChartWindow({ toast, workspaces: () => tabs?.all() ?? [] });
+const { mt5, router } = await installChartWindow({ toast, workspaces: () => tabs?.all() ?? [], algo: true });
 // Only the main window: one journal, and one fill sound and notification however many windows show the account.
 const journal = registerJournalPanel(mt5, router.live);
 registerFillSound(router);
@@ -80,6 +80,12 @@ tabs = await installTabs({
         if (shared?.length && !workspace.symbolFavorites.length) workspace.setSymbolFavorites(shared);
         workspace.on('symbolFavorites:changed', ({ favorites }) => {
             for (const other of tabs?.all() ?? []) if (other !== workspace) other.setSymbolFavorites(favorites);
+        });
+        // The starred indicators too.
+        const starred = tabs?.active().indicatorFavorites;
+        if (starred?.length && !workspace.indicatorFavorites.length) workspace.setIndicatorFavorites(starred);
+        workspace.on('indicatorFavorites:changed', ({ favorites }) => {
+            for (const other of tabs?.all() ?? []) if (other !== workspace) other.setIndicatorFavorites(favorites);
         });
         // The indicator templates too: saved or deleted in one tab, the same list in every tab.
         const templates = tabs?.active().indicatorTemplates;

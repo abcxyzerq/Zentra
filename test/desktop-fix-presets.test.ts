@@ -22,6 +22,7 @@ const shared: Partial<WorkspaceState> = {
     favorites: ['trendline'],
     timeframeFavorites: ['5', '15'],
     symbolFavorites: ['EURUSD'],
+    indicatorFavorites: ['rsi'],
     indicatorTemplates: [{ name: 'Trend', indicators: { manifest: [], natives: [{ type: 'rsi', inputs: { length: 9 } }] } }],
     drawingTools: { defaults: { trendline: { style: { lineColor: '#ff0000' } } }, magnet: 'strong', stay: true },
 };
@@ -41,7 +42,7 @@ describe('desktop presets and the preferences every tab shares', () => {
         const saved = snapshot(ws);
         expect(saved.theme).toBe('light');
         expect(saved.charts[0]).toEqual({ id: 'c1', timeframe: '15' });
-        for (const key of ['favorites', 'timeframeFavorites', 'symbolFavorites', 'drawingTools', 'indicatorTemplates'] as const) expect(saved[key]).toBeUndefined();
+        for (const key of ['favorites', 'timeframeFavorites', 'symbolFavorites', 'indicatorFavorites', 'drawingTools', 'indicatorTemplates'] as const) expect(saved[key]).toBeUndefined();
         expect(saved.ext).toEqual({ 'desktop.layout': 'Scalp' });
     });
 

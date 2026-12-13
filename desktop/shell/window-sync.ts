@@ -10,6 +10,8 @@ export interface WindowPrefs {
     drawingFavorites: string[];
     timeframeFavorites: string[];
     symbolFavorites: string[];
+    /** Absent from a window on an earlier build. */
+    indicatorFavorites?: string[];
     indicatorTemplates: IndicatorTemplate[];
     drawingTemplates: VelaWorkspace['drawingTemplates'];
 }
@@ -54,6 +56,7 @@ export function linkWindow(ws: VelaWorkspace, port: WindowPort, role: 'main' | '
                 drawingFavorites: [...ws.drawingFavorites],
                 timeframeFavorites: [...ws.timeframeFavorites],
                 symbolFavorites: [...ws.symbolFavorites],
+                indicatorFavorites: [...ws.indicatorFavorites],
                 indicatorTemplates: [...ws.indicatorTemplates],
                 drawingTemplates: ws.drawingTemplates,
             },
@@ -79,6 +82,7 @@ export function linkWindow(ws: VelaWorkspace, port: WindowPort, role: 'main' | '
         ws.on('drawingFavorites:changed', sendPrefs),
         ws.on('timeframeFavorites:changed', sendPrefs),
         ws.on('symbolFavorites:changed', sendPrefs),
+        ws.on('indicatorFavorites:changed', sendPrefs),
         ws.on('indicatorTemplates:changed', sendPrefs),
         ws.on('drawingTemplates:changed', sendPrefs),
         ws.on('cell:created', ({ id }) => {
@@ -117,6 +121,7 @@ export function linkWindow(ws: VelaWorkspace, port: WindowPort, role: 'main' | '
                 ws.setDrawingFavorites(m.prefs.drawingFavorites);
                 ws.setTimeframeFavorites(m.prefs.timeframeFavorites);
                 ws.setSymbolFavorites(m.prefs.symbolFavorites);
+                if (m.prefs.indicatorFavorites) ws.setIndicatorFavorites(m.prefs.indicatorFavorites);
                 ws.setIndicatorTemplates(m.prefs.indicatorTemplates);
                 // A window on an earlier build sends none.
                 if (m.prefs.drawingTemplates) ws.setDrawingTemplates(m.prefs.drawingTemplates);

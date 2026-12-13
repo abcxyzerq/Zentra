@@ -966,3 +966,75 @@ export function settingsSectionsFor(chart: Vela): HostSettingsSection[] {
         return rows?.length ? [{ title: d.title, id: d.id, rows, ...(d.placement ? { placement: d.placement } : {}) }] : [];
     });
 }
+
+/** One row of a contributed indicator picker tab. */
+export interface IndicatorPickerTabRow {
+    /** Stable id the tab's callbacks receive. */
+    id: string;
+    /** The name the row shows (and the search matches). */
+    name: string;
+    /** Starred rows list first and keep their star visible. Read only when the tab has `onFavorite`. */
+    favorite?: boolean;
+    /** A short tag after the name. */
+    badge?: string;
+}
+
+/** A button a contributed tab's rows show on hover and keyboard focus. */
+export interface IndicatorPickerTabAction {
+    id: string;
+    /** Icon id from the kit's registry. */
+    icon: string;
+    /** The button's accessible name and tooltip. */
+    title: MessageLike;
+    /** Close the picker after the action runs (an action that opens another surface). */
+    closes?: boolean;
+}
+
+/**
+ * A contributed INDICATOR PICKER TAB: a list of the host's own entries (saved scripts, a team's
+ * library) beside the built-in indicators. With at least one registered, the picker shows a
+ * navigation that lists the contributed tabs, grouped under their `section`, ahead of the
+ * built-in one. Every callback receives the shell's context, rebuilt per call. The picker reads
+ * `rows` again after each callback and whenever `subscribe` reports a change while it is open.
+ */
+export interface IndicatorPickerTabDescriptor {
+    /** Stable id — re-registering an id replaces it. `builtin` is the picker's own tab. */
+    id: string;
+    title: MessageLike;
+    /** Icon id from the kit's registry, before the title in the navigation. */
+    icon?: string;
+    /** The navigation heading the tab sits under; tabs with the same heading group together. */
+    section?: MessageLike;
+    /** Sort key among the contributed tabs (ascending; default 0). */
+    order?: number;
+    rows(ctx: WidgetContext): readonly IndicatorPickerTabRow[];
+    /** A row was chosen: add it to the chart. The picker stays open, as it does for built-ins. */
+    onSelect(ctx: WidgetContext, rowId: string): void;
+    /** Present: rows carry a star, and a press calls this with the asked-for state. */
+    onFavorite?(ctx: WidgetContext, rowId: string, on: boolean): void;
+    actions?: readonly IndicatorPickerTabAction[];
+    onAction?(ctx: WidgetContext, rowId: string, actionId: string): void;
+    /** What the tab shows when it has no rows at all. */
+    empty?: { title: MessageLike; text?: MessageLike; action?: { label: MessageLike; run(ctx: WidgetContext): void } };
+    /** Call `changed` whenever `rows` would read differently; return the unsubscribe. */
+    subscribe?(ctx: WidgetContext, changed: () => void): () => void;
+}
+
+const pickerTabRegistry = new Map<string, IndicatorPickerTabDescriptor>();
+
+/** Register (or replace) an indicator picker tab. Returns an unregister disposer. */
+export function registerIndicatorPickerTab(desc: IndicatorPickerTabDescriptor): () => void {
+    pickerTabRegistry.set(desc.id, desc);
+    return () => {
+        if (pickerTabRegistry.get(desc.id) === desc) pickerTabRegistry.delete(desc.id);
+    };
+}
+
+export function unregisterIndicatorPickerTab(id: string): void {
+    pickerTabRegistry.delete(id);
+}
+
+/** Every registered picker tab, `order`-sorted (registration order breaks ties). */
+export function indicatorPickerTabs(): IndicatorPickerTabDescriptor[] {
+    return [...pickerTabRegistry.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+}

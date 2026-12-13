@@ -44,7 +44,7 @@ function workspace(symbol: string, links: Record<string, boolean> = {}) {
     };
     const root = document.body.appendChild(document.createElement('div'));
     // The favorites lists, each with its setter: a new list raises its change event, the same one is a no-op.
-    const lists: Record<string, unknown> = { drawingFavorites: [], timeframeFavorites: [], symbolFavorites: [], indicatorTemplates: [], drawingTemplates: {} };
+    const lists: Record<string, unknown> = { drawingFavorites: [], timeframeFavorites: [], symbolFavorites: [], indicatorFavorites: [], indicatorTemplates: [], drawingTemplates: {} };
     const setter = (name: string) =>
         vi.fn((next: unknown) => {
             if (JSON.stringify(next) === JSON.stringify(lists[name])) return;
@@ -61,11 +61,13 @@ function workspace(symbol: string, links: Record<string, boolean> = {}) {
         get drawingFavorites() { return lists.drawingFavorites; },
         get timeframeFavorites() { return lists.timeframeFavorites; },
         get symbolFavorites() { return lists.symbolFavorites; },
+        get indicatorFavorites() { return lists.indicatorFavorites; },
         get indicatorTemplates() { return lists.indicatorTemplates; },
         get drawingTemplates() { return lists.drawingTemplates; },
         setDrawingFavorites: setter('drawingFavorites'),
         setTimeframeFavorites: setter('timeframeFavorites'),
         setSymbolFavorites: setter('symbolFavorites'),
+        setIndicatorFavorites: setter('indicatorFavorites'),
         setIndicatorTemplates: setter('indicatorTemplates'),
         setDrawingTemplates: setter('drawingTemplates'),
     };
@@ -104,6 +106,8 @@ describe('charts popped out of Zentra', () => {
         expect(pop.lists.indicatorTemplates).toEqual([{ name: 'Sessions', indicators: [] }]);
         main.fake.setSymbolFavorites(['XAUUSD']);
         expect(pop.lists.symbolFavorites).toEqual(['XAUUSD']);
+        pop.fake.setIndicatorFavorites(['rsi']);
+        expect(main.lists.indicatorFavorites).toEqual(['rsi']);
         // A drawing style saved in the pop-out reaches the tab.
         const styles = { trendline: [{ name: 'Weekly', settings: { style: { lineWidth: 3 } } }] };
         pop.fake.setDrawingTemplates(styles);

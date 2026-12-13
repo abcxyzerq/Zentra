@@ -28,6 +28,17 @@ notes, tags, levels, session plans and pictures in Zentra's data folder under `j
 (`journal/journal.db`), which it leaves in place. In the browser preview
 (`npm run desktop:web:dev`) the journal keeps its data in the browser's storage.
 
+## Indicator scripts
+
+The **Script** button in the right sidebar opens an editor for indicators written in
+JavaScript; **Add to chart** runs the script on the chart in front. The script API and
+examples are in [`docs/indicator-scripts.md`](docs/indicator-scripts.md).
+
+A script that declares `strategy()` is a trading strategy: on a chart it shows its backtest,
+and **Start live** runs it through the ZentraAlgo Expert Advisor (`mt5/ZentraAlgo.mq5`), which
+talks to its own relay channel (TCP 18767 for the terminal, WebSocket 18768 for Zentra). See
+[`docs/algo-trading.md`](docs/algo-trading.md); the engine is in `algo/`.
+
 ## Connect MetaTrader 5
 
 The ZentraBridge Expert Advisor in [`mt5/ZentraBridge.mq5`](mt5/ZentraBridge.mq5) sends the
@@ -156,8 +167,38 @@ popped-out chart has every tool and trading control a tab has.
   fill sounds, system notifications, price alerts, closed trades and the account guards.
 - `replay/` — the bar replay strip, its demo account and session times.
 - `shell/` — the window around the charts: tabs, theme, presets and layouts, shortcuts, the
-  quick wheel (hold Alt over a chart), pop-out windows and the Journal panel.
+  quick wheel (hold Alt over a chart), pop-out windows, the Journal panel, the Script panel
+  with its code editor and the saved scripts (also listed under **My scripts** in the
+  Indicators dialog), and the Backtest panel.
 - `lib/` — small helpers every module shares: element building, change listeners, stored
   settings, number formats and the bridge to the app shell.
 - `indicators/` — the built-in Killzones, HTF Candles, Macros, SMT, Session Volume Profile, Session Levels, CISD and
-  Opening Gaps; `mt5/` — the ZentraBridge Expert Advisor.
+  Opening Gaps, and `indicators/script/`, the JavaScript engine of indicator scripts; `mt5/` — the ZentraBridge Expert Advisor.
+
+## Side panels
+
+Every panel in the right sidebar (Trade, Backtest, Script, Journal and any new one) looks and
+behaves the same way. `test/desktop-panel-rules.test.ts` checks the first two rules on every
+file that calls `registerSidePanel`.
+
+- **Beside the charts, under the top bar.** Keep the default placement; never
+  `placement: 'column'`, which runs the panel up beside the top bar, where the shell does not
+  round it. A panel that is sometimes the main work surface sets `maximizable: true` to cover
+  the charts instead.
+- **The app's face.** The panel's root sets `font:13px/1.4 var(--vela-font, sans-serif)` and
+  `color:var(--vela-fg)`, and every color comes from a `--vela-*` variable. No font family of
+  its own; Zentra Journal is the one exception, with the system face for its large figures.
+- **On the panel's own surface.** The root has no background; the shell draws the panel as a
+  rounded card. A tool panel (Trade, the replay account, Backtest) is a white column with gray
+  blocks: add its root class to the shell's list in `shell/theme.ts`, and give its blocks
+  `var(--vela-surface-sunken)`, no border and a 10px radius. Any other panel (Script, Journal)
+  stays a sunken card, and its raised blocks use `var(--vela-surface)`.
+- **The shell's header.** Keep the default header (title, maximize, close). A panel that draws
+  its own (`header: 'none'`) wires its close button to `header.close()`.
+- **Spacing.** A toolbar or header row inside the body uses `padding:8px 10px` and a
+  `var(--vela-border)` line under it, like the Script panel.
+- **`hidden` must hide.** An element that toggles `hidden` gets its `display` under
+  `:where(:not([hidden]))`, or the authored `display` wins over the attribute.
+- **Floating parts carry their surface.** Menus and popovers get `host: ctx.host`, and a
+  `Popover` gets a `className` that paints its background, radius and shadow: it has none of
+  its own.

@@ -15,6 +15,10 @@ export interface PaperOptions {
     prop: boolean;
     /** Account leverage (default 100, 1:100). */
     leverage?: number;
+    /** Price units a market fill, a close and a stop loss fill worse than their price (default 0). */
+    slippage?: number;
+    /** The commission of one fill; a position pays it for its entry and its exit when it closes. */
+    commission?: (fill: { symbol: string; volume: number; price: number }) => number;
 }
 
 export type ExitReason = 'close' | 'sl' | 'tp' | 'limit';
@@ -30,7 +34,10 @@ export interface ClosedTrade {
     tp: number;
     openTime: number;
     closeTime: number;
+    /** Net of {@link commission}. */
     profit: number;
+    /** Commission paid on the entry and the exit (absent when none). */
+    commission?: number;
     reason: ExitReason;
     digits: number;
 }
@@ -92,6 +99,8 @@ export class PaperAccount {
     readonly startBalance: number;
     readonly prop: boolean;
     readonly leverage: number;
+    private readonly slip: number;
+    private readonly fee: PaperOptions['commission'];
     balance: number;
     positions: Mt5Position[] = [];
     orders: Mt5PendingOrder[] = [];
@@ -111,6 +120,8 @@ export class PaperAccount {
         this.startBalance = this.balance = this.dayRef = opts.balance;
         this.prop = opts.prop;
         this.leverage = opts.leverage ?? 100;
+        this.slip = opts.slippage ?? 0;
+        this.fee = opts.commission;
     }
 
     setSpec(spec: PaperSpec): void {
@@ -190,7 +201,7 @@ export class PaperAccount {
         if (!(req.volume > 0)) throw new Error('The volume must be above zero.');
         const market = req.type === 'buy' || req.type === 'sell';
         const side = req.type.startsWith('buy') ? 'buy' : 'sell';
-        const price = market ? (side === 'buy' ? quote.ask : quote.bid) : (req.price ?? 0);
+        const price = market ? (side === 'buy' ? quote.ask + this.slip : quote.bid - this.slip) : (req.price ?? 0);
         if (!(price > 0)) throw new Error('A pending order needs a price.');
         this.checkStops(side, price, req.sl ?? 0, req.tp ?? 0);
         if (!market) this.checkPendingSide(req.type, price, quote);
@@ -212,7 +223,7 @@ export class PaperAccount {
         const p = this.positions.find((x) => x.ticket === ticket);
         if (!p) throw new Error(`Position #${ticket} is not open.`);
         const q = this.quote(p.symbol)!;
-        const price = p.side === 'buy' ? q.bid : q.ask;
+        const price = p.side === 'buy' ? q.bid - this.slip : q.ask + this.slip;
         this.conduct('close');
         this.exit(p, price, 'close');
         this.revalue();
@@ -359,10 +370,11 @@ export class PaperAccount {
     }
 
     private exit(p: Mt5Position, price: number, reason: ExitReason): void {
-        const profit = round(this.profitAt(p, price), 2);
+        const commission = this.fee ? this.fee({ symbol: p.symbol, volume: p.volume, price: p.price }) + this.fee({ symbol: p.symbol, volume: p.volume, price }) : 0;
+        const profit = round(this.profitAt(p, price) - commission, 2);
         this.balance = round(this.balance + profit, 2);
         this.positions = this.positions.filter((x) => x !== p);
-        this.history.push({ ticket: p.ticket, symbol: p.symbol, side: p.side, volume: p.volume, entry: p.price, exit: price, sl: p.sl, tp: p.tp, openTime: p.time, closeTime: this.time, profit, reason, digits: p.digits });
+        this.history.push({ ticket: p.ticket, symbol: p.symbol, side: p.side, volume: p.volume, entry: p.price, exit: price, sl: p.sl, tp: p.tp, openTime: p.time, closeTime: this.time, profit, ...(commission ? { commission: round(commission, 2) } : {}), reason, digits: p.digits });
         if (this.prop && reason !== 'limit' && this.time - p.time < SHORT_HOLD_MS) this.warn(`Tick scalping: #${p.ticket} was held under a minute.`);
     }
 
@@ -397,7 +409,7 @@ export class PaperAccount {
             const open = opened.has(p.ticket) ? (p.side === 'buy' ? p.price - spread : p.price + spread) : barOpen;
             const slHit = p.sl > 0 && (p.side === 'buy' ? low <= p.sl : high >= p.sl);
             const tpHit = p.tp > 0 && (p.side === 'buy' ? high >= p.tp : low <= p.tp);
-            if (slHit) this.exit(p, p.side === 'buy' ? Math.min(p.sl, open) : Math.max(p.sl, open), 'sl');
+            if (slHit) this.exit(p, p.side === 'buy' ? Math.min(p.sl, open) - this.slip : Math.max(p.sl, open) + this.slip, 'sl');
             else if (tpHit) this.exit(p, p.side === 'buy' ? Math.max(p.tp, open) : Math.min(p.tp, open), 'tp');
         }
     }

@@ -63,6 +63,8 @@ export interface Mt5ProviderOptions {
     terminalWaitMs?: number;
     /** WebSocket constructor; defaults to the global one. */
     WebSocket?: new (url: string) => WebSocketLike;
+    /** The Expert Advisor the bridge expects, named when no terminal is connected. Default `ZentraBridge`. */
+    expertAdvisor?: string;
 }
 
 /** A bridge or terminal error. `code` is stable: `terminal-offline`, `unknown-symbol`, … */
@@ -177,12 +179,14 @@ export class Mt5Provider implements DataProvider {
     /** Upper-cased ticker → the terminal's own spelling. */
     private readonly canonical = new Map<string, string>();
     private disposed = false;
+    private readonly expertAdvisor: string;
 
     constructor(options: Mt5ProviderOptions = {}) {
         this.url = options.url ?? DEFAULT_MT5_BRIDGE_URL;
         this.requestTimeoutMs = options.requestTimeoutMs ?? 120_000;
         this.terminalWaitMs = options.terminalWaitMs ?? 30_000;
         this.WebSocketCtor = options.WebSocket ?? (globalThis.WebSocket as unknown as (new (url: string) => WebSocketLike) | undefined);
+        this.expertAdvisor = options.expertAdvisor ?? 'ZentraBridge';
     }
 
     info(): ProviderInfo {
@@ -389,7 +393,7 @@ export class Mt5Provider implements DataProvider {
             };
             const timer = setTimeout(() => {
                 this.terminalWaiters.delete(done);
-                reject(new Mt5Error('terminal-offline', 'MetaTrader 5 is not connected. Attach the ZentraBridge Expert Advisor to a chart in the terminal.'));
+                reject(new Mt5Error('terminal-offline', `MetaTrader 5 is not connected. Attach the ${this.expertAdvisor} Expert Advisor to a chart in the terminal.`));
             }, this.terminalWaitMs);
             this.terminalWaiters.add(done);
         });

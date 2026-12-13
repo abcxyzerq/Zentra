@@ -1,10 +1,9 @@
 import { registerIcon, registerStatePersistence, registerWidgetAction, type WidgetContext } from '../../src/plugin';
 import type { VelaWorkspace, WorkspaceState, WorkspaceStorage } from '../../src/workspace';
 import { DropdownMenu, type MenuItemDescriptor } from '@luxalgo/vela-ui/dropdown-menu';
-import { Dialog } from '@luxalgo/vela-ui/dialog';
 import { createInput } from '@luxalgo/vela-ui/input';
-import { createButton } from '@luxalgo/vela-ui/button';
 import { ACCOUNT_STATE_KEY } from '../replay/replay-account';
+import { modal } from '../lib/modal';
 
 const ACTION_ID = 'desktop.layouts';
 const STATE_KEY = 'desktop.layout';
@@ -214,38 +213,10 @@ function dropTabState(state: Partial<WorkspaceState>): void {
     delete state.favorites;
     delete state.timeframeFavorites;
     delete state.symbolFavorites;
+    delete state.indicatorFavorites;
     delete state.indicatorTemplates;
     delete state.drawingTools;
     if (state.ext) delete state.ext[ACCOUNT_STATE_KEY];
-}
-
-/** A small modal with a body and Cancel / confirm buttons; torn down on close. */
-function modal(host: HTMLElement, title: string, body: Node[], confirm: { text: string; destructive?: boolean; run: () => boolean | void }): { dialog: Dialog; submit: () => void } {
-    let dialog: Dialog | null = null;
-    const submit = (): void => {
-        if (confirm.run() !== false) dialog?.hide();
-    };
-    dialog = new Dialog({
-        host,
-        title,
-        modal: true,
-        content: (el) => {
-            el.style.cssText = 'display:flex;flex-direction:column;gap:8px;min-width:300px;';
-            el.append(...body);
-        },
-        footer: (foot) => {
-            foot.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;';
-            foot.append(
-                createButton({ text: 'Cancel', variant: 'ghost', onClick: () => dialog?.hide() }).el,
-                createButton({ text: confirm.text, variant: confirm.destructive ? 'destructive' : 'default', onClick: submit }).el,
-            );
-        },
-        onOpenChange: (open) => {
-            if (!open) queueMicrotask(() => dialog?.destroy());
-        },
-    });
-    dialog.show();
-    return { dialog, submit };
 }
 
 function askName(host: HTMLElement, initial: string, existing: readonly string[], onSave: (name: string) => void): void {

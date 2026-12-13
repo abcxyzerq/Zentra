@@ -131,8 +131,8 @@ ${SHELL} > .vela-ws-main { margin:8px 8px 8px 0; }
 ${SHELL} .vela-dtb { background:transparent !important; border-right-color:transparent !important; }
 ${SHELL} > .vela-ws-main > .vela-panel { margin:0 0 6px 8px; border:0; border-radius:var(--vela-radius-lg); background:var(--vela-surface-sunken); }
 ${SHELL} > .vela-ws-main > .vela-panel .vela-panel-header { border-bottom-color:transparent; }
-/* The order ticket and the replay account are white columns, their cards gray inside them. */
-${SHELL} > .vela-ws-main > .vela-panel:has(> .vela-panel-body > :is(.vela-trade, .vra)) { background:var(--vela-surface-elev); box-shadow:inset 0 0 0 1px var(--vela-border); }
+/* The order ticket, the replay account and the backtest are white columns, their cards gray inside them. */
+${SHELL} > .vela-ws-main > .vela-panel:has(> .vela-panel-body > :is(.vela-trade, .vra, .zb)) { background:var(--vela-surface-elev); box-shadow:inset 0 0 0 1px var(--vela-border); }
 /* Each chart is cut to the active ring's corners, so no square corner shows outside the ring. */
 ${SHELL} .vela-cell, ${SHELL} .vela-cell::before, ${SHELL} .vela-cell::after { border-radius:var(--vela-radius-md); }
 /* On a dark theme every surface the app draws (dialogs, menus, panels) is the frame's black. */
