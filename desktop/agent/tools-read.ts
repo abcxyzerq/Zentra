@@ -29,6 +29,8 @@ export const readTools: AgentTool[] = [
                     })),
                     active: workspace.active.id,
                     maximized: workspace.maximizedCell,
+                    // The dock opens one panel at a time.
+                    panels: [workspace.getState().panels?.open ?? []].flat(),
                 })),
                 theme: document.documentElement.getAttribute(SHADE_ATTR) ?? 'dark',
                 mt5: env.mt5Status?.() ?? null,

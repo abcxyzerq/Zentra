@@ -25,7 +25,7 @@ const workspaceOf = (symbol: string, shot: string | null = 'data:image/png;base6
         chart: cell.chart,
         layout: { id: '1' },
         maximizedCell: null,
-        getState: () => ({}),
+        getState: () => (symbol === 'EURUSD' ? { panels: { open: 'script' } } : {}),
         screenshot: () => 'data:image/png;base64,WHOLE',
     };
 };
@@ -58,7 +58,8 @@ describe('read tools', () => {
             ['b', false, 'XAUUSD · 60'],
         ]);
         expect(s.tabs[0].cells[0]).toEqual({ id: 'c1', symbol: 'EURUSD', timeframe: '60', indicators: [{ id: 'i1', name: 'SMA', inputs: { len: 9 } }], drawings: 2 });
-        expect(s.tabs[0]).toMatchObject({ layout: { id: '1' }, active: 'c1', maximized: null });
+        expect(s.tabs[0]).toMatchObject({ layout: { id: '1' }, active: 'c1', maximized: null, panels: ['script'] });
+        expect(s.tabs[1].panels).toEqual([]);
         expect(s.mt5).toBeNull();
         expect(s).toHaveProperty('theme');
         expect(s.window).toHaveProperty('visible');
