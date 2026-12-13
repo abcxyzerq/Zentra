@@ -98,6 +98,22 @@ describe('perf_sample', () => {
         expect(proto2d.clearRect).toBe(stub2d);
     });
 
+    it('a failing setup step does not leave the sampler stuck or the prototypes wrapped', async () => {
+        const stub2d = proto2d.clearRect;
+        const { env } = mkEnv();
+        const GoodPO = (globalThis as { PerformanceObserver?: unknown }).PerformanceObserver;
+        (globalThis as { PerformanceObserver?: unknown }).PerformanceObserver = class {
+            static supportedEntryTypes = ['long-animation-frame'];
+            constructor() {
+                throw new Error('no observer');
+            }
+        };
+        await expect(samplePerf(1000, env)).rejects.toThrow('no observer');
+        expect(proto2d.clearRect).toBe(stub2d);
+        (globalThis as { PerformanceObserver?: unknown }).PerformanceObserver = GoodPO;
+        await expect(run(env)).resolves.toBeTruthy();
+    });
+
     it('rejects an overlapping sample and leaves the prototypes as they were', async () => {
         const stub2d = proto2d.clearRect;
         const stubGl = GL.prototype.clear;

@@ -63,8 +63,10 @@ export function installAgents(opts: InstallAgentsOptions): void {
         } else {
             stop?.();
             stop = undefined;
-            await invoke('agent_enable', { on: false });
+            // The bridge is gone whatever the shell answers, so the state says so first.
+            enabled = false;
             chip.setEnabled(false);
+            await invoke('agent_enable', { on: false });
         }
         enabled = on;
     };
@@ -74,7 +76,10 @@ export function installAgents(opts: InstallAgentsOptions): void {
         chain = chain.then(() =>
             apply(on).then(
                 () => writeJson(ENABLED_KEY, on),
-                (e) => opts.toast?.(`Agents: ${e instanceof Error ? e.message : String(e)}`, 'error'),
+                (e) => {
+                    writeJson(ENABLED_KEY, enabled);
+                    opts.toast?.(`Agents: ${e instanceof Error ? e.message : String(e)}`, 'error');
+                },
             ),
         );
     };

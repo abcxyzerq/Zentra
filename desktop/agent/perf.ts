@@ -68,13 +68,16 @@ export async function samplePerf(durationMs: number, env: ToolEnv): Promise<Perf
     // Wrappers and run stats are shared state: a second sample would clobber the first.
     if (sampling) throw new Error('a performance sample is already running');
     sampling = true;
-    const clears = countClears();
-    const loaf = watchLongFrames();
-    const stopStats = startRunStats();
     const animations = () => (typeof document.getAnimations === 'function' ? document.getAnimations().length : 0);
-    let scripts: ReturnType<typeof stopStats>;
+    let clears: ReturnType<typeof countClears> | undefined;
+    let loaf: ReturnType<typeof watchLongFrames> | undefined;
+    let stopStats: ReturnType<typeof startRunStats> | undefined;
+    let scripts: ReturnType<ReturnType<typeof startRunStats>> | undefined;
     let cpuPercent: number | null = null;
     try {
+        clears = countClears();
+        loaf = watchLongFrames();
+        stopStats = startRunStats();
         const cpu0 = await readCpu(env);
         const t0 = Date.now();
         await new Promise((r) => setTimeout(r, durationMs));
@@ -83,9 +86,9 @@ export async function samplePerf(durationMs: number, env: ToolEnv): Promise<Perf
         // A child process exiting can make the cumulative value drop.
         if (cpu0 !== null && cpu1 !== null) cpuPercent = (Math.max(0, cpu1 - cpu0) / wall) * 100;
     } finally {
-        clears.restore();
-        loaf.stop();
-        scripts = stopStats();
+        clears?.restore();
+        loaf?.stop();
+        scripts = stopStats?.();
         sampling = false;
     }
 
