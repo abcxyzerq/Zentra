@@ -51,6 +51,10 @@ export interface Tabs {
     close(): void;
     /** Brings the next tab (`step` 1) or the previous one (-1) to front, wrapping around. */
     cycle(step: 1 | -1): void;
+    /** Every tab in tab-strip order, with its id. */
+    entries(): Array<{ id: string; workspace: VelaWorkspace }>;
+    /** Brings the tab with this id to front; false when there is none. */
+    select(id: string): boolean;
 }
 
 interface Tab {
@@ -391,6 +395,12 @@ export async function installTabs(opts: TabsOptions): Promise<Tabs> {
         close: () => {
             if (current) void close(current);
             current?.workspace.root.focus({ preventScroll: true });
+        },
+        entries: () => tabs.map((t) => ({ id: t.id, workspace: t.workspace })),
+        select: (id) => {
+            const next = tabs.find((t) => t.id === id);
+            if (next && next !== current) activate(next);
+            return !!next;
         },
         cycle: (step) => {
             const at = current ? tabs.indexOf(current) : -1;

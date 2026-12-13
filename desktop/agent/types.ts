@@ -33,6 +33,8 @@ export interface ToolEnv {
     specOf?: SpecLookup;
     cpuMs(): Promise<number | null>;
     recordCall(name: string): void;
+    /** The MT5 connection's status, for `get_state`; absent means unknown. */
+    mt5Status?: () => unknown;
 }
 
 export interface AgentTool {
