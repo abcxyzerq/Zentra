@@ -82,6 +82,7 @@ All notable changes to Vela, newest first.
 
 ### Changed
 
+- **Only Zentra can trade through the MetaTrader 5 bridge.** Other apps on this computer can still read symbols, bars and trade history through Zentra, but an order, a close, a cancel or a stop change from anything other than Zentra's own windows is refused with "trading needs Zentra". Your charts, the Trade panel and live strategies work as before.
 - **Line charts split at their baseline.** A `LineChart` draws what lies over its baseline in the profit tone and what lies under it in the loss tone, so a P&L curve that dips below zero shows both. It used to take one tone for the whole curve, from where it ended.
 - **Zooming out no longer stops when the bars fill the chart.** You can zoom out down to the narrowest candles whatever the history holds. A short history shrinks to a narrow band with the empty past and future around it, and in Zentra reaching the oldest bar loads older history as before.
 - **Charts on the same market load and stream once.** Charts that ask for the same symbol and timeframe at the same time share one history request, and charts on the same market share one live feed, so a layout of several charts on one symbol starts faster and asks the source less.

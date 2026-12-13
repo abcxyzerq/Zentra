@@ -1,7 +1,8 @@
 import { VelaWorkspace, type WorkspaceStorage } from '../../src/workspace';
 import { TOPBAR_DEFAULT_LEFT } from '../../src/widget';
 import type { KeyBindingDescriptor } from '../../src/ui/keymap';
-import { Mt5Provider, Mt5Trading } from '../../src/data/providers/mt5';
+import { DEFAULT_MT5_BRIDGE_URL, Mt5Provider, Mt5Trading } from '../../src/data/providers/mt5';
+import { relayToken, relayUrl } from '../lib/relay';
 import { registerDesktopIndicators } from '../indicators';
 import { registerReplay, replayShortcuts } from '../replay/replay';
 import { registerReplayAccount } from '../replay/replay-account';
@@ -59,7 +60,9 @@ export interface ChartWindowOptions {
 export async function installChartWindow(opts: ChartWindowOptions): Promise<ChartWindow> {
     await installDesktopLook();
     installChartCredit();
-    const mt5 = new Mt5Provider();
+    // The relays let only a connection with this token trade; any other local app can only read.
+    const token = await relayToken();
+    const mt5 = new Mt5Provider({ url: relayUrl(DEFAULT_MT5_BRIDGE_URL, token) });
     // Each workspace trades on the terminal's account, or on its replay's demo account while it replays.
     const router = createTradeRouter(createTradeFeed(mt5));
     registerReplay(router);
@@ -90,7 +93,7 @@ export async function installChartWindow(opts: ChartWindowOptions): Promise<Char
         specOf,
         // One window runs strategies live, or a pop-out would send every wish twice.
         opts.algo
-            ? createAlgoRunner(new Mt5Provider({ url: ALGO_BRIDGE_URL, expertAdvisor: 'ZentraAlgo' }), (state, reason) => {
+            ? createAlgoRunner(new Mt5Provider({ url: relayUrl(ALGO_BRIDGE_URL, token), expertAdvisor: 'ZentraAlgo' }), (state, reason) => {
                   // The panel may be closed while the position stays open: say so outside it too.
                   const text = `${state.strategy.name} on ${state.strategy.symbol} stopped: ${reason}. Its position stays open.`;
                   opts.toast(text, 'error', 10_000);

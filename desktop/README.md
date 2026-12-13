@@ -45,7 +45,10 @@ The ZentraBridge Expert Advisor in [`mt5/ZentraBridge.mq5`](mt5/ZentraBridge.mq5
 terminal's symbols, history and live bars to Zentra, and places, closes and cancels
 the orders you confirm in Zentra's **Trade** panel. It never trades on its own. It also
 reads the account's closed deals for local apps that ask Zentra for them, such as a trade
-journal on this computer; those requests only read.
+journal on this computer; those requests only read. Other local apps can read from the
+bridge, but only Zentra can trade through it: Zentra's windows present a secret that the
+app makes at start-up and keeps in memory, and the bridge refuses orders from any
+connection without it.
 
 1. In MetaTrader 5, open **File > Open Data Folder** and copy `ZentraBridge.mq5` and
    `ZentraTickSync.mq5` together into `MQL5/Experts/`. Open `ZentraBridge.mq5` in
