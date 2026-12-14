@@ -20,6 +20,14 @@ export interface BacktestOptions {
     start?: number;
 }
 
+export interface TradeExcursion {
+    mfe: number;
+    mae: number;
+    bars: number;
+    commission: number;
+    reason: string;
+}
+
 export interface BacktestResult {
     stats: PaperStats;
     state: StrategyState;
@@ -34,6 +42,8 @@ export interface BacktestResult {
     refused: Array<{ time: number; reason: string }>;
     /** Commission paid by the closed trades. */
     costs: number;
+    /** Per closed trade (`trade.id`): MFE, MAE, bar duration, commission, and exit reason. */
+    tradeMeta?: Record<string, TradeExcursion>;
 }
 
 const sideOf = (t: { side: 'buy' | 'sell' }): 'long' | 'short' => (t.side === 'buy' ? 'long' : 'short');
@@ -168,7 +178,18 @@ export function runBacktestFigures(bars: readonly OHLCV[], target: ScriptTarget,
 export function runBacktest(bars: readonly OHLCV[], target: ScriptTarget, opts: BacktestOptions): BacktestResult {
     const { account, symbol, equity, equityTime, refused } = simulate(bars, target, opts, true);
 
-    const trades = account.history.filter((t) => t.symbol === symbol).map(tradeOf);
+    const symbolHistory = account.history.filter((t) => t.symbol === symbol);
+    const trades = symbolHistory.map(tradeOf);
+    const tradeMeta: Record<string, TradeExcursion> = {};
+    for (const t of symbolHistory) {
+        tradeMeta[String(t.ticket)] = {
+            mfe: t.mfe ?? Math.max(0, t.profit),
+            mae: t.mae ?? Math.min(0, t.profit),
+            bars: t.bars ?? 1,
+            commission: t.commission ?? 0,
+            reason: t.reason,
+        };
+    }
     const executions: TradeExecution[] = [];
     for (const t of account.history) {
         const label = t.side === 'buy' ? 'Long' : 'Short';
@@ -201,5 +222,5 @@ export function runBacktest(bars: readonly OHLCV[], target: ScriptTarget, opts: 
         initialCapital: account.startBalance,
     };
     const costs = account.history.reduce((sum, t) => sum + (t.commission ?? 0), 0);
-    return { stats, state, executions, trades, equity, equityTime, refused, costs };
+    return { stats, state, executions, trades, equity, equityTime, refused, costs, tradeMeta };
 }

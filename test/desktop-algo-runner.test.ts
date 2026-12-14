@@ -68,6 +68,20 @@ describe('algo runner', () => {
         expect(stopped).toHaveBeenCalledWith(expect.objectContaining({ strategy }), 'Market is closed');
     });
 
+    it('reruns at once with new inputs or code, and keeps the market and magic', async () => {
+        const { provider, push } = fakeProvider([new Mt5Error('timeout', 'slow'), new Mt5Error('timeout', 'slow')]);
+        const runner = createAlgoRunner(provider as never);
+        runner.start(strategy);
+        await push(1);
+        expect(provider.getBars).toHaveBeenCalledTimes(1);
+        runner.update('s1', { inputs: { fast: 5 }, source: 'strategy("y"); target([]);' });
+        await new Promise((r) => setTimeout(r, 0));
+        expect(provider.getBars).toHaveBeenCalledTimes(2);
+        expect(runner.list()[0]!.strategy).toEqual({ ...strategy, inputs: { fast: 5 }, source: 'strategy("y"); target([]);' });
+        runner.update('missing', { inputs: {} });
+        expect(runner.list()).toHaveLength(1);
+    });
+
     it('stops at once on a refusal the user must fix', async () => {
         const { provider, push } = fakeProvider([new Mt5Error('bad-magic', 'Magic 5 is outside 770000 to 779999')]);
         const stopped = vi.fn();

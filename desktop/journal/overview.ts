@@ -6,6 +6,7 @@ import { createTextArea } from '@luxalgo/vela-ui/text-area';
 import { el } from '../lib/dom';
 import { money } from '../lib/format';
 import { breakdown, dailySummary, dayKey, equityCurve, journalStats, ruleProgress, type PropRules } from './model';
+import { createActivityCard } from './activity';
 import { bigMoney, card, clock, duration, label, meter, pct, ratio, rr, shortDay, sideLabel, signed, tone, toneClass, when, type JournalCtx, type JournalPage } from './ui';
 
 /** The overview: the account's net P&L and curve, its figures, its days and hours, and today beside them. */
@@ -27,6 +28,7 @@ export function createOverview(ctx: JournalCtx, goTo: (tab: 'trades' | 'calendar
     const tiles = el('div', 'zj-tiles');
     const daily = createBarChart({ axes: true, yFormat: (v) => money(v), labelFormat: (l) => l.slice(5), format: (d) => `${shortDay(d.label)} · ${signed(d.value)}` });
     const hourly = createBarChart({ axes: true, yFormat: (v) => money(v), labelFormat: (l) => l.slice(0, 2), format: (d) => `${d.label} · ${signed(d.value)}` });
+    const activity = createActivityCard();
     const toCalendar = createButton({ text: 'Calendar →', variant: 'ghost', size: 'xs', onClick: () => goTo('calendar') });
     const empty = el('div', 'zj-empty');
 
@@ -49,6 +51,7 @@ export function createOverview(ctx: JournalCtx, goTo: (tab: 'trades' | 'calendar
         tiles,
         el('h3', 'zj-label zj-section', el('span', '', 'P&L over time'), toCalendar.el),
         el('div', 'zj-pair-charts', card('', label('Daily P&L, last 30 trading days'), el('div', 'zj-chart', daily.el)), card('', label('P&L by hour opened'), el('div', 'zj-chart', hourly.el))),
+        activity.el,
     );
     const rail = el(
         'aside',
@@ -120,6 +123,7 @@ export function createOverview(ctx: JournalCtx, goTo: (tab: 'trades' | 'calendar
         );
         daily.setData(days.sort(([a], [b]) => a.localeCompare(b)).slice(-30).map(([day, d]) => ({ label: day, value: d.net, tone: tone(d.net) })));
         hourly.setData(breakdown(trades, 'hour').map((r) => ({ label: r.key, value: r.net, tone: tone(r.net) })));
+        activity.update(trades);
     };
 
     const renderToday = (): void => {

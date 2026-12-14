@@ -136,6 +136,8 @@ ${SHELL} > .vela-ws-main > .vela-panel:has(> .vela-panel-body > :is(.vela-trade,
 /* Each chart is cut to the active ring's corners, so no square corner shows outside the ring. */
 ${SHELL} .vela-cell, ${SHELL} .vela-cell::before, ${SHELL} .vela-cell::after { border-radius:var(--vela-radius-md); }
 /* On a dark theme every surface the app draws (dialogs, menus, panels) is the frame's black. */
+${DARK} { color-scheme:dark; }
+:root[${SHADE_ATTR}='light'], ${TINT} { color-scheme:light; }
 ${DARK} :is([data-vela-theme], .vela-ui-layer) { --vela-surface:#000; }
 ${DARK} ${SHELL} > .vela-widget-topbar, ${DARK} ${SHELL} > .vela-ws-edge {
     color-scheme:dark;
@@ -370,8 +372,15 @@ export function installFrameShade(shell: HTMLElement): void {
         // Pastel is known by its card: the theme's chart background.
         const pastel = [1, 3, 5].every((at, i) => parseInt(DESKTOP_THEME.background.slice(at, at + 2), 16) === [r, g, b][i]);
         const dark = 0.2126 * r + 0.7152 * g + 0.0722 * b < 128;
+        const shellStyle = getComputedStyle(shell);
         root.setAttribute(SHADE_ATTR, pastel ? 'tint' : dark ? 'dark' : 'light');
-        root.style.setProperty('--vd-frame', pastel ? PASTEL_FRAME.color : dark ? '#000' : getComputedStyle(shell).getPropertyValue('--vela-surface').trim() || '#fff');
+        root.style.setProperty('--vd-frame', pastel ? PASTEL_FRAME.color : dark ? '#000' : shellStyle.getPropertyValue('--vela-surface').trim() || '#fff');
+        const up = shellStyle.getPropertyValue('--vela-up').trim();
+        const down = shellStyle.getPropertyValue('--vela-down').trim();
+        if (up) root.style.setProperty('--vd-up', up);
+        else root.style.removeProperty('--vd-up');
+        if (down) root.style.setProperty('--vd-down', down);
+        else root.style.removeProperty('--vd-down');
         if (pastel) root.style.setProperty('--vd-frame-paint', PASTEL_FRAME.paint);
         else root.style.removeProperty('--vd-frame-paint');
         setGlass(root, pastel);

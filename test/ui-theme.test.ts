@@ -20,6 +20,8 @@ describe('createTheme', () => {
         expect(createTheme({ base: 'light' }).tokens).toEqual({ ...STATIC_TOKENS, ...themeTokens(LIGHT_THEME) });
         expect(createTheme({ base: 'light' }).chart).toEqual(LIGHT_THEME);
         expect(createTheme().settings).toEqual({});
+        expect(themeCss(createTheme())).toContain('color-scheme: dark;');
+        expect(themeCss(createTheme({ base: 'light' }))).toContain('color-scheme: light;');
     });
 
     it('names every token it writes', () => {

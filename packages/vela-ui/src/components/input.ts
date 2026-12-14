@@ -110,6 +110,15 @@ export const TEXT_CSS = css`
                     color: currentColor;
                     opacity: 0.4;
                 }
+                &[type='number'] {
+                    -moz-appearance: textfield;
+                    appearance: textfield;
+                }
+                &[type='number']::-webkit-inner-spin-button,
+                &[type='number']::-webkit-outer-spin-button {
+                    -webkit-appearance: none;
+                    margin: 0;
+                }
             }
             [data-slot='input'] {
                 min-width: 0;

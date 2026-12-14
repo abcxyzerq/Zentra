@@ -1,32 +1,20 @@
 # Indicator scripts
 
-Zentra runs indicators you write yourself in JavaScript. Open the **Script** tab in the right
-sidebar, write a script, and click **Add to chart** (or press Ctrl+Enter). Once the script is on
-the chart in front, the button reads **Update on chart** and applies your edits to it.
+You can write custom indicators in JavaScript directly inside Zentra. Open the **Script** tab in the right sidebar, write your code, and click **Add to chart** (or press `Ctrl+Enter`). Once the script is on the active chart, the button changes to **Update on chart** so you can apply edits right away.
 
-Click **Save** (or press Ctrl+S) to save a script on this computer; **Add to chart** saves it
-too. A dot by the script's name marks changes not yet saved: the editor keeps them, across
-restarts, until you save them. Click the script's name at the top of the editor to open another
-script, start a new indicator or strategy, or rename or delete the one that is open.
+Click **Save** (`Ctrl+S`) to store a script locally (**Add to chart** saves automatically too). A dot next to the script's name means you have unsaved edits; Zentra keeps your draft across restarts until you save. Click the script's name at the top of the editor to switch scripts, start a new indicator or strategy, or rename or delete the current one.
 
-Your scripts are also listed under **My scripts** in the **Indicators** dialog. Click one to add
-it to the chart, star it to keep it at the top of the list, or use the buttons at the end of its
-row to open it in the editor or delete it.
-
-The indicators you add are saved with the layout like any other indicator, and their inputs show
-in the indicator's settings dialog.
+Saved scripts also appear under **My scripts** in the **Indicators** dialog, where you can add them to a chart, star favorites to pin them at the top, open them in the editor, or delete them. Script indicators save with your layout and show their inputs in the standard indicator settings dialog.
 
 ## How a script works
 
-A script runs once over the whole chart, not once per bar. Every price series is an array,
-oldest bar first, so `close[close.length - 1]` is the last bar's close. When new prices arrive,
-Zentra runs the script again.
+A script runs once across all loaded bars, not bar by bar. Price series are plain arrays ordered oldest-first, so `close[close.length - 1]` is the most recent close. Whenever new bars or ticks arrive, Zentra reruns the script.
 
-A script does three things:
+Every indicator script does three things:
 
-1. Names itself with `indicator()`.
-2. Declares its settings with `input()`.
-3. Draws lines with `plot()`.
+1. Declares its name with `indicator()`.
+2. Defines settings with `input()`.
+3. Draws series, boxes, or labels with `plot()`, `box()`, and `label()`.
 
 ```js
 indicator('EMA', { overlay: true });
@@ -40,105 +28,99 @@ plot(ta.ema(close, length), 'EMA', { color: '#f0b90b', width: 2 });
 
 | Name | Value per bar |
 | --- | --- |
-| `open`, `high`, `low`, `close` | The bar's prices |
-| `volume` | The bar's volume (0 when the market has none) |
-| `time` | The bar's open time, in milliseconds since 1970 (UTC) |
+| `open`, `high`, `low`, `close` | Bar OHLC prices |
+| `volume` | Bar volume (`0` if unavailable) |
+| `time` | Bar open time in UTC milliseconds |
 | `hl2`, `hlc3`, `ohlc4` | `(high + low) / 2`, `(high + low + close) / 3`, `(open + high + low + close) / 4` |
 
-A series you compute yourself is any array of numbers with one entry per bar. Use `null` or
-`NaN` for a bar with no value: the line leaves a gap there.
+Custom series are arrays of numbers with one entry per bar. Use `null` or `NaN` to leave a gap on bars with no value.
 
 ## `indicator(title, options)`
 
 | Option | Meaning | Default |
 | --- | --- | --- |
-| `overlay` | `true` draws on the price chart, `false` in a pane of its own | `true` |
-| `precision` | Decimals shown for the indicator's values | the market's |
+| `overlay` | `true` draws on the price chart; `false` opens a separate pane | `true` |
+| `precision` | Decimal places shown for values | Market precision |
 
 ## `input(key, default, options)`
 
-Returns the value the user set in the settings dialog, or `default`. `key` names the setting
-and must be unique in the script. The default decides the kind of field:
+Returns the user's chosen value from the indicator settings dialog, or `default`. Each `key` must be unique within the script. The type of `default` determines the input control:
 
-| Default | Field |
+| Default | Control |
 | --- | --- |
-| A whole number, such as `14` | A whole-number field |
-| A decimal number, such as `2.5` | A number field |
-| `true` or `false` | A checkbox |
-| A string, such as `'close'` | A text field, or a dropdown with `options` |
+| Integer (e.g. `14`) | Integer field |
+| Decimal (e.g. `2.5`) | Decimal field |
+| `true` or `false` | Checkbox |
+| String (e.g. `'close'`) | Text field, or dropdown when `options` is provided |
 
 | Option | Meaning |
 | --- | --- |
-| `title` | The label in the settings dialog (default: the key) |
-| `min`, `max`, `step` | Limits for a number |
-| `options` | An array of strings: makes a dropdown |
-| `type: 'color'` | A color picker; the default is a color such as `'#2962ff'` |
-| `group` | Puts the field under a heading |
-| `tooltip` | Help text beside the field |
+| `title` | Label shown in settings (defaults to `key`) |
+| `min`, `max`, `step` | Bounds and step size for numeric inputs |
+| `options` | Array of strings for a dropdown |
+| `type: 'color'` | Color picker (use a CSS color as the default, e.g. `'#2962ff'`) |
+| `group` | Groups inputs under a section heading |
+| `tooltip` | Help text shown next to the input |
 
 ## `plot(values, title, options)`
 
-Draws one series. `values` is an array with one entry per bar, or a single number for a
-horizontal line. An array of `true` and `false` draws 1 and 0.
+Draws a series on the chart. `values` can be an array (one value per bar) or a single number for a flat horizontal line. Boolean arrays plot as `1` and `0`.
 
 | Option | Values | Default |
 | --- | --- | --- |
-| `color` | Any CSS color | A color from the chart's palette |
+| `color` | Any CSS color | Next color in the chart palette |
 | `width` | Line width in pixels | `1` |
 | `style` | `line`, `area`, `step`, `histogram`, `columns`, `circles`, `cross` | `line` |
 | `lineStyle` | `solid`, `dashed`, `dotted` | `solid` |
 
 ## `box(left, right, top, bottom, options)`
 
-Draws a filled zone from bar `left` to bar `right` (bar indices, like `i` in a loop) between two
-prices. Use it for gaps, ranges and order blocks.
+Draws a filled rectangle from bar index `left` to `right` between prices `top` and `bottom`. Useful for gaps, ranges, and order blocks.
 
 | Option | Values | Default |
 | --- | --- | --- |
-| `color` | Fill color; use a transparent one, such as `rgba(8, 153, 129, 0.2)` | Light blue |
-| `border` | Border color | No border |
-| `text` | Text at the right edge of the zone | None |
-| `textColor` | Text color | Follows the fill |
+| `color` | Fill color (use transparency like `rgba(8, 153, 129, 0.2)`) | Light blue |
+| `border` | Border color | None |
+| `text` | Label at the right edge of the box | None |
+| `textColor` | Label color | Matches fill |
 
 ## `label(bar, price, text, options)`
 
-Writes `text` at a bar and price.
+Places `text` at a bar index and price.
 
 | Option | Values | Default |
 | --- | --- | --- |
-| `style` | `up` (a tag under the price, pointing up), `down`, `left`, `right`, `none` (text only) | `none` |
-| `color` | Tag color | No tag, text only |
-| `textColor` | Text color | Follows the tag |
+| `style` | `up`, `down`, `left`, `right`, `none` (text only) | `none` |
+| `color` | Tag background color | None (text only) |
+| `textColor` | Text color | Matches tag |
 | `size` | `tiny`, `small`, `normal`, `large` | `small` |
 
-A script draws at most 500 boxes and 500 labels; any past that are left out.
+Scripts can draw up to 500 boxes and 500 labels; anything beyond that is skipped.
 
-## The `ta` helpers
+## `ta` helpers
 
-Each helper takes a series (or a number) and returns a series as long as the chart. The first
-bars, before a full window of data, are `null`.
+Each helper accepts a series (or a number) and returns an array matching the chart's length. Early bars without enough history are `null`.
 
-| Helper | Returns |
+| Helper | What it returns |
 | --- | --- |
 | `ta.sma(x, n)` | Simple moving average over `n` bars |
 | `ta.ema(x, n)` | Exponential moving average |
-| `ta.rma(x, n)` | Smoothed moving average (the one RSI and ATR use) |
+| `ta.rma(x, n)` | Smoothed moving average (used by RSI and ATR) |
 | `ta.wma(x, n)` | Weighted moving average |
 | `ta.stdev(x, n)` | Standard deviation |
-| `ta.highest(x, n)`, `ta.lowest(x, n)` | Highest and lowest value over `n` bars |
-| `ta.change(x, n = 1)` | `x` minus its value `n` bars back |
-| `ta.rsi(x, n)` | Relative strength index, 0 to 100 |
+| `ta.highest(x, n)`, `ta.lowest(x, n)` | Rolling high or low over `n` bars |
+| `ta.change(x, n = 1)` | Difference between `x` and its value `n` bars ago |
+| `ta.rsi(x, n)` | Relative Strength Index (`0` to `100`) |
 | `ta.tr()` | True range of each bar |
 | `ta.atr(n)` | Average true range |
-| `ta.crossover(a, b)` | `true` on the bars where `a` rises above `b` |
-| `ta.crossunder(a, b)` | `true` on the bars where `a` falls below `b` |
+| `ta.crossover(a, b)` | `true` where `a` crosses above `b` |
+| `ta.crossunder(a, b)` | `true` where `a` crosses below `b` |
 
-Anything else is plain JavaScript: loops, `if`, `Math`, your own functions. Arithmetic on a
-`null` entry counts it as 0, so check for `null` before you combine series by hand.
+For anything else, use standard JavaScript (`Math`, loops, helper functions). Note that JavaScript treats `null` as `0` in arithmetic, so check for `null` before combining series manually.
 
 ## Examples
 
-### RSI in its own pane
+### RSI in a separate pane
 
 ```js
 indicator('RSI', { overlay: false, precision: 1 });
@@ -162,14 +144,12 @@ const basis = ta.sma(close, length);
 const dev = ta.stdev(close, length);
 
 plot(basis, 'Basis', { color: '#2962ff' });
-// The first bars have no average yet (null): keep them empty.
+// Keep warmup bars empty when basis is null.
 plot(basis.map((b, i) => (b == null ? null : b + mult * dev[i])), 'Upper', { color: '#787b86' });
 plot(basis.map((b, i) => (b == null ? null : b - mult * dev[i])), 'Lower', { color: '#787b86' });
 ```
 
-### A custom calculation with a loop
-
-The distance of each close from its 50-bar EMA, in ATRs, as a histogram:
+### Custom loop: distance from EMA in ATRs
 
 ```js
 indicator('EMA distance (ATR)', { overlay: false, precision: 2 });
@@ -187,14 +167,8 @@ plot(out, 'Distance', { style: 'histogram', color: '#26a69a' });
 
 ## Strategies
 
-A script that starts with `strategy()` and calls `target()` trades: it backtests on the chart
-and can run live. See [Algo trading](algo-trading.md).
+To trade with a script, start with `strategy()` and call `target()`. See [Algo trading](algo-trading.md).
 
-## Errors
+## Errors and limits
 
-When a script fails, the Script tab shows the error and, when it can, marks the line it happened
-on in the editor.
-A script that runs for more than 5 seconds is stopped: look for a loop that never ends.
-
-Scripts run apart from the chart, so a slow script never freezes Zentra. They read only the
-chart's own symbol and timeframe.
+If a script throws an error, the **Script** tab shows the message and highlights the failing line in the editor. Scripts that take longer than 5 seconds are stopped automatically so they never freeze Zentra. Scripts run off the main chart thread and can only read the chart's own symbol and timeframe.

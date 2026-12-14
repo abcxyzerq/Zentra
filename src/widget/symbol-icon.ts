@@ -27,6 +27,8 @@ export function tickerIconEl(doc: Document, base: string, name: string, classNam
     wrap.className = className;
     const fallback = (): void => {
         wrap.replaceChildren();
+        wrap.style.borderRadius = '';
+        wrap.style.overflow = '';
         wrap.style.background = categoricalColor(name);
         wrap.textContent = initialsOf(base || name);
     };
@@ -42,7 +44,15 @@ export function tickerIconEl(doc: Document, base: string, name: string, classNam
     // initials badge — which exports fine — instead of silently poisoning screenshots.
     img.crossOrigin = 'anonymous';
     img.src = iconUrl;
-    img.style.cssText = 'width:100%;height:100%;border-radius:50%;display:block;object-fit:cover;';
+    // Inline SVG badges clip their own circles (including dual-circle pairs that extend into
+    // the square's corners), so the wrapper must not crop them to a single centered circle.
+    if (iconUrl.startsWith('data:image/svg+xml,')) {
+        wrap.style.borderRadius = '0';
+        wrap.style.overflow = 'visible';
+        img.style.cssText = 'width:100%;height:100%;display:block;object-fit:contain;';
+    } else {
+        img.style.cssText = 'width:100%;height:100%;border-radius:50%;display:block;object-fit:cover;';
+    }
     img.addEventListener(
         'error',
         () => {

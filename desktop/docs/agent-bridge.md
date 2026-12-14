@@ -1,17 +1,12 @@
 # Agent bridge
 
-Zentra serves a local MCP endpoint so a coding agent can write, run, test, backtest and
-profile scripts, and drive the charts. It is off by default. No tool trades: none places,
-closes, modifies or cancels an order, starts a live run or opens the Trade panel.
+Zentra includes an optional local MCP server so a coding agent can inspect charts, write and test scripts, run backtests, and profile app performance. It is off by default. No tool can place, modify, or close orders, start a live strategy, or open the Trade panel.
 
 ## Turn it on
 
-Open a chart's settings, **Advanced**, **Agents**, and switch on **Allow agents**. An **Agent**
-chip appears in the title bar. It is dim while idle and lit for 10 seconds after each call.
-Click it for the connect command, **Reset token** and the last 20 calls.
+Open any chart's settings, go to **Advanced > Agents**, and switch on **Allow agents**. An **Agent** chip appears in the title bar: it stays dim while idle and lights up for 10 seconds after each call. Click it to view the connect command, the last 20 calls, or **Reset token**.
 
-The server listens on `127.0.0.1:18769` only (set `ZENTRA_AGENT_PORT` to change the port) and
-runs only while the setting is on. Switching it off fails pending calls and closes the port.
+The server listens on `127.0.0.1:18769` (override with `ZENTRA_AGENT_PORT`) and runs only while **Allow agents** is on. Turning it off cancels pending calls and closes the port.
 
 ## Connect
 
@@ -19,227 +14,220 @@ runs only while the setting is on. Switching it off fails pending calls and clos
 claude mcp add --transport http zentra http://127.0.0.1:18769/mcp --header "Authorization: Bearer <token>"
 ```
 
-The chip shows this command with your token filled in. The token is 32 random bytes as hex in
-`agent-token` in Zentra's data folder. **Reset token** replaces it and drops every agent that
-holds the old one. A request with an `Origin` header, a `Host` other than `127.0.0.1` or
-`localhost`, or a wrong token is refused.
+Click the **Agent** chip to copy this command with your token already filled in. The token is 32 random hex bytes stored in `agent-token` inside Zentra's data folder. **Reset token** generates a new one and disconnects any active agent. Requests with an `Origin` header, a `Host` other than `127.0.0.1` or `localhost`, or an invalid token are rejected.
 
 ## Limits
 
-- `POST /mcp` only; the body is at most 4 MiB.
-- A call times out after 30 s. `perf_sample` gets its `durationMs` on top, and `backtest` gets
-  600 s. The cap is 10 min.
-- Tools that change the app run one at a time, in call order.
-- A script a user wrote is never overwritten or deleted: saving to it makes a copy named
-  "<name> (agent)".
+- Accepts `POST /mcp` only, with a 4 MiB body limit.
+- Default timeout is 30 s (`perf_sample` adds `durationMs`; `backtest` allows up to 600 s).
+- Mutating calls run sequentially in arrival order.
+- User scripts are never overwritten or deleted: calling `save_script` on a user script creates a copy named `"<name> (agent)"`.
 
 ## Tools
 
-`tab` and `cell` choose the chart; omit them for the tab in front and its active chart. Every
-tool returns JSON text, except `screenshot`, which returns a PNG image. A failure comes back
-as an error result with a message.
+Tools that target a chart accept optional `tab` and `cell` IDs and default to the active tab and focused chart. All tools return JSON text except `screenshot`, which returns a PNG image.
 
 ### `get_state`
 
-List the tabs, their layouts and charts (symbol, timeframe, indicators, drawing count), the theme, the MT5 connection and the window state.
+List open tabs, their layouts and charts (symbol, timeframe, indicators, drawing count), theme, MT5 connection status, and window state.
 
 No parameters.
 
 ### `inspect_chart`
 
-Describe what a chart currently draws: panes, series and overlays.
+Describe what a chart is currently drawing: panes, series, and overlays.
 
-- `tab` (string): Tab id from get_state. Defaults to the tab in front.
-- `cell` (string): Chart id within the tab. Defaults to the tab's active chart.
+- `tab` (string): Tab ID from `get_state`. Defaults to the active tab.
+- `cell` (string): Chart ID within the tab. Defaults to the focused chart.
 
 ### `screenshot`
 
-Capture a chart as a PNG, or with whole: true the visible layout of the tab.
+Capture a chart as a PNG, or pass `whole: true` to capture the entire tab layout.
 
-- `tab` (string): Tab id from get_state. Defaults to the tab in front.
-- `cell` (string): Chart id within the tab. Defaults to the tab's active chart.
+- `tab` (string): Tab ID from `get_state`. Defaults to the active tab.
+- `cell` (string): Chart ID within the tab. Defaults to the focused chart.
 - `whole` (boolean): Capture the whole layout instead of one chart.
 
 ### `get_bars`
 
-Read price bars from a data provider, for the chart's symbol and timeframe unless symbol or timeframe is given (the chart does not change). limit defaults to 500, at most 20000.
+Read price bars from the data provider for the chart's symbol and timeframe (or any `symbol`/`timeframe` you pass, without changing the chart).
 
-- `tab` (string): Tab id from get_state. Defaults to the tab in front.
-- `cell` (string): Chart id within the tab. Defaults to the tab's active chart.
-- `symbol` (string): Symbol to read. Defaults to the chart's.
-- `timeframe` (string): Timeframe to read, such as 15, 60 or 1D. Defaults to the chart's.
-- `from` (number): Start time, as the provider takes it.
-- `to` (number): End time, as the provider takes it.
-- `limit` (integer): Bar count, default 500, max 20000.
+- `tab` (string): Tab ID from `get_state`. Defaults to the active tab.
+- `cell` (string): Chart ID within the tab. Defaults to the focused chart.
+- `symbol` (string): Symbol to read. Defaults to the chart's symbol.
+- `timeframe` (string): Timeframe to read, such as `15`, `60`, or `1D`. Defaults to the chart's timeframe.
+- `from` (number): Start time in provider format.
+- `to` (number): End time in provider format.
+- `limit` (integer): Bar count (default `500`, max `20000`).
 
 ### `get_logs`
 
-Read the app's recent console errors and warnings.
+Read recent console errors and warnings from the app.
 
 - `since` (number): Only entries at or after this epoch ms.
-- `level` (string): Only this level.
+- `level` (string): Filter by log level.
 
 ### `set_symbol`
 
-Change a chart's symbol, as the symbol picker does (the layout saves it). Runs in call order.
+Change a chart's symbol (saved with the layout).
 
-- `tab` (string): Tab id from get_state. Defaults to the tab in front.
-- `cell` (string): Chart id within the tab. Defaults to the tab's active chart.
+- `tab` (string): Tab ID from `get_state`. Defaults to the active tab.
+- `cell` (string): Chart ID within the tab. Defaults to the focused chart.
 - `symbol` (string, required)
 
 ### `set_timeframe`
 
-Change a chart's timeframe, as the timeframe menu does (for example "15", "60", "1D"). Runs in call order.
+Change a chart's timeframe (for example `"15"`, `"60"`, `"1D"`).
 
-- `tab` (string): Tab id from get_state. Defaults to the tab in front.
-- `cell` (string): Chart id within the tab. Defaults to the tab's active chart.
+- `tab` (string): Tab ID from `get_state`. Defaults to the active tab.
+- `cell` (string): Chart ID within the tab. Defaults to the focused chart.
 - `timeframe` (string, required)
 
 ### `set_layout`
 
-Set the tab's chart layout by id, such as "1", "2x1" or "2x2". Runs in call order.
+Change a tab's chart layout by ID (such as `"1"`, `"2x1"`, or `"2x2"`).
 
-- `tab` (string): Tab id from get_state. Defaults to the tab in front.
+- `tab` (string): Tab ID from `get_state`. Defaults to the active tab.
 - `layout` (string, required)
 
 ### `set_active_cell`
 
-Make a chart the tab's active one. Runs in call order.
+Focus a chart within a tab.
 
-- `tab` (string): Tab id from get_state. Defaults to the tab in front.
-- `cell` (string): Chart id within the tab. Defaults to the tab's active chart.
+- `tab` (string): Tab ID from `get_state`. Defaults to the active tab.
+- `cell` (string): Chart ID within the tab. Defaults to the focused chart.
 
 ### `maximize_cell`
 
-Maximize a chart within its tab. With restore: true, restore the layout instead. Runs in call order.
+Maximize a chart within its tab, or restore the layout with `restore: true`.
 
-- `tab` (string): Tab id from get_state. Defaults to the tab in front.
-- `cell` (string): Chart id within the tab. Defaults to the tab's active chart.
+- `tab` (string): Tab ID from `get_state`. Defaults to the active tab.
+- `cell` (string): Chart ID within the tab. Defaults to the focused chart.
 - `restore` (boolean)
 
 ### `set_active_tab`
 
-Bring a tab to the front. Runs in call order.
+Switch to a tab by ID.
 
-- `id` (string, required): Tab id from get_state.
+- `id` (string, required): Tab ID from `get_state`.
 
 ### `list_indicator_types`
 
-List the built-in indicator types and the saved scripts that add_indicator takes.
+List built-in indicator types and saved scripts accepted by `add_indicator`.
 
 No parameters.
 
 ### `add_indicator`
 
-Add an indicator by type from list_indicator_types, with optional inputs. Goes through the app, so the user can undo it. Makes the target cell the active one first. Returns the new indicator's id and input schema. Runs in call order.
+Add an indicator to a chart (supports undo). Focuses the target chart first and returns the new indicator's ID and input schema.
 
-- `tab` (string): Tab id from get_state. Defaults to the tab in front.
-- `cell` (string): Chart id within the tab. Defaults to the tab's active chart.
+- `tab` (string): Tab ID from `get_state`. Defaults to the active tab.
+- `cell` (string): Chart ID within the tab. Defaults to the focused chart.
 - `type` (string, required)
 - `inputs` (object): Input values by key.
 
 ### `update_indicator`
 
-Change an indicator's input values. Runs in call order.
+Update an indicator's input values.
 
-- `tab` (string): Tab id from get_state. Defaults to the tab in front.
-- `cell` (string): Chart id within the tab. Defaults to the tab's active chart.
+- `tab` (string): Tab ID from `get_state`. Defaults to the active tab.
+- `cell` (string): Chart ID within the tab. Defaults to the focused chart.
 - `id` (string, required)
 - `inputs` (object, required): Input values by key.
 
 ### `remove_indicator`
 
-Remove an indicator from a chart. Runs in call order.
+Remove an indicator from a chart.
 
-- `tab` (string): Tab id from get_state. Defaults to the tab in front.
-- `cell` (string): Chart id within the tab. Defaults to the tab's active chart.
+- `tab` (string): Tab ID from `get_state`. Defaults to the active tab.
+- `cell` (string): Chart ID within the tab. Defaults to the focused chart.
 - `id` (string, required)
 
 ### `add_drawing`
 
-Add a drawing. points are {time (epoch ms), price} anchors; style is a partial drawing style (for example color, width). Returns the drawing id. Runs in call order.
+Add a drawing using `{ time, price }` anchor points (`time` in epoch ms) and an optional partial `style` object. Returns the new drawing ID.
 
-- `tab` (string): Tab id from get_state. Defaults to the tab in front.
-- `cell` (string): Chart id within the tab. Defaults to the tab's active chart.
-- `type` (string, required): Drawing type, such as trendline, hline, vline, rect.
+- `tab` (string): Tab ID from `get_state`. Defaults to the active tab.
+- `cell` (string): Chart ID within the tab. Defaults to the focused chart.
+- `type` (string, required): Drawing type, such as `trendline`, `hline`, `vline`, `rect`.
 - `points` (array, required)
 - `style` (object)
 
 ### `remove_drawing`
 
-Remove a drawing by id. Runs in call order.
+Remove a drawing by ID.
 
-- `tab` (string): Tab id from get_state. Defaults to the tab in front.
-- `cell` (string): Chart id within the tab. Defaults to the tab's active chart.
+- `tab` (string): Tab ID from `get_state`. Defaults to the active tab.
+- `cell` (string): Chart ID within the tab. Defaults to the focused chart.
 - `id` (string, required)
 
 ### `list_drawings`
 
-List a chart's drawings (id, type, anchors, style).
+List all drawings on a chart (`id`, `type`, anchors, `style`).
 
-- `tab` (string): Tab id from get_state. Defaults to the tab in front.
-- `cell` (string): Chart id within the tab. Defaults to the tab's active chart.
+- `tab` (string): Tab ID from `get_state`. Defaults to the active tab.
+- `cell` (string): Chart ID within the tab. Defaults to the focused chart.
 
 ### `toggle_panel`
 
-Open or close a side panel by id (get_state lists the open one). The Trade panel is refused. Runs in call order.
+Open or close a right-sidebar panel by ID (see `get_state`). Requests for the Trade panel are rejected.
 
-- `tab` (string): Tab id from get_state. Defaults to the tab in front.
+- `tab` (string): Tab ID from `get_state`. Defaults to the active tab.
 - `id` (string, required)
-- `open` (boolean): Omit to flip it.
+- `open` (boolean): Omit to toggle.
 
 ### `list_scripts`
 
-List the saved scripts: id, name, kind (indicator or strategy), author (user or agent) and when each was last saved.
+List saved scripts with `id`, `name`, `kind` (`indicator` or `strategy`), `author` (`user` or `agent`), and last-saved timestamp.
 
 No parameters.
 
 ### `read_script`
 
-Read a saved script's name, kind and source.
+Read a saved script's name, kind, and source code.
 
-- `id` (string, required): Script id from list_scripts.
+- `id` (string, required): Script ID from `list_scripts`.
 
 ### `save_script`
 
-Save a script. Without id, creates a new one. With the id of a script an agent wrote, updates it. With the id of a script the user wrote (or one the user has an unsaved draft of), saves a copy named "<name> (agent)" and returns its id: the original stays as it is. Returns the id, the kind and a syntax check. Runs in call order.
+Create or update a script. Omit `id` to create a new script. Passing a user script's ID (or one with unsaved user edits) creates a copy named `"<name> (agent)"` instead of overwriting the original. Returns the script ID, kind, and syntax check result.
 
-- `id` (string): Script id from list_scripts.
+- `id` (string): Script ID from `list_scripts`.
 - `name` (string)
 - `source` (string, required)
 
 ### `delete_script`
 
-Delete a saved script. Only scripts an agent wrote can be deleted. Runs in call order.
+Delete a saved script. Only scripts authored by an agent can be deleted.
 
-- `id` (string, required): Script id from list_scripts.
+- `id` (string, required): Script ID from `list_scripts`.
 
 ### `run_script`
 
-Add a saved script to a chart, or run its saved code where it already is. Makes the target cell the active one first. Returns the run's error (or null), the time it took in ms, and the script's indicator summary from the chart. Runs in call order.
+Add a saved script to a chart, or rerun its saved code if already attached. Returns any error, execution time in ms, and the indicator summary.
 
-- `tab` (string): Tab id from get_state. Defaults to the tab in front.
-- `cell` (string): Chart id within the tab. Defaults to the tab's active chart.
-- `id` (string, required): Script id from list_scripts.
+- `tab` (string): Tab ID from `get_state`. Defaults to the active tab.
+- `cell` (string): Chart ID within the tab. Defaults to the focused chart.
+- `id` (string, required): Script ID from `list_scripts`.
 
 ### `backtest`
 
-Backtest a strategy over real bars. Give a saved script id, or source to run unsaved code. Uses the target chart's symbol and timeframe unless given, and its loaded span as the range unless from/to (epoch ms) are given. inputs override the script's inputs; properties override the strategy properties (initial_capital, order_size, order_size_type, pyramiding, leverage, spread_type, spread, commission, commission_type, slippage); both default to the values on the chart, else the script's defaults. Returns the statistics, drawdown and the assumptions used. trades: true adds the trade list, at most 1000. Runs headless and changes nothing on the chart.
+Run a headless backtest for a strategy over real bars without touching the chart. Pass either a saved script `id` or unsaved `source` (not both). Uses the target chart's symbol, timeframe, loaded range, inputs, and strategy properties by default.
 
-- `tab` (string): Tab id from get_state. Defaults to the tab in front.
-- `cell` (string): Chart id within the tab. Defaults to the tab's active chart.
-- `id` (string): Saved script id from list_scripts.
-- `source` (string): Unsaved strategy source. Give id or source, not both.
+- `tab` (string): Tab ID from `get_state`. Defaults to the active tab.
+- `cell` (string): Chart ID within the tab. Defaults to the focused chart.
+- `id` (string): Saved script ID from `list_scripts`.
+- `source` (string): Unsaved strategy source.
 - `symbol` (string)
 - `timeframe` (string)
-- `from` (number): Range start, epoch ms.
-- `to` (number): Range end, epoch ms.
-- `inputs` (object): Script input values by key.
-- `properties` (object): Strategy property values by key.
-- `trades` (boolean): Include the trade list (at most 1000).
+- `from` (number): Range start in epoch ms.
+- `to` (number): Range end in epoch ms.
+- `inputs` (object): Input overrides by key.
+- `properties` (object): Strategy property overrides (`initial_capital`, `order_size`, `order_size_type`, `pyramiding`, `leverage`, `spread_type`, `spread`, `commission`, `commission_type`, `slippage`).
+- `trades` (boolean): Include up to 1000 individual trades.
 
 ### `perf_sample`
 
-Measure what the app does for durationMs (1000 to 60000): repaints per second (total and per tab), long animation frames by source, script runs, JS heap, running animations and CPU percent of the app process tree. Reads only. A hidden window throttles frames, and the report says so.
+Sample app performance over `durationMs` (1000 to 60000 ms): repaints/sec, long animation frames by source, script runs, JS heap size, active animations, and process-tree CPU %. Read-only. Note that a hidden window throttles frames.
 
-- `durationMs` (integer, required): Sample window in ms, 1000 to 60000.
+- `durationMs` (integer, required): Sample window in ms (`1000` to `60000`).

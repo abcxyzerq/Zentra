@@ -99,6 +99,9 @@ export interface SplitterDeps {
 }
 
 const HIT_PX = 8; // strip thickness (the visible seam is the grid gap; this is the grab target)
+// Above the cells' own DOM overlays, below the side panels (25 overlaid, 26 maximized), so a
+// panel over the grid takes the pointer instead of the seams under it.
+export const SPLITTER_Z = 24;
 
 /**
  * Owns the divider strips over a grid container: one strip per seam SEGMENT of each
@@ -157,7 +160,7 @@ export class SplitterLayer {
     private makeStrip(): HTMLDivElement {
         const el = document.createElement('div');
         el.className = 'vela-ws-splitter';
-        el.style.cssText = 'position:absolute;z-index:30;';
+        el.style.cssText = `position:absolute;z-index:${SPLITTER_Z};`;
         el.addEventListener('pointerdown', (e) => this.onDown(el, e));
         el.addEventListener('dblclick', () => {
             const axis = el.dataset.axis as 'cols' | 'rows' | undefined;
@@ -170,7 +173,7 @@ export class SplitterLayer {
     private place(el: HTMLDivElement, axis: 'cols' | 'rows', index: number, css: string): void {
         el.dataset.axis = axis;
         el.dataset.index = String(index);
-        el.style.cssText = `position:absolute;z-index:30;${css}`;
+        el.style.cssText = `position:absolute;z-index:${SPLITTER_Z};${css}`;
     }
 
     private onDown(el: HTMLDivElement, e: PointerEvent): void {

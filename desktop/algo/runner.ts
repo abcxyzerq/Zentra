@@ -58,6 +58,8 @@ export interface AlgoRunner {
     readonly connected: boolean;
     list(): LiveState[];
     start(strategy: LiveStrategy): void;
+    /** New inputs or code for a running strategy: it reruns at once on the bars already closed. */
+    update(id: string, patch: Partial<Pick<LiveStrategy, 'inputs' | 'source' | 'name'>>): void;
     stop(id: string): void;
     /** A magic number no running strategy uses. */
     freeMagic(): number;
@@ -73,15 +75,21 @@ type Call = Pick<Mt5Provider, 'call' | 'getBars' | 'subscribe' | 'onStatusChange
 export function createAlgoRunner(provider: Call, onStopped: (state: LiveState, reason: string) => void = () => {}): AlgoRunner {
     const scripts = createScriptRunner();
     const changes = createEmitter<[]>();
-    const live = new Map<string, { state: LiveState; off: () => void; lastBar: number; busy: boolean; failures: number }>();
+    const live = new Map<string, { state: LiveState; off: () => void; lastBar: number; busy: boolean; again: boolean; failures: number }>();
     let connected = false;
     const save = () => writeJson(STORE_KEY, [...live.values()].map((l) => l.state.strategy));
 
     /** Rerun the strategy over the closed bars and send the EA its wish at the last of them. */
     const evaluate = async (id: string, formingBar: number): Promise<void> => {
         const entry = live.get(id);
-        if (!entry || entry.busy) return;
+        if (!entry) return;
+        // An update during a run must not be lost: run once more when this one ends.
+        if (entry.busy) {
+            entry.again = true;
+            return;
+        }
         entry.busy = true;
+        entry.again = false;
         const { strategy } = entry.state;
         try {
             const bars: OHLCV[] = (await provider.getBars(strategy.symbol, strategy.timeframe, { limit: LIVE_BARS + 1 })).filter((b) => b.time < formingBar);
@@ -111,6 +119,7 @@ export function createAlgoRunner(provider: Call, onStopped: (state: LiveState, r
         } finally {
             entry.busy = false;
             changes.emit();
+            if (entry.again && live.get(id) === entry) void evaluate(id, entry.lastBar);
         }
     };
 
@@ -131,7 +140,7 @@ export function createAlgoRunner(provider: Call, onStopped: (state: LiveState, r
         list: () => [...live.values()].map((l) => l.state),
         start(strategy) {
             runner.stop(strategy.id);
-            const entry = { state: { strategy, sent: null, error: null } as LiveState, off: () => {}, lastBar: 0, busy: false, failures: 0 };
+            const entry = { state: { strategy, sent: null, error: null } as LiveState, off: () => {}, lastBar: 0, busy: false, again: false, failures: 0 };
             live.set(strategy.id, entry);
             entry.off = provider.subscribe(strategy.symbol, strategy.timeframe, (bar) => {
                 // A bar with a newer open time means the previous one closed.
@@ -142,6 +151,15 @@ export function createAlgoRunner(provider: Call, onStopped: (state: LiveState, r
             });
             save();
             changes.emit();
+        },
+        update(id, patch) {
+            const entry = live.get(id);
+            if (!entry) return;
+            entry.state.strategy = { ...entry.state.strategy, ...patch };
+            entry.failures = 0;
+            save();
+            changes.emit();
+            if (entry.lastBar) void evaluate(id, entry.lastBar);
         },
         stop(id) {
             const entry = live.get(id);

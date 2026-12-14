@@ -97,10 +97,10 @@ const STYLE = `
 .vd-tab-px { flex:0 1 auto; }
 .vd-tab-chg { flex:0 1000 auto; }
 .vd-tab-px { font-weight:600; }
-.vd-tab[data-dir='up'] .vd-tab-px::before { content:'▲'; margin-right:4px; font-size:8px; color:${DESKTOP_THEME.upColor}; }
-.vd-tab[data-dir='down'] .vd-tab-px::before { content:'▼'; margin-right:4px; font-size:8px; color:${DESKTOP_THEME.downColor}; }
-.vd-tab[data-dir='up'] .vd-tab-chg { color:${DESKTOP_THEME.upColor}; }
-.vd-tab[data-dir='down'] .vd-tab-chg { color:${DESKTOP_THEME.downColor}; }
+.vd-tab[data-dir='up'] .vd-tab-px::before { content:'▲'; margin-right:4px; font-size:8px; color:var(--vd-up, ${DESKTOP_THEME.upColor}); }
+.vd-tab[data-dir='down'] .vd-tab-px::before { content:'▼'; margin-right:4px; font-size:8px; color:var(--vd-down, ${DESKTOP_THEME.downColor}); }
+.vd-tab[data-dir='up'] .vd-tab-chg { color:var(--vd-up, ${DESKTOP_THEME.upColor}); }
+.vd-tab[data-dir='down'] .vd-tab-chg { color:var(--vd-down, ${DESKTOP_THEME.downColor}); }
 .vd-titlebar button { all:unset; box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; color:inherit; }
 /* Over the tab's end, only while the pointer is on that tab: it takes no room from the text, so
    narrow tabs never push it onto a neighbour. Painted in the tab's own color to cover the text. */
@@ -154,6 +154,17 @@ export async function installTabs(opts: TabsOptions): Promise<Tabs> {
     bar.className = 'vd-titlebar';
     bar.setAttribute('data-tauri-drag-region', '');
     const strip = attrs(el('div', 'vd-tabs'), { role: 'tablist', 'data-tauri-drag-region': '' });
+    strip.addEventListener(
+        'wheel',
+        (e) => {
+            if (strip.scrollWidth <= strip.clientWidth) return;
+            const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+            if (!delta) return;
+            e.preventDefault();
+            strip.scrollLeft += e.deltaMode === WheelEvent.DOM_DELTA_LINE ? delta * 16 : delta;
+        },
+        { passive: false },
+    );
     const add = attrs(el('button', 'vd-tab-add'), { type: 'button', title: 'New tab', 'aria-label': 'New tab' });
     add.innerHTML = ICONS.add;
     strip.append(add);

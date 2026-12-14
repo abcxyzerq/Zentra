@@ -4,6 +4,7 @@ import { el } from '../lib/dom';
 import { modal } from '../lib/modal';
 import { SCRIPT_LANGUAGE } from '../indicators/script/engine';
 import { isStrategy, scriptIndicatorId, scriptStore, type SavedScript } from './script-store';
+import { confirmLive, startLive, tradesLive, updateLive } from './live-strategies';
 
 export const SCRIPT_PANEL_ID = 'desktop.script';
 
@@ -28,12 +29,22 @@ export const scriptOnChart = (ctx: WidgetContext, id: string): IndicatorHandle |
  * Add `script` to the chart in front, through the shell so the add can be undone and the layout
  * saves it, or run its new code where it already is.
  */
-export async function runOnChart(ctx: WidgetContext, script: SavedScript): Promise<{ error: Error | null; updated: boolean }> {
+export async function runOnChart(ctx: WidgetContext, script: SavedScript): Promise<{ error: Error | null; updated: boolean; cancelled?: boolean }> {
+    const chart = ctx.chart;
     const existing = scriptOnChart(ctx, script.id);
-    if (existing) return { error: (await existing.updateCode(script.source)).error, updated: true };
+    if (existing) {
+        const { error } = await existing.updateCode(script.source);
+        if (!error) updateLive(chart, script);
+        return { error, updated: true };
+    }
+    // A strategy on a chart trades live: ask before it places real orders.
+    const live = isStrategy(script.source) && tradesLive();
+    if (live && !(await confirmLive(ctx.host, script, chart))) return { error: null, updated: false, cancelled: true };
     ctx.addIndicator({ id: scriptIndicatorId(script.id), name: script.name, script: script.source, language: SCRIPT_LANGUAGE });
     const added = scriptOnChart(ctx, script.id);
-    return { error: added ? await firstRun(added) : new Error('The chart did not take the script.'), updated: false };
+    const error = added ? await firstRun(added) : new Error('The chart did not take the script.');
+    if (live && !error) startLive(chart, script);
+    return { error, updated: false };
 }
 
 /** Ask before deleting a saved script. Charts that show it keep it: its code rides their layout. */

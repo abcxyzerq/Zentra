@@ -1,8 +1,13 @@
 import { Dialog } from '@luxalgo/vela-ui/dialog';
 import { createButton } from '@luxalgo/vela-ui/button';
 
-/** A small modal with a body and Cancel / confirm buttons; torn down on close. */
-export function modal(host: HTMLElement, title: string, body: Node[], confirm: { text: string; destructive?: boolean; run: () => boolean | void }): { dialog: Dialog; submit: () => void } {
+/** A small modal with a body and Cancel / confirm buttons; torn down on close, after `onClose`. */
+export function modal(
+    host: HTMLElement,
+    title: string,
+    body: Node[],
+    confirm: { text: string; destructive?: boolean; run: () => boolean | void; onClose?: () => void },
+): { dialog: Dialog; submit: () => void } {
     let dialog: Dialog | null = null;
     const submit = (): void => {
         if (confirm.run() !== false) dialog?.hide();
@@ -23,7 +28,10 @@ export function modal(host: HTMLElement, title: string, body: Node[], confirm: {
             );
         },
         onOpenChange: (open) => {
-            if (!open) queueMicrotask(() => dialog?.destroy());
+            if (!open) {
+                confirm.onClose?.();
+                queueMicrotask(() => dialog?.destroy());
+            }
         },
     });
     dialog.show();

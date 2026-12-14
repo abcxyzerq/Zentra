@@ -36,7 +36,8 @@ export const STYLE = `
 .zj-page:where(:not([hidden])) { display:flex; flex-direction:column; gap:16px; }
 .zj-cols { display:grid; grid-template-columns:minmax(0, 1fr) 300px; gap:16px; align-items:start; }
 .zj-main, .zj-rail { display:flex; flex-direction:column; gap:16px; min-width:0; }
-.zj-card { background:var(--zj-card); border:1px solid var(--zj-line); border-radius:14px; padding:16px 18px; display:flex; flex-direction:column; gap:12px; min-width:0; }
+.zj-card { background:var(--zj-card); border:1px solid var(--zj-line); border-radius:14px; padding:16px 18px; flex-direction:column; gap:12px; min-width:0; }
+.zj-card:where(:not([hidden])) { display:flex; }
 .zj-label { margin:0; font-size:11px; font-weight:600; letter-spacing:.09em; text-transform:uppercase; color:var(--vela-fg-muted); display:flex; align-items:center; gap:8px; min-height:22px; }
 .zj-label > span:first-child { flex:1; }
 .zj-section { margin:8px 2px -6px; }
@@ -76,6 +77,7 @@ button.zj-tile:hover { border-color:var(--vela-border-strong, var(--vela-fg-fain
 .zj-list button { display:grid; grid-template-columns:1fr auto; gap:0 10px; font:inherit; color:inherit; background:none; border:0; border-top:1px solid var(--zj-line); padding:9px 8px; cursor:pointer; text-align:left; }
 .zj-list button:first-child { border-top:0; }
 .zj-list button:hover { background:var(--vela-hover); border-radius:8px; }
+.zj-list button:focus-visible { outline:none; box-shadow:0 0 0 2px var(--vela-focus); border-radius:8px; }
 .zj-list b { font-weight:600; color:var(--vela-fg-bright); }
 .zj-list small { grid-column:1; font-size:11.5px; color:var(--vela-fg-muted); }
 .zj-list button > span:nth-child(2) { grid-row:1 / 3; grid-column:2; align-self:center; font-weight:600; }
@@ -126,6 +128,32 @@ button.zj-tile:hover { border-color:var(--vela-border-strong, var(--vela-fg-fain
 /* Columns, each card under the one before: tables of any length pack without holes. */
 .zj-reports { columns:340px; column-gap:16px; }
 .zj-reports > .zj-card { break-inside:avoid; margin-bottom:16px; }
+.zj-act {
+  --zj-act-0: color-mix(in srgb, var(--vela-fg) 8%, transparent);
+  --zj-act-1: color-mix(in srgb, var(--vela-accent) 30%, var(--zj-card));
+  --zj-act-2: color-mix(in srgb, var(--vela-accent) 54%, var(--zj-card));
+  --zj-act-3: color-mix(in srgb, var(--vela-accent) 78%, var(--zj-card));
+  --zj-act-4: var(--vela-accent);
+}
+.zj-act .zj-label { flex-wrap:wrap; row-gap:2px; }
+.zj-act-meta { font-size:12px; font-weight:400; letter-spacing:0; text-transform:none; color:var(--vela-fg-muted); min-width:0; overflow-wrap:anywhere; }
+.zj-act-wrap { overflow-x:auto; padding-bottom:2px; }
+.zj-act-board { display:grid; grid-template-columns:auto minmax(0, 1fr); grid-template-rows:auto auto; gap:6px 8px; min-width:640px; }
+.zj-act-months { display:grid; grid-template-columns:repeat(var(--zj-act-cols, 53), minmax(0, 1fr)); gap:3px; font-size:11px; color:var(--vela-fg-muted); line-height:1.2; }
+.zj-act-months > span { white-space:nowrap; overflow:visible; }
+.zj-act-days { display:grid; grid-template-rows:repeat(7, 1fr); gap:3px; font-size:11px; color:var(--vela-fg-muted); line-height:1; align-items:center; }
+.zj-act-days > span:nth-child(1) { grid-row:1; }
+.zj-act-days > span:nth-child(2) { grid-row:3; }
+.zj-act-days > span:nth-child(3) { grid-row:5; }
+.zj-act-cells { display:grid; grid-template-columns:repeat(var(--zj-act-cols, 53), minmax(0, 1fr)); grid-template-rows:repeat(7, 1fr); gap:3px; }
+.zj-act-cell { display:block; aspect-ratio:1; border-radius:3px; background:var(--zj-act-0); transition:transform .1s ease; }
+.zj-act-cell:hover { transform:scale(1.18); }
+.zj-act-foot { display:flex; align-items:center; justify-content:flex-end; gap:4px; font-size:11px; color:var(--vela-fg-muted); }
+.zj-act-swatch { display:inline-block; width:11px; height:11px; border-radius:3px; background:var(--zj-act-0); }
+.zj-act [data-level='1'] { background:var(--zj-act-1); }
+.zj-act [data-level='2'] { background:var(--zj-act-2); }
+.zj-act [data-level='3'] { background:var(--zj-act-3); }
+.zj-act [data-level='4'] { background:var(--zj-act-4); }
 @container (max-width: 1040px) { .zj-cols, .zj-cal { grid-template-columns:minmax(0, 1fr); } }
 @container (max-width: 760px) {
   .zj-hero, .zj-pair-charts { grid-template-columns:minmax(0, 1fr); }

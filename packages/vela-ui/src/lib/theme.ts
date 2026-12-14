@@ -494,7 +494,8 @@ function flatPart(scope: string, text: string): string {
 /** The theme's rules: every token and component setting, by default on the hosts that carry
  *  its id; and the part CSS, on those parts inside them, in the last layer. */
 export function themeCss(theme: UiTheme, selector = `[data-vela-theme="${theme.id}"]`): string {
-    const decls = Object.entries(theme.tokens).map(([k, v]) => `${k}: ${v};`);
+    const scheme = isDarkColor(theme.chart.background) ? 'dark' : 'light';
+    const decls = [`color-scheme: ${scheme};`, ...Object.entries(theme.tokens).map(([k, v]) => `${k}: ${v};`)];
     for (const [component, settings] of Object.entries(theme.components)) {
         for (const [setting, value] of Object.entries(settings)) decls.push(`--vela-${component}-${setting}: ${value};`);
     }

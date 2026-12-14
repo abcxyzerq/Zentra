@@ -75,7 +75,7 @@ export const scriptTools: AgentTool[] = [
     },
     {
         name: 'run_script',
-        description: `Add a saved script to a chart, or run its saved code where it already is. Makes the target cell the active one first. Returns the run's error (or null), the time it took in ms, and the script's indicator summary from the chart.`,
+        description: `Add a saved script to a chart, or run its saved code where it already is. Makes the target cell the active one first. A strategy added to a chart of the main window trades live, so the user is asked to confirm first; \`cancelled\` is true when they declined and nothing was added. Returns the run's error (or null), the time it took in ms, and the script's indicator summary from the chart.`,
         mutates: true,
         inputSchema: { type: 'object', properties: { ...TARGET_PROPS, ...idProp }, required: ['id'] },
         async run(params, env) {
@@ -83,11 +83,11 @@ export const scriptTools: AgentTool[] = [
             const { tab, cell, workspace, chart } = resolveTarget(env, params);
             workspace.setActiveCell(cell);
             const t0 = performance.now();
-            const { error } = await runOnChart(workspace.context(), script);
+            const { error, cancelled } = await runOnChart(workspace.context(), script);
             const ms = Math.round(performance.now() - t0);
             const line = error instanceof ScriptError ? error.line : undefined;
             const indicator = chart.inspect().indicators.find((i) => i.id === scriptIndicatorId(script.id)) ?? null;
-            return { tab, cell, error: error ? { message: error.message, ...(line ? { line } : {}) } : null, ms, indicator };
+            return { tab, cell, error: error ? { message: error.message, ...(line ? { line } : {}) } : null, ms, indicator, ...(cancelled ? { cancelled } : {}) };
         },
     },
 ];

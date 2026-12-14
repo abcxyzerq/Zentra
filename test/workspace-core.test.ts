@@ -17,7 +17,8 @@ import {
     occupancyGrid,
     type LayoutDefinition,
 } from '../src/workspace/layouts';
-import { evenTracks, resizeTracks, trackOffsets, seamSegments, segmentSpanPx } from '../src/workspace/splitters';
+import sidePanelSource from '../src/widget/side-panel.ts?raw';
+import { evenTracks, resizeTracks, trackOffsets, seamSegments, segmentSpanPx, SPLITTER_Z } from '../src/workspace/splitters';
 import { seedDefaults, cellChartDefaults, cellDrawings } from '../src/workspace/ChartCell';
 import { declaredOrder, nextAutoCellId, resolveTyping } from '../src/workspace/VelaWorkspace';
 import { parseSymbol } from '../src/data/ProviderRegistry';
@@ -475,5 +476,14 @@ describe('parseSymbol — the one symbol grammar', () => {
     it('a bare symbol has no provider; a dotted tail is a best-effort ext token', () => {
         expect(parseSymbol('BTCUSDT')).toEqual({ provider: null, ticker: 'BTCUSDT', ext: undefined });
         expect(parseSymbol('nyse:BRK.B')).toEqual({ provider: 'nyse', ticker: 'BRK.B', ext: 'B' });
+    });
+});
+
+describe('splitter stacking', () => {
+    it('keeps the grid seams under every side panel, so an open panel takes the pointer', () => {
+        const block = (selector: string) => new RegExp(`${selector.replace(/[[\]().]/g, '\\$&')} \\{[^}]*z-index: (\\d+)`).exec(sidePanelSource)?.[1];
+        const panels = ['.vela-panel[data-maximized]', '.vela-panel[data-overlay]'].map((s) => Number(block(s)));
+        expect(panels.every(Number.isFinite)).toBe(true);
+        expect(SPLITTER_Z).toBeLessThan(Math.min(...panels));
     });
 });

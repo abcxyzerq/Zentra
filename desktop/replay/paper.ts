@@ -38,6 +38,12 @@ export interface ClosedTrade {
     profit: number;
     /** Commission paid on the entry and the exit (absent when none). */
     commission?: number;
+    /** Maximum favorable unrealized excursion while the trade was open (account currency, >= 0). */
+    mfe?: number;
+    /** Maximum adverse unrealized excursion while the trade was open (account currency, <= 0). */
+    mae?: number;
+    /** Number of bars elapsed while the position was held (>= 1). */
+    bars?: number;
     reason: ExitReason;
     digits: number;
 }
@@ -113,6 +119,8 @@ export class PaperAccount {
     time = 0;
     private readonly specs = new Map<string, PaperSpec>();
     private readonly quotes = new Map<string, Quote>();
+    private readonly barCounts = new Map<string, number>();
+    private readonly openTrack = new Map<number, { mfe: number; mae: number; openBar: number }>();
     private nextTicket = FIRST_TICKET;
     private day = '';
     private dayRef: number;
@@ -176,6 +184,7 @@ export class PaperAccount {
         // An update to the bar already seen adds only the prices traded since: from its last
         // close to the new close, and any new extreme.
         const fresh = !prev || bar.time > prev.bar.time;
+        if (fresh) this.barCounts.set(key, (this.barCounts.get(key) ?? 0) + 1);
         const span: OHLCV = fresh
             ? bar
             : {
@@ -205,6 +214,7 @@ export class PaperAccount {
             return;
         }
         const opened = this.orders.length ? this.fillOrders(key, span, spread) : EMPTY_OPENED;
+        if (this.positions.length) this.trackExcursions(key, span, spread, opened);
         if (this.positions.length) this.exitPositions(key, span, spread, opened);
         if (this.positions.length) this.revalue();
         if (this.prop) this.checkLimits(key, span, spread);
@@ -376,6 +386,25 @@ export class PaperAccount {
     private open(p: Pick<Mt5Position, 'ticket' | 'symbol' | 'side' | 'volume' | 'price' | 'sl' | 'tp'>): void {
         const spec = this.specOf(p.symbol)!;
         this.positions.push({ ...p, digits: spec.digits, current: p.price, profit: 0, swap: 0, time: this.time, magic: 0, comment: '' });
+        this.openTrack.set(p.ticket, { mfe: 0, mae: 0, openBar: this.barCounts.get(p.symbol.toUpperCase()) ?? 0 });
+    }
+
+    private trackExcursions(key: string, bar: OHLCV, spread: number, opened: ReadonlySet<number>): void {
+        for (const p of this.positions) {
+            if (p.symbol.toUpperCase() !== key) continue;
+            const tr = this.openTrack.get(p.ticket);
+            if (!tr) continue;
+            const [low, high] = p.side === 'buy' ? [bar.low, bar.high] : [bar.low + spread, bar.high + spread];
+            // Clamp excursions to stop/target when this bar hits them so MFE/MAE never look past the exit.
+            const effLow = p.side === 'buy' ? (p.sl > 0 && low < p.sl ? p.sl : low) : p.tp > 0 && low < p.tp ? p.tp : low;
+            const effHigh = p.side === 'buy' ? (p.tp > 0 && high > p.tp ? p.tp : high) : p.sl > 0 && high > p.sl ? p.sl : high;
+            const favPrice = p.side === 'buy' ? (opened.has(p.ticket) ? Math.max(p.price, effHigh) : effHigh) : opened.has(p.ticket) ? Math.min(p.price, effLow) : effLow;
+            const advPrice = p.side === 'buy' ? (opened.has(p.ticket) ? Math.min(p.price, effLow) : effLow) : opened.has(p.ticket) ? Math.max(p.price, effHigh) : effHigh;
+            const fav = this.profitAt(p, favPrice);
+            const adv = this.profitAt(p, advPrice);
+            if (fav > tr.mfe) tr.mfe = fav;
+            if (adv < tr.mae) tr.mae = adv;
+        }
     }
 
     private profitAt(p: Mt5Position, price: number): number {
@@ -387,10 +416,17 @@ export class PaperAccount {
 
     private exit(p: Mt5Position, price: number, reason: ExitReason): void {
         const commission = this.fee ? this.fee({ symbol: p.symbol, volume: p.volume, price: p.price }) + this.fee({ symbol: p.symbol, volume: p.volume, price }) : 0;
-        const profit = round(this.profitAt(p, price) - commission, 2);
+        const rawProfit = this.profitAt(p, price);
+        const profit = round(rawProfit - commission, 2);
         this.balance = round(this.balance + profit, 2);
         this.positions = this.positions.filter((x) => x !== p);
-        this.history.push({ ticket: p.ticket, symbol: p.symbol, side: p.side, volume: p.volume, entry: p.price, exit: price, sl: p.sl, tp: p.tp, openTime: p.time, closeTime: this.time, profit, ...(commission ? { commission: round(commission, 2) } : {}), reason, digits: p.digits });
+        const tr = this.openTrack.get(p.ticket);
+        this.openTrack.delete(p.ticket);
+        const mfe = round(Math.max(tr?.mfe ?? 0, rawProfit, 0), 2);
+        const mae = round(Math.min(tr?.mae ?? 0, rawProfit, 0), 2);
+        const curBars = this.barCounts.get(p.symbol.toUpperCase()) ?? 0;
+        const bars = Math.max(1, curBars - (tr?.openBar ?? curBars));
+        this.history.push({ ticket: p.ticket, symbol: p.symbol, side: p.side, volume: p.volume, entry: p.price, exit: price, sl: p.sl, tp: p.tp, openTime: p.time, closeTime: this.time, profit, ...(commission ? { commission: round(commission, 2) } : {}), mfe, mae, bars, reason, digits: p.digits });
         if (this.prop && reason !== 'limit' && this.time - p.time < SHORT_HOLD_MS) this.warn(`Tick scalping: #${p.ticket} was held under a minute.`);
     }
 

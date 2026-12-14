@@ -9,6 +9,7 @@ import { compileScript, prepareBars, runPreparedScript, runScript, type Prepared
 import type { PaperSpec } from '../replay/paper';
 import { runBacktest, runBacktestFigures } from './backtest';
 import { backtestReport, type BacktestReport } from './backtest-report';
+import { LIVE_CURVE_STEPS, resampleNetCurve, type LiveRunCurveSample, type LiveRunOutcome, type LiveSweepBatch } from './live-simulation';
 import { strategyProps, type StrategyProps } from './properties';
 import {
     combinationAt,
@@ -26,6 +27,14 @@ import {
 const RUN_TIMEOUT_MS = 10_000;
 /** Minimum interval between progress posts during a sweep, so fast runs do not flood the message queue. */
 const PROGRESS_INTERVAL_MS = 60;
+/** Minimum interval between sampled equity-curve snapshots per worker so the sweep hot loop stays fast. */
+const LIVE_CURVE_INTERVAL_MS = 450;
+
+function doneShouldSample(testedSoFar: number, elapsedSinceCurveMs: number, isNewLeader: boolean): boolean {
+    if (testedSoFar <= 3) return true;
+    if (elapsedSinceCurveMs >= LIVE_CURVE_INTERVAL_MS) return true;
+    return isNewLeader && elapsedSinceCurveMs >= 200;
+}
 /** Upper cap on parallel pool workers so the chart UI and OS keep spare cores. */
 const MAX_POOL_WORKERS = 4;
 
@@ -100,7 +109,7 @@ export type BacktestWorkerRequest =
 
 export type BacktestWorkerReply =
     | { id: number; type: 'schema'; inputs: InputSchema[] }
-    | { id: number; type: 'progress'; done: number; total: number }
+    | { id: number; type: 'progress'; done: number; total: number; batch?: LiveSweepBatch }
     | { id: number; type: 'sweep'; result: SweepResult }
     | { id: number; type: 'detail'; detail: BacktestRunDetail }
     | { id: number; type: 'error'; error: string };
@@ -237,6 +246,10 @@ export function createBacktestWorkerHandler(post: (msg: BacktestWorkerReply) => 
             const collector = createTopKCollector<SweepRunSummary>((r) => r.figures, topK);
             let totalTested = 0;
             let lastProgressAt = 0;
+            let lastCurveAt = 0;
+            let pendingOutcomes: LiveRunOutcome[] = [];
+            let pendingCurves: LiveRunCurveSample[] = [];
+            let bestNetSoFar = -Infinity;
 
             for (let idx = startIdx; idx < endIdx; idx += 1) {
                 const combo = comboAt(idx);
@@ -250,12 +263,49 @@ export function createBacktestWorkerHandler(post: (msg: BacktestWorkerReply) => 
                     const figures = runBacktestFigures(data.raw, out.target, { spec: req.spec, props, start: req.start });
                     collector.add({ index: idx, inputs: combo, figures });
                     totalTested += 1;
+                    pendingOutcomes.push({
+                        net: figures.net,
+                        maxDrawdown: figures.maxDrawdown,
+                        trades: figures.trades,
+                        winRate: figures.winRate,
+                    });
+                    const nowCurve = performance.now();
+                    const isNewLeader = figures.net > bestNetSoFar;
+                    if (isNewLeader) bestNetSoFar = figures.net;
+                    if (doneShouldSample(totalTested, nowCurve - lastCurveAt, isNewLeader)) {
+                        lastCurveAt = nowCurve;
+                        const bt = runBacktest(data.raw, out.target, { spec: req.spec, props, start: req.start });
+                        let curLoss = 0;
+                        let maxLossStreak = 0;
+                        for (const tr of bt.trades) {
+                            if (tr.open) continue;
+                            if ((tr.pnl ?? 0) < 0) {
+                                curLoss += 1;
+                                if (curLoss > maxLossStreak) maxLossStreak = curLoss;
+                            } else if ((tr.pnl ?? 0) > 0) {
+                                curLoss = 0;
+                            }
+                        }
+                        pendingCurves.push({
+                            net: figures.net,
+                            maxDrawdown: figures.maxDrawdown,
+                            winRate: (figures.winRate ?? 0) * 100,
+                            points: resampleNetCurve(bt.equity, props.capital, LIVE_CURVE_STEPS),
+                            maxLossStreak,
+                        });
+                    }
                 }
                 const done = idx - startIdx + 1;
                 const now = performance.now();
                 if (done === 1 || done === sliceLen || now - lastProgressAt >= PROGRESS_INTERVAL_MS) {
                     lastProgressAt = now;
-                    post({ id: req.id, type: 'progress', done, total: sliceLen });
+                    const batch: LiveSweepBatch | undefined =
+                        pendingOutcomes.length || pendingCurves.length
+                            ? { outcomes: pendingOutcomes, ...(pendingCurves.length ? { curves: pendingCurves } : {}) }
+                            : undefined;
+                    pendingOutcomes = [];
+                    pendingCurves = [];
+                    post({ id: req.id, type: 'progress', done, total: sliceLen, ...(batch ? { batch } : {}) });
                 }
             }
 
@@ -279,7 +329,7 @@ export function createBacktestWorkerHandler(post: (msg: BacktestWorkerReply) => 
 
 export interface BacktestRunner {
     schema(source: string): Promise<InputSchema[]>;
-    sweep(req: SweepRequest, onProgress?: (done: number, total: number, workers: number) => void): Promise<SweepResult>;
+    sweep(req: SweepRequest, onProgress?: (done: number, total: number, workers: number, batch?: LiveSweepBatch) => void): Promise<SweepResult>;
     detail(req: DetailRequest): Promise<BacktestRunDetail>;
     /** Immediately terminate every running worker and drop worker memory. */
     cancel(): void;
@@ -454,7 +504,7 @@ export function createBacktestRunner(): BacktestRunner {
                         if (msg.type === 'progress') {
                             slot.barsKey = req.barsKey;
                             resetTimer();
-                            onProgress?.(msg.done, totalCombos, 1);
+                            onProgress?.(msg.done, totalCombos, 1, msg.batch);
                         } else if (msg.type === 'sweep') {
                             slot.barsKey = req.barsKey;
                             done(msg.result);
@@ -506,7 +556,7 @@ export function createBacktestRunner(): BacktestRunner {
                                 resetTimer();
                                 shardDone[w] = msg.done;
                                 const sum = shardDone.reduce((a, b) => a + b, 0);
-                                onProgress?.(sum, totalCombos, workers);
+                                onProgress?.(sum, totalCombos, workers, msg.batch);
                             } else if (msg.type === 'sweep') {
                                 slot.barsKey = req.barsKey;
                                 shardDone[w] = endIndex - startIndex;

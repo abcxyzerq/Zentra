@@ -8,8 +8,6 @@ import { createInput } from '@luxalgo/vela-ui/input';
 import { el } from '../lib/dom';
 import { modal } from '../lib/modal';
 import { SCRIPT_LANGUAGE, ScriptEngine, type SpecLookup } from '../indicators/script/engine';
-import type { AlgoRunner } from '../algo/runner';
-import { chartSymbol } from '../trading/trade-feed';
 import { createCodeEditor } from './code-editor';
 import { confirmDelete, runOnChart, scriptOnChart, SCRIPT_PANEL_ID } from './script-library';
 import { isStrategy, scriptStore, type SavedScript } from './script-store';
@@ -61,11 +59,6 @@ const STYLE = `
 .vs-keys { flex:none; font-size:11px; color:var(--vela-fg-faint, var(--vela-fg-muted)); }
 .vs-stats { padding:6px 10px; border-top:1px solid var(--vela-border); font-size:12px; color:var(--vela-fg-muted); font-variant-numeric:tabular-nums; }
 .vs-stats b { font-weight:500; color:var(--vela-fg-bright); }
-.vs-live:where(:not([hidden])) { display:flex; }
-.vs-live { align-items:center; gap:8px; padding:6px 10px 8px; border-top:1px solid var(--vela-border); }
-.vs-live-text { flex:1; min-width:0; font-size:12px; color:var(--vela-fg-muted); font-variant-numeric:tabular-nums; }
-.vs-live-text[data-kind=error] { color:var(--vela-danger); }
-.vs-live-btn[data-armed] { background:var(--vela-danger); border-color:var(--vela-danger); color:#fff; }
 `;
 
 /** Restores one saved indicator from a layout, or null for an entry that is not one. */
@@ -86,10 +79,9 @@ function savedIndicator(value: unknown): ExternalIndicatorEntry | null {
 /**
  * The Script tab in the right rail: write indicators in JavaScript and add them to the chart in
  * front. Registers the `js` engine for every chart too, so saved layouts reload their scripts;
- * `specOf` gives strategies the symbol details their backtest values trades with, and `algo`,
- * given in the main window only, runs strategies live through the ZentraAlgo Expert Advisor.
+ * `specOf` gives strategies the symbol details their backtest values trades with.
  */
-export function registerScriptPanel(specOf?: SpecLookup, algo?: AlgoRunner): void {
+export function registerScriptPanel(specOf?: SpecLookup): void {
     registerDefaultEngine(SCRIPT_LANGUAGE, () => new ScriptEngine(specOf));
     // The layout keeps each chart's script indicators, with the code they ran.
     registerStatePersistence({
@@ -125,8 +117,6 @@ export function registerScriptPanel(specOf?: SpecLookup, algo?: AlgoRunner): voi
             let chart: Vela | undefined;
             let current: SavedScript;
             let busy = false;
-            /** The Start press waiting for its confirming second press. */
-            let armed: ReturnType<typeof setTimeout> | null = null;
 
             const titleText = el('span', { className: 'vs-title-text' });
             const title = el('button', { type: 'button', className: 'vs-title', ariaLabel: 'Scripts' });
@@ -139,12 +129,8 @@ export function registerScriptPanel(specOf?: SpecLookup, algo?: AlgoRunner): voi
             const backtest = createButton({ text: 'Backtest →', variant: 'ghost', size: 'xs', onClick: () => openBacktest() });
             const keys = el('div', { className: 'vs-keys', textContent: 'Ctrl+S save · Ctrl+Enter run' });
             const stats = el('div', { className: 'vs-stats', hidden: true });
-            const liveText = el('div', { className: 'vs-live-text' });
-            const liveBtn = createButton({ text: 'Start live', variant: 'outline', size: 'xs', className: 'vs-live-btn', onClick: () => toggleLive() });
-            const liveRow = el('div', 'vs-live', liveText, liveBtn.el);
-            liveRow.hidden = !algo;
             body.append(
-                el('div', 'vela-script', el('div', 'vs-head', title, dirty, el('span', 'vs-spacer'), run.el, save.el), editorHost, el('div', 'vs-foot', status, backtest.el, keys), stats, liveRow),
+                el('div', 'vela-script', el('div', 'vs-head', title, dirty, el('span', 'vs-spacer'), run.el, save.el), editorHost, el('div', 'vs-foot', status, backtest.el, keys), stats),
             );
             const editor = createCodeEditor(editorHost, {
                 doc: '',
@@ -179,7 +165,6 @@ export function registerScriptPanel(specOf?: SpecLookup, algo?: AlgoRunner): voi
                 run.setDisabled(!chart || busy);
                 backtest.el.hidden = !isStrategy(text());
                 menu.setItems(menuItems());
-                renderLive();
             };
 
             const menuItems = (): MenuItemDescriptor[] => [
@@ -247,13 +232,13 @@ export function registerScriptPanel(specOf?: SpecLookup, algo?: AlgoRunner): voi
                 editor.markLine(null);
                 setStatus('Running…');
                 render();
-                const { error, updated } = await runOnChart(ctx, current);
+                const { error, updated, cancelled } = await runOnChart(ctx, current);
                 busy = false;
                 if (error) {
                     setStatus(error.message, 'error');
                     const line = /^Line (\d+):/.exec(error.message);
                     if (line) editor.markLine(Number(line[1]));
-                } else setStatus(updated ? 'Updated on the chart.' : 'Added to the chart.');
+                } else setStatus(cancelled ? 'Not added: it would trade live.' : updated ? 'Updated on the chart.' : 'Added to the chart.');
                 render();
                 renderStats();
             };
@@ -289,56 +274,6 @@ export function registerScriptPanel(specOf?: SpecLookup, algo?: AlgoRunner): voi
                 scriptStore.openBacktest(current.id);
             };
 
-            const renderLive = () => {
-                if (!algo) return;
-                const state = algo.list().find((l) => l.strategy.id === current.id);
-                liveBtn.setText(armed ? 'Confirm start' : state ? 'Stop live' : 'Start live');
-                liveBtn.el.toggleAttribute('data-armed', !!armed);
-                liveBtn.setDisabled(!state && !chart);
-                liveRow.hidden = !state && !isStrategy(current.source);
-                liveText.dataset.kind = state?.error ? 'error' : 'info';
-                if (!state) {
-                    liveText.textContent = algo.connected ? 'Not running live.' : 'ZentraAlgo is not connected in MetaTrader 5.';
-                    return;
-                }
-                const s = state.strategy;
-                const sent = state.sent;
-                const wish = !sent ? 'waiting for a closed bar' : sent.want.side === 'flat' || sent.spent ? (sent.spent ? 'flat, waiting for a new signal' : 'flat') : `${sent.want.side} ${sent.want.volume}`;
-                const stale = s.source !== current.source ? ' · edits apply after Stop and Start' : '';
-                liveText.textContent = state.error
-                    ? `Live on ${s.symbol} · ${state.error}`
-                    : `Live on ${s.symbol} ${s.timeframe} · magic ${s.magic} · ${wish}${algo.connected ? '' : ' · EA offline'}${stale}`;
-            };
-            const toggleLive = () => {
-                if (!algo) return;
-                const state = algo.list().find((l) => l.strategy.id === current.id);
-                if (state) {
-                    algo.stop(current.id);
-                    return;
-                }
-                if (!chart) return;
-                // Live trades real money: the first press only arms the button.
-                if (!armed) {
-                    armed = setTimeout(() => {
-                        armed = null;
-                        renderLive();
-                    }, 3000);
-                    renderLive();
-                    return;
-                }
-                clearTimeout(armed);
-                armed = null;
-                algo.start({
-                    id: current.id,
-                    name: current.name,
-                    source: current.source,
-                    symbol: chartSymbol(chart),
-                    timeframe: chart.market.timeframe ?? '60',
-                    magic: algo.freeMagic(),
-                    inputs: scriptOnChart(ctx, current.id)?.inputValues() ?? {},
-                });
-            };
-
             /** A request from the Indicators dialog: a saved script, or a new one with null. */
             const take = (req: { id: string | null } | undefined): boolean => {
                 if (!req) return false;
@@ -357,8 +292,6 @@ export function registerScriptPanel(specOf?: SpecLookup, algo?: AlgoRunner): voi
                     show(scriptStore.get(script.id)!);
                 }
             }
-            // Listen once a script is shown: the runner reports at once, and the first save above reports too.
-            const offAlgo = algo?.on(renderLive);
             const offOpen = scriptStore.onOpen(() => take(scriptStore.takeOpen()));
             const offStore = scriptStore.on(() => {
                 // Deleted (here, in the dialog or in another window): show what is left.
@@ -381,7 +314,6 @@ export function registerScriptPanel(specOf?: SpecLookup, algo?: AlgoRunner): voi
                 },
                 onOpen: () => render(),
                 destroy() {
-                    offAlgo?.();
                     offOpen();
                     offStore();
                     menu.destroy();

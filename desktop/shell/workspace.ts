@@ -13,6 +13,7 @@ import { registerTradePanel } from '../trading/trade-panel';
 import { registerScriptPanel } from './script-panel';
 import { registerScriptLibrary } from './script-library';
 import { registerBacktestPanel } from './backtest-panel';
+import { registerLiveStrategies, setLiveRunner } from './live-strategies';
 import { ALGO_BRIDGE_URL, createAlgoRunner } from '../algo/runner';
 import { notifySystem } from '../lib/notify';
 import { createTradeGuard } from '../trading/guard';
@@ -90,12 +91,11 @@ export async function installChartWindow(opts: ChartWindowOptions): Promise<Char
     };
     registerScriptLibrary();
     registerBacktestPanel(specOf);
-    registerScriptPanel(
-        specOf,
-        // One window runs strategies live, or a pop-out would send every wish twice.
+    registerScriptPanel(specOf);
+    // One window runs strategies live, or a pop-out would send every wish twice.
+    setLiveRunner(
         opts.algo
             ? createAlgoRunner(new Mt5Provider({ url: relayUrl(ALGO_BRIDGE_URL, token), expertAdvisor: 'ZentraAlgo' }), (state, reason) => {
-                  // The panel may be closed while the position stays open: say so outside it too.
                   const text = `${state.strategy.name} on ${state.strategy.symbol} stopped: ${reason}. Its position stays open.`;
                   opts.toast(text, 'error', 10_000);
                   notifySystem('Strategy stopped', text);
@@ -172,6 +172,7 @@ export function buildDesktopWorkspace(host: HTMLElement, win: ChartWindow, opts:
     }
     registerPriceAlerts(workspace, (...args) => (opts.toastOn?.() ?? workspace).toast(...args), () => win.router.live.snapshot?.account);
     registerLiveSpread(workspace, win.router);
+    registerLiveStrategies(workspace, (...args) => workspace.toast(...args));
     installShortcuts(workspace, [...replayShortcuts(workspace), ...(opts.shortcuts ?? [])]);
     installQuickWheel(workspace);
     return workspace;
