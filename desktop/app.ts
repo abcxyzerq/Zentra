@@ -126,6 +126,8 @@ installAgents({
     toast: (message, kind) => toast(message, kind),
 });
 registerShortcutSettings(() => tabs?.all() ?? []);
+// The tabs above were built before these settings sections existed; they show once each tab re-reads them.
+for (const w of tabs.all()) w.refreshActions();
 routeStrayKeys(() => tabs?.active());
 
 let terminalConnected = false;
