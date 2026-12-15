@@ -8,6 +8,18 @@ import type { InputSchema, InputValue, LineLikeKind, LineStyle, OHLCV } from '..
 
 export type Series = Array<number | null>;
 
+/** Other symbols' bars a run may read, keyed by the value of the symbol input that names each. */
+export type ComparisonBars = Record<string, { symbol: string; bars: readonly OHLCV[] }>;
+
+/** Another symbol's bars lined up with the chart's: null where it has no bar at a chart bar's time. */
+export interface ComparisonSeries {
+    readonly symbol: string;
+    readonly open: Series;
+    readonly high: Series;
+    readonly low: Series;
+    readonly close: Series;
+}
+
 export interface ScriptPlot {
     title: string;
     values: Series;
@@ -84,7 +96,7 @@ export class ScriptError extends Error {
 
 const KINDS: readonly LineLikeKind[] = ['line', 'area', 'step', 'histogram', 'columns', 'circles', 'cross'];
 const LINE_STYLES: readonly LineStyle[] = ['solid', 'dashed', 'dotted'];
-const PARAMS = ['indicator', 'strategy', 'target', 'input', 'plot', 'box', 'label', 'ta', 'open', 'high', 'low', 'close', 'volume', 'time', 'hl2', 'hlc3', 'ohlc4'] as const;
+const PARAMS = ['indicator', 'strategy', 'target', 'input', 'plot', 'box', 'label', 'ta', 'open', 'high', 'low', 'close', 'volume', 'time', 'hl2', 'hlc3', 'ohlc4', 'symbolBars'] as const;
 
 const num = (v: number | null | undefined): number | null => (v == null || !Number.isFinite(v) ? null : v);
 const at = (x: Series | number, i: number): number | null => (typeof x === 'number' ? num(x) : num(x[i]));
@@ -293,6 +305,7 @@ export function createTa(bars: readonly OHLCV[]) {
 
 function inputType(defval: unknown, type: unknown): InputSchema['type'] {
     if (type === 'color') return 'color';
+    if (type === 'symbol' && typeof defval === 'string') return 'symbol';
     if (typeof defval === 'boolean') return 'bool';
     if (typeof defval === 'string') return 'string';
     if (typeof defval === 'number') return Number.isInteger(defval) ? 'int' : 'float';
@@ -332,9 +345,30 @@ export interface PreparedBars {
     readonly hl2: number[];
     readonly hlc3: number[];
     readonly ohlc4: number[];
+    readonly comparisons: ReadonlyMap<string, ComparisonSeries>;
 }
 
-export function prepareBars(bars: readonly OHLCV[]): PreparedBars {
+/** Lines `other` up with the chart's bar times; both run oldest first. */
+function alignTo(time: readonly number[], symbol: string, other: readonly OHLCV[]): ComparisonSeries {
+    const n = time.length;
+    const open: Series = new Array<number | null>(n).fill(null);
+    const high: Series = new Array<number | null>(n).fill(null);
+    const low: Series = new Array<number | null>(n).fill(null);
+    const close: Series = new Array<number | null>(n).fill(null);
+    let j = 0;
+    for (let i = 0; i < n; i += 1) {
+        while (j < other.length && other[j]!.time < time[i]!) j += 1;
+        const b = other[j];
+        if (!b || b.time !== time[i]) continue;
+        open[i] = b.open;
+        high[i] = b.high;
+        low[i] = b.low;
+        close[i] = b.close;
+    }
+    return { symbol, open, high, low, close };
+}
+
+export function prepareBars(bars: readonly OHLCV[], comparisons: ComparisonBars = {}): PreparedBars {
     const n = bars.length;
     const open = new Array<number>(n);
     const high = new Array<number>(n);
@@ -357,7 +391,8 @@ export function prepareBars(bars: readonly OHLCV[]): PreparedBars {
         hlc3[i] = (b.high + b.low + b.close) / 3;
         ohlc4[i] = (b.open + b.high + b.low + b.close) / 4;
     }
-    return { bars, ta: createTa(bars), open, high, low, close, volume, time, hl2, hlc3, ohlc4 };
+    const aligned = new Map(Object.entries(comparisons).map(([key, c]) => [key, alignTo(time, c.symbol, c.bars)]));
+    return { bars, ta: createTa(bars), open, high, low, close, volume, time, hl2, hlc3, ohlc4, comparisons: aligned };
 }
 
 export interface RunScriptOptions {
@@ -475,6 +510,15 @@ export function runPreparedScript(
             size: LABEL_SIZES.find((v) => v === o.size) ?? 'small',
         });
     };
+    const symbolBars = (key: unknown): ComparisonSeries => {
+        const k = typeof key === 'string' ? key : '';
+        const found = prepared.comparisons.get(k);
+        if (found) return found;
+        // Reading the inputs runs over no bars and loads no symbol.
+        if (!bars.length) return { symbol: k, open: [], high: [], low: [], close: [] };
+        if (!k) throw new Error('symbolBars(): no comparison symbol. Set the symbol input: this chart symbol has no usual pair.');
+        throw new Error(`symbolBars("${k}"): no bars loaded. Pass the value of a symbol input, input(key, '', { type: 'symbol' }); live trading does not load other symbols yet.`);
+    };
     try {
         fn(
             indicator,
@@ -494,6 +538,7 @@ export function runPreparedScript(
             prepared.hl2,
             prepared.hlc3,
             prepared.ohlc4,
+            symbolBars,
         );
     } catch (err) {
         if (tolerant) return result;
@@ -507,6 +552,6 @@ export function runPreparedScript(
  * {@link ScriptError}; with `tolerant`, a runtime error returns what the script declared up to
  * that point instead (how `prepare` reads a script's inputs on empty series).
  */
-export function runScript(source: string, bars: readonly OHLCV[], overrides: Record<string, InputValue> = {}, tolerant = false): ScriptResult {
-    return runPreparedScript(compileScript(source), prepareBars(bars), overrides, { tolerant });
+export function runScript(source: string, bars: readonly OHLCV[], overrides: Record<string, InputValue> = {}, tolerant = false, comparisons: ComparisonBars = {}): ScriptResult {
+    return runPreparedScript(compileScript(source), prepareBars(bars, comparisons), overrides, { tolerant });
 }

@@ -99,6 +99,54 @@ describe('script tools', () => {
         expect(json(await call(h.env, 'read_script', { id })).source).toBe(IND);
         expect((await call(h.env, 'read_script', { id: 'zz' })).isError).toBe(true);
     });
+    describe('per-session ownership', () => {
+        const as = async (env: ToolEnv, session: string | undefined, name: string, args: Record<string, unknown> = {}) =>
+            (await handleRequest(scriptTools, env, 'tools/call', { name, arguments: args }, session ? { session } : {})) as Awaited<ReturnType<typeof call>>;
+
+        it('a script is mine only for the session that created it', async () => {
+            const h = harness();
+            const { id } = json(await as(h.env, 'A', 'save_script', { name: 'S', source: IND }));
+            expect(h.scripts.get(id)!.owner).toBe('A');
+            expect(json(await as(h.env, 'A', 'list_scripts'))[0].mine).toBe(true);
+            expect(json(await as(h.env, 'B', 'list_scripts'))[0].mine).toBe(false);
+        });
+        it("save_script copies another session's script and leaves it as it is", async () => {
+            const h = harness();
+            const { id } = json(await as(h.env, 'A', 'save_script', { name: 'S', source: IND }));
+            const r = json(await as(h.env, 'B', 'save_script', { id, source: 'return 2;' }));
+            expect(r.id).not.toBe(id);
+            expect(h.scripts.get(id)).toMatchObject({ source: IND, owner: 'A' });
+            expect(h.scripts.get(r.id)).toMatchObject({ name: 'S (agent)', owner: 'B' });
+        });
+        it("delete_script refuses another session's script", async () => {
+            const h = harness();
+            const { id } = json(await as(h.env, 'A', 'save_script', { name: 'S', source: IND }));
+            const r = await as(h.env, 'B', 'delete_script', { id });
+            expect(r.isError).toBe(true);
+            expect(r.content[0]!.text).toBe('another agent wrote this script; it cannot be deleted');
+            await as(h.env, 'A', 'delete_script', { id });
+            expect(h.scripts.get(id)).toBeUndefined();
+        });
+        it('an agent script without an owner stays editable by every session and keeps no owner', async () => {
+            const h = harness();
+            h.scripts.save({ id: 'old', name: 'Old', source: IND }, 'agent');
+            expect(json(await as(h.env, 'B', 'save_script', { id: 'old', source: 'return 2;' })).id).toBe('old');
+            expect(h.scripts.get('old')!.owner).toBeUndefined();
+            expect(json(await as(h.env, 'C', 'list_scripts'))[0].mine).toBe(true);
+        });
+        it('a user script is never mine', async () => {
+            const h = harness();
+            h.scripts.save({ id: 'u', name: 'Mine', source: IND });
+            expect(json(await as(h.env, 'A', 'list_scripts'))[0].mine).toBe(false);
+            expect(json(await call(h.env, 'list_scripts'))[0].mine).toBe(false);
+        });
+        it('a user save clears the owner', () => {
+            const h = harness();
+            h.scripts.save({ id: 's', name: 'S', source: IND }, 'agent', 'A');
+            h.scripts.save({ ...h.scripts.get('s')!, source: 'edited' });
+            expect(h.scripts.get('s')!.owner).toBeUndefined();
+        });
+    });
     it('run_script adds the script to the cell and returns its indicator summary', async () => {
         const h = harness();
         const { id } = json(await call(h.env, 'save_script', { name: 'A', source: IND }));

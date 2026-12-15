@@ -179,9 +179,11 @@ describe('backtest worker handler', () => {
         expect(replies[0]).toMatchObject({ id: 2, type: 'error', error: expect.stringMatching(/no longer cached/) });
     });
 
-    it('sharded lazy sweeps merge identically to a single-worker sweep and adapt worker count to bar size', () => {
+    it('sharded lazy sweeps merge identically to a single-worker sweep and adapt worker count to bar size', async () => {
         expect(chooseWorkerCount(4, 5_000, 16)).toBe(1);
+        expect(chooseWorkerCount(200, 10_000, 24)).toBe(6);
         expect(chooseWorkerCount(200, 10_000, 16)).toBe(4);
+        expect(chooseWorkerCount(200, 10_000, 4)).toBe(1);
         expect(chooseWorkerCount(200, 100_000, 16)).toBe(2);
         expect(chooseWorkerCount(200, 200_000, 16)).toBe(1);
 
@@ -214,6 +216,35 @@ describe('backtest worker handler', () => {
         const single = singleReplies.find((r) => r.type === 'sweep');
         if (!single || single.type !== 'sweep') throw new Error('expected single sweep');
         expect(single.result.totalTested).toBe(30);
+
+        // A worker held to a duty share rests between runs and still sweeps to the same result.
+        const restedReplies: BacktestWorkerReply[] = [];
+        const realNow = performance.now.bind(performance);
+        let clock = 0;
+        performance.now = () => (clock += 50);
+        const rested = createBacktestWorkerHandler((m) => restedReplies.push(m), 0.75)({
+            id: 1,
+            type: 'sweep',
+            source: SRC,
+            name: 'MA cross',
+            barsKey: 'k',
+            bars,
+            base: { fast: 5, slow: 12 },
+            axes,
+            topK: 5,
+            spec,
+            propValues: {},
+            start,
+            symbol: 'EURUSD',
+            rankBy: 'net',
+            curvePoints: 50,
+        });
+        performance.now = realNow;
+        expect(restedReplies.some((r) => r.type === 'sweep')).toBe(false);
+        await rested;
+        const restedDone = restedReplies.find((r) => r.type === 'sweep');
+        if (!restedDone || restedDone.type !== 'sweep') throw new Error('expected rested sweep');
+        expect(restedDone.result.runs).toEqual(single.result.runs);
 
         // Run the same 30 combinations across 3 independent worker shards [0..10), [10..20), [20..30)
         const shardRuns = [];
@@ -256,5 +287,53 @@ describe('backtest worker handler', () => {
                 .map((r) => r.index);
             expect(mergedTop).toEqual(expectedTop);
         }
+    });
+});
+
+describe('sweep with an out-of-sample split', () => {
+    it('ranks on the in-sample part and returns every combination’s split figures', () => {
+        const bars = makeBars(300);
+        const spec = fallbackSpec('EURUSD', bars);
+        const start = bars[40]!.time;
+        const split = bars[200]!.time;
+        const axes: SweepAxis[] = [
+            { kind: 'range', key: 'fast', from: 3, to: 6, step: 1, type: 'int' },
+            { kind: 'range', key: 'slow', from: 10, to: 14, step: 2, type: 'int' },
+        ];
+        const replies: BacktestWorkerReply[] = [];
+        createBacktestWorkerHandler((m) => replies.push(m))({
+            id: 1,
+            type: 'sweep',
+            source: SRC,
+            name: 'MA cross',
+            barsKey: 'k',
+            bars,
+            base: { fast: 5, slow: 12 },
+            axes,
+            topK: 3,
+            spec,
+            propValues: {},
+            start,
+            symbol: 'EURUSD',
+            rankBy: 'net',
+            curvePoints: 50,
+            split,
+        });
+        const done = replies.find((r) => r.type === 'sweep');
+        if (!done || done.type !== 'sweep') throw new Error('expected a sweep result');
+        const { splitStats, runs, detail } = done.result;
+        // 4 × 3 combinations, four numbers each, every one filled in.
+        expect(splitStats).toHaveLength(12 * 4);
+        expect([...splitStats!].every((v) => !Number.isNaN(v))).toBe(true);
+        for (const r of runs) {
+            const o = r.index * 4;
+            expect(r.figures.split).toBeDefined();
+            expect(splitStats![o]).toBeCloseTo(r.figures.split!.is.net, 8);
+            expect(splitStats![o + 1]).toBe(r.figures.split!.is.trades);
+            expect(splitStats![o + 2]).toBeCloseTo(r.figures.split!.oos.net, 8);
+        }
+        // The detail run is the best one in sample, not over the whole range.
+        const bestIs = Math.max(...Array.from({ length: 12 }, (_, i) => splitStats![i * 4]!));
+        expect(runs.find((r) => r.index === detail!.index)!.figures.split!.is.net).toBeCloseTo(bestIs, 8);
     });
 });

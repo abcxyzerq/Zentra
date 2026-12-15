@@ -16,13 +16,21 @@ const scriptOf = (env: ToolEnv, id: unknown): SavedScript => {
 };
 const idProp = { id: { type: 'string', description: 'Script id from list_scripts.' } } as const;
 
+/** Whether the agent calling with `session` may update or delete `s` in place. */
+export function canEdit(s: SavedScript, session: string | undefined): boolean {
+    return s.author === 'agent' && (s.owner === undefined || s.owner === session);
+}
+
 export const scriptTools: AgentTool[] = [
     {
         name: 'list_scripts',
-        description: 'List the saved scripts: id, name, kind (indicator or strategy), author (user or agent) and when each was last saved.',
+        description:
+            'List the saved scripts: id, name, kind (indicator or strategy), author (user or agent), mine (true when this connection may update or delete it) and when each was last saved.',
         inputSchema: { type: 'object', properties: {} },
-        async run(_params, env) {
-            return env.scripts.list().map((s) => ({ id: s.id, name: s.name, kind: kindOf(s.source), author: s.author ?? 'user', updatedAt: s.updatedAt }));
+        async run(_params, env, session) {
+            return env.scripts
+                .list()
+                .map((s) => ({ id: s.id, name: s.name, kind: kindOf(s.source), author: s.author ?? 'user', mine: canEdit(s, session), updatedAt: s.updatedAt }));
         },
     },
     {
@@ -37,18 +45,19 @@ export const scriptTools: AgentTool[] = [
     {
         name: 'save_script',
         description:
-            'Save a script. Without id, creates a new one. With the id of a script an agent wrote, updates it. With the id of a script the user wrote (or one the user has an unsaved draft of), saves a copy named "<name> (agent)" and returns its id: the original stays as it is. Returns the id, the kind and a syntax check.',
+            'Save a script. Without id, creates a new one. With the id of a script this connection may edit (mine in list_scripts), updates it. With the id of any other script (the user\'s, another agent\'s, or one the user has an unsaved draft of), saves a copy named "<name> (agent)" and returns its id: the original stays as it is. Returns the id, the kind and a syntax check.',
         mutates: true,
         inputSchema: { type: 'object', properties: { ...idProp, name: { type: 'string' }, source: { type: 'string' } }, required: ['source'] },
-        async run(params, env) {
+        async run(params, env, session) {
             const source = str(params.source, 'source');
             const name = typeof params.name === 'string' && params.name !== '' ? params.name : undefined;
             const old = params.id === undefined ? undefined : scriptOf(env, params.id);
-            const inPlace = !old || (old.author === 'agent' && env.scripts.draft(old.id) === undefined);
+            const inPlace = !old || (canEdit(old, session) && env.scripts.draft(old.id) === undefined);
             const script: SavedScript = inPlace
                 ? { id: old?.id ?? crypto.randomUUID(), name: name ?? old?.name ?? 'Untitled script', source }
                 : { id: crypto.randomUUID(), name: name ?? `${old.name} (agent)`, source };
-            env.scripts.save(script, 'agent');
+            // An update keeps the script's owner, so a script from before sessions stays shared.
+            env.scripts.save(script, 'agent', inPlace && old ? old.owner : session);
             let syntax: { ok: true } | { ok: false; message: string; line?: number };
             try {
                 compileScript(source);
@@ -62,12 +71,13 @@ export const scriptTools: AgentTool[] = [
     },
     {
         name: 'delete_script',
-        description: 'Delete a saved script. Only scripts an agent wrote can be deleted.',
+        description: 'Delete a saved script. Only scripts this connection may edit (mine in list_scripts) can be deleted.',
         mutates: true,
         inputSchema: { type: 'object', properties: idProp, required: ['id'] },
-        async run(params, env) {
+        async run(params, env, session) {
             const s = scriptOf(env, params.id);
             if (s.author !== 'agent') throw new Error('only scripts an agent wrote can be deleted');
+            if (!canEdit(s, session)) throw new Error('another agent wrote this script; it cannot be deleted');
             if (env.scripts.draft(s.id) !== undefined) throw new Error('the user is editing this script; it cannot be deleted');
             env.scripts.remove(s.id);
             return { removed: s.id };

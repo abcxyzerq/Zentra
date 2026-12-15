@@ -2,6 +2,8 @@ import type { InputValue, OHLCV } from '../../src/plugin';
 import type { DataControl } from '../../src/core/DataControl';
 import { timeframeToMs } from '../../src/data/timeframe';
 import { fallbackSpec, type createScriptRunner, type SpecLookup } from '../indicators/script/engine';
+import { comparisonKeys, loadComparisons } from '../indicators/script/comparison';
+import type { ComparisonBars } from '../indicators/script/runtime';
 import { runBacktest, type BacktestResult } from './backtest';
 import { backtestReport, type BacktestReport } from './backtest-report';
 import { strategyProps, type StrategyProps } from './properties';
@@ -15,6 +17,8 @@ export interface BarCache {
     key: string;
     at: number;
     list: OHLCV[];
+    /** The other symbols the last run compared against, for the same range. */
+    comparisons?: { key: string; bars: ComparisonBars };
 }
 
 const isoDay = (t: number): string => new Date(t).toISOString().slice(0, 10);
@@ -53,7 +57,23 @@ export async function backtestStrategy(o: BacktestOptions): Promise<{ result: Ba
     const loaded = cached.list;
     const traded = loaded.filter((b) => b.time >= from).length;
     if (!traded) throw new Error(`No ${symbol} bars between ${shortDate(from)} and ${shortDate(to)}.`);
-    const out = await o.runner.run(o.source, loaded, o.inputs);
+    // Only a script that calls symbolBars() reads other symbols: the rest skip reading the inputs first.
+    const keys = /\bsymbolBars\b/.test(o.source) ? comparisonKeys((await o.runner.run(o.source, [], {}, true)).inputs, o.inputs) : [];
+    let comparisons: ComparisonBars | undefined;
+    if (keys.length) {
+        const cmpKey = keys.join(',');
+        if (cached.comparisons?.key !== cmpKey) {
+            const fetch = async (sym: string): Promise<OHLCV[]> => {
+                const r = o.data.resolve(sym);
+                const p = r && o.data.providerInstance(r.provider);
+                if (!r || !p) throw new Error(`No data provider serves ${sym}.`);
+                return (await p.getBars(r.ticker, tf, { from: from - WARM_UP_BARS * step, to })).filter((b) => b.time <= to);
+            };
+            cached.comparisons = { key: cmpKey, bars: await loadComparisons(keys, symbol, fetch) };
+        }
+        comparisons = cached.comparisons.bars;
+    }
+    const out = await o.runner.run(o.source, loaded, o.inputs, false, comparisons);
     if (!out.target || !out.strategy) throw new Error(`${o.name || 'This script'} is not a strategy: it never calls target().`);
     const spec = (await o.specOf?.(symbol).catch(() => undefined)) ?? fallbackSpec(symbol, loaded);
     const props = strategyProps(o.propValues, out.strategy.volume);

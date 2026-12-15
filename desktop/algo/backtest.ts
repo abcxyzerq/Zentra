@@ -18,6 +18,8 @@ export interface BacktestOptions {
     /** The first bar time to trade: earlier bars only warm the script's values up, and a wish
      *  they made is not traded (the strategy waits for its next signal). Equity starts here. */
     start?: number;
+    /** The out-of-sample split: trades opened from this time on are scored apart from the earlier ones. */
+    split?: number;
 }
 
 export interface TradeExcursion {
@@ -44,6 +46,8 @@ export interface BacktestResult {
     costs: number;
     /** Per closed trade (`trade.id`): MFE, MAE, bar duration, commission, and exit reason. */
     tradeMeta?: Record<string, TradeExcursion>;
+    /** In-sample and out-of-sample figures, when {@link BacktestOptions.split} is set. */
+    split?: RunFigures['split'];
 }
 
 const sideOf = (t: { side: 'buy' | 'sell' }): 'long' | 'short' => (t.side === 'buy' ? 'long' : 'short');
@@ -92,6 +96,10 @@ function simulate(bars: readonly OHLCV[], target: ScriptTarget, opts: BacktestOp
     let filled: number | null = null;
     let peak = props.capital;
     let maxDrawdown = 0;
+    const split = opts.split ?? Infinity;
+    let splitDrawdown = 0;
+    let oosPeak = -Infinity;
+    let oosDrawdown = 0;
     const openBar: OHLCV = { time: 0, open: 0, high: 0, low: 0, close: 0, volume: 0 };
 
     for (let i = 0; i < bars.length; i += 1) {
@@ -122,6 +130,13 @@ function simulate(bars: readonly OHLCV[], target: ScriptTarget, opts: BacktestOp
                         for (const p of held) account.closePosition(p.ticket);
                     } else if (action.kind === 'open') {
                         const volume = sizeOf(action.side, action.volume, action.sl);
+                        // An account short of margin refuses on every bar; checking first spares a thrown error each time.
+                        const q = account.quote(symbol)!;
+                        const refusal = account.marginRefusal(symbol, volume, action.side === 'long' ? q.ask + slip : q.bid - slip);
+                        if (refusal) {
+                            refused.push({ time: bar.time, reason: refusal });
+                            break;
+                        }
                         account.place({ symbol, type: action.side === 'long' ? 'buy' : 'sell', volume, sl: action.sl, tp: action.tp });
                         filled = want.since;
                     } else {
@@ -139,12 +154,22 @@ function simulate(bars: readonly OHLCV[], target: ScriptTarget, opts: BacktestOp
         if (eq > peak) peak = eq;
         const fall = peak - eq;
         if (fall > maxDrawdown) maxDrawdown = fall;
+        // Each side of the split measures its own drawdown: the out-of-sample one from the split's equity.
+        if (bar.time < split) splitDrawdown = maxDrawdown;
+        else {
+            if (eq > oosPeak) oosPeak = eq;
+            if (oosPeak - eq > oosDrawdown) oosDrawdown = oosPeak - eq;
+        }
         if (recordCurve) {
             equity.push(eq);
             equityTime.push(bar.time);
         }
     }
-    return { account, symbol, equity, equityTime, maxDrawdown, refused };
+    const splitFigures: RunFigures['split'] =
+        opts.split === undefined
+            ? undefined
+            : { is: figuresOf(account.history, splitDrawdown, -Infinity, split), oos: figuresOf(account.history, oosDrawdown, split, Infinity) };
+    return { account, symbol, equity, equityTime, maxDrawdown, refused, splitFigures };
 }
 
 /**
@@ -152,12 +177,56 @@ function simulate(bars: readonly OHLCV[], target: ScriptTarget, opts: BacktestOp
  * trade objects. Matches {@link backtestReport}'s figures for every combination of a sweep.
  */
 export function runBacktestFigures(bars: readonly OHLCV[], target: ScriptTarget, opts: BacktestOptions): RunFigures {
-    const { account, maxDrawdown } = simulate(bars, target, opts, false);
+    const { account, maxDrawdown, splitFigures } = simulate(bars, target, opts, false);
+    return withSplit(figuresOf(account.history, maxDrawdown), splitFigures);
+}
+
+const withSplit = (f: RunFigures, split: RunFigures['split']): RunFigures => (split ? { ...f, split } : f);
+
+/**
+ * Net P&L of the closed trades at `steps` evenly spaced times from `from` to `to`: a step curve
+ * that moves as trades close. `history` is in closing order; the last point counts every trade.
+ */
+export function closedPnlCurve(history: ReadonlyArray<{ closeTime: number; profit: number }>, from: number, to: number, steps: number): number[] {
+    const out = new Array<number>(steps);
+    let k = 0;
+    let sum = 0;
+    for (let i = 0; i < steps; i += 1) {
+        const t = i === steps - 1 ? Infinity : from + ((to - from) * i) / Math.max(1, steps - 1);
+        while (k < history.length && history[k]!.closeTime <= t) sum += history[k++]!.profit;
+        out[i] = sum;
+    }
+    return out;
+}
+
+/** {@link runBacktestFigures} plus the run's {@link closedPnlCurve} and longest losing streak, at no extra simulation. */
+export function runBacktestSweepRun(
+    bars: readonly OHLCV[],
+    target: ScriptTarget,
+    opts: BacktestOptions,
+    steps: number,
+): { figures: RunFigures; curve: number[]; maxLossStreak: number } {
+    const { account, maxDrawdown, splitFigures } = simulate(bars, target, opts, false);
+    const history = account.history;
+    let streak = 0;
+    let maxLossStreak = 0;
+    for (const t of history) {
+        if (t.profit < 0) maxLossStreak = Math.max(maxLossStreak, (streak += 1));
+        else if (t.profit > 0) streak = 0;
+    }
+    const from = Math.max(opts.start ?? -Infinity, bars[0]?.time ?? 0);
+    const to = bars[bars.length - 1]?.time ?? from;
+    return { figures: withSplit(figuresOf(history, maxDrawdown), splitFigures), curve: closedPnlCurve(history, from, to, steps), maxLossStreak };
+}
+
+/** The figures of the trades opened in `[from, to)`. */
+function figuresOf(history: PaperAccount['history'], maxDrawdown: number, from = -Infinity, to = Infinity): RunFigures {
     let trades = 0;
     let wins = 0;
     let grossWin = 0;
     let grossLoss = 0;
-    for (const t of account.history) {
+    for (const t of history) {
+        if (t.openTime < from || t.openTime >= to) continue;
         trades += 1;
         if (t.profit > 0) {
             wins += 1;
@@ -176,7 +245,7 @@ export function runBacktestFigures(bars: readonly OHLCV[], target: ScriptTarget,
 }
 
 export function runBacktest(bars: readonly OHLCV[], target: ScriptTarget, opts: BacktestOptions): BacktestResult {
-    const { account, symbol, equity, equityTime, refused } = simulate(bars, target, opts, true);
+    const { account, symbol, equity, equityTime, refused, splitFigures } = simulate(bars, target, opts, true);
 
     const symbolHistory = account.history.filter((t) => t.symbol === symbol);
     const trades = symbolHistory.map(tradeOf);
@@ -222,5 +291,5 @@ export function runBacktest(bars: readonly OHLCV[], target: ScriptTarget, opts: 
         initialCapital: account.startBalance,
     };
     const costs = account.history.reduce((sum, t) => sum + (t.commission ?? 0), 0);
-    return { stats, state, executions, trades, equity, equityTime, refused, costs, tradeMeta };
+    return { stats, state, executions, trades, equity, equityTime, refused, costs, tradeMeta, ...(splitFigures ? { split: splitFigures } : {}) };
 }

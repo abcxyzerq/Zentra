@@ -35,6 +35,19 @@ plot(ta.ema(close, length), 'EMA', { color: '#f0b90b', width: 2 });
 
 Custom series are arrays of numbers with one entry per bar. Use `null` or `NaN` to leave a gap on bars with no value.
 
+## `symbolBars(symbol)`
+
+Returns another symbol's prices, lined up with the chart's bars: `{ symbol, open, high, low, close }`, each an array with one entry per chart bar and `null` where that symbol has no bar at the bar's time. `symbol` is the resolved name, such as `'SP500'`.
+
+Pass the value of a symbol input, so Zentra knows to load it:
+
+```js
+const other = symbolBars(input('cmp', '', { type: 'symbol', title: 'Comparison symbol' }));
+const leads = close.map((c, i) => (other.close[i] == null ? null : c / other.close[i]));
+```
+
+An empty value reads the chart symbol's usual pair: NAS100 and SP500, US30 with SP500, XAUUSD and XAGUSD, EURUSD and GBPUSD, BTC and ETH. The other symbol loads over the same range and timeframe as the chart, on charts and in backtests. A strategy that calls `symbolBars()` does not run live yet: it stops with an error saying so.
+
 ## `indicator(title, options)`
 
 | Option | Meaning | Default |
@@ -59,6 +72,7 @@ Returns the user's chosen value from the indicator settings dialog, or `default`
 | `min`, `max`, `step` | Bounds and step size for numeric inputs |
 | `options` | Array of strings for a dropdown |
 | `type: 'color'` | Color picker (use a CSS color as the default, e.g. `'#2962ff'`) |
+| `type: 'symbol'` | Symbol picker (use a string as the default; `''` means the chart symbol's usual pair). Pass its value to `symbolBars()` |
 | `group` | Groups inputs under a section heading |
 | `tooltip` | Help text shown next to the input |
 
@@ -171,4 +185,4 @@ To trade with a script, start with `strategy()` and call `target()`. See [Algo t
 
 ## Errors and limits
 
-If a script throws an error, the **Script** tab shows the message and highlights the failing line in the editor. Scripts that take longer than 5 seconds are stopped automatically so they never freeze Zentra. Scripts run off the main chart thread and can only read the chart's own symbol and timeframe.
+If a script throws an error, the **Script** tab shows the message and highlights the failing line in the editor. Scripts that take longer than 5 seconds are stopped automatically so they never freeze Zentra. Scripts run off the main chart thread and read the chart's own timeframe, its symbol and the symbols named by their symbol inputs.

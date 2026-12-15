@@ -3,6 +3,7 @@
 mod agent;
 mod journal;
 mod mt5_bridge;
+mod power;
 mod token;
 
 use std::{fs, io::ErrorKind, path::PathBuf};
@@ -106,6 +107,7 @@ fn main() {
             news_calendar,
             notify,
             relay_token,
+            power::power_saving,
             agent::agent_enable,
             agent::agent_token,
             agent::agent_token_reset,
@@ -115,9 +117,9 @@ fn main() {
         .setup(move |app| {
             use tauri::Emitter;
             let handle = app.handle().clone();
-            app.manage(agent::AgentServer::new(Box::new(move |id, method, params| {
+            app.manage(agent::AgentServer::new(Box::new(move |id, method, params, session| {
                 handle
-                    .emit_to("main", "agent://request", serde_json::json!({"id": id, "method": method, "params": params}))
+                    .emit_to("main", "agent://request", serde_json::json!({"id": id, "method": method, "params": params, "session": session}))
                     .map_err(|_| "Zentra window not available".to_string())
             })));
             tauri::async_runtime::spawn(mt5_bridge::run(mt5_bridge::Config::from_env(relay.clone())));

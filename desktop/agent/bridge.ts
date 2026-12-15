@@ -57,6 +57,8 @@ function budgetMs(name: string, args: Record<string, unknown>): number {
 interface RequestOrigin {
     arrivedAt?: number;
     alive?: () => boolean;
+    /** The caller's MCP session id. */
+    session?: string;
 }
 
 async function runTool(tool: AgentTool, args: unknown, env: ToolEnv, origin: RequestOrigin): Promise<ToolResult> {
@@ -73,7 +75,7 @@ async function runTool(tool: AgentTool, args: unknown, env: ToolEnv, origin: Req
             timer = setTimeout(() => reject(new Error('Zentra did not answer in time')), left);
         });
         try {
-            const out = await Promise.race([tool.run(args as Record<string, unknown>, env), timeout]);
+            const out = await Promise.race([tool.run(args as Record<string, unknown>, env, origin.session), timeout]);
             return isToolResult(out) ? out : textResult(JSON.stringify(out) ?? 'null');
         } catch (e) {
             return textResult(e instanceof Error ? e.message : String(e), true);
@@ -107,6 +109,7 @@ interface AgentRequest {
     id: number;
     method: string;
     params: unknown;
+    session?: string | null;
 }
 
 /** Listens for the shell's `agent://request` events and replies through `agent_reply`. */
@@ -115,8 +118,8 @@ export function installAgentBridge(tools: readonly AgentTool[], env: ToolEnv): (
     if (!t?.event) return () => {};
     const { invoke } = t.core;
     let alive = true;
-    const unlisten = t.event.listen<AgentRequest>('agent://request', ({ payload: { id, method, params } }) => {
-        handleRequest(tools, env, method, params, { arrivedAt: Date.now(), alive: () => alive }).then(
+    const unlisten = t.event.listen<AgentRequest>('agent://request', ({ payload: { id, method, params, session } }) => {
+        handleRequest(tools, env, method, params, { arrivedAt: Date.now(), alive: () => alive, ...(session ? { session } : {}) }).then(
             (result) => void invoke('agent_reply', { id, result }).catch(() => {}),
             (e) => void invoke('agent_reply', { id, error: e instanceof Error ? e.message : String(e) }).catch(() => {}),
         );

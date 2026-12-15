@@ -22,6 +22,7 @@ Click the **Agent** chip to copy this command with your token already filled in.
 - Default timeout is 30 s (`perf_sample` adds `durationMs`; `backtest` allows up to 600 s).
 - Mutating calls run sequentially in arrival order.
 - User scripts are never overwritten or deleted: calling `save_script` on a user script creates a copy named `"<name> (agent)"`.
+- Each connection gets its own session on `initialize` (the `Mcp-Session-Id` header). A script belongs to the session that created it: other agents can read and backtest it, but `save_script` gives them a copy and `delete_script` refuses. Scripts created before sessions existed stay editable by every agent.
 
 ## Tools
 
@@ -178,7 +179,7 @@ Open or close a right-sidebar panel by ID (see `get_state`). Requests for the Tr
 
 ### `list_scripts`
 
-List saved scripts with `id`, `name`, `kind` (`indicator` or `strategy`), `author` (`user` or `agent`), and last-saved timestamp.
+List saved scripts with `id`, `name`, `kind` (`indicator` or `strategy`), `author` (`user` or `agent`), `mine` (whether this connection can update or delete it), and last-saved timestamp.
 
 No parameters.
 
@@ -190,7 +191,7 @@ Read a saved script's name, kind, and source code.
 
 ### `save_script`
 
-Create or update a script. Omit `id` to create a new script. Passing a user script's ID (or one with unsaved user edits) creates a copy named `"<name> (agent)"` instead of overwriting the original. Returns the script ID, kind, and syntax check result.
+Create or update a script. Omit `id` to create a new script. Passing the ID of a script this connection does not own (a user script, another agent's script, or one with unsaved user edits) creates a copy named `"<name> (agent)"` instead of overwriting the original. Returns the script ID, kind, and syntax check result.
 
 - `id` (string): Script ID from `list_scripts`.
 - `name` (string)
@@ -198,7 +199,7 @@ Create or update a script. Omit `id` to create a new script. Passing a user scri
 
 ### `delete_script`
 
-Delete a saved script. Only scripts authored by an agent can be deleted.
+Delete a saved script. Only scripts this connection owns (`mine` in `list_scripts`) can be deleted.
 
 - `id` (string, required): Script ID from `list_scripts`.
 

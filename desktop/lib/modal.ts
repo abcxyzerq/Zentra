@@ -15,7 +15,9 @@ export function modal(
     dialog = new Dialog({
         host,
         title,
-        modal: true,
+        // A modal machine locks pointer events on the body, so a select list portaled out of
+        // the body never takes its click; the backdrop still blocks the page.
+        modal: false,
         content: (el) => {
             el.style.cssText = 'display:flex;flex-direction:column;gap:8px;min-width:300px;';
             el.append(...body);

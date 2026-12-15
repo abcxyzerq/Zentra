@@ -43,5 +43,6 @@ export interface AgentTool {
     inputSchema: JsonSchema;
     /** Mutating tools run one at a time, in call order. */
     mutates?: boolean;
-    run(params: Record<string, unknown>, env: ToolEnv): Promise<unknown>;
+    /** `session` tells one connected agent from another; absent when the client sent none. */
+    run(params: Record<string, unknown>, env: ToolEnv, session?: string): Promise<unknown>;
 }

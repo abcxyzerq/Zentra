@@ -5,11 +5,13 @@
  * flat even across tens of thousands of runs, and terminates every worker immediately on Stop.
  */
 import type { InputSchema, InputValue, OHLCV } from '../../src/plugin';
-import { compileScript, prepareBars, runPreparedScript, runScript, type PreparedBars } from '../indicators/script/runtime';
+import { compileScript, prepareBars, runPreparedScript, runScript, type ComparisonBars, type PreparedBars } from '../indicators/script/runtime';
+import { tauri } from '../lib/tauri';
 import type { PaperSpec } from '../replay/paper';
-import { runBacktest, runBacktestFigures } from './backtest';
+import { runBacktest, runBacktestSweepRun } from './backtest';
+import { SPLIT_STRIDE, SplitStat } from './oos';
 import { backtestReport, type BacktestReport } from './backtest-report';
-import { LIVE_CURVE_STEPS, resampleNetCurve, type LiveRunCurveSample, type LiveRunOutcome, type LiveSweepBatch } from './live-simulation';
+import { LIVE_CURVE_STEPS, type LiveRunCurveSample, type LiveRunOutcome, type LiveSweepBatch } from './live-simulation';
 import { strategyProps, type StrategyProps } from './properties';
 import {
     combinationAt,
@@ -27,16 +29,18 @@ import {
 const RUN_TIMEOUT_MS = 10_000;
 /** Minimum interval between progress posts during a sweep, so fast runs do not flood the message queue. */
 const PROGRESS_INTERVAL_MS = 60;
-/** Minimum interval between sampled equity-curve snapshots per worker so the sweep hot loop stays fast. */
-const LIVE_CURVE_INTERVAL_MS = 450;
-
-function doneShouldSample(testedSoFar: number, elapsedSinceCurveMs: number, isNewLeader: boolean): boolean {
-    if (testedSoFar <= 3) return true;
-    if (elapsedSinceCurveMs >= LIVE_CURVE_INTERVAL_MS) return true;
-    return isNewLeader && elapsedSinceCurveMs >= 200;
-}
-/** Upper cap on parallel pool workers so the chart UI and OS keep spare cores. */
-const MAX_POOL_WORKERS = 4;
+/** Upper cap on parallel pool workers. */
+const MAX_POOL_WORKERS = 16;
+/**
+ * Share of the machine's threads a sweep may use. With {@link WORKER_DUTY} it keeps a long sweep
+ * at about an eighth of the threads busy: measured on a 12-core laptop, that holds the CPU near
+ * 83 °C once its short boost window ends, where two thirds of the threads held it at the 95 °C limit.
+ */
+const POOL_THREAD_SHARE = 1 / 4;
+/** A sweep worker works this long, then rests so it uses at most its duty share of a thread. */
+const DUTY_SLICE_MS = 45;
+/** Share of one thread each sweep worker uses, to keep the machine cool on long sweeps. */
+export const WORKER_DUTY = 0.5;
 
 export interface SweepRunSummary {
     /** Global combination index within the sweep. */
@@ -60,6 +64,23 @@ export interface SweepResult {
     runs: SweepRunSummary[];
     /** Full thinned report for the top-ranked run under the requested `rankBy`. */
     detail: (BacktestRunDetail & { index: number }) | null;
+    /**
+     * Every combination's split figures by its index, {@link SPLIT_STRIDE} numbers each (see
+     * {@link SplitStat}; NaN: no run), when the sweep has an out-of-sample split and at most
+     * {@link MAX_SPLIT_STATS} combinations. The overfit summary counts every combination from it.
+     */
+    splitStats?: Float64Array;
+}
+
+/** Above this many combinations a sweep keeps no per-combination split figures (32 bytes each). */
+export const MAX_SPLIT_STATS = 250_000;
+
+function writeSplitStat(out: Float64Array, at: number, split: NonNullable<RunFigures['split']>): void {
+    const o = at * SPLIT_STRIDE;
+    out[o + SplitStat.isNet] = split.is.net;
+    out[o + SplitStat.isTrades] = split.is.trades;
+    out[o + SplitStat.oosNet] = split.oos.net;
+    out[o + SplitStat.oosPF] = split.oos.profitFactor ?? (split.oos.net > 0 ? Infinity : 0);
 }
 
 export interface SweepRequest {
@@ -67,6 +88,8 @@ export interface SweepRequest {
     name: string;
     barsKey: string;
     bars: OHLCV[];
+    /** Other symbols the script compares against; sent and cached with `bars`, so `barsKey` names them too. */
+    comparisons?: ComparisonBars;
     /** Explicit combinations (convenient for small calls/tests) OR lazy `base` + `axes`. */
     combos?: Array<Record<string, InputValue>>;
     base?: Record<string, InputValue>;
@@ -79,18 +102,22 @@ export interface SweepRequest {
     symbol: string;
     rankBy: RankBy;
     curvePoints: number;
+    /** Out-of-sample split time; see {@link BacktestOptions.split}. */
+    split?: number;
 }
 
 export interface DetailRequest {
     source: string;
     barsKey: string;
     bars: OHLCV[];
+    comparisons?: ComparisonBars;
     inputs: Record<string, InputValue>;
     spec: PaperSpec;
     propValues: Record<string, InputValue>;
     start: number;
     symbol: string;
     curvePoints: number;
+    split?: number;
 }
 
 export type BacktestWorkerRequest =
@@ -130,7 +157,7 @@ export function chooseWorkerCount(totalCombos: number, barCount: number, hardwar
     if (totalCombos < 8) return 1;
     const memCap = barCount > 150_000 ? 1 : barCount > 60_000 ? 2 : MAX_POOL_WORKERS;
     const cores = hardwareConcurrency ?? (typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : 4);
-    const coreCap = Math.max(1, Math.min(MAX_POOL_WORKERS, Math.floor((cores || 4) - 2)));
+    const coreCap = Math.max(1, Math.min(MAX_POOL_WORKERS, Math.floor((cores || 4) * POOL_THREAD_SHARE)));
     const shardCap = Math.max(1, Math.floor(totalCombos / 4));
     return Math.max(1, Math.min(memCap, coreCap, shardCap));
 }
@@ -143,8 +170,9 @@ function buildDetail(
     start: number,
     symbol: string,
     curvePoints: number,
+    split: number | undefined,
 ): { detail: BacktestRunDetail; figures: RunFigures } {
-    const bt = runBacktest(bars, target, { spec, props, start });
+    const bt = runBacktest(bars, target, { spec, props, start, ...(split === undefined ? {} : { split }) });
     const report = backtestReport(bt, props.capital, symbol, curvePoints);
     const exitReasons: Array<[string, string]> = [];
     for (const t of bt.trades) {
@@ -156,8 +184,15 @@ function buildDetail(
         winRate: report.stats.winRate,
         maxDrawdown: report.maxDrawdown,
         trades: report.stats.trades,
+        ...(bt.split ? { split: bt.split } : {}),
     };
     return { detail: { report, costs: bt.costs, refused: bt.refused, exitReasons }, figures };
+}
+
+function statsOfOne(split: NonNullable<RunFigures['split']>): Float64Array {
+    const out = new Float64Array(SPLIT_STRIDE);
+    writeSplitStat(out, 0, split);
+    return out;
 }
 
 /**
@@ -165,13 +200,17 @@ function buildDetail(
  * Caches the latest dataset's pre-extracted OHLCV arrays and compiled script, decodes sweep
  * combinations lazily in O(1), and keeps only the Top-K runs across all ranking metrics.
  */
-export function createBacktestWorkerHandler(post: (msg: BacktestWorkerReply) => void): (req: BacktestWorkerRequest) => void {
+/**
+ * `duty` below 1 makes a sweep rest between runs so the worker uses at most that share of a thread;
+ * at 1 (the default) the handler never yields and replies before it returns.
+ */
+export function createBacktestWorkerHandler(post: (msg: BacktestWorkerReply) => void, duty = 1): (req: BacktestWorkerRequest) => Promise<void> {
     let cachedBars: { key: string; raw: OHLCV[]; prepared: PreparedBars } | null = null;
     let cachedScript: { source: string; fn: (...args: unknown[]) => unknown } | null = null;
 
-    const getBars = (key: string, incoming?: OHLCV[]) => {
+    const getBars = (key: string, incoming?: OHLCV[], comparisons?: ComparisonBars) => {
         if (incoming) {
-            cachedBars = { key, raw: incoming, prepared: prepareBars(incoming) };
+            cachedBars = { key, raw: incoming, prepared: prepareBars(incoming, comparisons) };
             return cachedBars;
         }
         if (cachedBars && cachedBars.key === key) return cachedBars;
@@ -185,7 +224,7 @@ export function createBacktestWorkerHandler(post: (msg: BacktestWorkerReply) => 
         return fn;
     };
 
-    return (req: BacktestWorkerRequest): void => {
+    return async (req: BacktestWorkerRequest): Promise<void> => {
         try {
             if (req.type === 'schema') {
                 const out = runScript(req.source, [], {}, true);
@@ -193,18 +232,18 @@ export function createBacktestWorkerHandler(post: (msg: BacktestWorkerReply) => 
                 return;
             }
             if (req.type === 'detail') {
-                const data = getBars(req.barsKey, req.bars);
+                const data = getBars(req.barsKey, req.bars, req.comparisons);
                 const fn = getScript(req.source);
                 const out = runPreparedScript(fn, data.prepared, req.inputs, { headless: true });
                 if (!out.target || !out.strategy) throw new Error('This script is not a strategy: it never calls target().');
                 const props = strategyProps(req.propValues, out.strategy.volume);
-                const { detail } = buildDetail(data.raw, out.target, req.spec, props, req.start, req.symbol, req.curvePoints);
+                const { detail } = buildDetail(data.raw, out.target, req.spec, props, req.start, req.symbol, req.curvePoints, req.split);
                 post({ id: req.id, type: 'detail', detail });
                 return;
             }
 
             // ---- sweep (1 or many combinations, explicit or lazy sharded) ----
-            const data = getBars(req.barsKey, req.bars);
+            const data = getBars(req.barsKey, req.bars, req.comparisons);
             const fn = getScript(req.source);
             const axes = req.axes ?? [];
             const base = req.base ?? {};
@@ -214,9 +253,10 @@ export function createBacktestWorkerHandler(post: (msg: BacktestWorkerReply) => 
             const sliceLen = Math.max(0, endIdx - startIdx);
             const includeDetail = req.includeDetail !== false;
             const comboAt = (idx: number): Record<string, InputValue> => (req.combos ? req.combos[idx]! : combinationAt(base, axes, idx));
+            const runOpts = (props: StrategyProps) => ({ spec: req.spec, props, start: req.start, ...(req.split === undefined ? {} : { split: req.split }) });
 
             if (sliceLen === 0) {
-                post({ id: req.id, type: 'sweep', result: { inputsSchema: [], props: strategyProps(req.propValues, 0.1), totalTested: 0, runs: [], detail: null } });
+                post({ id: req.id, type: 'sweep', result: { inputsSchema: [], props: strategyProps(req.propValues, 0.1), totalTested: 0, runs: [], detail: null, ...(req.split === undefined ? {} : { splitStats: new Float64Array(0) }) } });
                 return;
             }
 
@@ -225,7 +265,11 @@ export function createBacktestWorkerHandler(post: (msg: BacktestWorkerReply) => 
                 const out = runPreparedScript(fn, data.prepared, combo, { headless: true });
                 if (!out.target || !out.strategy) throw new Error(`${req.name || 'This script'} is not a strategy: it never calls target().`);
                 const props = strategyProps(req.propValues, out.strategy.volume);
-                const { detail, figures } = buildDetail(data.raw, out.target, req.spec, props, req.start, req.symbol, req.curvePoints);
+                const { detail, figures } = buildDetail(data.raw, out.target, req.spec, props, req.start, req.symbol, req.curvePoints, req.split);
+                const run = runBacktestSweepRun(data.raw, out.target, runOpts(props), LIVE_CURVE_STEPS);
+                const outcome = { net: figures.net, maxDrawdown: figures.maxDrawdown, trades: figures.trades, winRate: figures.winRate };
+                const sample = { net: figures.net, maxDrawdown: figures.maxDrawdown, winRate: (figures.winRate ?? 0) * 100, points: run.curve, maxLossStreak: run.maxLossStreak };
+                post({ id: req.id, type: 'progress', done: 1, total: 1, batch: { outcomes: [outcome], curves: [sample] } });
                 post({
                     id: req.id,
                     type: 'sweep',
@@ -235,6 +279,7 @@ export function createBacktestWorkerHandler(post: (msg: BacktestWorkerReply) => 
                         totalTested: 1,
                         runs: [{ index: 0, inputs: combo, figures }],
                         detail: includeDetail ? { index: 0, ...detail } : null,
+                        ...(figures.split ? { splitStats: statsOfOne(figures.split) } : {}),
                     },
                 });
                 return;
@@ -246,12 +291,19 @@ export function createBacktestWorkerHandler(post: (msg: BacktestWorkerReply) => 
             const collector = createTopKCollector<SweepRunSummary>((r) => r.figures, topK);
             let totalTested = 0;
             let lastProgressAt = 0;
-            let lastCurveAt = 0;
             let pendingOutcomes: LiveRunOutcome[] = [];
             let pendingCurves: LiveRunCurveSample[] = [];
-            let bestNetSoFar = -Infinity;
+            const splitStats = req.split !== undefined && totalAll <= MAX_SPLIT_STATS ? new Float64Array(sliceLen * SPLIT_STRIDE).fill(NaN) : undefined;
 
+            let sliceStart = performance.now();
             for (let idx = startIdx; idx < endIdx; idx += 1) {
+                if (duty < 1) {
+                    const worked = performance.now() - sliceStart;
+                    if (worked >= DUTY_SLICE_MS) {
+                        await new Promise((r) => setTimeout(r, (worked * (1 - duty)) / duty));
+                        sliceStart = performance.now();
+                    }
+                }
                 const combo = comboAt(idx);
                 const out = runPreparedScript(fn, data.prepared, combo, { headless: true });
                 if (idx === startIdx) {
@@ -260,8 +312,9 @@ export function createBacktestWorkerHandler(post: (msg: BacktestWorkerReply) => 
                     props = strategyProps(req.propValues, out.strategy.volume);
                 }
                 if (out.target && props) {
-                    const figures = runBacktestFigures(data.raw, out.target, { spec: req.spec, props, start: req.start });
+                    const { figures, curve, maxLossStreak } = runBacktestSweepRun(data.raw, out.target, runOpts(props), LIVE_CURVE_STEPS);
                     collector.add({ index: idx, inputs: combo, figures });
+                    if (splitStats && figures.split) writeSplitStat(splitStats, idx - startIdx, figures.split);
                     totalTested += 1;
                     pendingOutcomes.push({
                         net: figures.net,
@@ -269,31 +322,7 @@ export function createBacktestWorkerHandler(post: (msg: BacktestWorkerReply) => 
                         trades: figures.trades,
                         winRate: figures.winRate,
                     });
-                    const nowCurve = performance.now();
-                    const isNewLeader = figures.net > bestNetSoFar;
-                    if (isNewLeader) bestNetSoFar = figures.net;
-                    if (doneShouldSample(totalTested, nowCurve - lastCurveAt, isNewLeader)) {
-                        lastCurveAt = nowCurve;
-                        const bt = runBacktest(data.raw, out.target, { spec: req.spec, props, start: req.start });
-                        let curLoss = 0;
-                        let maxLossStreak = 0;
-                        for (const tr of bt.trades) {
-                            if (tr.open) continue;
-                            if ((tr.pnl ?? 0) < 0) {
-                                curLoss += 1;
-                                if (curLoss > maxLossStreak) maxLossStreak = curLoss;
-                            } else if ((tr.pnl ?? 0) > 0) {
-                                curLoss = 0;
-                            }
-                        }
-                        pendingCurves.push({
-                            net: figures.net,
-                            maxDrawdown: figures.maxDrawdown,
-                            winRate: (figures.winRate ?? 0) * 100,
-                            points: resampleNetCurve(bt.equity, props.capital, LIVE_CURVE_STEPS),
-                            maxLossStreak,
-                        });
-                    }
+                    pendingCurves.push({ net: figures.net, maxDrawdown: figures.maxDrawdown, winRate: (figures.winRate ?? 0) * 100, points: curve, maxLossStreak });
                 }
                 const done = idx - startIdx + 1;
                 const now = performance.now();
@@ -317,10 +346,10 @@ export function createBacktestWorkerHandler(post: (msg: BacktestWorkerReply) => 
                 const best = rankRuns(runs, (r) => r.figures, req.rankBy)[0]!;
                 const bestOut = runPreparedScript(fn, data.prepared, best.inputs, { headless: true });
                 if (bestOut.target) {
-                    detail = { index: best.index, ...buildDetail(data.raw, bestOut.target, req.spec, props, req.start, req.symbol, req.curvePoints).detail };
+                    detail = { index: best.index, ...buildDetail(data.raw, bestOut.target, req.spec, props, req.start, req.symbol, req.curvePoints, req.split).detail };
                 }
             }
-            post({ id: req.id, type: 'sweep', result: { inputsSchema, props, totalTested, runs, detail } });
+            post({ id: req.id, type: 'sweep', result: { inputsSchema, props, totalTested, runs, detail, ...(splitStats ? { splitStats } : {}) } });
         } catch (err) {
             post({ id: req.id, type: 'error', error: err instanceof Error ? err.message : String(err) });
         }
@@ -342,20 +371,42 @@ interface WorkerSlot {
     barsKey: string;
 }
 
+/** Extra sweep workers stay warm this long after a sweep, so the markets of one test reuse them. */
+const POOL_IDLE_MS = 60_000;
+/** How long after a sweep the app stays in efficiency mode, waiting for the next market's sweep. */
+const POWER_RELEASE_MS = 1000;
+
 /**
  * Main-thread handle to the adaptive backtest Worker Pool. Keeps one warm primary worker for fast
- * detail lookups, spawns extra workers on demand for large sweeps (and terminates them as soon as
- * the sweep completes), and terminates every worker immediately on cancel or timeout.
+ * detail lookups, grows extra workers on demand for large sweeps and keeps them for the next market
+ * until the pool sits idle, and terminates every worker immediately on cancel or timeout.
  */
 export function createBacktestRunner(): BacktestRunner {
     let primary: WorkerSlot | null = null;
+    let extras: WorkerSlot[] = [];
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
+    let powerTimer: ReturnType<typeof setTimeout> | undefined;
     let nextId = 0;
     let activeCancel: (() => void) | null = null;
+
+    // Efficiency mode caps the app's clocks while sweeps run: at full clocks a long sweep holds a
+    // laptop CPU at its thermal limit. It ends a moment after the last sweep, so back-to-back
+    // markets do not toggle it.
+    const powerSaving = (on: boolean): void => void tauri()?.core.invoke('power_saving', { on }).catch(() => {});
+    const holdPowerSaving = (): void => {
+        clearTimeout(powerTimer);
+        powerSaving(true);
+    };
+    const releasePowerSaving = (): void => {
+        clearTimeout(powerTimer);
+        powerTimer = setTimeout(() => powerSaving(false), POWER_RELEASE_MS);
+    };
 
     const spawn = (): Worker => new Worker(new URL('./backtest-worker.ts', import.meta.url), { type: 'module' });
 
     const killSlot = (slot: WorkerSlot | null) => {
         if (!slot) return;
+        extras = extras.filter((s) => s !== slot);
         slot.worker.onmessage = null;
         slot.worker.onerror = null;
         slot.worker.terminate();
@@ -364,6 +415,11 @@ export function createBacktestRunner(): BacktestRunner {
     const killPrimary = () => {
         killSlot(primary);
         primary = null;
+    };
+
+    const killExtras = () => {
+        clearTimeout(idleTimer);
+        for (const s of [...extras]) killSlot(s);
     };
 
     const ensurePrimary = (): WorkerSlot => {
@@ -466,8 +522,8 @@ export function createBacktestRunner(): BacktestRunner {
         runSingle<BacktestRunDetail>(
             (id, slot) => {
                 const sendBars = slot.barsKey !== req.barsKey;
-                const { bars, ...rest } = req;
-                return { id, type: 'detail', ...rest, ...(sendBars ? { bars } : {}) };
+                const { bars, comparisons, ...rest } = req;
+                return { id, type: 'detail', ...rest, ...(sendBars ? { bars, comparisons } : {}) };
             },
             (msg, done, _reset, slot) => {
                 if (msg.type === 'detail') {
@@ -492,13 +548,14 @@ export function createBacktestRunner(): BacktestRunner {
             const totalCombos = req.combos ? req.combos.length : sweepCount(req.axes ?? []);
             const workers = chooseWorkerCount(totalCombos, req.bars.length);
             const topK = req.topK ?? TOP_K_PER_METRIC;
+            holdPowerSaving();
 
             if (workers <= 1) {
                 return runSingle<SweepResult>(
                     (id, slot) => {
                         const sendBars = slot.barsKey !== req.barsKey;
-                        const { bars, ...rest } = req;
-                        return { id, type: 'sweep', ...rest, topK, includeDetail: true, ...(sendBars ? { bars } : {}) };
+                        const { bars, comparisons, ...rest } = req;
+                        return { id, type: 'sweep', ...rest, topK, includeDetail: true, ...(sendBars ? { bars, comparisons } : {}) };
                     },
                     (msg, done, resetTimer, slot) => {
                         if (msg.type === 'progress') {
@@ -510,30 +567,29 @@ export function createBacktestRunner(): BacktestRunner {
                             done(msg.result);
                         }
                     },
-                );
+                ).finally(releasePowerSaving);
             }
 
-            // Parallel pool: primary handles shard 0; ephemeral workers handle shards 1..W-1 and terminate on finish.
+            // Parallel pool: primary handles shard 0; the kept extra workers handle shards 1..W-1.
             const primarySlot = ensurePrimary();
-            const extraSlots: WorkerSlot[] = Array.from({ length: workers - 1 }, () => ({ worker: spawn(), barsKey: '' }));
+            clearTimeout(idleTimer);
+            while (extras.length < workers - 1) extras.push({ worker: spawn(), barsKey: '' });
+            const extraSlots = extras.slice(0, workers - 1);
             const slots: WorkerSlot[] = [primarySlot, ...extraSlots];
             const shardDone = new Array<number>(workers).fill(0);
             const aborts: Array<() => void> = [];
             let cancelled = false;
 
-            const cleanupExtras = () => {
-                for (const s of extraSlots) killSlot(s);
-            };
             const cancelAll = () => {
                 cancelled = true;
                 for (const a of aborts) a();
-                cleanupExtras();
+                killExtras();
                 killPrimary();
             };
             activeCancel = cancelAll;
 
             try {
-                const { bars, ...rest } = req;
+                const { bars, comparisons, ...rest } = req;
                 const shardPromises = slots.map((slot, w) => {
                     const startIndex = Math.floor((w * totalCombos) / workers);
                     const endIndex = Math.floor(((w + 1) * totalCombos) / workers);
@@ -548,7 +604,7 @@ export function createBacktestRunner(): BacktestRunner {
                             startIndex,
                             endIndex,
                             includeDetail: false,
-                            ...(sendBars ? { bars } : {}),
+                            ...(sendBars ? { bars, comparisons } : {}),
                         }),
                         (msg, done, resetTimer) => {
                             if (msg.type === 'progress') {
@@ -568,7 +624,6 @@ export function createBacktestRunner(): BacktestRunner {
                 });
 
                 const parts = await Promise.all(shardPromises);
-                cleanupExtras();
                 if (cancelled) throw new BacktestCancelledError();
 
                 const first = parts.find((p) => p.runs.length > 0);
@@ -595,7 +650,8 @@ export function createBacktestRunner(): BacktestRunner {
                         start: req.start,
                         symbol: req.symbol,
                         curvePoints: req.curvePoints,
-                        ...(primarySlot.barsKey !== req.barsKey ? { bars } : {}),
+                        ...(req.split === undefined ? {} : { split: req.split }),
+                        ...(primarySlot.barsKey !== req.barsKey ? { bars, comparisons } : {}),
                     }),
                     (msg, done) => {
                         if (msg.type === 'detail') {
@@ -607,19 +663,27 @@ export function createBacktestRunner(): BacktestRunner {
                 );
                 if (cancelled) throw new BacktestCancelledError();
 
+                let splitStats: Float64Array | undefined;
+                if (parts.every((p) => p.splitStats)) {
+                    splitStats = new Float64Array(totalCombos * SPLIT_STRIDE);
+                    parts.forEach((p, w) => splitStats!.set(p.splitStats!, Math.floor((w * totalCombos) / workers) * SPLIT_STRIDE));
+                }
                 return {
                     inputsSchema: first.inputsSchema,
                     props: first.props,
                     totalTested,
                     runs: merged,
                     detail: { index: winner.index, ...winnerDetail },
+                    ...(splitStats ? { splitStats } : {}),
                 };
             } catch (err) {
                 for (const a of aborts) a();
-                cleanupExtras();
                 throw err;
             } finally {
                 if (activeCancel === cancelAll) activeCancel = null;
+                clearTimeout(idleTimer);
+                idleTimer = setTimeout(killExtras, POOL_IDLE_MS);
+                releasePowerSaving();
             }
         },
 
@@ -627,6 +691,9 @@ export function createBacktestRunner(): BacktestRunner {
         cancel,
         destroy() {
             cancel();
+            clearTimeout(powerTimer);
+            powerSaving(false);
+            killExtras();
             killPrimary();
         },
     };

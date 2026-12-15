@@ -103,7 +103,23 @@ interface Quote {
     bar: OHLCV;
 }
 
-const round = (v: number, digits: number): number => Number(v.toFixed(digits));
+const upperKeys = new Map<string, string>();
+/** A symbol's upper-case key, remembered: upper-casing allocates a string, and it runs per bar per position. */
+const keyOf = (symbol: string): string => {
+    let key = upperKeys.get(symbol);
+    if (key === undefined) upperKeys.set(symbol, (key = symbol.toUpperCase()));
+    return key;
+};
+
+/** `Number(v.toFixed(digits))` without the string: it runs on every bar of every backtest. */
+export const round = (v: number, digits: number): number => {
+    const f = 10 ** digits;
+    const x = Math.abs(v) * f;
+    // A product within float error of a half can round either way, so the decimal rounding settles it.
+    if (!(x < 1e15) || Math.abs(x - Math.floor(x) - 0.5) <= x * 1e-15 + 1e-12) return Number(v.toFixed(digits));
+    const r = Math.round(x) / f;
+    return v < 0 ? -r : r;
+};
 
 export class PaperAccount {
     readonly startBalance: number;
@@ -137,22 +153,22 @@ export class PaperAccount {
     }
 
     setSpec(spec: PaperSpec): void {
-        this.specs.set(spec.symbol.toUpperCase(), spec);
+        this.specs.set(keyOf(spec.symbol), spec);
     }
 
     specOf(symbol: string): PaperSpec | undefined {
-        return this.specs.get(symbol.toUpperCase());
+        return this.specs.get(keyOf(symbol));
     }
 
     quote(symbol: string): { bid: number; ask: number } | undefined {
-        const q = this.quotes.get(symbol.toUpperCase());
+        const q = this.quotes.get(keyOf(symbol));
         // The spread known now: a price can arrive before the symbol's details do.
         return q && { bid: q.bid, ask: q.bid + (this.specOf(symbol)?.spread ?? 0) };
     }
 
     /** Open time of the newest bar of `symbol` the account has seen; null before the first. */
     lastBarTime(symbol: string): number | null {
-        return this.quotes.get(symbol.toUpperCase())?.bar.time ?? null;
+        return this.quotes.get(keyOf(symbol))?.bar.time ?? null;
     }
 
     /** The open positions valued at the latest quotes, plus the balance. */
@@ -177,7 +193,7 @@ export class PaperAccount {
      *  and low cover the whole bar so far. Fills pending orders, then closes positions at their
      *  stop or target, then revalues everything at the close. */
     bar(symbol: string, bar: OHLCV): void {
-        const key = symbol.toUpperCase();
+        const key = keyOf(symbol);
         const spec = this.specs.get(key);
         const prev = this.quotes.get(key);
         if (prev && bar.time < prev.bar.time) return; // time only moves forward
@@ -376,25 +392,33 @@ export class PaperAccount {
         return ((price / spec.tickSize) * spec.tickValueProfit * volume) / this.leverage;
     }
 
-    private checkMargin(symbol: string, volume: number, price: number): void {
+    /** Why a market order of `volume` at `price` would be refused for margin, or '' when it fits. */
+    marginRefusal(symbol: string, volume: number, price: number): string {
         const need = this.marginOf(symbol, volume, price);
         const free = this.equity() - this.margin();
-        if (need > free) throw new Error(`Not enough free margin: ${need.toFixed(2)} USD needed at 1:${this.leverage}, ${free.toFixed(2)} USD free.`);
+        return need > free ? `Not enough free margin: ${need.toFixed(2)} USD needed at 1:${this.leverage}, ${free.toFixed(2)} USD free.` : '';
+    }
+
+    private checkMargin(symbol: string, volume: number, price: number): void {
+        const refusal = this.marginRefusal(symbol, volume, price);
+        if (refusal) throw new Error(refusal);
+        const need = this.marginOf(symbol, volume, price);
         if (this.prop && this.margin() + need > MARGIN_SHARE * this.equity()) this.warn(`Overleveraging: the open positions hold more than ${MARGIN_SHARE * 100}% of the equity as margin.`);
     }
 
     private open(p: Pick<Mt5Position, 'ticket' | 'symbol' | 'side' | 'volume' | 'price' | 'sl' | 'tp'>): void {
         const spec = this.specOf(p.symbol)!;
         this.positions.push({ ...p, digits: spec.digits, current: p.price, profit: 0, swap: 0, time: this.time, magic: 0, comment: '' });
-        this.openTrack.set(p.ticket, { mfe: 0, mae: 0, openBar: this.barCounts.get(p.symbol.toUpperCase()) ?? 0 });
+        this.openTrack.set(p.ticket, { mfe: 0, mae: 0, openBar: this.barCounts.get(keyOf(p.symbol)) ?? 0 });
     }
 
     private trackExcursions(key: string, bar: OHLCV, spread: number, opened: ReadonlySet<number>): void {
         for (const p of this.positions) {
-            if (p.symbol.toUpperCase() !== key) continue;
+            if (keyOf(p.symbol) !== key) continue;
             const tr = this.openTrack.get(p.ticket);
             if (!tr) continue;
-            const [low, high] = p.side === 'buy' ? [bar.low, bar.high] : [bar.low + spread, bar.high + spread];
+            const low = p.side === 'buy' ? bar.low : bar.low + spread;
+            const high = p.side === 'buy' ? bar.high : bar.high + spread;
             // Clamp excursions to stop/target when this bar hits them so MFE/MAE never look past the exit.
             const effLow = p.side === 'buy' ? (p.sl > 0 && low < p.sl ? p.sl : low) : p.tp > 0 && low < p.tp ? p.tp : low;
             const effHigh = p.side === 'buy' ? (p.tp > 0 && high > p.tp ? p.tp : high) : p.sl > 0 && high > p.sl ? p.sl : high;
@@ -424,7 +448,7 @@ export class PaperAccount {
         this.openTrack.delete(p.ticket);
         const mfe = round(Math.max(tr?.mfe ?? 0, rawProfit, 0), 2);
         const mae = round(Math.min(tr?.mae ?? 0, rawProfit, 0), 2);
-        const curBars = this.barCounts.get(p.symbol.toUpperCase()) ?? 0;
+        const curBars = this.barCounts.get(keyOf(p.symbol)) ?? 0;
         const bars = Math.max(1, curBars - (tr?.openBar ?? curBars));
         this.history.push({ ticket: p.ticket, symbol: p.symbol, side: p.side, volume: p.volume, entry: p.price, exit: price, sl: p.sl, tp: p.tp, openTime: p.time, closeTime: this.time, profit, ...(commission ? { commission: round(commission, 2) } : {}), mfe, mae, bars, reason, digits: p.digits });
         if (this.prop && reason !== 'limit' && this.time - p.time < SHORT_HOLD_MS) this.warn(`Tick scalping: #${p.ticket} was held under a minute.`);
@@ -434,7 +458,7 @@ export class PaperAccount {
     private fillOrders(key: string, bar: OHLCV, spread: number): Set<number> {
         const opened = new Set<number>();
         for (const o of [...this.orders]) {
-            if (o.symbol.toUpperCase() !== key) continue;
+            if (keyOf(o.symbol) !== key) continue;
             const askHigh = bar.high + spread;
             const askLow = bar.low + spread;
             let fill: number | null = null;
@@ -455,8 +479,10 @@ export class PaperAccount {
      *  stop is taken (the bar alone cannot say which came first). */
     private exitPositions(key: string, bar: OHLCV, spread: number, opened: ReadonlySet<number>): void {
         for (const p of [...this.positions]) {
-            if (p.symbol.toUpperCase() !== key) continue;
-            const [low, high, barOpen] = p.side === 'buy' ? [bar.low, bar.high, bar.open] : [bar.low + spread, bar.high + spread, bar.open + spread];
+            if (keyOf(p.symbol) !== key) continue;
+            const low = p.side === 'buy' ? bar.low : bar.low + spread;
+            const high = p.side === 'buy' ? bar.high : bar.high + spread;
+            const barOpen = p.side === 'buy' ? bar.open : bar.open + spread;
             // A position this bar opened was not there at the bar's open: it can only gap from its entry.
             const open = opened.has(p.ticket) ? (p.side === 'buy' ? p.price - spread : p.price + spread) : barOpen;
             const slHit = p.sl > 0 && (p.side === 'buy' ? low <= p.sl : high >= p.sl);
@@ -469,7 +495,7 @@ export class PaperAccount {
     private revalue(): void {
         if (!this.positions.length) return;
         for (const p of this.positions) {
-            const key = p.symbol.toUpperCase();
+            const key = keyOf(p.symbol);
             const q = this.quotes.get(key);
             if (!q) continue;
             const spread = this.specs.get(key)?.spread ?? 0;
@@ -490,8 +516,8 @@ export class PaperAccount {
      *  high, every position on `key` valued at the same price (a hedge loses at one end only).
      *  Reaching a floor closes the account there. */
     private checkLimits(key: string, bar: OHLCV, spread: number): void {
-        const exitAt = (p: Mt5Position, bid: number): number => (p.symbol.toUpperCase() !== key ? p.current : p.side === 'buy' ? bid : bid + spread);
-        const equityAt = (bid: number): number => this.balance + this.positions.reduce((sum, p) => sum + (p.symbol.toUpperCase() === key ? this.profitAt(p, exitAt(p, bid)) : p.profit), 0);
+        const exitAt = (p: Mt5Position, bid: number): number => (keyOf(p.symbol) !== key ? p.current : p.side === 'buy' ? bid : bid + spread);
+        const equityAt = (bid: number): number => this.balance + this.positions.reduce((sum, p) => sum + (keyOf(p.symbol) === key ? this.profitAt(p, exitAt(p, bid)) : p.profit), 0);
         const [low, high] = [equityAt(bar.low), equityAt(bar.high)];
         const worstBid = low <= high ? bar.low : bar.high;
         const worst = Math.min(low, high);

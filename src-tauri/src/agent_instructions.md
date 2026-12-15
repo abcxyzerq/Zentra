@@ -12,4 +12,4 @@ Start with `get_state`. It lists the tabs and the cells in each tab, with their 
 
 `perf_sample` measures frame rate, long frames, script run times and CPU for `durationMs`. Keep the Zentra window visible and in front while it runs: a hidden window is throttled and the numbers are not real.
 
-Scripts you save are marked as agent-authored. Saving over a script the user wrote creates a copy named "<name> (agent)". You cannot delete the user's scripts.
+Scripts you save are marked as agent-authored and belong to this session. Saving over a script the user or another agent wrote creates a copy named "<name> (agent)". You can delete only your own scripts (`mine` in `list_scripts`).

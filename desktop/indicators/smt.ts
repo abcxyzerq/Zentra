@@ -15,6 +15,7 @@ import { sourceText } from '../../src/core/i18n/text';
 import { num, str, bool } from '../../src/core/native-indicators/classics/define';
 import { COLOR, fade, schema, defaults, textSize, priceText, zoneOffset, wallClock, timeframeSeconds } from './shared';
 import { timeframeName } from './htf-candles';
+import { pairedSymbol } from './pairs';
 
 export const SMT_TYPE = 'smt-divergence';
 
@@ -35,7 +36,7 @@ const INPUTS = schema(
             title: msg('desktop.smt.symbol', 'Comparison symbol'),
             type: 'symbol',
             defval: '',
-            tooltip: msg('desktop.smt.symbol.tip', 'The correlated symbol to compare swings with. Empty picks the usual pair of the chart symbol: NAS100 and SP500, US30 with SP500, XAUUSD and XAGUSD, EURUSD and GBPUSD. A symbol that moves against the chart, such as a dollar index against EURUSD, is read upside down.'),
+            tooltip: msg('desktop.smt.symbol.tip', 'The correlated symbol to compare swings with. Empty picks the usual pair of the chart symbol: NAS100 and SP500, US30 with SP500, XAUUSD and XAGUSD, EURUSD and GBPUSD, BTC and ETH. A symbol that moves against the chart, such as a dollar index against EURUSD, is read upside down.'),
         },
         {
             key: 'symbol2',
@@ -136,28 +137,7 @@ const POOL_TEXT = {
     swing: msg('desktop.smt.pool.swing', 'major swing'),
 };
 
-/** Usual correlated pairs, matched inside the chart ticker so a broker suffix carries over. */
-const PAIRS: ReadonlyArray<readonly [string, string]> = [
-    ['NAS100', 'SP500'],
-    ['SP500', 'NAS100'],
-    ['US100', 'US500'],
-    ['US500', 'US100'],
-    ['US30', 'SP500'],
-    ['XAUUSD', 'XAGUSD'],
-    ['XAGUSD', 'XAUUSD'],
-    ['EURUSD', 'GBPUSD'],
-    ['GBPUSD', 'EURUSD'],
-];
-
-/** The usual comparison symbol of a ticker (`NAS100.r` → `SP500.r`), or null when it has none. */
-export function pairedSymbol(ticker: string): string | null {
-    const upper = ticker.toUpperCase();
-    for (const [from, to] of PAIRS) {
-        const at = upper.indexOf(from);
-        if (at >= 0) return ticker.slice(0, at) + to + ticker.slice(at + from.length);
-    }
-    return null;
-}
+export { pairedSymbol };
 
 export interface SmtPoint {
     index: number;

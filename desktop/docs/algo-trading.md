@@ -103,19 +103,31 @@ Properties affect backtests only. Live trading uses your script's sizing and you
 
 Open the **Backtest** tab in the right sidebar (or click **Backtest** at the bottom of the Script tab) to test a strategy over a chosen date range and market set without adding it to a chart.
 
-1. Pick a strategy, date range (1M, 3M, 6M, 1Y, or **Custom** dates), and one or more symbols and timeframes.
+1. Pick up to six strategies with **+ Strategy** or the checkboxes under **Setup**, then a date range (1M, 3M, 6M, 1Y, or **Custom** dates) and one or more symbols and timeframes. Each strategy keeps its color in the order you picked it.
 2. Adjust **Inputs & Properties…** if needed. Any input you leave untouched uses the script's default.
-3. Click **Run** to start, or **Stop** to cancel a running test. Changing settings or code leaves your current results visible until you click **Run** again.
+3. Click **Run** to start, or **Stop** to cancel a running test. The strategies run one after another. Changing settings or code leaves your current results visible until you click **Run** again.
 
 The panel fetches historical bars from MetaTrader 5 for your full range plus a warmup window before the start date so moving averages and indicators are ready on bar one. No trades open during warmup.
 
-Results are organized into five tabs:
+Results are organized into these tabs:
 
+- **Compare** — Shown when two or more strategies ran. One tile per strategy with its net result, profit factor, drawdown, trades and in-sample against out-of-sample result, then their equity curves on one chart, the result by market, in sample against out of sample, how trades ended, and a market-by-strategy table. Click a strategy to open it in the other tabs.
 - **Performance** — Net P&L, equity and drawdown curves, win rate, profit factor, max drawdown, and commission paid.
-- **Trades Analysis** — Breakdown of gross profit/loss, average win/loss, streaks, holding times, long vs. short performance, return distribution, and activity calendar.
-- **Trades Log** — Every simulated trade. Click a trade to jump to it on the chart.
+- **Trades** — Breakdown of gross profit/loss, average win/loss, streaks, holding times, long vs. short performance, return distribution and activity calendar, followed by every simulated trade. Click a trade to jump to it on the chart.
 - **Simulation** — Monte Carlo resampling or shuffling of your trades (probability of profit, median outcome, P95/P99 drawdown, risk of ruin, and streak odds) or live curves streamed during a parameter sweep.
-- **Sweep Runs** — Ranked table of runs from a sweep or multi-market test, with **All Runs**, **Best per Symbol**, a **Symbol × Timeframe** matrix, and filters for symbol, timeframe, trade count, profit factor, win rate, and drawdown.
+- **Sweep** — Ranked table of runs from a sweep or multi-market test, with **All Runs**, **Best per Symbol**, a **Symbol × Timeframe** matrix, and filters for symbol, timeframe, trade count, profit factor, win rate, and drawdown. Its header stays in view while you scroll.
+
+With several strategies, the chips over **Performance**, **Trades**, **Simulation** and **Sweep** pick which strategy those tabs show.
+
+### Out-of-sample check
+
+Turn on **Out-of-sample check** under **Setup** to hold back the last part of the range (10–50%, a third by default). A sweep then ranks runs on the in-sample part only, and the held-back part scores them: the **Sweep** tab shows each run's in-sample and out-of-sample result, its profit factor in each, how much of its in-sample pace it kept, and a check. A run fails the check when it has too few in-sample trades, loses in sample, has an out-of-sample profit factor under the limit, or keeps less of its pace than the limit. You can change each limit over the table.
+
+A run whose neighbors (one input one step away) did far worse in sample is marked **Lone peak**: a result that sharp may be luck. It is a warning only, unless you turn on **Also cut lone peaks**. Over the table, a summary counts every combination tested, not only the top runs: how many hold up, how many are profitable out of sample, why the rest were cut, and a chart of each combination's in-sample against out-of-sample result. **Hide overfit** leaves only the runs that hold up.
+
+### Presets
+
+The star at the end of a **Sweep** row saves that run's inputs as a preset of its strategy, with its result, and optionally its properties. **Presets** in the panel header lists the presets of the strategy in front, newest first, with the result each was saved with: **Apply** loads one into **Inputs & Properties…**, and **Save current inputs…** saves what is set now. The menu beside each strategy under **Setup** picks one of its presets too.
 
 Use **Export** in the panel header to save the report as an HTML file or an Excel workbook.
 
@@ -127,7 +139,7 @@ Turn on **Test several inputs** to sweep multiple parameter values in parallel a
 - Option and boolean inputs let you select which values to include.
 - Left-blank inputs stay at their single value.
 
-Zentra ranks runs by your chosen metric (net P&L, profit factor, win rate, or smallest max drawdown) and keeps the top 100 runs per metric. Click any run in **Sweep Runs** to load its curves, analysis, and trades into the other tabs. Sweeps never alter the inputs of a strategy on your chart.
+Zentra ranks runs by your chosen metric (net P&L, profit factor, win rate, or smallest max drawdown) and keeps the top 100 runs per metric. Click any run in **Sweep** to load its curves, analysis, and trades into the other tabs. Sweeps never alter the inputs of a strategy on your chart.
 
 ## Run live
 

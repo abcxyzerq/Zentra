@@ -14,7 +14,8 @@ import type {
     ScriptingEngine,
 } from '../../../src/plugin';
 import { ACCENT, CATEGORICAL, stableSeriesId } from '../../../src/plugin';
-import type { ScriptResult } from './runtime';
+import type { ComparisonBars, ScriptResult } from './runtime';
+import { comparisonKeys, loadComparisons } from './comparison';
 import type { ScriptRequest } from './worker';
 import type { PaperSpec } from '../../replay/paper';
 import { runBacktest, type BacktestResult } from '../../algo/backtest';
@@ -98,7 +99,7 @@ export function createScriptRunner() {
     let worker: Worker | null = null;
     let nextId = 0;
     let queue: Promise<unknown> = Promise.resolve();
-    const once = (source: string, bars: OHLCV[], inputs: Record<string, InputValue>, tolerant: boolean) =>
+    const once = (source: string, bars: OHLCV[], inputs: Record<string, InputValue>, tolerant: boolean, comparisons?: ComparisonBars) =>
         new Promise<ScriptResult>((resolve, reject) => {
             worker ??= new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
             const w = worker;
@@ -114,12 +115,12 @@ export function createScriptRunner() {
                 if (event.data.error !== undefined) reject(new Error(event.data.error));
                 else resolve(event.data.result!);
             };
-            const req: ScriptRequest = { id, source, bars, inputs, tolerant };
+            const req: ScriptRequest = { id, source, bars, inputs, tolerant, ...(comparisons ? { comparisons } : {}) };
             w.postMessage(req);
         });
     return {
-        run(source: string, bars: OHLCV[], inputs: Record<string, InputValue>, tolerant = false): Promise<ScriptResult> {
-            const next = queue.then(() => once(source, bars, inputs, tolerant));
+        run(source: string, bars: OHLCV[], inputs: Record<string, InputValue>, tolerant = false, comparisons?: ComparisonBars): Promise<ScriptResult> {
+            const next = queue.then(() => once(source, bars, inputs, tolerant, comparisons));
             queue = next.catch(() => undefined);
             return next;
         },
@@ -184,6 +185,25 @@ export class ScriptEngine implements ScriptingEngine {
         let stopped = false;
         let running = false;
         let again = false;
+        // shortcut: other symbols load again only when a bar opens or the inputs change, so their
+        // forming bar lags within the chart's; fine while strategies act on closed bars.
+        let compared: { key: string; bars: Promise<ComparisonBars> } | null = null;
+        const comparisonsFor = (bars: OHLCV[]): Promise<ComparisonBars> | undefined => {
+            const keys = comparisonKeys(req.prepared.inputs, values);
+            const fetchSeries = req.fetchSeries;
+            if (!keys.length || !fetchSeries || !bars.length) return undefined;
+            const { symbol, timeframe } = req.market;
+            const range = { from: bars[0]!.time, to: bars[bars.length - 1]!.time };
+            const key = `${keys.join(',')}|${range.from}|${range.to}`;
+            if (compared?.key === key) return compared.bars;
+            const mine = { key, bars: loadComparisons(keys, symbol, (s) => fetchSeries(s, timeframe, range)) };
+            compared = mine;
+            // A failed load is tried again on the next run.
+            mine.bars.catch(() => {
+                if (compared === mine) compared = null;
+            });
+            return mine.bars;
+        };
 
         const toModel = (bars: OHLCV[], out: ScriptResult, test: BacktestResult | null): IndicatorModel => {
             const series: LineLikeSeries[] = out.plots.map((p, ordinal) => ({
@@ -233,8 +253,8 @@ export class ScriptEngine implements ScriptingEngine {
             const bars = req.getBars?.() ?? req.bars;
             const stats = runStats;
             const t0 = stats ? performance.now() : 0;
-            this.runner
-                .run(source, bars, values)
+            Promise.resolve(comparisonsFor(bars))
+                .then((comparisons) => this.runner.run(source, bars, values, false, comparisons))
                 .then(async (out) => {
                     if (stats && runStats === stats) {
                         const row = stats.get(instanceId) ?? { name: out.title, runs: 0, ms: 0 };

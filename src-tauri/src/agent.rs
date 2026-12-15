@@ -32,12 +32,16 @@ pub struct HttpIn<'a> {
     pub host: Option<&'a str>,
     pub origin: Option<&'a str>,
     pub authorization: Option<&'a str>,
+    /// The `Mcp-Session-Id` header: tells one connected agent from another.
+    pub session: Option<&'a str>,
     pub body: &'a [u8],
 }
 
 #[derive(Debug, PartialEq)]
 pub enum HttpOut {
     Json(u16, Value),
+    /// The `initialize` reply, with the session id the client sends back on every later request.
+    Initialized(Value, String),
     Empty(u16),
 }
 
@@ -47,6 +51,7 @@ pub trait Forward: Send + Sync {
         &self,
         method: &str,
         params: Value,
+        session: Option<&str>,
         timeout: Duration,
     ) -> impl Future<Output = Result<Value, String>> + Send;
 }
@@ -122,20 +127,21 @@ pub async fn handle(req: HttpIn<'_>, port: u16, token: &str, fwd: &impl Forward)
                 .iter()
                 .find(|v| **v == asked)
                 .unwrap_or(&SUPPORTED_PROTOCOLS[0]);
-            HttpOut::Json(
-                200,
+            // shortcut: ids are not tracked, so an unknown one is accepted and keeps its scripts across a Zentra restart; track them if one agent must not borrow another's.
+            HttpOut::Initialized(
                 json!({"jsonrpc": "2.0", "id": id, "result": {
                     "protocolVersion": version,
                     "capabilities": {"tools": {}},
                     "serverInfo": {"name": "zentra", "version": env!("CARGO_PKG_VERSION")},
                     "instructions": INSTRUCTIONS,
                 }}),
+                token::random_hex(16),
             )
         }
         "ping" => HttpOut::Json(200, json!({"jsonrpc": "2.0", "id": id, "result": {}})),
         "tools/list" | "tools/call" => {
             let timeout = call_timeout(method, &params);
-            match fwd.call(method, params, timeout).await {
+            match fwd.call(method, params, req.session, timeout).await {
                 Ok(result) => {
                     HttpOut::Json(200, json!({"jsonrpc": "2.0", "id": id, "result": result}))
                 }
@@ -146,7 +152,7 @@ pub async fn handle(req: HttpIn<'_>, port: u16, token: &str, fwd: &impl Forward)
     }
 }
 
-type Emit = Box<dyn Fn(u64, &str, Value) -> Result<(), String> + Send + Sync>;
+type Emit = Box<dyn Fn(u64, &str, Value, Option<&str>) -> Result<(), String> + Send + Sync>;
 type Reply = Result<Value, String>;
 
 /// Calls waiting for the webview's answer. `emit` hands a request to the webview.
@@ -189,12 +195,12 @@ impl Pending {
 }
 
 impl Forward for Pending {
-    async fn call(&self, method: &str, params: Value, timeout: Duration) -> Reply {
+    async fn call(&self, method: &str, params: Value, session: Option<&str>, timeout: Duration) -> Reply {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = oneshot::channel();
         self.map.lock().unwrap().insert(id, tx);
         let _slot = Slot(self, id);
-        (self.emit)(id, method, params)?;
+        (self.emit)(id, method, params, session)?;
         match tokio::time::timeout(timeout, rx).await {
             Ok(Ok(out)) => out,
             Ok(Err(_)) => Err("agent bridge turned off".into()),
@@ -220,11 +226,15 @@ impl Running {
 }
 
 fn reply_of(out: HttpOut) -> Response<Full<Bytes>> {
-    let (status, body) = match out {
-        HttpOut::Json(s, v) => (s, v.to_string()),
-        HttpOut::Empty(s) => (s, String::new()),
+    let (status, body, session) = match out {
+        HttpOut::Json(s, v) => (s, v.to_string(), None),
+        HttpOut::Initialized(v, id) => (200, v.to_string(), Some(id)),
+        HttpOut::Empty(s) => (s, String::new(), None),
     };
     let mut res = Response::new(Full::new(Bytes::from(body)));
+    if let Some(id) = session.and_then(|id| id.parse().ok()) {
+        res.headers_mut().insert("mcp-session-id", id);
+    }
     *res.status_mut() = hyper::StatusCode::from_u16(status).unwrap_or(hyper::StatusCode::INTERNAL_SERVER_ERROR);
     if status == 200 {
         res.headers_mut().insert("content-type", "application/json".parse().unwrap());
@@ -235,7 +245,7 @@ fn reply_of(out: HttpOut) -> Response<Full<Bytes>> {
 async fn serve(req: Request<hyper::body::Incoming>, port: u16, token: TokenFn, pending: Arc<Pending>) -> Response<Full<Bytes>> {
     let (parts, body) = req.into_parts();
     let header = |name: &str| parts.headers.get(name).and_then(|v| v.to_str().ok()).map(str::to_owned);
-    let (host, origin, auth) = (header("host"), header("origin"), header("authorization"));
+    let (host, origin, auth, session) = (header("host"), header("origin"), header("authorization"), header("mcp-session-id"));
     let body = match Limited::new(body, MAX_BODY + 1).collect().await {
         Ok(b) => b.to_bytes(),
         Err(e) if e.downcast_ref::<http_body_util::LengthLimitError>().is_some() => return reply_of(HttpOut::Empty(413)),
@@ -247,6 +257,7 @@ async fn serve(req: Request<hyper::body::Incoming>, port: u16, token: TokenFn, p
         host: host.as_deref(),
         origin: origin.as_deref(),
         authorization: auth.as_deref(),
+        session: session.as_deref(),
         body: &body,
     };
     reply_of(handle(req, port, &token(), &*pending).await)
@@ -405,44 +416,15 @@ fn cpu_ms() -> Option<f64> {
 #[cfg(windows)]
 fn cpu_ms() -> Option<f64> {
     use windows_sys::Win32::{
-        Foundation::{CloseHandle, FILETIME, INVALID_HANDLE_VALUE},
-        System::{
-            Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS},
-            Threading::{GetCurrentProcessId, GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION},
-        },
+        Foundation::{CloseHandle, FILETIME},
+        System::Threading::{GetCurrentProcessId, GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION},
     };
     fn ticks(f: FILETIME) -> u64 {
         (u64::from(f.dwHighDateTime) << 32) | u64::from(f.dwLowDateTime)
     }
+    let family = crate::power::family()?;
     unsafe {
-        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-        if snap == INVALID_HANDLE_VALUE {
-            return None;
-        }
-        let mut parents = Vec::new();
-        let mut entry: PROCESSENTRY32W = std::mem::zeroed();
-        entry.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
-        let mut more = Process32FirstW(snap, &mut entry) != 0;
-        while more {
-            parents.push((entry.th32ProcessID, entry.th32ParentProcessID));
-            more = Process32NextW(snap, &mut entry) != 0;
-        }
-        CloseHandle(snap);
-
         let me = GetCurrentProcessId();
-        let mut family = vec![me];
-        loop {
-            let before = family.len();
-            for &(pid, parent) in &parents {
-                if family.contains(&parent) && !family.contains(&pid) {
-                    family.push(pid);
-                }
-            }
-            if family.len() == before {
-                break;
-            }
-        }
-
         let mut total: u64 = 0;
         for pid in family {
             let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
@@ -475,12 +457,14 @@ mod tests {
     #[derive(Default)]
     struct Fake {
         calls: Mutex<Vec<(String, Value)>>,
+        sessions: Mutex<Vec<Option<String>>>,
         reply: Mutex<Option<Result<Value, String>>>,
     }
 
     impl Forward for Fake {
-        async fn call(&self, method: &str, params: Value, _t: Duration) -> Result<Value, String> {
+        async fn call(&self, method: &str, params: Value, session: Option<&str>, _t: Duration) -> Result<Value, String> {
             self.calls.lock().unwrap().push((method.into(), params));
+            self.sessions.lock().unwrap().push(session.map(str::to_owned));
             self.reply.lock().unwrap().take().unwrap_or(Ok(json!({})))
         }
     }
@@ -500,13 +484,13 @@ mod tests {
         body: &[u8],
         fwd: &Fake,
     ) -> HttpOut {
-        let req = HttpIn { method, path, host, origin, authorization: auth, body };
+        let req = HttpIn { method, path, host, origin, authorization: auth, session: None, body };
         handle(req, 18769, TOKEN, fwd).await
     }
 
     fn json_of(out: HttpOut) -> Value {
         match out {
-            HttpOut::Json(_, v) => v,
+            HttpOut::Json(_, v) | HttpOut::Initialized(v, _) => v,
             other => panic!("expected json, got {other:?}"),
         }
     }
@@ -524,7 +508,7 @@ mod tests {
         let body = br#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#;
         for (host, want) in [("evil.com:18769", 403), ("localhost:18769", 200), ("127.0.0.1:18769", 200)] {
             let out = send("POST", "/mcp", Some(host), None, Some("Bearer tok"), body, &f).await;
-            let status = match out { HttpOut::Json(s, _) | HttpOut::Empty(s) => s };
+            let status = match out { HttpOut::Json(s, _) | HttpOut::Empty(s) => s, HttpOut::Initialized(..) => 200 };
             assert_eq!(status, want, "{host}");
         }
         let out = send("POST", "/mcp", None, None, Some("Bearer tok"), body, &f).await;
@@ -615,6 +599,29 @@ mod tests {
         assert_eq!(v["error"]["message"], "webview gone");
     }
 
+    #[tokio::test]
+    async fn initialize_issues_a_fresh_session_each_time() {
+        let f = Fake::default();
+        let body = json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}).to_string();
+        let id_of = |out: HttpOut| match out {
+            HttpOut::Initialized(_, id) => id,
+            other => panic!("expected a session, got {other:?}"),
+        };
+        let (a, b) = (id_of(post(&body, &f).await), id_of(post(&body, &f).await));
+        assert_eq!(a.len(), 32);
+        assert_ne!(a, b);
+    }
+
+    #[tokio::test]
+    async fn tools_call_forwards_the_session() {
+        let f = Fake::default();
+        let body = json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_state"}}).to_string();
+        let req = HttpIn { method: "POST", path: "/mcp", host: Some("127.0.0.1:18769"), origin: None, authorization: Some("Bearer tok"), session: Some("s1"), body: body.as_bytes() };
+        handle(req, 18769, TOKEN, &f).await;
+        post(&body, &f).await;
+        assert_eq!(*f.sessions.lock().unwrap(), vec![Some("s1".to_string()), None]);
+    }
+
     #[test]
     fn call_timeouts() {
         let call = |name: &str, args: Value| json!({"name": name, "arguments": args});
@@ -629,7 +636,7 @@ mod tests {
     fn pending_with_log() -> (Arc<Pending>, Arc<Mutex<Vec<u64>>>) {
         let log = Arc::new(Mutex::new(Vec::new()));
         let l = log.clone();
-        let p = Pending::new(Box::new(move |id, _m, _p| {
+        let p = Pending::new(Box::new(move |id, _m, _p, _s| {
             l.lock().unwrap().push(id);
             Ok(())
         }));
@@ -649,7 +656,7 @@ mod tests {
     async fn reply_resolves_call() {
         let (p, log) = pending_with_log();
         let p2 = p.clone();
-        let call = tokio::spawn(async move { p2.call("tools/list", json!({}), Duration::from_secs(5)).await });
+        let call = tokio::spawn(async move { p2.call("tools/list", json!({}), None, Duration::from_secs(5)).await });
         let id = first_id(&log).await;
         p.reply(id, Ok(json!({"ok": 1})));
         assert_eq!(call.await.unwrap(), Ok(json!({"ok": 1})));
@@ -659,7 +666,7 @@ mod tests {
     #[tokio::test]
     async fn timeout_drops_entry() {
         let (p, _log) = pending_with_log();
-        let out = p.call("tools/list", json!({}), Duration::from_millis(50)).await;
+        let out = p.call("tools/list", json!({}), None, Duration::from_millis(50)).await;
         assert_eq!(out, Err("Zentra did not answer in time".to_string()));
         assert_eq!(p.len(), 0);
     }
@@ -668,7 +675,7 @@ mod tests {
     async fn disable_fails_pending() {
         let (p, log) = pending_with_log();
         let p2 = p.clone();
-        let call = tokio::spawn(async move { p2.call("tools/list", json!({}), Duration::from_secs(5)).await });
+        let call = tokio::spawn(async move { p2.call("tools/list", json!({}), None, Duration::from_secs(5)).await });
         first_id(&log).await;
         p.fail_all("agent bridge turned off");
         assert_eq!(call.await.unwrap(), Err("agent bridge turned off".to_string()));
@@ -679,7 +686,7 @@ mod tests {
     async fn dropped_call_drops_entry() {
         let (p, log) = pending_with_log();
         let p2 = p.clone();
-        let call = tokio::spawn(async move { p2.call("tools/list", json!({}), Duration::from_secs(5)).await });
+        let call = tokio::spawn(async move { p2.call("tools/list", json!({}), None, Duration::from_secs(5)).await });
         first_id(&log).await;
         call.abort();
         let _ = call.await;
@@ -688,8 +695,8 @@ mod tests {
 
     #[tokio::test]
     async fn failed_emit_is_an_error() {
-        let p = Pending::new(Box::new(|_, _, _| Err("no window".into())));
-        let out = p.call("tools/list", json!({}), Duration::from_secs(5)).await;
+        let p = Pending::new(Box::new(|_, _, _, _| Err("no window".into())));
+        let out = p.call("tools/list", json!({}), None, Duration::from_secs(5)).await;
         assert_eq!(out, Err("no window".to_string()));
         assert_eq!(p.len(), 0);
     }
@@ -745,7 +752,7 @@ mod tests {
     #[tokio::test]
     async fn empty_token_refuses_everything() {
         let f = Fake::default();
-        let req = HttpIn { method: "POST", path: "/mcp", host: Some("127.0.0.1:1"), origin: None, authorization: Some("Bearer "), body: b"{}" };
+        let req = HttpIn { method: "POST", path: "/mcp", host: Some("127.0.0.1:1"), origin: None, authorization: Some("Bearer "), session: None, body: b"{}" };
         assert_eq!(handle(req, 1, "", &f).await, HttpOut::Empty(401));
     }
 

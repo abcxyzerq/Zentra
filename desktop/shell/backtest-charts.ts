@@ -824,8 +824,191 @@ export function createDurationScatterChart(host: HTMLElement, tip: ChartTooltip)
 
 export type McPathDisplay = 'both' | 'paths' | 'bands';
 
+const MC_TWEEN_MS = 450;
+/** How long a new simulation takes to grow its paths from the first trade to the last. */
+const MC_GROW_MS = 1600;
+/** The share of the growth over which path starts are spread, so the paths leave one after another. */
+const MC_STAGGER = 0.45;
+
+/** A live run's line takes this long to grow from the start of the range to its end. */
+const LIVE_GROW_MS = 700;
+/** Lines arriving together start at most this far apart in total. */
+const LIVE_STAGGER_MS = 350;
+/** Lines still growing past this many are laid down at once, so a fast sweep never backs up. */
+const LIVE_MAX_GROWING = 300;
+const LIVE_RESCALE_MS = 400;
+/**
+ * Live lines redraw at most this often. Runs arrive faster than any frame rate, so an uncapped
+ * loop redraws the whole chart at the display's refresh rate for the whole sweep, enough GPU work
+ * to hold a laptop at its thermal limit.
+ */
+const LIVE_FRAME_MS = 33;
+/** A path that breached the loss level continues past it this much fainter than its grey. */
+const BREACH_TAIL_ALPHA = 0.35;
+/** Least vertical distance between two level labels, in CSS pixels. */
+const LEVEL_LABEL_GAP = 12;
+
+export interface ValueRange {
+    min: number;
+    max: number;
+}
+
+/**
+ * The live chart's value range once `values` are in: `current` while they fit, otherwise widened
+ * with a quarter of the new span to spare, so a growing sweep rescales rarely. Zero always shows.
+ */
+export function liveRangeFor(current: ValueRange | null, values: readonly number[]): ValueRange {
+    let lo = current?.min ?? 0;
+    let hi = current?.max ?? 0;
+    let fits = current !== null;
+    for (const v of values) {
+        if (v < lo) (lo = v), (fits = false);
+        if (v > hi) (hi = v), (fits = false);
+    }
+    if (fits && current) return current;
+    const span = Math.max(50, hi - lo);
+    return { min: Math.min(0, lo) - span * 0.25, max: Math.max(0, hi) + span * 0.25 };
+}
+
+/** Prop-firm levels on a net P&L path, in account currency: `loss` below zero, targets above. */
+export interface PropLevels {
+    loss: number;
+    target1: number;
+    target2: number;
+}
+
+export interface PropOutcome {
+    /** Index where the line stops: where it first reaches `loss`, part way between points; else the last point. */
+    end: number;
+    breached: boolean;
+    /** Targets reached before the stop: 0, 1 or 2. */
+    tier: 0 | 1 | 2;
+}
+
+/** How a net P&L path fares against prop-firm levels. A breach stops the path whatever it reached before. */
+export function propOutcome(points: readonly number[], levels: PropLevels | null): PropOutcome {
+    const last = Math.max(0, points.length - 1);
+    if (!levels) return { end: last, breached: false, tier: 0 };
+    let tier: 0 | 1 | 2 = 0;
+    for (let i = 0; i < points.length; i += 1) {
+        const v = points[i]!;
+        if (v <= levels.loss) {
+            const prev = i ? points[i - 1]! : 0;
+            const part = i && prev !== v ? (prev - levels.loss) / (prev - v) : 1;
+            return { end: i ? i - 1 + part : 0, breached: true, tier };
+        }
+        if (v >= levels.target2) tier = 2;
+        else if (v >= levels.target1 && tier < 1) tier = 1;
+    }
+    return { end: last, breached: false, tier };
+}
+
+/** Alpha and width multipliers for a path's prop outcome: each target reached draws it stronger. */
+const PROP_TIER = [
+    { alpha: 1, width: 1 },
+    { alpha: 2, width: 1.4 },
+    { alpha: 3.2, width: 1.9 },
+] as const;
+
+/** A key for a line's shape and side: runs that trade alike draw the same line once. */
+export function lineKey(points: readonly number[], up: boolean): number {
+    let h = up ? 0x811c9dc5 : 0x050c5d1f;
+    for (const v of points) {
+        h ^= Math.round(v * 100);
+        h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+}
+
+/** Lines drawn before the live chart starts fading them, and the fade for each doubling past it. */
+const LIVE_FADE_FROM = 250;
+const LIVE_FADE_STEP = 0.75;
+const LIVE_MIN_ALPHA = 0.035;
+
+/** The live chart's fade level for `lines` distinct lines: one more each time they double. */
+export function liveFadeLevel(lines: number): number {
+    return lines <= LIVE_FADE_FROM ? 0 : Math.floor(Math.log2(lines / LIVE_FADE_FROM)) + 1;
+}
+
+/** How far (0..1) path `idx` of `count` has grown at overall growth `grow`. */
+export function pathGrowth(grow: number, idx: number, count: number): number {
+    const delay = count > 1 ? (idx / (count - 1)) * MC_STAGGER : 0;
+    const t = Math.max(0, Math.min(1, (grow - delay) / (1 - MC_STAGGER)));
+    return 1 - (1 - t) ** 2;
+}
+
+/**
+ * Eased 0..1 frames over `ms`; a new run cancels the one in flight. Runs that follow each other
+ * within two durations, as a running test's refreshes do, jump to their end: easing each of them
+ * would animate without pause and redraw the chart at the display's refresh rate.
+ */
+function createTween(): { run(frame: (t: number) => void, ms?: number, linear?: boolean): void; stop(): void } {
+    let id = 0;
+    let lastRun = -Infinity;
+    return {
+        run(frame, ms = MC_TWEEN_MS, linear = false) {
+            cancelAnimationFrame(id);
+            const at = performance.now();
+            const rapid = at - lastRun < ms * 2;
+            lastRun = at;
+            if (rapid || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                frame(1);
+                return;
+            }
+            const start = performance.now();
+            const step = (now: number) => {
+                const t = Math.min(1, (now - start) / ms);
+                frame(linear ? t : 1 - (1 - t) ** 3);
+                if (t < 1) id = requestAnimationFrame(step);
+            };
+            id = requestAnimationFrame(step);
+        },
+        stop: () => cancelAnimationFrame(id),
+    };
+}
+
+/** `values` stretched or squeezed to `n` points along its index, linearly. */
+function resampleLinear(values: readonly number[], n: number): number[] {
+    const m = values.length;
+    if (!m) return new Array<number>(n).fill(0);
+    if (m === n) return [...values];
+    return Array.from({ length: n }, (_, i) => {
+        const pos = n === 1 ? 0 : (i / (n - 1)) * (m - 1);
+        const lo = Math.floor(pos);
+        const hi = Math.min(m - 1, lo + 1);
+        return values[lo]! + (values[hi]! - values[lo]!) * (pos - lo);
+    });
+}
+
+/**
+ * The simulation drawn `t` (0..1) of the way from `from` to `to`, on `to`'s trade axis: curves of
+ * another length are resampled first, an empty `from` rises from zero, and a path `from` lacks
+ * grows out of its median.
+ */
+export function blendSimulation(from: MonteCarloResult, to: MonteCarloResult, t: number): MonteCarloResult {
+    if (t >= 1) return to;
+    const n = to.tradeCount;
+    const mix = (a: readonly number[], b: readonly number[]) => {
+        const src = resampleLinear(a, n);
+        return b.map((v, i) => src[i]! + (v - src[i]!) * t);
+    };
+    const p = from.percentiles;
+    return {
+        ...to,
+        actualCurve: mix(from.actualCurve, to.actualCurve),
+        percentiles: { p5: mix(p.p5, to.percentiles.p5), p25: mix(p.p25, to.percentiles.p25), p50: mix(p.p50, to.percentiles.p50), p75: mix(p.p75, to.percentiles.p75), p95: mix(p.p95, to.percentiles.p95) },
+        sampledPaths: to.sampledPaths.map((run, i) => ({ ...run, curve: mix(from.sampledPaths[i]?.curve ?? p.p50, run.curve) })),
+    };
+}
+
 export interface McPathsChartHandle {
     el: HTMLCanvasElement;
+    /** Show a running test: from now on every run is one line, until {@link setData} shows a simulation. */
+    startLive(): void;
+    /** Add finished runs of a running test: each is its net P&L over the tested range. */
+    addRuns(curves: ReadonlyArray<{ points: readonly number[]; net: number }>): void;
+    /** Prop-firm levels to draw; a path stops grey at the loss level and draws stronger past each target. */
+    setLevels(levels: PropLevels | null): void;
     setData(sim: MonteCarloResult, style: McPathDisplay, pinnedIdx: number): void;
     setStyle(style: McPathDisplay): void;
     setPinned(idx: number): void;
@@ -840,12 +1023,278 @@ export function createMonteCarloPathsChart(
 ): McPathsChartHandle {
     const canvas = document.createElement('canvas');
     canvas.className = 'zb-canvas zb-mc-canvas';
+    /** What is drawn: `target` itself, or a blend toward it while a change animates. */
     let sim: MonteCarloResult | null = null;
+    let target: MonteCarloResult | null = null;
+    /** Overall growth (0..1) of a new simulation's paths from the first trade; 1 when grown. */
+    let grow = 1;
+    const tween = createTween();
+
+    // ── Live: every finished run is one line, laid on `layer` once grown ──
+    let live = false;
+    let levels: PropLevels | null = null;
+    type LiveRun = { points: readonly number[]; up: boolean; out: PropOutcome };
+    let liveRuns: LiveRun[] = [];
+    /** Every run added, the same lines included; `liveRuns` holds each distinct line once. */
+    let runTotal = 0;
+    let seenLines = new Set<number>();
+    let fadeLevel = 0;
+    let growing: Array<LiveRun & { at: number }> = [];
+    /** Grown lines, drawn once at `layerRange`; device pixels like the canvas. */
+    const layer = document.createElement('canvas');
+    let layerRange: ValueRange | null = null;
+    let liveRange: ValueRange | null = null;
+    let rescale: { from: ValueRange; at: number } | null = null;
+    /** The range last drawn, where a new rescale starts from. */
+    let shownRange: ValueRange | null = null;
+    let liveFrame = 0;
+    let liveTimer: ReturnType<typeof setTimeout> | undefined;
+    let lastLiveDraw = 0;
+    const LIVE_PAD = { l: 46, r: 14, t: 14, b: 24 };
+
+    // Many lines laid over each other saturate into a solid band, so each fades as the lines multiply.
+    const liveAlpha = (dark: boolean) => Math.max(LIVE_MIN_ALPHA, (dark ? 0.16 : 0.2) * LIVE_FADE_STEP ** fadeLevel);
+    /** Points of `values` up to index `end`, the last part way: [index, value]. */
+    const pointsTo = (values: readonly number[], end: number): Array<[number, number]> => {
+        const last = Math.floor(end);
+        const pts: Array<[number, number]> = [];
+        for (let i = 0; i <= last && i < values.length; i += 1) pts.push([i, values[i]!]);
+        if (end > last && last + 1 < values.length) pts.push([end, values[last]! + (values[last + 1]! - values[last]!) * (end - last)]);
+        return pts;
+    };
+    const runGroup = (r: LiveRun) => (r.out.breached ? 'x' : `${r.up ? 'u' : 'd'}${r.out.tier}`);
+    // 'xt' is the faint whole line of a breached run, laid under its grey part.
+    const LIVE_GROUPS = ['xt', 'x', 'd0', 'u0', 'd1', 'u1', 'd2', 'u2'];
+    const groupStyle = (g: string, th: ThemeColors, base: number) => {
+        if (g === 'xt') return { color: withAlpha(th.fgMuted, base * 0.9 * BREACH_TAIL_ALPHA), width: 1 };
+        if (g === 'x') return { color: withAlpha(th.fgMuted, base * 0.9), width: 1 };
+        const tier = PROP_TIER[Number(g[1])]!;
+        return { color: withAlpha(g[0] === 'u' ? th.profit : th.loss, Math.min(1, base * tier.alpha)), width: tier.width };
+    };
+    /** Stroke `runs`, one path per style group, each up to where it stops. */
+    const strokeRuns = (ctx: CanvasRenderingContext2D, runs: readonly LiveRun[], w: number, h: number, range: ValueRange) => {
+        const cw = Math.max(10, w - LIVE_PAD.l - LIVE_PAD.r);
+        const ch = Math.max(10, h - LIVE_PAD.t - LIVE_PAD.b);
+        const th = readTheme(host);
+        for (const g of LIVE_GROUPS) {
+            const { color, width } = groupStyle(g, th, liveAlpha(th.dark));
+            ctx.strokeStyle = color;
+            ctx.lineWidth = width;
+            ctx.beginPath();
+            for (const run of runs) {
+                if (g === 'xt' ? !run.out.breached : runGroup(run) !== g) continue;
+                const n = run.points.length;
+                pointsTo(run.points, g === 'xt' ? n - 1 : run.out.end).forEach(([i, v], k) => {
+                    const x = LIVE_PAD.l + (n === 1 ? cw / 2 : (i / (n - 1)) * cw);
+                    const y = LIVE_PAD.t + ch - ((v - range.min) / (range.max - range.min || 1)) * ch;
+                    if (k) ctx.lineTo(x, y);
+                    else ctx.moveTo(x, y);
+                });
+            }
+            ctx.stroke();
+        }
+    };
+    /** Redraw every grown line onto the layer at `range`. */
+    const paintLayer = (range: ValueRange) => {
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.floor(rect.width);
+        const h = Math.floor(rect.height);
+        layerRange = range;
+        if (w < 8 || h < 8) return;
+        const dpr = window.devicePixelRatio || 1;
+        layer.width = Math.round(w * dpr);
+        layer.height = Math.round(h * dpr);
+        const lctx = layer.getContext('2d');
+        if (!lctx) return;
+        lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const pending = new Set(growing.map((g) => g.points));
+        strokeRuns(lctx, pending.size ? liveRuns.filter((r) => !pending.has(r.points)) : liveRuns, w, h, range);
+    };
+    const commit = (runs: readonly LiveRun[]) => {
+        if (!runs.length || !layerRange) return;
+        const lctx = layer.getContext('2d');
+        const rect = canvas.getBoundingClientRect();
+        if (!lctx || rect.width < 8) return;
+        strokeRuns(lctx, runs, Math.floor(rect.width), Math.floor(rect.height), layerRange);
+    };
+    /** The prop levels as dashed lines across the plot, each labelled at its right end. */
+    const drawLevels = (ctx: CanvasRenderingContext2D, th: ThemeColors, x0: number, x1: number, top: number, bottom: number, yOf: (v: number) => number) => {
+        if (!levels) return;
+        const marks: Array<[number, string, string]> = [
+            [levels.loss, th.loss, 'Max loss'],
+            [levels.target1, th.profit, 'Target 1'],
+            [levels.target2, th.profit, 'Target 2'],
+        ];
+        ctx.save();
+        ctx.font = `10px ${th.font}`;
+        ctx.textAlign = 'right';
+        ctx.lineWidth = 1;
+        const labels: Array<{ y: number; color: string; text: string }> = [];
+        for (const [v, color, label] of marks) {
+            const y = yOf(v);
+            if (y < top || y > bottom) continue;
+            ctx.strokeStyle = withAlpha(color, 0.75);
+            ctx.setLineDash([5, 4]);
+            ctx.beginPath();
+            ctx.moveTo(x0, y);
+            ctx.lineTo(x1, y);
+            ctx.stroke();
+            labels.push({ y: y + (v < 0 ? 12 : -4), color, text: `${label} ${fmtCompact(v)}` });
+        }
+        // Levels close on a wide scale would print their labels over each other: stack them upward.
+        labels.sort((a, b) => b.y - a.y);
+        for (let i = 1; i < labels.length; i += 1) labels[i]!.y = Math.min(labels[i]!.y, labels[i - 1]!.y - LEVEL_LABEL_GAP);
+        // A halo in the surface color keeps a label legible over the paths drawn under it.
+        ctx.setLineDash([]);
+        ctx.lineWidth = 3;
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = th.surface;
+        for (const l of labels) {
+            ctx.strokeText(l.text, x1 - 2, l.y);
+            ctx.fillStyle = l.color;
+            ctx.fillText(l.text, x1 - 2, l.y);
+        }
+        ctx.restore();
+    };
+
+    const drawLive = () => {
+        const p = prepCanvas(canvas);
+        if (!p) return;
+        const { ctx, w, h } = p;
+        const th = readTheme(host);
+        geom = null;
+        if (!liveRange) {
+            ctx.fillStyle = th.fgMuted;
+            ctx.font = `12px ${th.font}`;
+            ctx.textAlign = 'center';
+            ctx.fillText('Gathering runs…', w / 2, h / 2);
+            return;
+        }
+        if (layer.width !== canvas.width || layer.height !== canvas.height || !layerRange) paintLayer(layerRange ?? liveRange);
+        const now = performance.now();
+        let range = liveRange;
+        if (rescale) {
+            const t = Math.min(1, (now - rescale.at) / LIVE_RESCALE_MS);
+            const e = 1 - (1 - t) ** 3;
+            range = { min: rescale.from.min + (liveRange.min - rescale.from.min) * e, max: rescale.from.max + (liveRange.max - rescale.from.max) * e };
+            if (t >= 1) {
+                rescale = null;
+                paintLayer(liveRange);
+            }
+        }
+        shownRange = range;
+        const pad = LIVE_PAD;
+        const cw = Math.max(10, w - pad.l - pad.r);
+        const ch = Math.max(10, h - pad.t - pad.b);
+        const yOf = (v: number) => pad.t + ch - ((v - range.min) / (range.max - range.min || 1)) * ch;
+
+        ctx.strokeStyle = th.grid;
+        ctx.fillStyle = th.fgMuted;
+        ctx.font = `10.5px ${th.font}`;
+        ctx.textAlign = 'right';
+        for (let t = 0; t <= 4; t += 1) {
+            const v = range.min + ((range.max - range.min) * t) / 4;
+            const y = yOf(v);
+            ctx.beginPath();
+            ctx.moveTo(pad.l, y);
+            ctx.lineTo(w - pad.r, y);
+            ctx.stroke();
+            ctx.fillText(fmtCompact(v), pad.l - 6, y + 3.5);
+        }
+        ctx.save();
+        ctx.strokeStyle = withAlpha(th.fgMuted, 0.28);
+        ctx.setLineDash([2, 3]);
+        ctx.beginPath();
+        ctx.moveTo(pad.l, yOf(0));
+        ctx.lineTo(w - pad.r, yOf(0));
+        ctx.stroke();
+        ctx.restore();
+
+        // The grown lines: the layer, stretched from the range it was drawn at to this one.
+        if (layerRange) {
+            const a = (layerRange.max - layerRange.min) / (range.max - range.min || 1);
+            const dy = (pad.t + ch) * (1 - a) - ((layerRange.min - range.min) * ch) / (range.max - range.min || 1);
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(pad.l - 1, pad.t, cw + 2, ch);
+            ctx.clip();
+            ctx.drawImage(layer, 0, dy, w, h * a);
+            ctx.restore();
+        }
+
+        // The growing lines, from the start of the range, brighter until they settle.
+        const done: typeof growing = [];
+        for (const g of growing) {
+            const t = (now - g.at) / LIVE_GROW_MS;
+            if (t <= 0) continue;
+            if (t >= 1) {
+                done.push(g);
+                continue;
+            }
+            const e = 1 - (1 - t) ** 2;
+            const n = g.points.length;
+            const settled = groupStyle(runGroup(g), th, liveAlpha(th.dark));
+            ctx.strokeStyle = g.out.breached ? settled.color : withAlpha(g.up ? th.profit : th.loss, 0.7 - (0.7 - liveAlpha(th.dark)) * e);
+            ctx.lineWidth = settled.width;
+            ctx.beginPath();
+            pointsTo(g.points, Math.min(g.out.end, e * (n - 1))).forEach(([i, v], k) => {
+                const x = pad.l + (n === 1 ? cw / 2 : (i / (n - 1)) * cw);
+                if (k) ctx.lineTo(x, yOf(v));
+                else ctx.moveTo(x, yOf(v));
+            });
+            ctx.stroke();
+        }
+        if (done.length) {
+            growing = growing.filter((g) => !done.includes(g));
+            commit(done);
+        }
+        drawLevels(ctx, th, pad.l, w - pad.r, pad.t, pad.t + ch, yOf);
+
+        ctx.fillStyle = th.fgMuted;
+        ctx.font = `10.5px ${th.font}`;
+        ctx.textAlign = 'left';
+        ctx.fillText('Start', pad.l, h - 6);
+        ctx.textAlign = 'right';
+        ctx.fillText('End', w - pad.r, h - 6);
+        ctx.textAlign = 'center';
+        ctx.fillText(`${runTotal.toLocaleString('en-US')} runs`, pad.l + cw / 2, h - 6);
+    };
+
+    const stopLive = () => {
+        cancelAnimationFrame(liveFrame);
+        clearTimeout(liveTimer);
+        liveFrame = 0;
+        liveTimer = undefined;
+    };
+    /** Draws on the next frame at least {@link LIVE_FRAME_MS} after the last, and on while lines grow. */
+    const loopLive = () => {
+        if (liveFrame || liveTimer !== undefined) return;
+        const frame = () => {
+            liveFrame = 0;
+            if (!live) return;
+            lastLiveDraw = performance.now();
+            drawLive();
+            if (growing.length || rescale) wait();
+        };
+        // A timer, not a frame callback, spaces the frames: a callback each display frame keeps
+        // the page producing frames at the display's rate even when it draws nothing.
+        const wait = () => {
+            liveTimer = setTimeout(() => {
+                liveTimer = undefined;
+                liveFrame = requestAnimationFrame(frame);
+            }, Math.max(0, LIVE_FRAME_MS - (performance.now() - lastLiveDraw)));
+        };
+        wait();
+    };
     let style: McPathDisplay = 'both';
     let pinnedIdx = -1;
     let geom: { pad: { l: number; r: number; t: number; b: number }; cw: number; ch: number; n: number; yOf: (v: number) => number; xOf: (i: number) => number } | null = null;
 
     const draw = (hoverIdx = -1, hoverPathIdx = -1) => {
+        if (live) {
+            drawLive();
+            return;
+        }
         const p = prepCanvas(canvas);
         if (!p) return;
         const { ctx, w, h } = p;
@@ -876,6 +1325,10 @@ export function createMonteCarloPathsChart(
             if (v < minV) minV = v;
             if (v > maxV) maxV = v;
         }
+        if (levels) {
+            minV = Math.min(minV, levels.loss);
+            maxV = Math.max(maxV, levels.target2);
+        }
         const span = Math.max(50, maxV - minV);
         minV -= span * 0.08;
         maxV += span * 0.08;
@@ -883,6 +1336,20 @@ export function createMonteCarloPathsChart(
         const xOf = (i: number) => (n === 1 ? pad.l + cw / 2 : pad.l + (i / (n - 1)) * cw);
         const yOf = (v: number) => pad.t + ch - ((v - minV) / (maxV - minV || 1)) * ch;
         geom = { pad, cw, ch, n, xOf, yOf };
+        /** The curve's points up to `frac` of the trades, the last step drawn part way. */
+        const upTo = (values: readonly number[], frac: number): Array<[number, number]> => {
+            const end = n === 1 ? 0 : frac * (n - 1);
+            const last = Math.floor(end);
+            const pts: Array<[number, number]> = [];
+            for (let i = 0; i <= last; i += 1) pts.push([xOf(i), yOf(values[i]!)]);
+            if (end > last) pts.push([xOf(end), yOf(values[last]! + (values[last + 1]! - values[last]!) * (end - last))]);
+            return pts;
+        };
+        const trace = (pts: ReadonlyArray<[number, number]>) => {
+            ctx.beginPath();
+            pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+        };
+        const lead = pathGrowth(grow, 0, 1);
 
         ctx.strokeStyle = th.grid;
         ctx.fillStyle = th.fgMuted;
@@ -913,12 +1380,7 @@ export function createMonteCarloPathsChart(
         // 1. Percentile fan bands
         if (style !== 'paths') {
             const drawBand = (hi: readonly number[], lo: readonly number[], fill: string) => {
-                ctx.beginPath();
-                for (let i = 0; i < n; i += 1) {
-                    if (i) ctx.lineTo(xOf(i), yOf(hi[i]!));
-                    else ctx.moveTo(xOf(i), yOf(hi[i]!));
-                }
-                for (let i = n - 1; i >= 0; i -= 1) ctx.lineTo(xOf(i), yOf(lo[i]!));
+                trace([...upTo(hi, lead), ...upTo(lo, lead).reverse()]);
                 ctx.closePath();
                 ctx.fillStyle = fill;
                 ctx.fill();
@@ -936,27 +1398,31 @@ export function createMonteCarloPathsChart(
             sampledPaths.forEach((run, idx) => {
                 if (idx === hoverPathIdx || idx === pinnedIdx) return;
                 ctx.save();
-                ctx.strokeStyle = withAlpha(run.finalNet >= 0 ? th.profit : th.loss, alpha);
-                ctx.beginPath();
-                for (let i = 0; i < n; i += 1) {
-                    if (i) ctx.lineTo(xOf(i), yOf(run.curve[i]!));
-                    else ctx.moveTo(xOf(i), yOf(run.curve[i]!));
-                }
+                const frac = pathGrowth(grow, idx, sampledPaths.length);
+                if (!frac) return;
+                const out = propOutcome(run.curve, levels);
+                const tier = PROP_TIER[out.tier];
+                ctx.strokeStyle = out.breached ? withAlpha(th.fgMuted, alpha * 0.9) : withAlpha(run.finalNet >= 0 ? th.profit : th.loss, Math.min(1, alpha * tier.alpha));
+                ctx.lineWidth = out.breached ? 1 : tier.width;
+                trace(upTo(run.curve, n > 1 ? Math.min(frac, out.end / (n - 1)) : frac));
                 ctx.stroke();
+                if (out.breached) {
+                    ctx.strokeStyle = withAlpha(th.fgMuted, alpha * 0.9 * BREACH_TAIL_ALPHA);
+                    trace(upTo(run.curve, frac));
+                    ctx.stroke();
+                }
                 ctx.restore();
             });
         }
+
+        drawLevels(ctx, th, pad.l, w - pad.r, pad.t, pad.t + ch, yOf);
 
         // 3. Median dashed curve
         ctx.save();
         ctx.setLineDash([4, 4]);
         ctx.strokeStyle = withAlpha(th.fgBright, hasFocus ? 0.45 : 0.78);
         ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        for (let i = 0; i < n; i += 1) {
-            if (i) ctx.lineTo(xOf(i), yOf(percentiles.p50[i]!));
-            else ctx.moveTo(xOf(i), yOf(percentiles.p50[i]!));
-        }
+        trace(upTo(percentiles.p50, lead));
         ctx.stroke();
         ctx.restore();
 
@@ -964,11 +1430,7 @@ export function createMonteCarloPathsChart(
         ctx.save();
         ctx.strokeStyle = withAlpha(th.profit, hasFocus ? 0.65 : 1);
         ctx.lineWidth = 2.1;
-        ctx.beginPath();
-        for (let i = 0; i < n; i += 1) {
-            if (i) ctx.lineTo(xOf(i), yOf(actualCurve[i]!));
-            else ctx.moveTo(xOf(i), yOf(actualCurve[i]!));
-        }
+        trace(upTo(actualCurve, lead));
         ctx.stroke();
         ctx.restore();
 
@@ -1050,7 +1512,7 @@ export function createMonteCarloPathsChart(
     };
 
     const onMove = (e: MouseEvent) => {
-        if (!geom || !sim) return;
+        if (live || !geom || !sim) return;
         const rect = canvas.getBoundingClientRect();
         const { idx, pathIdx } = hitTest(e.clientX - rect.left, e.clientY - rect.top);
         if (idx < 0) return;
@@ -1079,7 +1541,7 @@ export function createMonteCarloPathsChart(
     };
 
     const onClick = (e: MouseEvent) => {
-        if (!geom || !sim) return;
+        if (live || !geom || !sim) return;
         const rect = canvas.getBoundingClientRect();
         const { idx, pathIdx } = hitTest(e.clientX - rect.left, e.clientY - rect.top);
         if (pathIdx >= 0) {
@@ -1101,11 +1563,115 @@ export function createMonteCarloPathsChart(
 
     return {
         el: canvas,
+        startLive() {
+            tween.stop();
+            live = true;
+            liveRuns = [];
+            runTotal = 0;
+            seenLines = new Set();
+            fadeLevel = 0;
+            growing = [];
+            liveRange = null;
+            layerRange = null;
+            shownRange = null;
+            rescale = null;
+            sim = null;
+            target = null;
+            pinnedIdx = -1;
+            tip.hide();
+            drawLive();
+        },
+        addRuns(curves) {
+            if (!live || !curves.length) return;
+            runTotal += curves.length;
+            const fresh = curves.filter((c) => {
+                const key = lineKey(c.points, c.net >= 0);
+                if (seenLines.has(key)) return false;
+                seenLines.add(key);
+                return true;
+            });
+            if (!fresh.length) {
+                loopLive();
+                return;
+            }
+            const now = performance.now();
+            const gap = Math.min(40, LIVE_STAGGER_MS / fresh.length);
+            const added = fresh.map((c, i) => ({ points: c.points, up: c.net >= 0, out: propOutcome(c.points, levels), at: now + i * gap }));
+            liveRuns.push(...added);
+            const level = liveFadeLevel(liveRuns.length);
+            if (level !== fadeLevel) {
+                fadeLevel = level;
+                if (layerRange) paintLayer(layerRange);
+            }
+            growing.push(...added);
+            if (growing.length > LIVE_MAX_GROWING) commit(growing.splice(0, growing.length - LIVE_MAX_GROWING));
+            const next = liveRangeFor(liveRange, [...added.flatMap((r) => r.points), ...(levels ? [levels.loss, levels.target2] : [])]);
+            if (next !== liveRange) {
+                if (liveRange) rescale = { from: shownRange ?? liveRange, at: now };
+                else paintLayer(next);
+                liveRange = next;
+            }
+            loopLive();
+        },
+        setLevels(next) {
+            if (next === levels || (next && levels && next.loss === levels.loss && next.target1 === levels.target1 && next.target2 === levels.target2)) return;
+            levels = next;
+            if (!live) {
+                draw();
+                return;
+            }
+            for (const r of liveRuns) r.out = propOutcome(r.points, levels);
+            if (liveRange) {
+                liveRange = levels ? liveRangeFor(liveRange, [levels.loss, levels.target2]) : liveRange;
+                rescale = null;
+                paintLayer(liveRange);
+            }
+            drawLive();
+        },
         setData(nextSim, nextStyle, nextPinned) {
-            sim = nextSim;
             style = nextStyle;
             pinnedIdx = nextPinned;
-            draw(-1, -1);
+            // Leaving a running test: the simulation grows from the first trade, once.
+            if (live) {
+                live = false;
+                stopLive();
+                sim = null;
+            }
+            const from = sim;
+            const same = nextSim === target;
+            target = nextSim;
+            if (same || !nextSim.tradeCount) {
+                if (!same) {
+                    tween.stop();
+                    grow = 1;
+                }
+                sim = nextSim;
+                draw(-1, -1);
+                return;
+            }
+            // A new trade axis is a new simulation: its paths grow from the first trade. A change
+            // on the same axis (more runs, another method) eases from what is drawn, or joins a
+            // growth still under way.
+            if (!from || from.tradeCount !== nextSim.tradeCount) {
+                sim = nextSim;
+                tween.run(
+                    (t) => {
+                        grow = t;
+                        draw(-1, -1);
+                    },
+                    MC_GROW_MS,
+                    true,
+                );
+                return;
+            }
+            if (grow < 1) {
+                sim = nextSim;
+                return;
+            }
+            tween.run((t) => {
+                sim = blendSimulation(from, nextSim, t);
+                draw(-1, -1);
+            });
         },
         setStyle(nextStyle) {
             style = nextStyle;
@@ -1117,6 +1683,8 @@ export function createMonteCarloPathsChart(
         },
         redraw: () => draw(-1, -1),
         destroy() {
+            tween.stop();
+            stopLive();
             offWatch();
             canvas.removeEventListener('mousemove', onMove);
             canvas.removeEventListener('click', onClick);
@@ -1126,6 +1694,22 @@ export function createMonteCarloPathsChart(
 }
 
 // ── 7. Monte Carlo Distribution Chart (Histogram / Cumulative) ──────────────────────────────────
+
+/** The distribution `t` (0..1) of the way from `from` to `to`, on `to`'s bins: bars grow from their old heights, or from zero. */
+export function blendDistribution(from: DistSeries, to: DistSeries, t: number): DistSeries {
+    if (t >= 1) return to;
+    const n = to.bins.length;
+    const counts = resampleLinear(from.bins.map((b) => b.count), n);
+    const cums = resampleLinear(from.bins.map((b) => b.cumulativePct), n);
+    const lerp = (a: number, b: number) => a + (b - a) * t;
+    const empty = !from.bins.length;
+    return {
+        bins: to.bins.map((b, i) => ({ ...b, count: lerp(counts[i]!, b.count), cumulativePct: lerp(cums[i]!, b.cumulativePct) })),
+        p5: empty ? to.p5 : lerp(from.p5, to.p5),
+        actual: empty ? to.actual : lerp(from.actual, to.actual),
+        p95: empty ? to.p95 : lerp(from.p95, to.p95),
+    };
+}
 
 export interface McDistChartHandle {
     el: HTMLCanvasElement;
@@ -1143,6 +1727,9 @@ export function createMcDistChart(host: HTMLElement, tip: ChartTooltip): McDistC
     let unit: 'usd' | 'pct' = 'usd';
     let capital = 100_000;
     let boxes: Array<{ x: number; w: number; min: number; max: number; count: number; cum: number }> = [];
+    /** The series last given; `series` is what is drawn, a blend toward it while a change animates. */
+    let target: DistSeries = series;
+    const tween = createTween();
 
     const fmtVal = (v: number): string => (unit === 'pct' ? `${((v / Math.max(1, capital)) * 100).toFixed(2)}%` : money(v));
     const fmtAxis = (v: number): string => (unit === 'pct' ? `${((v / Math.max(1, capital)) * 100).toFixed(1)}%` : fmtCompact(v));
@@ -1239,7 +1826,7 @@ export function createMcDistChart(host: HTMLElement, tip: ChartTooltip): McDistC
         }
         tip.show(e, [
             { text: `${fmtVal(hit.min)} to ${fmtVal(hit.max)}`, bold: true },
-            { text: `${hit.count} runs (${hit.cum.toFixed(1)}% cumulative)`, tone: 'muted' },
+            { text: `${Math.round(hit.count)} runs (${hit.cum.toFixed(1)}% cumulative)`, tone: 'muted' },
         ]);
     };
     const onLeave = () => tip.hide();
@@ -1250,15 +1837,27 @@ export function createMcDistChart(host: HTMLElement, tip: ChartTooltip): McDistC
     return {
         el: canvas,
         setData(nextSeries, nextMode, nextKind, nextUnit, nextCapital) {
-            series = nextSeries;
+            const from = series;
+            const same = nextSeries === target && nextMode === mode;
+            target = nextSeries;
             mode = nextMode;
             kind = nextKind;
             unit = nextUnit;
             capital = nextCapital;
-            draw();
+            if (same || !nextSeries.bins.length) {
+                tween.stop();
+                series = nextSeries;
+                draw();
+                return;
+            }
+            tween.run((t) => {
+                series = blendDistribution(from, nextSeries, t);
+                draw();
+            });
         },
         redraw: draw,
         destroy() {
+            tween.stop();
             offWatch();
             canvas.removeEventListener('mousemove', onMove);
             canvas.removeEventListener('mouseleave', onLeave);

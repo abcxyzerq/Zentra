@@ -37,7 +37,12 @@ export interface RunFigures {
     winRate: number | null;
     maxDrawdown: number;
     trades: number;
+    /** The same figures for the trades opened before and after the out-of-sample split, when the run has one. */
+    split?: { is: RunFigures; oos: RunFigures };
 }
+
+/** The figures a run is ranked by: in-sample only when the run holds trades back for the out-of-sample check. */
+export const rankedFigures = (f: RunFigures): RunFigures => f.split?.is ?? f;
 
 /** Number inputs that take a from / to / step range. */
 export const isNumericSweepable = (s: InputSchema): boolean => s.type === 'int' || s.type === 'float';
@@ -148,7 +153,9 @@ function score(f: RunFigures, by: RankBy): number {
 }
 
 function compareEntries(a: { f: RunFigures; i: number }, b: { f: RunFigures; i: number }, by: RankBy): number {
-    return score(b.f, by) - score(a.f, by) || b.f.net - a.f.net || a.i - b.i;
+    const fa = rankedFigures(a.f);
+    const fb = rankedFigures(b.f);
+    return score(fb, by) - score(fa, by) || fb.net - fa.net || a.i - b.i;
 }
 
 /** The runs, best first by `by`; equal scores fall to the higher net P&L, then the earlier run. */

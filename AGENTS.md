@@ -184,6 +184,48 @@ descriptors working when multiple charts exist.
   is used, how Vela exports it) is `docs/contributing/adding-a-ui-component.md`.
   `npm run lint` checks their CSS.
 
+**Performance (hard-won).** Each of these once held a laptop at its thermal limit.
+
+- **Redraw live data at a bounded rate, never per message.** Data that streams in (sweep
+  batches, ticks) marks the view dirty; a timer-spaced frame draws it, at most about 30 times
+  a second. Drawing on every message multiplies the cost by the message rate.
+- **A frame loop must stop or sleep when it has nothing to draw.** Space frames with a timer,
+  then request one frame; never skip frames by chaining `requestAnimationFrame` until enough
+  time passed. Every callback makes the page produce a frame at the display's rate (120 Hz on
+  many laptops), even one that draws nothing.
+- **Don't ease updates that arrive faster than the easing.** A tween restarted by each periodic
+  refresh animates without pause; jump to the new state when updates come back to back, and
+  ease only one-off changes such as a click.
+- **Hidden is not free.** A `visibility: hidden` or covered canvas still runs its draw calls on
+  the GPU; skip the drawing itself. An infinite animation (CSS or Web Animations) on an element
+  that is hidden or detached keeps running: cancel it.
+- **Long background work must leave the machine cool.** Keep a worker pool alive instead of
+  respawning it per job, cap its share of the threads and its duty cycle, and ask the OS for
+  efficiency mode while it runs.
+- **Hot loops allocate nothing and throw nothing.** No `toFixed`, `toUpperCase` or template
+  strings per bar, and no exception as control flow: check first, then act.
+- **Measure the app as the user runs it.** A hidden browser pane or background tab is throttled
+  and may get the OS's efficiency mode, so it reads far cooler than the foreground app. Prove a
+  cost by A/B: stub the suspected work and compare CPU per thread, GPU per process and package
+  power; count `requestAnimationFrame` callers by stack to find who keeps frames coming.
+
+**App design (hard-won).** Each of these once showed users a wrong or empty result.
+
+- **A bounded sample of a stream must represent all of it.** Keep a fixed-size sample with
+  reservoir sampling (seeded), never the last N items: a last-N buffer reports only the latest
+  part, so one quiet market at the end turns every figure into zero.
+- **Counts cover everything, even when the view merges.** When a chart merges duplicates or
+  samples items, its totals and labels still count every item.
+- **Many overlapping marks must stay readable.** Merge identical marks and lower their opacity
+  as their number grows, so thousands of lines read as a density instead of a solid block.
+- **A rule that ends a series dims what follows; it never hides it.** A path stopped by a
+  threshold (a loss limit) shows where it stopped, then continues faint, so the user still sees
+  the whole outcome and why it was cut.
+- **Reference levels fit in the scale.** A chart that draws thresholds includes them in its
+  value range, and their labels never overlap each other.
+- **Long runs show progress live, and finish exactly.** Show partial results while the work
+  runs; run the full computation once at the end instead of approximating it on every update.
+
 **Interface text.**
 
 - New user-facing text goes through `msg('area.component.key', 'English')` with a stable

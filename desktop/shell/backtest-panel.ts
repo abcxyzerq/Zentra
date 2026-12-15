@@ -28,8 +28,10 @@ import {
     type SweepRunSummary,
 } from '../algo/backtest-runner';
 import { runMonteCarlo, type MonteCarloMethod, type MonteCarloResult, type SimulatedPathSummary } from '../algo/monte-carlo';
-import { createLiveSimulation, LIVE_CURVE_STEPS, resampleNetCurve, type LiveSimulationAccumulator } from '../algo/live-simulation';
+import { createLiveSimulation, type LiveSimulationAccumulator } from '../algo/live-simulation';
 import { strategyPropSchema, type StrategyProps } from '../algo/properties';
+import { colorSlots, MAX_COMPARED } from '../algo/compare';
+import { checkRun, DEFAULT_RULES, neighborMedian, SPLIT_STRIDE, splitTime, type OverfitRules, type SplitCheck } from '../algo/oos';
 import {
     axisLength,
     choiceOptions,
@@ -55,10 +57,15 @@ import {
     type SweepFilterState,
 } from '../algo/sweep-filter';
 import { fallbackSpec, type SpecLookup } from '../indicators/script/engine';
+import { comparisonKeys, comparisonTag, loadComparisons } from '../indicators/script/comparison';
 import type { JournalTrade } from '../journal/model';
 import { STYLE as JOURNAL_STYLE, card, pct, price, ratio, signed, toneClass } from '../journal/ui';
 import type { PaperSpec } from '../replay/paper';
 import { createTradingCalendarCard } from './backtest-calendar';
+import { COMPARE_STYLE, createComparePage, slotColor, type CompareEntry, type CompareMarket } from './backtest-compare';
+import { createOosView, cutLabel, OOS_STYLE } from './backtest-oos-view';
+import { deletePreset, listPresets, savePreset, type PresetScore, type StrategyPreset } from './backtest-presets';
+import { modal } from '../lib/modal';
 import {
     createChartTooltip,
     createDurationScatterChart,
@@ -90,10 +97,36 @@ const DAY = 86_400_000;
 /** Real-time Simulation refresh cadence while a backtest is running. */
 const LIVE_REFRESH_MS = 500;
 /** Rotating status phrase cadence while a backtest is running. */
-const STATUS_PHRASE_MS = 2400;
+const STATUS_PHRASE_MS = 4000;
 
-const LOADING_PHRASES = ['Loading assets…', 'Pulling market data…', 'Preparing history…'] as const;
-const RUNNING_PHRASES = ['Running the strat…', 'Sleuthing…', 'Investigating…', 'Testing setups…', 'Crunching numbers…', 'Checking the tape…'] as const;
+const LOADING_PHRASES = [
+    'Loading assets…',
+    'Pulling market data…',
+    'Preparing history…',
+    'Fetching the candles…',
+    'Asking the broker for bars…',
+    'Lining up the sessions…',
+    'Dusting off old charts…',
+    'Filling in the gaps…',
+] as const;
+const RUNNING_PHRASES = [
+    'Running the strat…',
+    'Sleuthing…',
+    'Investigating…',
+    'Testing setups…',
+    'Crunching numbers…',
+    'Checking the tape…',
+    'Replaying the market…',
+    'Placing paper trades…',
+    'Counting wins and losses…',
+    'Tracking the drawdown…',
+    'Hunting for an edge…',
+    'Comparing the settings…',
+    'Walking bar by bar…',
+    'Tallying the fees…',
+    'Stress-testing the idea…',
+    'Almost there…',
+] as const;
 
 const TIMEFRAME_CHOICES = ['1', '3', '5', '15', '30', '45', '60', '120', '180', '240', 'D', 'W'] as const;
 
@@ -106,7 +139,7 @@ const PRESETS = [
     { value: 'custom', label: 'Custom', months: 0 },
 ] as const;
 
-type Tab = 'performance' | 'analysis' | 'log' | 'simulation' | 'sweep';
+type Tab = 'compare' | 'performance' | 'trades' | 'simulation' | 'sweep';
 type SweepView = 'all' | 'best' | 'matrix';
 
 interface SweepConfig {
@@ -127,13 +160,56 @@ interface Settings {
     sweep: Record<string, SweepConfig>;
     /** Each strategy's backtest inputs and properties, apart from any chart it is on. */
     values: Record<string, { inputs: Values; props: Values }>;
+    /** Prop-firm levels on the simulated paths, in percent of the starting capital. */
+    prop: PropSettings;
+    /** The strategies a run tests, in pick order (at most {@link MAX_COMPARED}); `strategy` is the one on view. */
+    strategies: string[];
+    /** Each picked strategy's color slot. */
+    slots: Record<string, number>;
+    /** Hold back the last `pct` (0.1 to 0.5) of the range and score runs on it apart. */
+    oos: { on: boolean; pct: number };
+    rules: OverfitRules;
+    hideOverfit: boolean;
+}
+
+function loadRules(raw: unknown): OverfitRules {
+    const v = (raw && typeof raw === 'object' ? raw : {}) as Partial<OverfitRules>;
+    const nonNeg = (n: unknown, d: number) => (typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : d);
+    return {
+        minTrades: Math.round(nonNeg(v.minTrades, DEFAULT_RULES.minTrades)),
+        minOosPF: nonNeg(v.minOosPF, DEFAULT_RULES.minOosPF),
+        minKeep: nonNeg(v.minKeep, DEFAULT_RULES.minKeep),
+        minNeighbor: nonNeg(v.minNeighbor, DEFAULT_RULES.minNeighbor),
+        cutPeaks: v.cutPeaks === true,
+    };
+}
+
+interface PropSettings {
+    on: boolean;
+    maxLoss: number;
+    target1: number;
+    target2: number;
+}
+
+const DEFAULT_PROP: PropSettings = { on: false, maxLoss: 10, target1: 5, target2: 10 };
+
+function loadProp(raw: unknown): PropSettings {
+    const v = (raw && typeof raw === 'object' ? raw : {}) as Partial<PropSettings>;
+    const pctOr = (n: unknown, d: number) => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : d);
+    return { on: v.on === true, maxLoss: pctOr(v.maxLoss, DEFAULT_PROP.maxLoss), target1: pctOr(v.target1, DEFAULT_PROP.target1), target2: pctOr(v.target2, DEFAULT_PROP.target2) };
 }
 
 function loadSettings(): Settings {
     const v = readJson(SETTINGS_KEY) as Partial<Settings> | null;
     const strList = (raw: unknown): string[] => (Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string' && x.length > 0) : []);
-    const validTabs: Tab[] = ['performance', 'analysis', 'log', 'simulation', 'sweep'];
-    const rawTab = v?.tab === ('overview' as string) ? 'performance' : v?.tab === ('trades' as string) ? 'log' : v?.tab === ('report' as string) ? 'analysis' : v?.tab;
+    const validTabs: Tab[] = ['compare', 'performance', 'trades', 'simulation', 'sweep'];
+    const old = v?.tab as string | undefined;
+    const rawTab = old === 'overview' ? 'performance' : old === 'log' || old === 'analysis' || old === 'report' ? 'trades' : old;
+    const strategy = typeof v?.strategy === 'string' ? v.strategy : undefined;
+    const picked = strList(v?.strategies).slice(0, MAX_COMPARED);
+    const strategies = picked.length ? picked : strategy ? [strategy] : [];
+    const oos = v?.oos && typeof v.oos === 'object' ? v.oos : { on: false, pct: 1 / 3 };
+    const oosPct = typeof oos.pct === 'number' && oos.pct >= 0.1 && oos.pct <= 0.5 ? oos.pct : 1 / 3;
     return {
         ...(typeof v?.strategy === 'string' ? { strategy: v.strategy } : {}),
         preset: PRESETS.some((p) => p.value === v?.preset) ? v!.preset! : '3M',
@@ -145,6 +221,12 @@ function loadSettings(): Settings {
         timeframes: strList(v?.timeframes),
         sweep: v?.sweep && typeof v.sweep === 'object' ? v.sweep : {},
         values: v?.values && typeof v.values === 'object' ? v.values : {},
+        prop: loadProp(v?.prop),
+        strategies,
+        slots: colorSlots(strategies, v?.slots && typeof v.slots === 'object' ? v.slots : {}),
+        oos: { on: oos.on === true, pct: oosPct },
+        rules: loadRules(v?.rules),
+        hideOverfit: v?.hideOverfit === true,
     };
 }
 
@@ -257,9 +339,9 @@ const STYLE = `
 .zb-mini-status:where(:not([hidden])) { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 
 /* Tabs strip & pages */
-.zb-tabbar { flex:none; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:0 12px; border-bottom:1px solid var(--vela-border); overflow-x:auto; }
+.zb-tabbar { flex:none; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 10px; padding:0 12px; border-bottom:1px solid var(--vela-border); }
 .zb-tabbar:where([hidden]) { display:none; }
-.zb-tabs { flex:1; min-width:0; }
+.zb-tabs { flex:1 1 100%; min-width:0; overflow-x:auto; scrollbar-width:none; }
 .zb-run-pill { font-size:11px; color:var(--vela-fg-muted); white-space:nowrap; flex:none; }
 .zb-run-pill strong { color:var(--vela-fg-bright); font-weight:600; }
 .zb-page { flex:1; min-height:0; overflow:auto; padding:12px; }
@@ -356,6 +438,7 @@ const STYLE = `
 .zb-mc-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; font-size:12px; }
 .zb-mc-ctrl { display:inline-flex; align-items:center; gap:6px; color:var(--vela-fg-muted); }
 .zb-mc-mult { width:52px; text-align:center; }
+.zb-mc-prop:where(:not([hidden])) { display:inline-flex; flex-wrap:wrap; align-items:center; gap:8px 14px; }
 .zb-mc-quick { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
 .zb-mc-pinned { font-size:11.5px; color:var(--vela-fg-muted); }
 .zb-mc-pinned:where(:not([hidden])) { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
@@ -400,6 +483,75 @@ const STYLE = `
 .zb-empty { margin:auto; padding:24px; max-width:320px; text-align:center; color:var(--vela-fg-muted); font-size:12.5px; }
 .zb-empty b { display:block; margin-bottom:4px; font-size:14px; font-weight:500; color:var(--vela-fg-bright); }
 
+/* Picked strategies, run settings and the strategy on view */
+.zb-topbar-left { flex-wrap:wrap; row-gap:6px; }
+.zb-strats { display:flex; flex-wrap:wrap; gap:4px; min-width:0; }
+.zb-strat-chip { display:inline-flex; align-items:center; gap:2px; max-width:210px; padding:0 3px 0 0; border-radius:999px; border:1px solid var(--vela-border); background:var(--vela-surface-elev); }
+.zb-strat-chip[data-on='true'] { border-color:var(--zc-c); background:color-mix(in srgb, var(--zc-c) 12%, var(--vela-surface-elev)); }
+.zb-chip-main { all:unset; box-sizing:border-box; display:inline-flex; align-items:center; gap:6px; min-width:0; padding:3px 4px 3px 9px; font-size:12px; font-weight:500; color:var(--vela-fg-bright); cursor:pointer; }
+.zb-chip-main > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.zb-chip-main:focus-visible, .zb-chip-x:focus-visible { box-shadow:0 0 0 2px var(--vela-focus); border-radius:999px; }
+.zb-chip-x { all:unset; flex:none; width:16px; height:16px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:10px; color:var(--vela-fg-muted); cursor:pointer; }
+.zb-chip-x:hover { background:var(--vela-hover); color:var(--vela-fg-bright); }
+.zb-add-strat { all:unset; box-sizing:border-box; padding:3px 9px; border-radius:999px; border:1px dashed var(--vela-border-strong); font-size:12px; color:var(--vela-fg-muted); cursor:pointer; white-space:nowrap; }
+.zb-add-strat:hover { color:var(--vela-fg-bright); border-color:var(--vela-fg-muted); }
+.zb-add-strat:disabled { opacity:.5; cursor:default; }
+.zb-meta-row { display:flex; flex-wrap:wrap; gap:4px; }
+.zb-meta { all:unset; box-sizing:border-box; padding:3px 8px; border-radius:6px; background:var(--vela-surface-sunken); color:var(--vela-fg-muted); font-size:11.5px; cursor:pointer; white-space:nowrap; }
+.zb-meta:hover { color:var(--vela-fg-bright); }
+.zb-meta:where([hidden]) { display:none; }
+.zb-focus { display:flex; align-items:center; gap:4px; flex:none; margin-left:auto; padding:3px 0; }
+.zb-focus:where([hidden]) { display:none; }
+.zb-focus-btn { all:unset; box-sizing:border-box; display:inline-flex; align-items:center; gap:5px; max-width:150px; padding:2px 8px; border-radius:6px; font-size:11.5px; color:var(--vela-fg-muted); cursor:pointer; }
+.zb-focus-btn > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.zb-focus-btn:hover { color:var(--vela-fg-bright); background:var(--vela-hover); }
+.zb-focus-btn[aria-pressed='true'] { color:var(--vela-fg-bright); background:color-mix(in srgb, var(--zc-c) 14%, transparent); font-weight:500; }
+.zb-strat-list { display:flex; flex-direction:column; gap:4px; }
+.zb-strat-row { display:grid; grid-template-columns:auto auto minmax(0, 1fr) minmax(0, 130px) auto; align-items:center; gap:6px; font-size:12px; }
+.zb-strat-row input[type=checkbox] { margin:0; }
+.zb-strat-row .zb-select { min-width:0; width:100%; padding:2px 6px; font-size:11.5px; }
+.zb-strat-name { all:unset; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--vela-fg-bright); cursor:pointer; }
+.zb-strat-name[data-on='true'] { font-weight:600; }
+.zb-palette { display:flex; align-items:center; gap:4px; margin-top:6px; font-size:11px; color:var(--vela-fg-muted); }
+.zb-palette i { width:10px; height:10px; border-radius:3px; }
+.zb-palette i[data-free='true'] { opacity:.25; }
+.zb-oos-pct { display:flex; align-items:center; gap:6px; font-size:11.5px; color:var(--vela-fg-muted); }
+.zb-oos-pct input[type=range] { flex:1; min-width:60px; accent-color:var(--vela-accent); }
+.zb-oos-pct b { color:var(--vela-fg-bright); }
+.zb-oos-line { display:flex; gap:2px; height:18px; margin:8px 0 4px; font-size:10px; font-weight:600; }
+.zb-oos-line > span { display:flex; align-items:center; padding:0 6px; border-radius:4px; overflow:hidden; white-space:nowrap; }
+.zb-oos-is { background:color-mix(in srgb, var(--vela-accent) 22%, transparent); color:var(--vela-fg-bright); }
+.zb-oos-oos { background:repeating-linear-gradient(135deg, color-mix(in srgb, var(--vela-accent) 30%, transparent) 0 4px, transparent 4px 7px); color:var(--vela-fg-bright); justify-content:flex-end; }
+.zb-subcard[data-off='true'] .zb-oos-body { opacity:.45; }
+
+/* Presets */
+.zb-preset-pop { width:300px; }
+.zb-preset-list { display:flex; flex-direction:column; gap:2px; max-height:260px; overflow-y:auto; }
+.zb-preset-item { display:grid; grid-template-columns:minmax(0, 1fr) auto auto; align-items:center; gap:4px 6px; padding:6px 7px; border-radius:6px; }
+.zb-preset-item:hover { background:var(--vela-hover); }
+.zb-preset-item b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500; color:var(--vela-fg-bright); }
+.zb-preset-item small { grid-column:1 / -1; color:var(--vela-fg-muted); font-size:11px; }
+.zb-preset-chips { display:flex; flex-wrap:wrap; gap:4px; }
+.zb-preset-chips > span { padding:2px 7px; border-radius:999px; background:var(--vela-surface-sunken); font-size:11.5px; color:var(--vela-fg); }
+.zb-field { display:flex; flex-direction:column; gap:4px; font-size:11.5px; color:var(--vela-fg-muted); }
+.zb-field input[type=text] { box-sizing:border-box; width:100%; padding:6px 8px; border:1px solid var(--vela-border); border-radius:6px; background:var(--vela-surface-sunken); color:var(--vela-fg-bright); font:13px/1.3 var(--vela-font, sans-serif); }
+.zb-field input[type=text]:focus { outline:none; border-color:var(--vela-accent); }
+.zb-score { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; padding:10px; border-radius:8px; background:var(--vela-surface-sunken); }
+
+/* Sweep table: pinned header, checks, save button */
+.zb-pin { max-height:70vh; overflow:auto; }
+.zb-pin thead th { position:sticky; top:0; z-index:1; background:var(--zj-card, var(--vela-surface-sunken)); box-shadow:inset 0 -1px 0 var(--vela-border); }
+.zb-pin thead tr.zb-grp th { height:14px; padding:4px 8px 2px; font-size:10px; font-weight:600; letter-spacing:.07em; text-transform:uppercase; text-align:left; box-shadow:none; border-bottom:0; }
+.zb-pin thead tr.zb-grp + tr th { top:20px; }
+.zb-check { display:inline-block; font-size:10.5px; font-weight:600; padding:1px 7px; border-radius:999px; white-space:nowrap; }
+.zb-check[data-v=ok] { background:color-mix(in srgb, var(--zj-profit) 18%, transparent); color:var(--zj-profit); }
+.zb-check[data-v=warn] { background:color-mix(in srgb, var(--vela-warning, #e5a00d) 18%, transparent); color:var(--vela-warning, #c98500); }
+.zb-check[data-v=bad] { background:color-mix(in srgb, var(--zj-loss) 18%, transparent); color:var(--zj-loss); }
+.zb-check[data-v=peak] { background:none; box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--vela-warning, #e5a00d) 60%, transparent); color:var(--vela-warning, #c98500); margin-left:4px; cursor:help; }
+.zb-star { all:unset; cursor:pointer; padding:0 4px; border-radius:4px; color:var(--vela-fg-muted); font-size:13px; }
+.zb-star:hover { color:var(--vela-accent); background:var(--vela-hover); }
+.zb-tbl tr.zb-dim td { opacity:.55; }
+
 /* Container responsive breakpoints (handles 340px-400px right sidebar cleanly with zero overlap) */
 @container (max-width: 820px) {
   .zb-kpi-7 { grid-template-columns:repeat(3, minmax(0, 1fr)); }
@@ -411,6 +563,7 @@ const STYLE = `
   .zb-topbar-actions { flex:1 1 100%; justify-content:space-between; }
   .zb-hide-narrow { display:none !important; }
   .zb-grid-2, .zb-setup-grid { grid-template-columns:minmax(0, 1fr); }
+  .zb-meta-row { display:none; }
   .zb-kpi-5, .zb-kpi-7 { grid-template-columns:repeat(2, minmax(0, 1fr)); }
 }
 `;
@@ -437,6 +590,8 @@ const valueText = (v: InputValue): string => (typeof v === 'boolean' ? (v ? 'Tru
 function fmtUsd(v: number, isSigned = false): string {
     return `${v > 0 ? (isSigned ? '+' : '') : v < 0 ? '−' : ''}${money(Math.abs(v))} USD`;
 }
+
+const fmtSignedPct = (v: number): string => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}%`;
 
 function fmtCagr(v: number | null): string {
     if (v === null || !Number.isFinite(v)) return '—';
@@ -486,7 +641,33 @@ interface CompletedTestContext {
     symbols: string[];
     timeframes: string[];
     totalTested: number;
+    from: number;
+    to: number;
+    /** The out-of-sample split, or null when the run had no check. */
+    split: number | null;
 }
+
+/** One strategy's part of a run. */
+interface StrategyResult {
+    id: string;
+    name: string;
+    context: CompletedTestContext;
+    /** Best first. */
+    runs: MarketRun[];
+    bestDetails: Map<string, BacktestRunDetail>;
+    sweptKeys: string[];
+    axes: SweepAxis[];
+    inputsSchema: InputSchema[];
+    /** Each market's per-combination split figures, by `symbol|timeframe`. */
+    splitStats: Map<string, Float64Array>;
+    /** A market that failed while the others ran. */
+    error?: string;
+}
+
+const sameValues = (a: Values, b: Values): boolean => {
+    const ka = Object.keys(a);
+    return ka.length === Object.keys(b).length && ka.every((k) => a[k] === b[k]);
+};
 
 export function registerBacktestPanel(specOf?: SpecLookup): void {
     registerIcon(
@@ -525,6 +706,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
         mount(ctx, body) {
             injectStyles('zentra-journal-style', JOURNAL_STYLE);
             injectStyles('zentra-backtest-style', STYLE);
+            injectStyles('zentra-backtest-compare-style', COMPARE_STYLE + OOS_STYLE);
 
             const runner = createBacktestRunner();
             const settings = loadSettings();
@@ -547,6 +729,12 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
             let offChart = () => {};
 
             let allRuns: MarketRun[] = [];
+            /** The last run's results by strategy; the one on view is loaded into the state below. */
+            const results = new Map<string, StrategyResult>();
+            let viewId: string | null = null;
+            /** Input schemas by script source. */
+            const schemaCache = new Map<string, InputSchema[]>();
+            let runningName = '';
             let activeRun: MarketRun | null = null;
             let last: {
                 report: BacktestReport;
@@ -591,13 +779,17 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
             const sweepFilter: SweepFilterState = defaultSweepFilter(settings.rankBy);
 
             // ── 1. Compact Persistent Header ────────────────────────────────────────────────────
-            const hdrSym = el('span', 'zb-sym-badge', '—');
-            const hdrTf = el('span', 'zb-tf-badge', '—');
-            const pickText = el('span', '', 'Pick a strategy');
-            const stratBtn = el('button', { type: 'button', className: 'zb-strat-btn', ariaLabel: 'Strategy' }, pickText, iconEl('chevron-down'));
-            const stratMenu = new DropdownMenu({ trigger: stratBtn, host: ctx.host, items: [], minWidth: '240px', onSelect: (id) => choose(id) });
-
-            const rangePill = el('button', { type: 'button', className: 'zb-range-pill zb-hide-narrow', title: 'Change date range' });
+            const stratChips = el('div', 'zb-strats');
+            const addStratBtn = el('button', { type: 'button', className: 'zb-add-strat', ariaLabel: 'Add a strategy to compare', textContent: '+ Strategy' });
+            const stratMenu = new DropdownMenu({ trigger: addStratBtn, host: ctx.host, items: [], minWidth: '240px', onSelect: (id) => choose(id) });
+            const meta = (title: string) => el('button', { type: 'button', className: 'zb-meta', title });
+            const metaMarkets = meta('Markets');
+            const metaTfs = meta('Timeframes');
+            const metaRange = meta('Date range');
+            const metaOos = meta('Out-of-sample check');
+            for (const m of [metaMarkets, metaTfs, metaRange, metaOos]) m.addEventListener('click', () => setSetupOpen(true));
+            const presetsBtn = el('button', { type: 'button', className: 'zb-hbtn', ariaLabel: 'Presets of the strategy on view' }, el('span', '', '☆ Presets'));
+            presetsBtn.addEventListener('click', () => openPresets());
             const setupBadge = el('span', 'zb-badge-pill');
             setupBadge.hidden = true;
             const setupToggleBtn = el('button', { type: 'button', className: 'zb-hbtn', ariaLabel: 'Toggle backtest setup' }, iconEl('desktop-sliders'), el('span', '', 'Setup'), setupBadge, iconEl('chevron-down'));
@@ -621,8 +813,8 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
             const topbar = el(
                 'div',
                 'zb-topbar',
-                el('div', 'zb-topbar-left', hdrSym, hdrTf, stratBtn, rangePill),
-                el('div', 'zb-topbar-actions', setupToggleBtn, el('div', 'zb-topbar-right-group', runBtn.el, stopBtn.el, exportBtn)),
+                el('div', 'zb-topbar-left', stratChips, addStratBtn, el('div', 'zb-meta-row', metaMarkets, metaTfs, metaRange, metaOos)),
+                el('div', 'zb-topbar-actions', presetsBtn, setupToggleBtn, el('div', 'zb-topbar-right-group', runBtn.el, stopBtn.el, exportBtn)),
             );
 
             // ── 2. Collapsible Setup Drawer ─────────────────────────────────────────────────────
@@ -714,13 +906,58 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 sweepNote,
             );
 
+            const stratList = el('div', 'zb-strat-list');
+            const paletteNote = el('div', 'zb-palette');
+            const strategiesCard = el(
+                'div',
+                'zb-subcard',
+                el('div', 'zb-sec-head', el('span', 'zb-sec-title', 'Strategies'), el('span', 'zb-card-sub', `Compare up to ${MAX_COMPARED}`)),
+                stratList,
+                paletteNote,
+            );
+
+            const oosPctText = el('b');
+            const oosRange = el('input', { type: 'range', min: '10', max: '50', step: '5', value: String(Math.round(settings.oos.pct * 100)), ariaLabel: 'Share held out of sample' });
+            oosRange.addEventListener('input', () => {
+                settings.oos.pct = Number(oosRange.value) / 100;
+                save();
+                renderOos();
+                syncStatus();
+            });
+            const oosIs = el('span', 'zb-oos-is');
+            const oosOos = el('span', 'zb-oos-oos');
+            const oosNote = el('div', 'zb-card-sub');
+            const oosSwitch = createSwitch({
+                size: 'sm',
+                label: 'Out-of-sample check',
+                defaultChecked: settings.oos.on,
+                onCheckedChange: (on) => {
+                    settings.oos.on = on;
+                    save();
+                    renderOos();
+                    syncStatus();
+                },
+            });
+            const oosCard = el(
+                'div',
+                'zb-subcard',
+                el('div', 'zb-sec-head', el('span', 'zb-sec-title', 'Out-of-sample check'), oosSwitch.el),
+                el(
+                    'div',
+                    'zb-oos-body',
+                    el('label', 'zb-oos-pct', el('span', '', 'Hold out the last'), oosPctText, oosRange),
+                    el('div', 'zb-oos-line', oosIs, oosOos),
+                    oosNote,
+                ),
+            );
+
             const statusText = el('span');
             const status = el('div', 'zb-status', statusText);
             const hideSetupBtn = el('button', { type: 'button', className: 'zb-muted-btn', textContent: 'Hide setup ↑' });
             const setupDrawer = el(
                 'div',
                 'zb-drawer',
-                el('div', 'zb-setup-grid', marketsCard, rangeCard),
+                el('div', 'zb-setup-grid', strategiesCard, marketsCard, rangeCard, oosCard),
                 sweepBox,
                 el('div', 'zb-drawer-foot', status, hideSetupBtn),
             );
@@ -744,7 +981,6 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
             };
             setupToggleBtn.addEventListener('click', () => setSetupOpen(!setupOpen));
             hideSetupBtn.addEventListener('click', () => setSetupOpen(false));
-            rangePill.addEventListener('click', () => setSetupOpen(true));
 
             // ── 3. Tab Strip (5 Tabs) ───────────────────────────────────────────────────────────
             const activeRunPill = el('span', 'zb-run-pill zb-hide-narrow');
@@ -863,7 +1099,6 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     el('table', 'zb-tbl', el('thead', '', el('tr', '', el('th', '', 'Duration & Frequency'), el('th', '', 'All'), el('th', '', 'Long'), el('th', '', 'Short'))), durationBody),
                 ),
             );
-            const analysisPage = el('div', 'zb-page', analysisTopCard, durationCard);
 
             // ── TAB 3: TRADES LOG ───────────────────────────────────────────────────────────────
             const logSideToggle = createToggleGroup({
@@ -925,7 +1160,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 ),
                 el('div', 'zb-table-wrap', el('table', 'zb-tbl', el('thead', '', logHeadRow), logBody)),
             );
-            const logPage = el('div', 'zb-page', logCard);
+            const tradesPage = el('div', 'zb-page', analysisTopCard, durationCard, logCard);
 
             // ── TAB 4: SIMULATION (MONTE CARLO) ─────────────────────────────────────────────────
             const mcMethodToggle = createToggleGroup({
@@ -983,12 +1218,41 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 },
             });
 
+            const propInput = (key: 'maxLoss' | 'target1' | 'target2', label: string) => {
+                const input = el('input', { type: 'number', step: '0.5', min: '0.5', value: String(settings.prop[key]), className: 'zb-num zb-mc-mult', ariaLabel: label });
+                input.addEventListener('change', () => {
+                    const n = Number(input.value);
+                    if (!Number.isFinite(n) || n <= 0) {
+                        input.value = String(settings.prop[key]);
+                        return;
+                    }
+                    settings.prop[key] = n;
+                    save();
+                    syncPropLevels();
+                });
+                return el('span', 'zb-mc-ctrl', label, input, '%');
+            };
+            const propFields = el('span', 'zb-mc-prop', propInput('maxLoss', 'Max loss'), propInput('target1', 'Target 1'), propInput('target2', 'Target 2'));
+            propFields.hidden = !settings.prop.on;
+            const propSwitch = createSwitch({
+                size: 'sm',
+                label: 'Prop firm levels',
+                defaultChecked: settings.prop.on,
+                onCheckedChange: (on) => {
+                    settings.prop.on = on;
+                    propFields.hidden = !on;
+                    save();
+                    syncPropLevels();
+                },
+            });
             const mcControls = el(
                 'div',
                 'zb-mc-controls',
                 el('span', 'zb-mc-ctrl', 'Method', mcMethodToggle.el),
                 el('span', 'zb-mc-ctrl', 'Drawdown ≥', mcDdToggle.el, mcCustomMult, '×'),
                 el('span', 'zb-mc-ctrl', 'Unit', mcUnitToggle.el),
+                el('span', 'zb-mc-ctrl', propSwitch.el, 'Prop firm'),
+                propFields,
             );
             const mcKpiBar = el('div', 'zj-card zb-kpi-7');
 
@@ -1025,6 +1289,12 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 mcPinnedIdx = idx;
                 renderMcPinnedBar(path);
             });
+            /** Prop levels in money, from the capital of the run on screen or the test running. */
+            const syncPropLevels = () => {
+                const p = settings.prop;
+                const capital = busy && liveSim ? liveCapital : (last?.props.capital ?? liveCapital);
+                mcPathsChart.setLevels(p.on ? { loss: (-p.maxLoss / 100) * capital, target1: (p.target1 / 100) * capital, target2: (p.target2 / 100) * capital } : null);
+            };
             const mcPathsLeg = el(
                 'div',
                 'zb-legend',
@@ -1223,11 +1493,26 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
             filterToggleBtn.addEventListener('click', () => setFiltersOpen(!filtersOpen));
             fHideBtn.addEventListener('click', () => setFiltersOpen(false));
 
-            const sweepTableWrap = el('div', 'zb-table-wrap');
+            const sweepTableWrap = el('div', 'zb-table-wrap zb-pin');
             const sweepTableCard = card('', sweepTableWrap);
+            const oosView = createOosView(
+                tip,
+                (rules) => {
+                    settings.rules = rules;
+                    save();
+                    renderSweepTab();
+                    renderCompare();
+                },
+                (on) => {
+                    settings.hideOverfit = on;
+                    save();
+                    renderSweepTab();
+                },
+            );
             const sweepPage = el(
                 'div',
                 'zb-page',
+                oosView.el,
                 el(
                     'div',
                     'zb-sweep-bar',
@@ -1241,20 +1526,21 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
 
             // ── Assemble tabs and root ──────────────────────────────────────────────────────────
             const empty = el('div', 'zb-empty');
+            const comparePage = createComparePage(tip, (id) => focusStrategy(id, true));
             const pages: Record<Tab, HTMLElement> = {
+                compare: comparePage.el,
                 performance: perfPage,
-                analysis: analysisPage,
-                log: logPage,
+                trades: tradesPage,
                 simulation: simPage,
                 sweep: sweepPage,
             };
             const tabs = createTabs({
                 items: [
+                    { value: 'compare', label: 'Compare' },
                     { value: 'performance', label: 'Performance' },
-                    { value: 'analysis', label: 'Trades Analysis' },
-                    { value: 'log', label: 'Trades Log' },
+                    { value: 'trades', label: 'Trades' },
                     { value: 'simulation', label: 'Simulation' },
-                    { value: 'sweep', label: 'Sweep Runs' },
+                    { value: 'sweep', label: 'Sweep' },
                 ],
                 defaultValue: settings.tab,
                 variant: 'line',
@@ -1266,8 +1552,9 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 },
             });
             for (const [value, page] of Object.entries(pages)) tabs.panel(value, page);
-            const tabBar = el('div', 'zb-tabbar', tabs.el, activeRunPill);
-            const rootEl = el('div', 'zj zb', topbar, setupDrawer, miniStatusBar, tabBar, perfPage, analysisPage, logPage, simPage, sweepPage, empty);
+            const focusBar = el('div', 'zb-focus');
+            const tabBar = el('div', 'zb-tabbar', tabs.el, focusBar, activeRunPill);
+            const rootEl = el('div', 'zj zb', topbar, setupDrawer, miniStatusBar, tabBar, comparePage.el, perfPage, tradesPage, simPage, sweepPage, empty);
             body.append(rootEl);
 
             // ── Core helpers & state sync ───────────────────────────────────────────────────────
@@ -1276,11 +1563,15 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
             const showPage = () => {
                 const has = busy || last !== null || allRuns.length > 0;
                 const multi = hasSweepRuns();
+                const comparing = compareIds().length >= 2;
                 tabs.setHidden('sweep', !multi);
-                if (!multi && settings.tab === 'sweep') {
+                tabs.setHidden('compare', !comparing);
+                if ((!multi && settings.tab === 'sweep') || (!comparing && settings.tab === 'compare')) {
                     settings.tab = 'performance';
                     tabs.setValue('performance');
                 }
+                focusBar.hidden = !comparing || settings.tab === 'compare';
+                activeRunPill.hidden = settings.tab === 'compare';
                 empty.hidden = has;
                 tabBar.hidden = !has;
                 exportBtn.disabled = !last;
@@ -1292,7 +1583,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                             equityChart.redraw();
                             dailyChart.redraw();
                             weekdayChart.redraw();
-                        } else if (settings.tab === 'analysis') {
+                        } else if (settings.tab === 'trades') {
                             pnlHistChart.redraw();
                             winDonut.redraw();
                             scatterChart.redraw();
@@ -1324,25 +1615,39 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
             };
 
             const strategies = () => scriptStore.list().filter((s) => isStrategy(s.source));
+            const nameOf = (id: string): string => scriptStore.get(id)?.name || 'Untitled strategy';
+            /** The strategies a run tests, in pick order: the ones that still exist as strategies. */
+            const pickedIds = (): string[] =>
+                settings.strategies.filter((id) => {
+                    const s = scriptStore.get(id);
+                    return !!s && isStrategy(s.source);
+                });
+            /** The picked strategies the last run has results for. */
+            const compareIds = (): string[] => pickedIds().filter((id) => results.has(id));
+            const slotOf = (id: string): number => settings.slots[id] ?? 0;
+            const schemaOf = (id: string): InputSchema[] => {
+                const src = scriptStore.get(id)?.source ?? '';
+                return schemaCache.get(src) ?? (schema.source === src ? schema.inputs : []);
+            };
+            const viewed = (): StrategyResult | undefined => (viewId ? results.get(viewId) : undefined);
             const valuesOf = (id: string): { inputs: Values; props: Values } => settings.values[id] ?? { inputs: {}, props: {} };
             const current = () => (settings.strategy ? scriptStore.get(settings.strategy) : undefined);
             const targetSymbols = (): string[] => (settings.symbols.length ? settings.symbols : chart?.market.symbol ? [chart.market.symbol] : []);
             const targetTimeframes = (): string[] => (settings.timeframes.length ? settings.timeframes : chart?.market.timeframe ? [chart.market.timeframe] : []);
-            const titleOf = (key: string): string => schema.inputs.find((i) => i.key === key)?.title || key;
+            const titleOf = (key: string): string => (viewed()?.inputsSchema ?? schema.inputs).find((i) => i.key === key)?.title || key;
 
-            const sweepCfg = (): SweepConfig | undefined => {
-                const id = settings.strategy;
+            const sweepCfg = (id = settings.strategy): SweepConfig | undefined => {
                 if (!id) return undefined;
                 const cfg = (settings.sweep[id] ??= { on: false, ranges: {}, choices: {} });
                 cfg.choices ??= {};
                 return cfg;
             };
 
-            const sweptAxes = (): SweepAxis[] => {
-                const cfg = sweepCfg();
-                if (!cfg?.on) return [];
+            const sweptAxes = (id = settings.strategy): SweepAxis[] => {
+                const cfg = sweepCfg(id);
+                if (!cfg?.on || !id) return [];
                 const axes: SweepAxis[] = [];
-                for (const i of schema.inputs.filter(sweepable)) {
+                for (const i of schemaOf(id).filter(sweepable)) {
                     if (isNumericSweepable(i)) {
                         const r = cfg.ranges[i.key];
                         if (!r) continue;
@@ -1357,37 +1662,32 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 return axes;
             };
 
-            const totalRunCount = (): number => targetSymbols().length * targetTimeframes().length * sweepCount(sweptAxes());
+            const totalRunCount = (): number => targetSymbols().length * targetTimeframes().length * pickedIds().reduce((n, id) => n + sweepCount(sweptAxes(id)), 0);
 
             const currentConfigKey = (): string => {
-                const script = current();
-                if (!script || !chart) return '';
-                const { inputs, props: propValues } = valuesOf(script.id);
+                const ids = pickedIds();
+                if (!ids.length || !chart) return '';
                 return JSON.stringify([
-                    script.id,
-                    script.source,
-                    inputs,
-                    propValues,
+                    ids.map((id) => [id, scriptStore.get(id)?.source, valuesOf(id), sweepCfg(id)]),
+                    settings.oos,
                     targetSymbols(),
                     targetTimeframes(),
                     settings.preset,
                     settings.preset === 'custom' ? (settings.from ?? '') : '',
                     settings.preset === 'custom' ? (settings.to ?? '') : '',
-                    sweepCfg(),
                 ]);
             };
 
             const renderAction = () => {
                 runBtn.el.hidden = busy;
                 stopBtn.el.hidden = !busy;
-                runBtn.setDisabled(!current() || !chart || !targetSymbols().length || !targetTimeframes().length);
+                runBtn.setDisabled(!pickedIds().length || !chart || !targetSymbols().length || !targetTimeframes().length);
             };
 
             const syncStatus = () => {
                 if (busy) return;
                 const list = strategies();
-                const s = current();
-                if (!s || !chart) {
+                if (!pickedIds().length || !chart) {
                     if (!last) {
                         setEmpty(
                             'Backtest a strategy',
@@ -1441,7 +1741,27 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 toInput.value = isoDay(r.to);
                 const days = Math.max(1, Math.round((r.to - r.from) / DAY));
                 rangeSpanNote.textContent = `${days} ${days === 1 ? 'day' : 'days'}`;
-                rangePill.textContent = `${shortDateNoYear(r.from)} – ${shortDate(r.to)}`;
+                metaRange.textContent = `${shortDateNoYear(r.from)} – ${shortDate(r.to)}`;
+                renderOos();
+            };
+
+            const renderOos = () => {
+                const r = range();
+                const pct = settings.oos.pct;
+                const split = splitTime(r.from, r.to, pct);
+                oosPctText.textContent = `${Math.round(pct * 100)}%`;
+                oosRange.value = String(Math.round(pct * 100));
+                oosIs.style.flex = String(1 - pct);
+                oosOos.style.flex = String(pct);
+                oosIs.textContent = `In sample · ${shortDateNoYear(r.from)} – ${shortDateNoYear(split)}`;
+                oosOos.textContent = `OOS · ${shortDateNoYear(split)} – ${shortDateNoYear(r.to)}`;
+                oosNote.textContent = settings.oos.on
+                    ? 'Sweeps rank on the in-sample part only. The held-back part scores them and the overfit rules flag what did not carry over.'
+                    : 'Off: every run uses the whole range.';
+                oosCard.dataset.off = String(!settings.oos.on);
+                oosSwitch.setChecked(settings.oos.on);
+                metaOos.hidden = !settings.oos.on;
+                metaOos.textContent = `OOS last ${Math.round(pct * 100)}%`;
             };
 
             // ── Popovers for Symbols & Timeframes ───────────────────────────────────────────────
@@ -1475,12 +1795,10 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 const chartSym = chart?.market.symbol ? displaySymbol(chart.market.symbol) : '';
                 const chartTf = chart?.market.timeframe ? tfLabel(chart.market.timeframe) : '';
 
-                const activeSym = activeRun ? displaySymbol(activeRun.symbol) : syms[0] ? displaySymbol(syms[0]) : '—';
-                const activeTf = activeRun ? tfLabel(activeRun.timeframe) : tfs[0] ? tfLabel(tfs[0]) : '—';
-                hdrSym.textContent = activeSym;
-                hdrTf.textContent = activeTf;
+                metaMarkets.textContent = syms.length === 1 ? displaySymbol(syms[0]!) : `${syms.length} markets`;
+                metaTfs.textContent = tfs.length === 1 ? tfLabel(tfs[0]!) : `${tfs.length} timeframes`;
 
-                const multiMarket = syms.length > 1 || tfs.length > 1 || sweptAxes().length > 0;
+                const multiMarket = syms.length > 1 || tfs.length > 1 || pickedIds().some((id) => sweptAxes(id).length > 0);
                 setupBadge.hidden = !multiMarket;
                 setupBadge.textContent = `${syms.length}×${tfs.length}`;
 
@@ -1646,44 +1964,351 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
 
             const renderPicker = () => {
                 const list = strategies();
-                const s = current();
-                pickText.textContent = s?.name || (s ? 'Untitled strategy' : list.length ? 'Pick a strategy' : 'No strategies yet');
-                stratMenu.setItems(
-                    list.length
-                        ? list.map((x) => ({ id: x.id, label: x.name || 'Untitled strategy', checked: x.id === settings.strategy }))
-                        : [{ id: 'none', label: 'Write one in the Script panel: New strategy', disabled: true }],
+                const ids = pickedIds();
+                settings.slots = colorSlots(ids, settings.slots);
+                const view = settings.strategy;
+                stratChips.replaceChildren(
+                    ...ids.map((id) => {
+                        const dot = el('i', 'zc-dot');
+                        dot.style.background = slotColor(slotOf(id));
+                        const main = el('button', { type: 'button', className: 'zb-chip-main', title: 'Show this strategy' }, dot, el('span', '', nameOf(id)));
+                        main.addEventListener('click', () => focusStrategy(id));
+                        const x = el('button', { type: 'button', className: 'zb-chip-x', ariaLabel: `Remove ${nameOf(id)}`, textContent: '✕' });
+                        x.addEventListener('click', () => unpick(id));
+                        const chip = el('span', 'zb-strat-chip', main, x);
+                        chip.style.setProperty('--zc-c', slotColor(slotOf(id)));
+                        chip.dataset.on = String(id === view);
+                        return chip;
+                    }),
                 );
-                propsLinkBtn.disabled = !s;
+                const free = list.filter((x) => !ids.includes(x.id));
+                addStratBtn.disabled = ids.length >= MAX_COMPARED || !free.length;
+                addStratBtn.textContent = ids.length ? '+ Strategy' : list.length ? '+ Pick a strategy' : 'No strategies yet';
+                stratMenu.setItems(
+                    free.length
+                        ? free.map((x) => ({ id: x.id, label: x.name || 'Untitled strategy' }))
+                        : [{ id: 'none', label: list.length ? 'Every strategy is picked' : 'Write one in the Script panel: New strategy', disabled: true }],
+                );
+
+                stratList.replaceChildren(
+                    ...(list.length
+                        ? list.map((x) => {
+                              const on = ids.includes(x.id);
+                              const box = el('input', { type: 'checkbox', checked: on, ariaLabel: `Test ${x.name || 'Untitled strategy'}` });
+                              box.disabled = !on && ids.length >= MAX_COMPARED;
+                              box.addEventListener('change', () => (box.checked ? choose(x.id) : unpick(x.id)));
+                              const dot = el('i', 'zc-dot');
+                              dot.style.background = on ? slotColor(slotOf(x.id)) : 'transparent';
+                              const name = el('button', { type: 'button', className: 'zb-strat-name', textContent: x.name || 'Untitled strategy', title: 'Edit this strategy’s sweep below' });
+                              name.dataset.on = String(x.id === view);
+                              name.addEventListener('click', () => (on ? focusStrategy(x.id) : choose(x.id)));
+                              const presets = listPresets(x.id);
+                              const sel = el(
+                                  'select',
+                                  { className: 'zb-select', ariaLabel: `Preset of ${x.name || 'Untitled strategy'}` },
+                                  el('option', { value: '', textContent: presets.length ? 'Custom inputs' : 'No presets' }),
+                                  ...presets.map((p) => el('option', { value: p.id, textContent: p.name })),
+                              );
+                              sel.value = presets.find((p) => sameValues(p.inputs, valuesOf(x.id).inputs))?.id ?? '';
+                              sel.disabled = !presets.length;
+                              sel.addEventListener('change', () => {
+                                  const p = presets.find((q) => q.id === sel.value);
+                                  if (p) applyPreset(x.id, p);
+                              });
+                              const inputsBtn = el('button', { type: 'button', className: 'zb-link-btn', textContent: 'Inputs…' });
+                              inputsBtn.addEventListener('click', () => void openProps(x.id));
+                              return el('div', 'zb-strat-row', box, dot, name, sel, inputsBtn);
+                          })
+                        : [el('span', 'zb-card-sub', 'Create a strategy in the Script panel first.')]),
+                );
+                const used = new Set(ids.map(slotOf));
+                paletteNote.replaceChildren(
+                    el('span', '', 'Colors in pick order'),
+                    ...Array.from({ length: MAX_COMPARED }, (_, i) => {
+                        const sw = el('i');
+                        sw.style.background = slotColor(i);
+                        sw.dataset.free = String(!used.has(i));
+                        return sw;
+                    }),
+                    el('span', '', `${MAX_COMPARED - ids.length} of ${MAX_COMPARED} free`),
+                );
+                propsLinkBtn.disabled = !current();
+                renderFocusBar();
                 renderAction();
             };
 
-            const choose = (id: string) => {
-                if (!scriptStore.get(id) || id === settings.strategy) return;
-                settings.strategy = id;
-                save();
+            const renderFocusBar = () => {
+                focusBar.replaceChildren(
+                    ...compareIds().map((id) => {
+                        const dot = el('i', 'zc-dot');
+                        dot.style.background = slotColor(slotOf(id));
+                        const b = el('button', { type: 'button', className: 'zb-focus-btn', title: `Show ${nameOf(id)}` }, dot, el('span', '', nameOf(id)));
+                        b.style.setProperty('--zc-c', slotColor(slotOf(id)));
+                        b.setAttribute('aria-pressed', String(id === viewId));
+                        b.addEventListener('click', () => focusStrategy(id));
+                        return b;
+                    }),
+                );
+            };
+
+            /** Put a strategy on view: its setup in the drawer, and its runs in the tabs when the last run has them. */
+            const focusStrategy = (id: string, openPerformance = false) => {
+                if (!scriptStore.get(id)) return;
+                if (settings.strategy !== id) {
+                    settings.strategy = id;
+                    save();
+                    renderSweep(true);
+                }
+                if (results.has(id) && viewId !== id) showResult(id);
+                if (openPerformance) {
+                    settings.tab = 'performance';
+                    tabs.setValue('performance');
+                    save();
+                }
                 renderPicker();
-                renderSweep(true);
+                showPage();
+                syncStatus();
+            };
+
+            /** Add a strategy to the run (up to the cap) and put it on view. */
+            const choose = (id: string) => {
+                if (!scriptStore.get(id)) return;
+                if (!pickedIds().includes(id)) {
+                    if (pickedIds().length >= MAX_COMPARED) return;
+                    settings.strategies = [...pickedIds(), id];
+                    settings.slots = colorSlots(settings.strategies, settings.slots);
+                    save();
+                }
+                focusStrategy(id);
+                loadSchema();
+                renderMarket();
+            };
+
+            const unpick = (id: string) => {
+                settings.strategies = pickedIds().filter((x) => x !== id);
+                settings.slots = colorSlots(settings.strategies, settings.slots);
+                if (settings.strategy === id) {
+                    const next = settings.strategies[0];
+                    if (next) settings.strategy = next;
+                    else delete settings.strategy;
+                    renderSweep(true);
+                    loadSchema();
+                }
+                save();
+                if (viewId === id) {
+                    const next = compareIds()[0];
+                    if (next) showResult(next);
+                }
+                renderPicker();
+                renderCompare();
+                renderMarket();
+                showPage();
                 syncStatus();
             };
 
             const preferChart = () => {
-                if (settings.strategy && scriptStore.get(settings.strategy)) return;
+                const ids = pickedIds();
+                if (ids.length) {
+                    if (!settings.strategy || !ids.includes(settings.strategy)) settings.strategy = ids[0];
+                    return;
+                }
                 const onChart = strategies().find((s) => chart && scriptOnChart(ctx as WidgetContext, s.id));
-                settings.strategy = (onChart ?? strategies()[0])?.id;
+                const first = (onChart ?? strategies()[0])?.id;
+                if (!first) return;
+                settings.strategy = first;
+                settings.strategies = [first];
+                settings.slots = colorSlots(settings.strategies, settings.slots);
             };
 
-            const openProps = async () => {
-                const s = current();
+            const openProps = async (id = settings.strategy) => {
+                const s = id ? scriptStore.get(id) : undefined;
                 if (!s) return;
-                const inputs = schema.source === s.source ? schema.inputs : await runner.schema(s.source).catch(() => []);
+                const inputs = schemaCache.get(s.source) ?? (schema.source === s.source ? schema.inputs : await runner.schema(s.source).catch(() => []));
                 // shortcut: reads a literal `volume:` in strategy(); a computed one shows the 0.1 default, which the script's own still overrides until edited.
                 const volume = Number(/\bstrategy\s*\([^)]*?\bvolume\s*:\s*([\d.]+)/.exec(s.source)?.[1] ?? 0.1);
                 editStrategyValues(ctx.host, s.name || 'Strategy', { inputs, props: strategyPropSchema(volume) }, valuesOf(s.id), (next) => {
                     settings.values[s.id] = next;
                     save();
                     renderSweep();
+                    renderPicker();
                     syncStatus();
                 });
+            };
+
+            // ── Presets ─────────────────────────────────────────────────────────────────────────
+            const applyPreset = (id: string, p: StrategyPreset) => {
+                settings.values[id] = { inputs: { ...p.inputs }, props: p.props ? { ...p.props } : { ...valuesOf(id).props } };
+                save();
+                renderSweep();
+                renderPicker();
+                syncStatus();
+                setStatus(`Applied preset “${p.name}” to ${nameOf(id)}.`);
+            };
+
+            const presetLine = (p: StrategyPreset): string => {
+                const sc = p.score;
+                if (!sc) return 'Saved inputs';
+                const head = `${displaySymbol(sc.symbol)} ${tfLabel(sc.timeframe)} · ${fmtSignedPct(sc.netPct)}`;
+                const split = sc.isPct !== undefined && sc.oosPct !== undefined ? ` · IS ${fmtSignedPct(sc.isPct)} → OOS ${fmtSignedPct(sc.oosPct)}` : '';
+                const check = sc.holds === undefined ? '' : sc.holds ? ' · holds up' : ' · did not hold up';
+                return `${head}${split}${check}`;
+            };
+
+            const openPresets = () => {
+                togglePopover(presetsBtn, 'zb-pop zb-preset-pop', (box, pop) => {
+                    const s = current();
+                    if (!s) {
+                        box.append(el('div', 'zb-pop-empty', 'Pick a strategy first.'));
+                        return;
+                    }
+                    const list = el('div', 'zb-preset-list');
+                    const fill = () => {
+                        const presets = listPresets(s.id);
+                        list.replaceChildren(
+                            ...(presets.length
+                                ? presets.map((p) => {
+                                      const apply = el('button', { type: 'button', className: 'zb-link-btn', textContent: 'Apply' });
+                                      apply.addEventListener('click', () => {
+                                          applyPreset(s.id, p);
+                                          pop.hide();
+                                      });
+                                      const del = el('button', { type: 'button', className: 'zb-chip-x', ariaLabel: `Delete preset ${p.name}`, textContent: '✕' });
+                                      del.addEventListener('click', () => {
+                                          deletePreset(s.id, p.id);
+                                          fill();
+                                          renderPicker();
+                                      });
+                                      return el('div', 'zb-preset-item', el('b', '', p.name), apply, del, el('small', '', presetLine(p)));
+                                  })
+                                : [el('div', 'zb-pop-empty', 'No presets yet. Save the current inputs, or a sweep row with ☆.')]),
+                        );
+                    };
+                    fill();
+                    const saveBtn = el('button', { type: 'button', className: 'zb-link-btn', textContent: '+ Save current inputs…' });
+                    saveBtn.addEventListener('click', () => {
+                        pop.hide();
+                        openSavePreset(s.id, null);
+                    });
+                    box.append(el('div', 'zb-pop-top', el('span', 'zb-pop-title', `Presets · ${s.name || 'Untitled strategy'}`)), list, saveBtn);
+                });
+            };
+
+            /** Save a strategy's current inputs, or a run's (with its score), as a named preset. */
+            const openSavePreset = (id: string, r: MarketRun | null) => {
+                const script = scriptStore.get(id);
+                if (!script) return;
+                const res = results.get(id);
+                const inputs: Values = r ? { ...r.inputs } : { ...valuesOf(id).inputs };
+                const keys = r && res ? res.sweptKeys : Object.keys(inputs);
+                const title = (k: string) => (res?.inputsSchema ?? schemaOf(id)).find((i) => i.key === k)?.title || k;
+                const shown = keys.filter((k) => inputs[k] !== undefined);
+                const defaultName = r
+                    ? `${displaySymbol(r.symbol)} ${tfLabel(r.timeframe)}${shown.length ? ` · ${shown.slice(0, 3).map((k) => `${title(k)} ${valueText(inputs[k]!)}`).join(', ')}` : ''}`
+                    : `${script.name || 'Strategy'} · ${new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'short' })}`;
+                const nameInput = el('input', { type: 'text', value: defaultName.slice(0, 80), ariaLabel: 'Preset name' });
+                const propsBox = el('input', { type: 'checkbox' });
+                let score: PresetScore | undefined;
+                const body: Node[] = [el('label', 'zb-field', el('span', '', 'Name'), nameInput)];
+                if (shown.length) body.push(el('div', 'zb-preset-chips', ...shown.map((k) => el('span', '', `${title(k)} ${valueText(inputs[k]!)}`))));
+                body.push(el('label', 'zb-filter-chk', propsBox, el('span', '', 'Include properties (capital, sizing, costs)')));
+                if (r && res) {
+                    const cap = res.context.props.capital;
+                    const f = r.figures;
+                    const check = checkOf(r, res);
+                    score = {
+                        symbol: r.symbol,
+                        timeframe: r.timeframe,
+                        netPct: (f.net / cap) * 100,
+                        ...(f.split ? { isPct: (f.split.is.net / cap) * 100, oosPct: (f.split.oos.net / cap) * 100 } : {}),
+                        ...(check ? { holds: check.cut === null } : {}),
+                        profitFactor: f.profitFactor,
+                        drawdownPct: (f.maxDrawdown / cap) * 100,
+                        trades: f.trades,
+                    };
+                    const cell = (label: string, value: string) => el('div', 'zb-kpi-item', el('div', 'zb-kpi-lbl', label), el('div', 'zb-kpi-val', value));
+                    body.push(
+                        el(
+                            'div',
+                            'zb-score',
+                            cell('Net', fmtSignedPct(score.netPct)),
+                            cell('IS → OOS', score.isPct !== undefined && score.oosPct !== undefined ? `${fmtSignedPct(score.isPct)} → ${fmtSignedPct(score.oosPct)}` : '—'),
+                            cell('Check', check ? (check.cut ? cutLabel(check.cut, settings.rules) : 'Holds up') : '—'),
+                            cell('Profit factor', ratio(f.profitFactor)),
+                            cell('Max DD', `${score.drawdownPct.toFixed(1)}%`),
+                            cell('Trades', String(f.trades)),
+                        ),
+                    );
+                }
+                modal(ctx.host, `Save preset · ${script.name || 'Strategy'}`, body, {
+                    text: 'Save',
+                    run: () => {
+                        const name = nameInput.value.trim();
+                        if (!name) {
+                            nameInput.focus();
+                            return false;
+                        }
+                        savePreset(id, { name, inputs, ...(propsBox.checked ? { props: { ...valuesOf(id).props } } : {}), ...(score ? { score } : {}) });
+                        renderPicker();
+                        setStatus(`Saved preset “${name}”.`);
+                    },
+                });
+                requestAnimationFrame(() => nameInput.select());
+            };
+
+            /** A run's out-of-sample check, or null when the run had none. */
+            const checkOf = (r: MarketRun, res: StrategyResult): SplitCheck | null => {
+                const c = res.context;
+                if (!r.figures.split || c.split === null) return null;
+                const stats = res.splitStats.get(`${r.symbol}|${r.timeframe}`);
+                const neighbors = stats ? neighborMedian(stats, res.axes, r.index, SPLIT_STRIDE) : null;
+                return checkRun(r.figures.split, { is: c.split - c.from, oos: c.to - c.split }, neighbors, settings.rules);
+            };
+
+            /** Each picked strategy's best run per market, for the Compare tab. */
+            const renderCompare = () => {
+                const ids = compareIds();
+                if (ids.length < 2) return;
+                const entries: CompareEntry[] = ids.map((id) => {
+                    const res = results.get(id)!;
+                    const markets: CompareMarket[] = [];
+                    for (const symbol of res.context.symbols) {
+                        for (const tf of res.context.timeframes) {
+                            const best = res.runs.find((r) => r.symbol === symbol && r.timeframe === tf);
+                            const detail = best && res.bestDetails.get(best.cacheKey);
+                            if (!best || !detail) continue;
+                            const rep = detail.report;
+                            markets.push({
+                                label: `${displaySymbol(symbol)} ${tfLabel(tf)}`,
+                                net: rep.stats.net,
+                                trades: rep.stats.trades,
+                                profitFactor: rep.stats.profitFactor,
+                                drawdownPct: rep.maxDrawdownPct,
+                                equity: rep.equity,
+                                closed: rep.trades,
+                                exits: detail.exitReasons.map(([, reason]) => reason),
+                            });
+                        }
+                    }
+                    return { id, name: res.name, slot: slotOf(id), capital: res.context.props.capital, markets };
+                });
+                const c = results.get(ids[0]!)!.context;
+                comparePage.update(entries, { split: c.split, spans: c.split === null ? null : { is: c.split - c.from, oos: c.to - c.split }, rules: settings.rules });
+            };
+
+            /** Load one strategy's results into the tabs. */
+            const showResult = (id: string) => {
+                const res = results.get(id);
+                if (!res) return;
+                viewId = id;
+                allRuns = res.runs;
+                testContext = res.context;
+                sweptKeys = res.sweptKeys;
+                bestDetails.clear();
+                for (const [k, v] of res.bestDetails) bestDetails.set(k, v);
+                detailCache.clear();
+                renderFocusBar();
+                const winner = allRuns[0];
+                if (winner) selectMarketRun(winner);
             };
 
             // ── Sweep config inputs ─────────────────────────────────────────────────────────────
@@ -1691,10 +2316,17 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 if (busy) return;
                 const s = current();
                 if (!s || s.source === schema.source) return;
+                const known = schemaCache.get(s.source);
+                if (known) {
+                    schema = { source: s.source, inputs: known };
+                    renderSweep(true);
+                    return;
+                }
                 const source = s.source;
                 runner
                     .schema(source)
                     .then((inputs) => {
+                        schemaCache.set(source, inputs);
                         if (current()?.source !== source) return;
                         schema = { source, inputs };
                         renderSweep(true);
@@ -2104,8 +2736,12 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     kpiItem('Actual Open Max DD', r.runs ? fmtDd(r.actualOpenMaxDd, r.actualOpenMaxDdPct) : '—'),
                 );
 
-                mcPathsChart.setData(r, mcPathStyle, mcPinnedIdx);
-                renderMcPinnedBar(mcPinnedIdx >= 0 ? r.sampledPaths[mcPinnedIdx] ?? null : null);
+                syncPropLevels();
+                // While a test runs, the paths chart draws its runs as they finish (fed in `run`).
+                if (!(busy && liveSim)) {
+                    mcPathsChart.setData(r, mcPathStyle, mcPinnedIdx);
+                    renderMcPinnedBar(mcPinnedIdx >= 0 ? r.sampledPaths[mcPinnedIdx] ?? null : null);
+                }
                 renderMcDistributions();
 
                 const sRow = (name: string, m: { actual: number; median: number; p95: number }) =>
@@ -2116,6 +2752,9 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     sRow('Recovery duration', r.streaks.recoveryDuration),
                 );
             };
+
+            const simulate = (trades: BacktestRunDetail['report']['analytics']['tradeDetails'], capital: number) =>
+                runMonteCarlo(trades, { capital, method: mcMethod, runs: 1000, ddMultiplier: mcMult, samplePaths: 40 });
 
             const renderLiveSimulation = (force = false) => {
                 if (!liveSim) return;
@@ -2134,13 +2773,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     mcResult = null;
                     return;
                 }
-                mcResult = runMonteCarlo(last.report.analytics.tradeDetails, {
-                    capital: last.props.capital,
-                    method: mcMethod,
-                    runs: 1000,
-                    ddMultiplier: mcMult,
-                    samplePaths: 40,
-                });
+                mcResult = simulate(last.report.analytics.tradeDetails, last.props.capital);
                 if (mcPinnedIdx >= mcResult.sampledPaths.length) mcPinnedIdx = -1;
                 renderMonteCarlo();
             };
@@ -2184,6 +2817,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
 
             const renderSweepTab = () => {
                 renderActiveFilterBar();
+                renderOosView();
                 const uniqueSyms = [...new Set(allRuns.map((r) => r.symbol))];
                 const uniqueTfs = [...new Set(allRuns.map((r) => r.timeframe))];
 
@@ -2251,29 +2885,90 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     return;
                 }
 
-                const list = sweepView === 'best' ? bestPerSymbol(matched) : visible;
+                const res = viewed();
+                const hasSplit = !!res && res.context.split !== null;
+                const checks = new Map<MarketRun, SplitCheck | null>();
+                const checkFor = (r: MarketRun): SplitCheck | null => {
+                    if (!res) return null;
+                    if (!checks.has(r)) checks.set(r, checkOf(r, res));
+                    return checks.get(r)!;
+                };
+                let pool = sweepView === 'best' ? bestPerSymbol(matched) : matched;
+                if (hasSplit && settings.hideOverfit) pool = pool.filter((r) => !checkFor(r)?.cut);
+                const limited = sweepView !== 'best' && sweepFilter.limit > 0 && Number.isFinite(sweepFilter.limit);
+                const list = limited ? pool.slice(0, sweepFilter.limit) : pool;
+                void visible;
                 sweepMatchCount.textContent = `${list.length} / ${matched.length} runs`;
-                const headRow = el(
-                    'tr',
-                    '',
-                    el('th', '', '#'),
-                    el('th', 'zb-left', 'Symbol'),
-                    el('th', '', 'TF'),
-                    ...sweptKeys.map((k) => el('th', '', titleOf(k))),
-                    el('th', '', 'Net P&L'),
-                    el('th', '', 'PF'),
-                    el('th', '', 'Win Rate'),
-                    el('th', '', 'Max DD'),
-                    el('th', '', 'Trades'),
+                const resultCols = hasSplit ? ['IS', 'OOS', 'PF IS → OOS', 'Keeps', 'Max DD', 'Trades', 'Check'] : ['Net P&L', 'PF', 'Win Rate', 'Max DD', 'Trades'];
+                const colCount = 3 + sweptKeys.length + resultCols.length + 1;
+                const head: HTMLElement[] = [];
+                if (sweptKeys.length) {
+                    head.push(
+                        el('tr', 'zb-grp', el('th', { colSpan: 3 }), el('th', { colSpan: sweptKeys.length }, 'Inputs'), el('th', { colSpan: resultCols.length + 1 }, hasSplit ? 'Result · ranked on in sample' : 'Result')),
+                    );
+                }
+                head.push(
+                    el(
+                        'tr',
+                        '',
+                        el('th', '', '#'),
+                        el('th', 'zb-left', 'Symbol'),
+                        el('th', '', 'TF'),
+                        ...sweptKeys.map((k) => el('th', '', titleOf(k))),
+                        ...resultCols.map((c) => el('th', c === 'Check' ? 'zb-left' : '', c)),
+                        el('th', '', ''),
+                    ),
                 );
                 if (!list.length) {
                     sweepTableWrap.replaceChildren(
-                        el('table', 'zb-tbl', el('thead', '', headRow), el('tbody', '', el('tr', '', el('td', { colSpan: 8 + sweptKeys.length, className: 'zb-empty-cell' }, 'No runs match the current filters.')))),
+                        el('table', 'zb-tbl', el('thead', '', ...head), el('tbody', '', el('tr', '', el('td', { colSpan: colCount, className: 'zb-empty-cell' }, 'No runs match the current filters.')))),
                     );
                     return;
                 }
+                const pfClass = (v: number | null) => (v === null ? '' : v >= 1 ? 'zj-profit' : 'zj-loss');
+                const checkCell = (c: SplitCheck | null) => {
+                    if (!c) return el('td', 'zb-left zb-m', '—');
+                    const badge = el('span', 'zb-check', c.cut ? cutLabel(c.cut, settings.rules) : 'Holds up');
+                    badge.dataset.v = !c.cut ? 'ok' : c.cut === 'oosLoss' ? 'bad' : 'warn';
+                    const td = el('td', 'zb-left', badge);
+                    if (c.peak) {
+                        const peak = el('span', 'zb-check', '⚠ Lone peak');
+                        peak.dataset.v = 'peak';
+                        peak.title = 'Its neighbors (one input one step away) made under half its in-sample result. A result this sharp may be luck.';
+                        td.append(peak);
+                    }
+                    return td;
+                };
                 const bodyRows = list.map((r, idx) => {
                     const f = r.figures;
+                    const star = el('button', { type: 'button', className: 'zb-star', title: 'Save these inputs as a preset', ariaLabel: 'Save as preset', textContent: '☆' });
+                    star.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        if (viewId) openSavePreset(viewId, r);
+                    });
+                    let cells: HTMLElement[];
+                    if (hasSplit && res && f.split) {
+                        const cap = res.context.props.capital;
+                        const pc = (v: number) => fmtSignedPct((v / cap) * 100);
+                        const c = checkFor(r);
+                        cells = [
+                            el('td', toneClass(f.split.is.net), pc(f.split.is.net)),
+                            el('td', toneClass(f.split.oos.net), pc(f.split.oos.net)),
+                            el('td', '', el('span', pfClass(f.split.is.profitFactor), ratio(f.split.is.profitFactor)), ' → ', el('span', pfClass(f.split.oos.profitFactor), ratio(f.split.oos.profitFactor))),
+                            el('td', c?.keep === null || c?.keep === undefined ? 'zb-m' : c.keep >= settings.rules.minKeep ? '' : 'zj-loss', c?.keep === null || c?.keep === undefined ? '—' : `${Math.round(c.keep * 100)}%`),
+                            el('td', '', `${((f.maxDrawdown / cap) * 100).toFixed(1)}%`),
+                            el('td', '', String(f.trades)),
+                            checkCell(c),
+                        ];
+                    } else {
+                        cells = [
+                            el('td', toneClass(f.net), signed(f.net)),
+                            el('td', pfClass(f.profitFactor), ratio(f.profitFactor)),
+                            el('td', '', pct(f.winRate)),
+                            el('td', f.maxDrawdown > 0 ? 'zj-loss' : '', f.maxDrawdown ? `−${money(f.maxDrawdown)}` : money(0)),
+                            el('td', '', String(f.trades)),
+                        ];
+                    }
                     const tr = el(
                         'tr',
                         'zb-click',
@@ -2281,17 +2976,38 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                         el('td', 'zb-left', el('strong', '', displaySymbol(r.symbol))),
                         el('td', '', el('span', 'zb-tf-badge', tfLabel(r.timeframe))),
                         ...sweptKeys.map((k) => el('td', '', valueText(r.inputs[k]!))),
-                        el('td', toneClass(f.net), signed(f.net)),
-                        el('td', f.profitFactor !== null ? (f.profitFactor >= 1 ? 'zj-profit' : 'zj-loss') : '', ratio(f.profitFactor)),
-                        el('td', '', pct(f.winRate)),
-                        el('td', f.maxDrawdown > 0 ? 'zj-loss' : '', f.maxDrawdown ? `−${money(f.maxDrawdown)}` : money(0)),
-                        el('td', '', String(f.trades)),
+                        ...cells,
+                        el('td', '', star),
                     );
                     if (activeRun && r.cacheKey === activeRun.cacheKey) tr.dataset.selected = 'true';
                     tr.addEventListener('click', () => selectMarketRun(r));
                     return tr;
                 });
-                sweepTableWrap.replaceChildren(el('table', 'zb-tbl', el('thead', '', headRow), el('tbody', '', ...bodyRows)));
+                sweepTableWrap.replaceChildren(el('table', 'zb-tbl', el('thead', '', ...head), el('tbody', '', ...bodyRows)));
+            };
+
+            const renderOosView = () => {
+                const res = viewed();
+                const ready = !!res && res.context.split !== null && res.splitStats.size > 0 && hasSweepRuns();
+                oosView.el.hidden = !ready;
+                if (!ready || !res) return;
+                const c = res.context;
+                const cap = c.props.capital;
+                const pctOf = (v: number) => (v / cap) * 100;
+                const best = res.runs[0];
+                const holding = res.runs.find((r) => checkOf(r, res)?.cut === null);
+                oosView.update({
+                    markets: [...res.splitStats].map(([key, stats]) => {
+                        const cut = key.lastIndexOf('|');
+                        return { label: `${displaySymbol(key.slice(0, cut))} ${tfLabel(key.slice(cut + 1))}`, stats, axes: res.axes };
+                    }),
+                    spans: { is: c.split! - c.from, oos: c.to - c.split! },
+                    capital: cap,
+                    rules: settings.rules,
+                    best: best?.figures.split ? { isPct: pctOf(best.figures.split.is.net), oosPct: pctOf(best.figures.split.oos.net) } : null,
+                    bestHolding: holding?.figures.split ? { isPct: pctOf(holding.figures.split.is.net), oosPct: pctOf(holding.figures.split.oos.net), profitFactor: holding.figures.split.oos.profitFactor } : null,
+                    hideOverfit: settings.hideOverfit,
+                });
             };
 
             // ── Run selection, caching & worker execution ───────────────────────────────────────
@@ -2330,14 +3046,16 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 return list;
             };
 
+            /** The other symbols a strategy compares against, over the same range and through the same cache. */
+            const loadComparisonsFor = (inputsSchema: readonly InputSchema[], values: Record<string, InputValue>, symbol: string, tf: string, from: number, to: number) =>
+                loadComparisons(comparisonKeys(inputsSchema, values), symbol, (s) => loadBarsFor(s, tf, from, to));
+
             const applyDetail = (r: MarketRun, detail: BacktestRunDetail, props: StrategyProps) => {
                 activeRun = r;
                 last = { ...detail, props, symbol: r.symbol, timeframe: r.timeframe };
                 mcResult = null;
                 mcPinnedIdx = -1;
 
-                hdrSym.textContent = displaySymbol(r.symbol);
-                hdrTf.textContent = tfLabel(r.timeframe);
                 const paramSummary = sweptKeys.map((k) => `${titleOf(k)} ${valueText(r.inputs[k]!)}`).join(' · ');
                 activeRunPill.replaceChildren(
                     'Viewing: ',
@@ -2345,7 +3063,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     ...(paramSummary ? [` (${paramSummary})`] : []),
                 );
 
-                tabs.setCount('log', detail.report.stats.trades || null);
+                tabs.setCount('trades', detail.report.stats.trades || null);
                 tabs.setCount('sweep', hasSweepRuns() ? (testContext?.totalTested ?? allRuns.length) : null);
                 renderPerformanceTab();
                 renderAnalysisTab();
@@ -2366,19 +3084,21 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 if (busy) return;
                 const reqId = (detailId += 1);
                 setStatus(`Loading ${displaySymbol(r.symbol)} ${tfLabel(r.timeframe)}…`, 'busy');
-                void loadBarsFor(r.symbol, r.timeframe, r.from, r.to)
-                    .then((loaded) => {
+                void Promise.all([loadBarsFor(r.symbol, r.timeframe, r.from, r.to), loadComparisonsFor(schemaCache.get(tc.source) ?? [], r.inputs, r.symbol, r.timeframe, r.from, r.to)])
+                    .then(([loaded, comparisons]) => {
                         if (reqId !== detailId || testContext !== tc) return;
                         return runner.detail({
                             source: tc.source,
                             barsKey: r.barsKey,
                             bars: loaded,
+                            comparisons,
                             inputs: r.inputs,
                             spec: r.spec,
                             propValues: tc.propValues,
                             start: r.from,
                             symbol: displaySymbol(r.symbol),
                             curvePoints: CURVE_POINTS,
+                            ...(tc.split === null ? {} : { split: tc.split }),
                         });
                     })
                     .then((detail) => {
@@ -2438,7 +3158,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 livePhase = phase;
                 phraseIndex = 0;
                 const list = phase === 'loading' ? LOADING_PHRASES : RUNNING_PHRASES;
-                setStatus(list[0]!, 'busy');
+                setStatus(`${runningName ? `${runningName} · ` : ''}${list[0]!}`, 'busy');
             };
 
             const startLiveTimers = () => {
@@ -2449,7 +3169,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     if (!busy) return;
                     const list = livePhase === 'loading' ? LOADING_PHRASES : RUNNING_PHRASES;
                     phraseIndex = (phraseIndex + 1) % list.length;
-                    setStatus(list[phraseIndex]!, 'busy');
+                    setStatus(`${runningName ? `${runningName} · ` : ''}${list[phraseIndex]!}`, 'busy');
                 }, STATUS_PHRASE_MS);
                 liveRefreshTimer = setInterval(() => {
                     if (!busy || !liveSim) return;
@@ -2470,13 +3190,141 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 loadSchema();
             };
 
+            /** Sweep one strategy over every market; null when a newer run took over. */
+            const runStrategy = async (
+                script: NonNullable<ReturnType<typeof scriptStore.get>>,
+                syms: string[],
+                tfs: string[],
+                from: number,
+                to: number,
+                split: number | undefined,
+                fresh: () => boolean,
+            ): Promise<StrategyResult | null> => {
+                let inputsSchema = schemaCache.get(script.source);
+                if (!inputsSchema) {
+                    inputsSchema = await runner.schema(script.source);
+                    if (!fresh()) return null;
+                    schemaCache.set(script.source, inputsSchema);
+                }
+                if (script.id === settings.strategy && schema.source !== script.source) {
+                    schema = { source: script.source, inputs: inputsSchema };
+                    renderSweep(true);
+                }
+                const axes = sweptAxes(script.id);
+                const totalMarkets = syms.length * tfs.length;
+                const { inputs, props: propValues } = valuesOf(script.id);
+                const base = { ...Object.fromEntries(inputsSchema.map((i) => [i.key, i.defval])), ...inputs };
+
+                const runs: MarketRun[] = [];
+                const details = new Map<string, BacktestRunDetail>();
+                const splitStats = new Map<string, Float64Array>();
+                let resolvedProps: StrategyProps | null = null;
+                let totalTested = 0;
+                let firstErr: string | undefined;
+
+                for (const symbol of syms) {
+                    const symLabel = displaySymbol(symbol);
+                    let spec: PaperSpec | undefined;
+
+                    for (const tf of tfs) {
+                        try {
+                            const barsKey = `${symbol}|${tf}|${isoDay(from)}|${isoDay(to)}`;
+                            if (!barsCache.has(barsKey) || Date.now() - barsCache.get(barsKey)!.at > BARS_FRESH_MS) {
+                                setLivePhase('loading');
+                            }
+                            const loaded = await loadBarsFor(symbol, tf, from, to);
+                            if (!fresh()) return null;
+                            const traded = loaded.filter((b) => b.time >= from).length;
+                            if (!traded) throw new Error(`No ${symLabel} bars between ${shortDate(from)} and ${shortDate(to)}.`);
+                            const comparisons = await loadComparisonsFor(inputsSchema, base, symbol, tf, from, to);
+                            if (!fresh()) return null;
+                            const workerKey = barsKey + comparisonTag(comparisons);
+
+                            spec ??= (await specOf?.(symbol).catch(() => undefined)) ?? fallbackSpec(symLabel, loaded);
+                            if (!fresh()) return null;
+
+                            setLivePhase('running');
+
+                            const res = await runner.sweep(
+                                {
+                                    source: script.source,
+                                    name: script.name,
+                                    barsKey: workerKey,
+                                    bars: loaded,
+                                    comparisons,
+                                    base,
+                                    axes,
+                                    topK: TOP_K_PER_METRIC,
+                                    spec,
+                                    propValues,
+                                    start: from,
+                                    symbol: symLabel,
+                                    rankBy: settings.rankBy,
+                                    curvePoints: CURVE_POINTS,
+                                    ...(split === undefined ? {} : { split }),
+                                },
+                                (_doneCount, _totalCount, _workers, batch) => {
+                                    if (!fresh() || !batch || !liveSim) return;
+                                    liveSim.add(batch);
+                                    if (batch.curves?.length) mcPathsChart.addRuns(batch.curves);
+                                },
+                            );
+                            if (!fresh()) return null;
+
+                            totalTested += res.totalTested;
+                            resolvedProps = res.props;
+                            liveCapital = res.props.capital;
+                            syncPropLevels();
+                            if (res.splitStats) splitStats.set(`${symbol}|${tf}`, res.splitStats);
+
+                            const first = Math.max(from, loaded[0]!.time);
+                            const tfRuns: MarketRun[] = res.runs.map((r) => ({
+                                ...r,
+                                symbol,
+                                timeframe: tf,
+                                cacheKey: `${symbol}|${tf}|${r.index}`,
+                                barsKey: workerKey,
+                                from,
+                                to,
+                                first,
+                                traded,
+                                spec: spec!,
+                            }));
+                            runs.push(...retainTopRuns(tfRuns, (r) => r.figures, TOP_K_PER_METRIC));
+                            if (res.detail) {
+                                const { index, ...detail } = res.detail;
+                                details.set(`${symbol}|${tf}|${index}`, detail);
+                            }
+                        } catch (err) {
+                            if (!fresh() || err instanceof BacktestCancelledError) return null;
+                            if (totalMarkets === 1) throw err;
+                            firstErr ??= err instanceof Error ? err.message : String(err);
+                        }
+                    }
+                }
+                if (!resolvedProps || !runs.length) throw new Error(firstErr ?? 'No backtest runs completed.');
+                const settingsNote = Object.keys(inputs).length || Object.keys(propValues).length ? '' : ' · default inputs';
+                return {
+                    id: script.id,
+                    name: script.name || 'Untitled strategy',
+                    context: { source: script.source, propValues, props: resolvedProps, settingsNote, symbols: [...syms], timeframes: [...tfs], totalTested, from, to, split: split ?? null },
+                    runs: rankRuns(runs, (r) => r.figures, settings.rankBy),
+                    bestDetails: details,
+                    sweptKeys: axes.map((x) => x.key),
+                    axes,
+                    inputsSchema,
+                    splitStats,
+                    ...(firstErr ? { error: firstErr } : {}),
+                };
+            };
+
             const run = async () => {
                 const target = chart;
-                const script = current();
+                const ids = pickedIds();
                 const id = (runId += 1);
                 detailId += 1;
                 const fresh = () => id === runId;
-                if (!script || !target) {
+                if (!ids.length || !target) {
                     syncStatus();
                     return;
                 }
@@ -2490,7 +3338,9 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 busy = true;
                 livePhase = 'loading';
                 liveSim = createLiveSimulation();
+                mcPathsChart.startLive();
                 liveCapital = last?.props.capital ?? 100_000;
+                syncPropLevels();
                 mcPinnedIdx = -1;
                 renderAction();
 
@@ -2504,162 +3354,79 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 showPage();
 
                 try {
-                    if (schema.source !== script.source) {
-                        const inputsSchema = await runner.schema(script.source);
-                        if (!fresh()) return;
-                        schema = { source: script.source, inputs: inputsSchema };
-                        renderSweep(true);
-                    }
-                    const axes = sweptAxes();
-                    const totalMarkets = syms.length * tfs.length;
-
                     const { from, to } = range();
-                    const { inputs, props: propValues } = valuesOf(script.id);
+                    const split = settings.oos.on ? splitTime(from, to, settings.oos.pct) : undefined;
                     const configKey = currentConfigKey();
-                    const base = { ...Object.fromEntries(schema.inputs.map((i) => [i.key, i.defval])), ...inputs };
-
-                    const nextAllRuns: MarketRun[] = [];
-                    const nextBestDetails = new Map<string, BacktestRunDetail>();
-                    let resolvedProps: StrategyProps | null = null;
+                    const next = new Map<string, StrategyResult>();
+                    const failed: string[] = [];
                     let totalTested = 0;
-                    let firstErr: string | undefined;
 
-                    for (const symbol of syms) {
-                        const symLabel = displaySymbol(symbol);
-                        let spec: PaperSpec | undefined;
-
-                        for (const tf of tfs) {
-                            try {
-                                const barsKey = `${symbol}|${tf}|${isoDay(from)}|${isoDay(to)}`;
-                                if (!barsCache.has(barsKey) || Date.now() - barsCache.get(barsKey)!.at > BARS_FRESH_MS) {
-                                    setLivePhase('loading');
-                                }
-                                const loaded = await loadBarsFor(symbol, tf, from, to);
-                                if (!fresh()) return;
-                                const traded = loaded.filter((b) => b.time >= from).length;
-                                if (!traded) throw new Error(`No ${symLabel} bars between ${shortDate(from)} and ${shortDate(to)}.`);
-
-                                spec ??= (await specOf?.(symbol).catch(() => undefined)) ?? fallbackSpec(symLabel, loaded);
-                                if (!fresh()) return;
-
-                                setLivePhase('running');
-
-                                const res = await runner.sweep(
-                                    {
-                                        source: script.source,
-                                        name: script.name,
-                                        barsKey,
-                                        bars: loaded,
-                                        base,
-                                        axes,
-                                        topK: TOP_K_PER_METRIC,
-                                        spec,
-                                        propValues,
-                                        start: from,
-                                        symbol: symLabel,
-                                        rankBy: settings.rankBy,
-                                        curvePoints: CURVE_POINTS,
-                                    },
-                                    (_doneCount, _totalCount, _workers, batch) => {
-                                        if (!fresh() || !batch || !liveSim) return;
-                                        liveSim.add(batch);
-                                    },
-                                );
-                                if (!fresh()) return;
-
-                                totalTested += res.totalTested;
-                                resolvedProps = res.props;
-                                liveCapital = res.props.capital;
-                                if (schema.source !== script.source || schema.inputs.length !== res.inputsSchema.length) {
-                                    schema = { source: script.source, inputs: res.inputsSchema };
-                                    renderSweep();
-                                }
-
-                                // Single-combo markets skip progress batches; feed their outcome and curve into the live Simulation directly.
-                                if (res.totalTested === 1 && res.runs[0] && liveSim) {
-                                    const f = res.runs[0].figures;
-                                    const eqPts = res.detail?.report.equity.map((pt) => pt.y) ?? [];
-                                    liveSim.add({
-                                        outcomes: [{ net: f.net, maxDrawdown: f.maxDrawdown, trades: f.trades, winRate: f.winRate }],
-                                        ...(eqPts.length
-                                            ? {
-                                                  curves: [
-                                                      {
-                                                          net: f.net,
-                                                          maxDrawdown: f.maxDrawdown,
-                                                          winRate: (f.winRate ?? 0) * 100,
-                                                          points: resampleNetCurve(eqPts, 0, LIVE_CURVE_STEPS),
-                                                          maxLossStreak: res.detail?.report.stats.longestLossStreak ?? 0,
-                                                      },
-                                                  ],
-                                              }
-                                            : {}),
-                                    });
-                                }
-
-                                const first = Math.max(from, loaded[0]!.time);
-                                const tfRuns: MarketRun[] = res.runs.map((r) => ({
-                                    ...r,
-                                    symbol,
-                                    timeframe: tf,
-                                    cacheKey: `${symbol}|${tf}|${r.index}`,
-                                    barsKey,
-                                    from,
-                                    to,
-                                    first,
-                                    traded,
-                                    spec: spec!,
-                                }));
-                                nextAllRuns.push(...retainTopRuns(tfRuns, (r) => r.figures, TOP_K_PER_METRIC));
-                                if (res.detail) {
-                                    const { index, ...detail } = res.detail;
-                                    nextBestDetails.set(`${symbol}|${tf}|${index}`, detail);
-                                }
-                            } catch (err) {
-                                if (!fresh() || err instanceof BacktestCancelledError) return;
-                                if (totalMarkets === 1) throw err;
-                                firstErr ??= err instanceof Error ? err.message : String(err);
-                            }
+                    for (const [n, sid] of ids.entries()) {
+                        const script = scriptStore.get(sid);
+                        if (!script) continue;
+                        if (n > 0) {
+                            // Each strategy streams its own paths: one cloud never mixes two strategies.
+                            liveSim = createLiveSimulation();
+                            mcPathsChart.startLive();
+                        }
+                        runningName = ids.length > 1 ? `${script.name || 'Untitled strategy'} (${n + 1}/${ids.length})` : '';
+                        try {
+                            const res = await runStrategy(script, syms, tfs, from, to, split, fresh);
+                            if (!res || !fresh()) return;
+                            next.set(sid, res);
+                            totalTested += res.context.totalTested;
+                        } catch (err) {
+                            if (!fresh() || err instanceof BacktestCancelledError) return;
+                            if (ids.length === 1) throw err;
+                            failed.push(`${script.name || 'Untitled strategy'}: ${err instanceof Error ? err.message : String(err)}`);
                         }
                     }
-
+                    runningName = '';
                     if (!fresh()) return;
-                    if (!resolvedProps || !nextAllRuns.length) throw new Error(firstErr ?? 'No backtest runs completed.');
+                    if (!next.size) throw new Error(failed[0] ?? 'No backtest runs completed.');
 
-                    bestDetails.clear();
-                    for (const [k, v] of nextBestDetails) bestDetails.set(k, v);
-                    detailCache.clear();
-                    const settingsNote = Object.keys(inputs).length || Object.keys(propValues).length ? '' : ' · default inputs';
-                    testContext = { source: script.source, propValues, props: resolvedProps, settingsNote, symbols: [...syms], timeframes: [...tfs], totalTested };
+                    results.clear();
+                    for (const [k, v] of next) results.set(k, v);
                     testedKey = configKey;
-                    sweptKeys = axes.map((x) => x.key);
-                    allRuns = rankRuns(nextAllRuns, (r) => r.figures, settings.rankBy);
+                    const show = settings.strategy && results.has(settings.strategy) ? settings.strategy : [...results.keys()][0]!;
+                    settings.strategy = show;
 
                     sweepFilter.symbols = sweepFilter.symbols.filter((s) => syms.includes(s));
                     sweepFilter.timeframes = sweepFilter.timeframes.filter((t) => tfs.includes(t));
                     sweepFilter.rankBy = settings.rankBy;
                     fRankSelect.value = settings.rankBy;
 
-                    const winner = allRuns[0]!;
-                    const winnerDetail = bestDetails.get(winner.cacheKey);
+                    const shown = results.get(show)!;
+                    const winnerDetail = shown.runs[0] ? shown.bestDetails.get(shown.runs[0].cacheKey) : undefined;
                     const refused = winnerDetail?.refused.length ? ` · ${count(winnerDetail.refused.length, 'order')} refused` : '';
                     const clock = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+                    const strategiesNote = results.size > 1 ? ` · ${count(results.size, 'strategy').replace('strategys', 'strategies')}` : '';
+                    const failedNote = failed.length ? ` · failed: ${failed.join('; ')}` : '';
                     testedStatus = {
-                        text: `Done${totalTested > 1 ? ` · ${count(totalTested, 'run')}` : ''} · ${clock}${refused}`,
-                        kind: refused ? 'error' : 'info',
+                        text: `Done${strategiesNote}${totalTested > 1 ? ` · ${count(totalTested, 'run')}` : ''} · ${clock}${refused}${failedNote}`,
+                        kind: refused || failed.length ? 'error' : 'info',
                     };
 
                     stopLiveTimers();
                     busy = false;
                     liveSim = null;
                     setStatus(testedStatus.text, testedStatus.kind);
-                    selectMarketRun(winner);
+                    if (compareIds().length >= 2) {
+                        settings.tab = 'compare';
+                        tabs.setValue('compare');
+                        save();
+                    }
+                    viewId = null;
+                    showResult(show);
+                    renderCompare();
+                    renderPicker();
                 } catch (err) {
                     if (fresh() && !(err instanceof BacktestCancelledError)) {
                         setStatus(err instanceof Error ? err.message : String(err), 'error');
                     }
                 } finally {
                     if (fresh()) {
+                        runningName = '';
                         stopLiveTimers();
                         busy = false;
                         liveSim = null;
@@ -2723,6 +3490,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     runner.destroy();
                     barsCache.clear();
                     allRuns = [];
+                    results.clear();
                     activeRun = null;
                     last = null;
                     testContext = null;
@@ -2750,6 +3518,9 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     mcDdModeToggle.destroy();
                     sweepViewToggle.destroy();
                     tabs.destroy();
+                    comparePage.destroy();
+                    oosView.destroy();
+                    oosSwitch.destroy();
                     equityChart.destroy();
                     dailyChart.destroy();
                     weekdayChart.destroy();

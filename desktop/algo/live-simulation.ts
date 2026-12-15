@@ -93,7 +93,21 @@ export interface LiveSimulationAccumulator {
 
 export function createLiveSimulation(): LiveSimulationAccumulator {
     let totalCount = 0;
+    let curveCount = 0;
     let dirty = false;
+    // Seeded so the same sweep samples the same runs.
+    let seed = 0x9e3779b9;
+    const random = () => {
+        seed = (seed + 0x6d2b79f5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    /** Reservoir slot for the `seen`-th item of a sample holding `size`: every item so far is equally likely kept. */
+    const slotFor = (seen: number, size: number) => {
+        const j = Math.floor(random() * seen);
+        return j < size ? j : -1;
+    };
     const outcomes: LiveRunOutcome[] = [];
     const curves: Array<{ runNo: number; sample: LiveRunCurveSample }> = [];
 
@@ -113,8 +127,9 @@ export function createLiveSimulation(): LiveSimulationAccumulator {
                     if (outcomes.length < MAX_STORED_OUTCOMES) {
                         outcomes.push(o);
                     } else {
-                        // Deterministic replacement spread across the buffer so memory stays bounded.
-                        outcomes[totalCount % MAX_STORED_OUTCOMES] = o;
+                        // Markets run one after another, so overwriting in turn would keep only the latest market.
+                        const slot = slotFor(totalCount, MAX_STORED_OUTCOMES);
+                        if (slot >= 0) outcomes[slot] = o;
                     }
                 }
             }
@@ -123,18 +138,25 @@ export function createLiveSimulation(): LiveSimulationAccumulator {
                 for (const sample of batch.curves) {
                     if (sample.points.length !== LIVE_CURVE_STEPS) continue;
                     const entry = { runNo: Math.max(1, totalCount), sample };
+                    curveCount += 1;
                     if (curves.length < MAX_STORED_CURVES) {
                         curves.push(entry);
                     } else {
-                        // Keep the best and worst curves, rotate middle slots.
+                        // Keep the best and worst curves; the rest is a sample of every curve so far.
                         let worstIdx = 0;
                         let bestIdx = 0;
                         for (let i = 1; i < curves.length; i += 1) {
                             if (curves[i]!.sample.net < curves[worstIdx]!.sample.net) worstIdx = i;
                             if (curves[i]!.sample.net > curves[bestIdx]!.sample.net) bestIdx = i;
                         }
-                        let slot = totalCount % MAX_STORED_CURVES;
-                        if (slot === worstIdx || slot === bestIdx) slot = (slot + 2) % MAX_STORED_CURVES;
+                        const extreme = sample.net > curves[bestIdx]!.sample.net || sample.net < curves[worstIdx]!.sample.net;
+                        let slot = extreme ? Math.floor(random() * MAX_STORED_CURVES) : slotFor(curveCount, MAX_STORED_CURVES);
+                        if (slot < 0) continue;
+                        if (slot === worstIdx || slot === bestIdx) {
+                            if (!extreme) continue;
+                            // A new extreme displaces a middle curve, never the other extreme.
+                            slot = [0, 1, 2].find((k) => k !== worstIdx && k !== bestIdx)!;
+                        }
                         curves[slot] = entry;
                     }
                 }
