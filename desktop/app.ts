@@ -16,6 +16,9 @@ import { linkTab, registerPopOut } from './shell/popout';
 import { installAgents } from './agent';
 import { scriptStore } from './shell/script-store';
 import { buildDesktopWorkspace, installChartWindow } from './shell/workspace';
+import { registerStrategyCanvas } from './shell/strategy-canvas';
+import { liveRunner } from './shell/live-strategies';
+import { canvasStore, migrate } from './algo/strategy-links';
 
 // The first frames paint while the tabs are still being built, before `tabs` is assigned.
 let tabs: Tabs | undefined;
@@ -57,6 +60,9 @@ registerTelegramBot({
     alerts: priceAlerts,
 });
 registerPopOut(() => tabs?.active());
+// Strategies trade from links on this canvas; runs started from charts before it move onto it once.
+registerStrategyCanvas({ mt5, feed: router.live, presets: () => layoutPresets() });
+if (migrate(canvasStore.get(), liveRunner()?.list().map((r) => r.strategy) ?? [])) canvasStore.update(() => {});
 
 tabs = await installTabs({
     titlebar: document.getElementById('titlebar')!,

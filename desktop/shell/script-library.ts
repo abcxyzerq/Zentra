@@ -4,7 +4,8 @@ import { el } from '../lib/dom';
 import { modal } from '../lib/modal';
 import { SCRIPT_LANGUAGE } from '../indicators/script/engine';
 import { isStrategy, scriptIndicatorId, scriptStore, type SavedScript } from './script-store';
-import { confirmLive, startLive, tradesLive, updateLive } from './live-strategies';
+import { addStrategy, canvasStore } from '../algo/strategy-links';
+import { STRATEGY_PANEL_ID } from './live-strategies';
 
 export const SCRIPT_PANEL_ID = 'desktop.script';
 
@@ -25,25 +26,30 @@ function firstRun(handle: IndicatorHandle): Promise<Error | null> {
 /** The script's indicator on `ctx`'s chart in front, if it is there. */
 export const scriptOnChart = (ctx: WidgetContext, id: string): IndicatorHandle | undefined => ctx.chart.indicators().find((h) => h.id === scriptIndicatorId(id));
 
+/** Put a strategy's card on the Strategies canvas, once, and show it there. */
+export function addToStrategies(ctx: WidgetContext, script: SavedScript): void {
+    if (!canvasStore.get().strategies.some((s) => s.id === script.id)) canvasStore.update((c) => addStrategy(c, script.id));
+    ctx.togglePanel(STRATEGY_PANEL_ID, true);
+}
+
 /**
  * Add `script` to the chart in front, through the shell so the add can be undone and the layout
- * saves it, or run its new code where it already is.
+ * saves it, or run its new code where it already is. A strategy goes to the Strategies canvas
+ * instead: it trades from a link there, never from a chart.
  */
-export async function runOnChart(ctx: WidgetContext, script: SavedScript): Promise<{ error: Error | null; updated: boolean; cancelled?: boolean }> {
-    const chart = ctx.chart;
+export async function runOnChart(ctx: WidgetContext, script: SavedScript): Promise<{ error: Error | null; updated: boolean; strategies?: boolean }> {
+    if (isStrategy(script.source)) {
+        addToStrategies(ctx, script);
+        return { error: null, updated: false, strategies: true };
+    }
     const existing = scriptOnChart(ctx, script.id);
     if (existing) {
         const { error } = await existing.updateCode(script.source);
-        if (!error) updateLive(chart, script);
         return { error, updated: true };
     }
-    // A strategy on a chart trades live: ask before it places real orders.
-    const live = isStrategy(script.source) && tradesLive();
-    if (live && !(await confirmLive(ctx.host, script, chart))) return { error: null, updated: false, cancelled: true };
     ctx.addIndicator({ id: scriptIndicatorId(script.id), name: script.name, script: script.source, language: SCRIPT_LANGUAGE });
     const added = scriptOnChart(ctx, script.id);
     const error = added ? await firstRun(added) : new Error('The chart did not take the script.');
-    if (live && !error) startLive(chart, script);
     return { error, updated: false };
 }
 

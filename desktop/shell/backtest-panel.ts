@@ -3,22 +3,29 @@ import type { Vela } from '../../src/Vela';
 import { injectStyles } from '../../src/ui';
 import { timeframeToMs } from '../../src/data/timeframe';
 import { createButton } from '@luxalgo/vela-ui/button';
+import { Dialog } from '@luxalgo/vela-ui/dialog';
+import { disposeWithin } from '@luxalgo/vela-ui/dispose';
 import { DropdownMenu } from '@luxalgo/vela-ui/dropdown-menu';
 import { Popover } from '@luxalgo/vela-ui/popover';
 import { createSwitch } from '@luxalgo/vela-ui/switch';
 import { createTabs } from '@luxalgo/vela-ui/tabs';
 import { createToggleGroup } from '@luxalgo/vela-ui/toggle-group';
 import { iconEl } from '@luxalgo/vela-ui/icons';
-import { el } from '../lib/dom';
+import { attrs, el } from '../lib/dom';
 import { money } from '../lib/format';
 import { readJson, writeJson } from '../lib/storage';
 import {
+    comparisonFilename,
     downloadExport,
     exportBacktestHtml,
     exportBacktestXlsx,
     exportBacktestXml,
+    exportComparisonHtml,
+    exportComparisonXlsx,
+    exportComparisonXml,
     exportFilename,
     type BacktestExportPayload,
+    type ComparisonExportPayload,
 } from '../algo/backtest-export';
 import type { BacktestReport, TradeDetailRow } from '../algo/backtest-report';
 import {
@@ -29,7 +36,7 @@ import {
 } from '../algo/backtest-runner';
 import { runMonteCarlo, type MonteCarloMethod, type MonteCarloResult, type SimulatedPathSummary } from '../algo/monte-carlo';
 import { createLiveSimulation, type LiveSimulationAccumulator } from '../algo/live-simulation';
-import { strategyPropSchema, type StrategyProps } from '../algo/properties';
+import { DEFAULT_PROPS, sharedProps, strategyPropSchema, strategyProps, type StrategyProps } from '../algo/properties';
 import { colorSlots, MAX_COMPARED } from '../algo/compare';
 import { checkRun, DEFAULT_RULES, neighborMedian, SPLIT_STRIDE, splitTime, type OverfitRules, type SplitCheck } from '../algo/oos';
 import {
@@ -80,7 +87,7 @@ import {
 import { BACKTEST_PANEL_ID } from './script-panel';
 import { scriptOnChart } from './script-library';
 import { isStrategy, scriptStore } from './script-store';
-import { editStrategyValues, type Values } from './strategy-values';
+import { changedCount, valueFields, type Values } from './strategy-values';
 
 const SETTINGS_KEY = 'zentra.backtest';
 /** Bars loaded before the range so the script's averages and levels are settled when trading starts. */
@@ -96,37 +103,8 @@ const MAX_DETAIL_CACHE = 4;
 const DAY = 86_400_000;
 /** Real-time Simulation refresh cadence while a backtest is running. */
 const LIVE_REFRESH_MS = 500;
-/** Rotating status phrase cadence while a backtest is running. */
-const STATUS_PHRASE_MS = 4000;
-
-const LOADING_PHRASES = [
-    'Loading assets…',
-    'Pulling market data…',
-    'Preparing history…',
-    'Fetching the candles…',
-    'Asking the broker for bars…',
-    'Lining up the sessions…',
-    'Dusting off old charts…',
-    'Filling in the gaps…',
-] as const;
-const RUNNING_PHRASES = [
-    'Running the strat…',
-    'Sleuthing…',
-    'Investigating…',
-    'Testing setups…',
-    'Crunching numbers…',
-    'Checking the tape…',
-    'Replaying the market…',
-    'Placing paper trades…',
-    'Counting wins and losses…',
-    'Tracking the drawdown…',
-    'Hunting for an edge…',
-    'Comparing the settings…',
-    'Walking bar by bar…',
-    'Tallying the fees…',
-    'Stress-testing the idea…',
-    'Almost there…',
-] as const;
+/** A duration left, rounded to what a reader needs. */
+const timeLeft = (ms: number): string => (ms < 60_000 ? `about ${Math.max(1, Math.round(ms / 1000))} s` : `about ${Math.round(ms / 60_000)} min`);
 
 const TIMEFRAME_CHOICES = ['1', '3', '5', '15', '30', '45', '60', '120', '180', '240', 'D', 'W'] as const;
 
@@ -140,7 +118,11 @@ const PRESETS = [
 ] as const;
 
 type Tab = 'compare' | 'performance' | 'trades' | 'simulation' | 'sweep';
+type ExportFormat = 'html' | 'xlsx' | 'xml';
 type SweepView = 'all' | 'best' | 'matrix';
+type SetupSection = 'strategies' | 'markets' | 'props' | 'optimize' | 'oos';
+/** What a run tests, copied when Run is pressed. */
+type RunSetup = Pick<Settings, 'values' | 'props' | 'sweep'>;
 
 interface SweepConfig {
     on: boolean;
@@ -158,8 +140,10 @@ interface Settings {
     symbols: string[];
     timeframes: string[];
     sweep: Record<string, SweepConfig>;
-    /** Each strategy's backtest inputs and properties, apart from any chart it is on. */
-    values: Record<string, { inputs: Values; props: Values }>;
+    /** Each strategy's backtest inputs, apart from any chart it is on. Older saves also hold `props` here. */
+    values: Record<string, { inputs: Values; props?: Values }>;
+    /** The account and costs every strategy of a run is tested with. */
+    props: Values;
     /** Prop-firm levels on the simulated paths, in percent of the starting capital. */
     prop: PropSettings;
     /** The strategies a run tests, in pick order (at most {@link MAX_COMPARED}); `strategy` is the one on view. */
@@ -221,6 +205,7 @@ function loadSettings(): Settings {
         timeframes: strList(v?.timeframes),
         sweep: v?.sweep && typeof v.sweep === 'object' ? v.sweep : {},
         values: v?.values && typeof v.values === 'object' ? v.values : {},
+        props: sharedProps(v?.props, v?.values && typeof v.values === 'object' ? v.values : {}, strategies),
         prop: loadProp(v?.prop),
         strategies,
         slots: colorSlots(strategies, v?.slots && typeof v.slots === 'object' ? v.slots : {}),
@@ -241,11 +226,6 @@ const STYLE = `
 .zb-sv-row { display:grid; grid-template-columns:1fr 170px; align-items:center; gap:10px; font-size:12.5px; }
 .zb-subcard { background:var(--vela-surface-elev); border:1px solid var(--vela-border); border-radius:8px; padding:10px 12px; min-width:0; }
 
-/* Persistent compact header (1 row wide, clean 2-row stack <= 640px) */
-.zb-topbar { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 12px; border-bottom:1px solid var(--vela-border); flex:none; }
-.zb-topbar-left { display:flex; align-items:center; gap:7px; min-width:0; flex:1 1 auto; }
-.zb-topbar-actions { display:flex; align-items:center; gap:6px; flex:0 0 auto; }
-.zb-topbar-right-group { display:flex; align-items:center; gap:6px; }
 .zb-sym-badge { font-weight:600; font-size:12.5px; color:var(--vela-fg-bright); white-space:nowrap; flex:none; }
 .zb-tf-badge { font-size:11px; font-weight:500; padding:1px 6px; border-radius:5px; background:var(--vela-active); color:var(--vela-fg-bright); white-space:nowrap; flex:none; }
 .zb-strat-btn { all:unset; box-sizing:border-box; display:inline-flex; align-items:center; gap:5px; min-width:0; flex:1 1 auto; max-width:100%; padding:4px 7px; margin:-4px 0; border-radius:7px; cursor:pointer; font-weight:500; font-size:12.5px; color:var(--vela-fg-bright); }
@@ -261,10 +241,6 @@ const STYLE = `
 .zb-badge-pill { font-size:10.5px; padding:0 5px; border-radius:999px; background:color-mix(in srgb, var(--vela-accent) 20%, transparent); color:var(--vela-fg-bright); }
 .zb-badge-solid { font-size:10.5px; padding:0 5px; border-radius:999px; background:var(--vela-accent); color:var(--vela-fg-on-fill, #fff); font-weight:600; }
 
-/* Collapsible Setup Drawer */
-.zb-drawer { flex:none; background:var(--vela-surface-sunken); border-bottom:1px solid var(--vela-border); padding:10px 12px; gap:8px; max-height:55%; overflow-y:auto; }
-.zb-drawer:where(:not([hidden])) { display:flex; flex-direction:column; }
-.zb-setup-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; }
 .zb-sec-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; }
 .zb-sec-title { font-size:10.5px; font-weight:600; letter-spacing:.07em; text-transform:uppercase; color:var(--vela-fg-muted); }
 .zb-link-btn { all:unset; font-size:11.5px; color:var(--vela-accent); cursor:pointer; white-space:nowrap; }
@@ -325,25 +301,85 @@ const STYLE = `
 .zb-sweep-note { font-size:11px; color:var(--vela-fg-muted); margin-top:4px; }
 .zb-sweep-note[data-kind=warn] { color:var(--vela-warning, #e5a00d); }
 .zb-sweep-note[data-kind=error] { color:var(--zj-loss); }
-.zb-drawer-foot { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
-.zb-status { display:flex; align-items:center; gap:6px; min-height:16px; font-size:11.5px; color:var(--vela-fg-muted); min-width:0; }
-.zb-status > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.zb-status::before { content:''; flex:none; width:6px; height:6px; border-radius:50%; background:var(--vela-fg-faint); }
-.zb-status[data-kind=busy]::before { background:var(--vela-accent); animation:zb-pulse 1s ease-in-out infinite; }
+
+/* Header: the setup summary, the status with its progress, and the actions */
+.zb-topbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 12px; border-bottom:1px solid var(--vela-border); flex:none; }
+.zb-summary { all:unset; box-sizing:border-box; flex:2 1 260px; min-width:0; display:flex; align-items:center; gap:8px; padding:5px 10px; border:1px solid var(--vela-border); border-radius:8px; background:var(--vela-surface-sunken); cursor:pointer; font-size:12px; color:var(--vela-fg-bright); }
+.zb-summary:hover { border-color:var(--vela-border-strong); }
+.zb-summary:focus-visible { box-shadow:0 0 0 2px var(--vela-focus); }
+.zb-summary-dots { display:inline-flex; gap:3px; flex:none; }
+.zb-summary-dots:empty { display:none; }
+.zb-summary-text { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.zb-summary-edit { display:inline-flex; align-items:center; gap:4px; flex:none; color:var(--vela-accent); font-weight:500; }
+.zb-status { flex:1 1 200px; min-width:0; display:flex; flex-direction:column; gap:4px; font-size:11.5px; color:var(--vela-fg-muted); }
+.zb-status-line { display:flex; align-items:center; gap:6px; min-width:0; }
+.zb-status-line::before { content:''; flex:none; width:6px; height:6px; border-radius:50%; background:var(--vela-fg-faint); }
+.zb-status[data-kind=busy] .zb-status-line::before { background:var(--vela-accent); }
 .zb-status[data-kind=warn] { color:var(--vela-warning, #e5a00d); }
-.zb-status[data-kind=warn]::before { background:var(--vela-warning, #e5a00d); }
+.zb-status[data-kind=warn] .zb-status-line::before { background:var(--vela-warning, #e5a00d); }
 .zb-status[data-kind=error] { color:var(--zj-loss); }
-.zb-status[data-kind=error]::before { background:var(--zj-loss); }
-@keyframes zb-pulse { 50% { opacity:.25; } }
-.zb-mini-status { flex:none; padding:4px 12px; border-bottom:1px solid var(--vela-border); background:var(--vela-surface-sunken); }
-.zb-mini-status:where(:not([hidden])) { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.zb-status[data-kind=error] .zb-status-line::before { background:var(--zj-loss); }
+.zb-status-text { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.zb-status[data-kind=busy] .zb-status-text { color:var(--vela-fg-bright); }
+.zb-status-eta { flex:none; white-space:nowrap; }
+.zb-progress { height:4px; border-radius:2px; background:var(--vela-border); overflow:hidden; }
+.zb-progress:where([hidden]) { display:none; }
+.zb-progress > i { display:block; width:0; height:100%; background:var(--vela-accent); transition:width .3s ease-out; }
+.zb-topbar-actions { display:flex; align-items:center; gap:6px; flex:none; margin-left:auto; }
+
+/* Strategy on view, beside the tabs */
+.zb-view { display:flex; align-items:center; gap:6px; flex:0 1 auto; min-width:0; margin-left:auto; padding:3px 0; font-size:11.5px; color:var(--vela-fg-muted); }
+.zb-view:where([hidden]) { display:none; }
+.zb-view-btn { all:unset; box-sizing:border-box; display:inline-flex; align-items:center; gap:6px; min-width:0; max-width:380px; padding:3px 8px; border:1px solid var(--vela-border); border-radius:7px; cursor:pointer; font-size:12px; color:var(--vela-fg-bright); }
+.zb-view-btn:hover:not(:disabled) { border-color:var(--vela-border-strong); }
+.zb-view-btn:focus-visible { box-shadow:0 0 0 2px var(--vela-focus); }
+.zb-view-btn:disabled { cursor:default; }
+.zb-view-btn:disabled > .vela-icon { display:none; }
+.zb-view-btn b { font-weight:600; white-space:nowrap; }
+.zb-view-run { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--vela-fg-muted); }
+
+/* Setup dialog */
+.zb-setup-dialog { width:min(900px, 94vw); max-width:94vw; }
+.zb.zb-setup { flex-direction:row; height:auto; background:transparent; }
+.zb-setup-nav { flex:0 0 190px; display:flex; flex-direction:column; gap:2px; padding:10px; border-right:1px solid var(--vela-border); background:var(--vela-surface-sunken); }
+.zb-setup-nav-btn { all:unset; box-sizing:border-box; display:flex; flex-direction:column; gap:1px; padding:7px 10px; border-radius:7px; cursor:pointer; font-size:12.5px; font-weight:500; color:var(--vela-fg-bright); }
+.zb-setup-nav-btn:hover { background:var(--vela-hover); }
+.zb-setup-nav-btn:focus-visible { box-shadow:0 0 0 2px var(--vela-focus); }
+.zb-setup-nav-btn[aria-current='true'] { background:color-mix(in srgb, var(--vela-accent) 16%, transparent); font-weight:600; }
+.zb-setup-nav-meta { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; font-weight:400; color:var(--vela-fg-muted); }
+.zb-setup-main { flex:1; min-width:0; height:min(540px, 64vh); overflow-y:auto; padding:14px 16px; }
+.zb-setup-page:where(:not([hidden])) { display:flex; flex-direction:column; gap:10px; }
+.zb-setup-stack { display:flex; flex-direction:column; gap:10px; }
+.zb-setup-foot { display:flex; align-items:center; justify-content:flex-end; gap:8px; }
+.zb-setup-count { flex:1; min-width:0; font-size:12px; color:var(--vela-fg-muted); }
+.zb-setup-count[data-kind=warn] { color:var(--vela-warning, #e5a00d); }
+.zb-strat-list { display:flex; flex-direction:column; gap:2px; margin-bottom:6px; }
+.zb-strat-item { display:flex; flex-direction:column; gap:8px; padding:5px 6px; border-radius:8px; }
+.zb-strat-item:has(.zb-strat-fields) { background:var(--vela-surface-sunken); padding-bottom:10px; }
+.zb-strat-row { display:grid; grid-template-columns:auto auto minmax(0, 1fr) minmax(0, 160px) minmax(124px, auto); align-items:center; gap:8px; font-size:12.5px; }
+.zb-strat-row input[type=checkbox] { margin:0; }
+.zb-strat-row .zb-select { min-width:0; width:100%; }
+.zb-strat-name { all:unset; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--vela-fg-bright); font-weight:500; cursor:pointer; }
+.zb-strat-name:focus-visible { box-shadow:0 0 0 2px var(--vela-focus); border-radius:4px; }
+.zb-inputs-note { font-size:11px; font-weight:400; color:var(--vela-fg-muted); }
+.zb-sv.zb-strat-fields { min-width:0; max-height:none; overflow:visible; padding-left:26px; }
+.zb-strat-links { display:flex; flex-wrap:wrap; align-items:center; gap:14px; padding-left:26px; }
+.zb-opt-strats { display:flex; flex-wrap:wrap; gap:6px; }
+.zb-opt-strats:where([hidden]) { display:none; }
+.zb-opt-strats .zb-chip { gap:6px; padding:4px 9px; }
+.zb-opt-strats small { font-size:10.5px; color:var(--vela-fg-muted); }
+@container (max-width: 560px) {
+  .zb.zb-setup { flex-direction:column; }
+  .zb-setup-nav { flex:none; flex-direction:row; overflow-x:auto; border-right:0; border-bottom:1px solid var(--vela-border); }
+  .zb-setup-nav-meta { display:none; }
+  .zb-strat-row { grid-template-columns:auto auto minmax(0, 1fr) auto; }
+  .zb-strat-row .zb-select { display:none; }
+}
 
 /* Tabs strip & pages */
+.zb-tabs { flex:1 1 auto; min-width:0; overflow-x:auto; scrollbar-width:none; }
 .zb-tabbar { flex:none; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 10px; padding:0 12px; border-bottom:1px solid var(--vela-border); }
 .zb-tabbar:where([hidden]) { display:none; }
-.zb-tabs { flex:1 1 100%; min-width:0; overflow-x:auto; scrollbar-width:none; }
-.zb-run-pill { font-size:11px; color:var(--vela-fg-muted); white-space:nowrap; flex:none; }
-.zb-run-pill strong { color:var(--vela-fg-bright); font-weight:600; }
 .zb-page { flex:1; min-height:0; overflow:auto; padding:12px; }
 .zb-page:where(:not([hidden])) { display:flex; flex-direction:column; gap:12px; }
 
@@ -484,37 +520,9 @@ const STYLE = `
 .zb-empty b { display:block; margin-bottom:4px; font-size:14px; font-weight:500; color:var(--vela-fg-bright); }
 
 /* Picked strategies, run settings and the strategy on view */
-.zb-topbar-left { flex-wrap:wrap; row-gap:6px; }
-.zb-strats { display:flex; flex-wrap:wrap; gap:4px; min-width:0; }
-.zb-strat-chip { display:inline-flex; align-items:center; gap:2px; max-width:210px; padding:0 3px 0 0; border-radius:999px; border:1px solid var(--vela-border); background:var(--vela-surface-elev); }
-.zb-strat-chip[data-on='true'] { border-color:var(--zc-c); background:color-mix(in srgb, var(--zc-c) 12%, var(--vela-surface-elev)); }
-.zb-chip-main { all:unset; box-sizing:border-box; display:inline-flex; align-items:center; gap:6px; min-width:0; padding:3px 4px 3px 9px; font-size:12px; font-weight:500; color:var(--vela-fg-bright); cursor:pointer; }
-.zb-chip-main > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.zb-chip-main:focus-visible, .zb-chip-x:focus-visible { box-shadow:0 0 0 2px var(--vela-focus); border-radius:999px; }
 .zb-chip-x { all:unset; flex:none; width:16px; height:16px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:10px; color:var(--vela-fg-muted); cursor:pointer; }
+.zb-chip-x:focus-visible { box-shadow:0 0 0 2px var(--vela-focus); border-radius:999px; }
 .zb-chip-x:hover { background:var(--vela-hover); color:var(--vela-fg-bright); }
-.zb-add-strat { all:unset; box-sizing:border-box; padding:3px 9px; border-radius:999px; border:1px dashed var(--vela-border-strong); font-size:12px; color:var(--vela-fg-muted); cursor:pointer; white-space:nowrap; }
-.zb-add-strat:hover { color:var(--vela-fg-bright); border-color:var(--vela-fg-muted); }
-.zb-add-strat:disabled { opacity:.5; cursor:default; }
-.zb-meta-row { display:flex; flex-wrap:wrap; gap:4px; }
-.zb-meta { all:unset; box-sizing:border-box; padding:3px 8px; border-radius:6px; background:var(--vela-surface-sunken); color:var(--vela-fg-muted); font-size:11.5px; cursor:pointer; white-space:nowrap; }
-.zb-meta:hover { color:var(--vela-fg-bright); }
-.zb-meta:where([hidden]) { display:none; }
-.zb-focus { display:flex; align-items:center; gap:4px; flex:none; margin-left:auto; padding:3px 0; }
-.zb-focus:where([hidden]) { display:none; }
-.zb-focus-btn { all:unset; box-sizing:border-box; display:inline-flex; align-items:center; gap:5px; max-width:150px; padding:2px 8px; border-radius:6px; font-size:11.5px; color:var(--vela-fg-muted); cursor:pointer; }
-.zb-focus-btn > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.zb-focus-btn:hover { color:var(--vela-fg-bright); background:var(--vela-hover); }
-.zb-focus-btn[aria-pressed='true'] { color:var(--vela-fg-bright); background:color-mix(in srgb, var(--zc-c) 14%, transparent); font-weight:500; }
-.zb-strat-list { display:flex; flex-direction:column; gap:4px; }
-.zb-strat-row { display:grid; grid-template-columns:auto auto minmax(0, 1fr) minmax(0, 130px) auto; align-items:center; gap:6px; font-size:12px; }
-.zb-strat-row input[type=checkbox] { margin:0; }
-.zb-strat-row .zb-select { min-width:0; width:100%; padding:2px 6px; font-size:11.5px; }
-.zb-strat-name { all:unset; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--vela-fg-bright); cursor:pointer; }
-.zb-strat-name[data-on='true'] { font-weight:600; }
-.zb-palette { display:flex; align-items:center; gap:4px; margin-top:6px; font-size:11px; color:var(--vela-fg-muted); }
-.zb-palette i { width:10px; height:10px; border-radius:3px; }
-.zb-palette i[data-free='true'] { opacity:.25; }
 .zb-oos-pct { display:flex; align-items:center; gap:6px; font-size:11.5px; color:var(--vela-fg-muted); }
 .zb-oos-pct input[type=range] { flex:1; min-width:60px; accent-color:var(--vela-accent); }
 .zb-oos-pct b { color:var(--vela-fg-bright); }
@@ -558,12 +566,10 @@ const STYLE = `
   .zb-kpi-5 { grid-template-columns:repeat(3, minmax(0, 1fr)); }
 }
 @container (max-width: 640px) {
-  .zb-topbar { flex-wrap:wrap; gap:6px; padding:8px 10px; }
-  .zb-topbar-left { flex:1 1 100%; }
-  .zb-topbar-actions { flex:1 1 100%; justify-content:space-between; }
+  .zb-topbar { padding:8px 10px; }
+  .zb-status { order:3; flex-basis:100%; }
   .zb-hide-narrow { display:none !important; }
-  .zb-grid-2, .zb-setup-grid { grid-template-columns:minmax(0, 1fr); }
-  .zb-meta-row { display:none; }
+  .zb-grid-2 { grid-template-columns:minmax(0, 1fr); }
   .zb-kpi-5, .zb-kpi-7 { grid-template-columns:repeat(2, minmax(0, 1fr)); }
 }
 `;
@@ -669,6 +675,18 @@ const sameValues = (a: Values, b: Values): boolean => {
     return ka.length === Object.keys(b).length && ka.every((k) => a[k] === b[k]);
 };
 
+/** Point the Backtest panel at `strategyId` alone on one market with `inputs`; the panel reads it when it opens. */
+export function queueBacktest(strategyId: string, symbol: string, timeframe: string, inputs: Values): void {
+    const settings = loadSettings();
+    settings.strategy = strategyId;
+    settings.strategies = [strategyId];
+    settings.slots = colorSlots(settings.strategies, settings.slots);
+    settings.symbols = [symbol];
+    settings.timeframes = [timeframe];
+    settings.values[strategyId] = { ...settings.values[strategyId], inputs: { ...inputs } };
+    writeJson(SETTINGS_KEY, settings);
+}
+
 export function registerBacktestPanel(specOf?: SpecLookup): void {
     registerIcon(
         'desktop-backtest',
@@ -717,13 +735,9 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
             let runId = 0;
             let detailId = 0;
             let busy = false;
-            let livePhase: 'loading' | 'running' = 'loading';
-            let phraseIndex = 0;
-            let phraseTimer: ReturnType<typeof setInterval> | null = null;
             let liveRefreshTimer: ReturnType<typeof setInterval> | null = null;
             let liveSim: LiveSimulationAccumulator | null = null;
             let liveCapital = 100_000;
-            let setupOpen = true;
             let filtersOpen = false;
             let curveMode: 'equity' | 'drawdown' = 'equity';
             let offChart = () => {};
@@ -753,7 +767,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
             const detailCache = new Map<string, BacktestRunDetail>();
 
             let testedKey = '';
-            let testedStatus: { text: string; kind: 'info' | 'error' } = { text: '', kind: 'info' };
+            let testedStatus: { text: string; kind: 'info' | 'error'; detail?: string } = { text: '', kind: 'info' };
             let schema: { source: string; inputs: InputSchema[] } = { source: '', inputs: [] };
             let sweepRenderedKey = '';
 
@@ -778,21 +792,25 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
             let sweepView: SweepView = 'all';
             const sweepFilter: SweepFilterState = defaultSweepFilter(settings.rankBy);
 
-            // ── 1. Compact Persistent Header ────────────────────────────────────────────────────
-            const stratChips = el('div', 'zb-strats');
-            const addStratBtn = el('button', { type: 'button', className: 'zb-add-strat', ariaLabel: 'Add a strategy to compare', textContent: '+ Strategy' });
-            const stratMenu = new DropdownMenu({ trigger: addStratBtn, host: ctx.host, items: [], minWidth: '240px', onSelect: (id) => choose(id) });
-            const meta = (title: string) => el('button', { type: 'button', className: 'zb-meta', title });
-            const metaMarkets = meta('Markets');
-            const metaTfs = meta('Timeframes');
-            const metaRange = meta('Date range');
-            const metaOos = meta('Out-of-sample check');
-            for (const m of [metaMarkets, metaTfs, metaRange, metaOos]) m.addEventListener('click', () => setSetupOpen(true));
-            const presetsBtn = el('button', { type: 'button', className: 'zb-hbtn', ariaLabel: 'Presets of the strategy on view' }, el('span', '', '☆ Presets'));
-            presetsBtn.addEventListener('click', () => openPresets());
-            const setupBadge = el('span', 'zb-badge-pill');
-            setupBadge.hidden = true;
-            const setupToggleBtn = el('button', { type: 'button', className: 'zb-hbtn', ariaLabel: 'Toggle backtest setup' }, iconEl('desktop-sliders'), el('span', '', 'Setup'), setupBadge, iconEl('chevron-down'));
+            // ── 1. Header: what the run tests, its status and the actions ───────────────────────
+            const summaryDots = el('span', 'zb-summary-dots');
+            const summaryText = el('span', 'zb-summary-text');
+            const setupBtn = el(
+                'button',
+                { type: 'button', className: 'zb-summary', ariaLabel: 'Backtest setup', ariaHasPopup: 'dialog' },
+                summaryDots,
+                summaryText,
+                el('span', 'zb-summary-edit', iconEl('desktop-sliders'), el('span', 'zb-hide-narrow', 'Setup')),
+            );
+            setupBtn.addEventListener('click', () => openSetup());
+
+            const statusText = el('span', 'zb-status-text');
+            const statusEta = el('span', 'zb-status-eta');
+            const progressFill = el('i');
+            const progressBar = attrs(el('div', 'zb-progress', progressFill), { role: 'progressbar', 'aria-label': 'Backtest progress', 'aria-valuemin': '0', 'aria-valuemax': '100' });
+            progressBar.hidden = true;
+            const status = el('div', 'zb-status', el('div', 'zb-status-line', statusText, statusEta), progressBar);
+
             const runBtn = createButton({ text: 'Run', icon: 'desktop-backtest-play', variant: 'default', size: 'sm', onClick: () => void run() });
             const stopBtn = createButton({ text: 'Stop', icon: 'desktop-backtest-stop', variant: 'destructive', size: 'sm', onClick: () => stopRun() });
             stopBtn.el.hidden = true;
@@ -801,34 +819,23 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
             const exportMenu = new DropdownMenu({
                 trigger: exportBtn,
                 host: ctx.host,
-                items: [
-                    { id: 'html', label: 'HTML Report (.html)' },
-                    { id: 'xlsx', label: 'Excel Workbook (.xlsx)' },
-                    { id: 'xml', label: 'SpreadsheetML XML (.xml)' },
-                ],
-                minWidth: '210px',
-                onSelect: (fmt) => runExport(fmt as 'html' | 'xlsx' | 'xml'),
+                items: [],
+                minWidth: '240px',
+                onSelect: (id) => runExport(id),
             });
 
-            const topbar = el(
-                'div',
-                'zb-topbar',
-                el('div', 'zb-topbar-left', stratChips, addStratBtn, el('div', 'zb-meta-row', metaMarkets, metaTfs, metaRange, metaOos)),
-                el('div', 'zb-topbar-actions', presetsBtn, setupToggleBtn, el('div', 'zb-topbar-right-group', runBtn.el, stopBtn.el, exportBtn)),
-            );
+            const topbar = el('div', 'zb-topbar', setupBtn, status, el('div', 'zb-topbar-actions', runBtn.el, stopBtn.el, exportBtn));
 
-            // ── 2. Collapsible Setup Drawer ─────────────────────────────────────────────────────
+            // ── 2. Setup dialog sections ────────────────────────────────────────────────────────
             const symbolsText = el('span');
             const symbolsBtn = el('button', { type: 'button', className: 'zb-pick', ariaLabel: 'Symbols' }, symbolsText, iconEl('chevron-down'));
             const tfsText = el('span');
             const tfsBtn = el('button', { type: 'button', className: 'zb-drop', ariaLabel: 'Timeframes' }, tfsText, iconEl('chevron-down'));
-            const propsLinkBtn = el('button', { type: 'button', className: 'zb-link-btn', textContent: 'Inputs & Properties…' });
-            propsLinkBtn.addEventListener('click', () => void openProps());
 
             const marketsCard = el(
                 'div',
                 'zb-subcard',
-                el('div', 'zb-sec-head', el('span', 'zb-sec-title', 'Markets & Properties'), propsLinkBtn),
+                el('div', 'zb-sec-head', el('span', 'zb-sec-title', 'Markets')),
                 el('div', 'zb-line', symbolsBtn, tfsBtn),
             );
 
@@ -896,24 +903,56 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     syncStatus();
                 },
             });
+            const sweepTitle = el('span', 'zb-sec-title');
             const sweepRows = el('div', 'zb-sweep-rows');
             const sweepNote = el('div', 'zb-sweep-note');
             const sweepBox = el(
                 'div',
                 'zb-subcard',
-                el('div', 'zb-sweep-head', el('span', 'zb-sec-title', 'Optimize / Sweep Inputs'), sweepSwitch.el),
+                el('div', 'zb-sweep-head', sweepTitle, sweepSwitch.el),
                 sweepRows,
                 sweepNote,
             );
 
+            const pickedNote = el('span', 'zb-card-sub');
             const stratList = el('div', 'zb-strat-list');
-            const paletteNote = el('div', 'zb-palette');
             const strategiesCard = el(
                 'div',
                 'zb-subcard',
-                el('div', 'zb-sec-head', el('span', 'zb-sec-title', 'Strategies'), el('span', 'zb-card-sub', `Compare up to ${MAX_COMPARED}`)),
+                el('div', 'zb-sec-head', el('span', 'zb-sec-title', 'Strategies'), pickedNote),
                 stratList,
-                paletteNote,
+                el('div', 'zb-card-sub', 'Each strategy keeps its own inputs. The account and costs on Properties apply to all of them.'),
+            );
+
+            const optimizeStrats = el('div', 'zb-opt-strats');
+            const optimizeCard = el('div', 'zb-setup-stack', optimizeStrats, sweepBox);
+
+            const ownSize = createSwitch({
+                size: 'sm',
+                label: 'Order size from each script',
+                onCheckedChange: (own) => {
+                    const next = { ...settings.props };
+                    if (own) {
+                        delete next.order_size;
+                        delete next.order_size_type;
+                    } else {
+                        next.order_size = DEFAULT_PROPS.size;
+                        next.order_size_type = 'Lots';
+                    }
+                    settings.props = next;
+                    save();
+                    renderProps();
+                    syncStatus();
+                },
+            });
+            const propsFields = el('div', 'zb-sv');
+            const propsCard = el(
+                'div',
+                'zb-subcard',
+                el('div', 'zb-sec-head', el('span', 'zb-sec-title', 'Account and costs'), el('span', 'zb-card-sub', 'Same for every strategy in the run')),
+                el('div', 'zb-sv-row', el('span', '', 'Order size from each script'), ownSize.el),
+                propsFields,
+                el('div', 'zb-card-sub', 'With order size from each script on, each strategy trades the size its strategy() call gives. Turn it off to give every strategy the same size.'),
             );
 
             const oosPctText = el('b');
@@ -951,39 +990,13 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 ),
             );
 
-            const statusText = el('span');
-            const status = el('div', 'zb-status', statusText);
-            const hideSetupBtn = el('button', { type: 'button', className: 'zb-muted-btn', textContent: 'Hide setup ↑' });
-            const setupDrawer = el(
-                'div',
-                'zb-drawer',
-                el('div', 'zb-setup-grid', strategiesCard, marketsCard, rangeCard, oosCard),
-                sweepBox,
-                el('div', 'zb-drawer-foot', status, hideSetupBtn),
-            );
-
-            // Slim busy/error status bar when setup drawer is collapsed
-            const miniStatusText = el('span');
-            const miniStatus = el('div', 'zb-status', miniStatusText);
-            const miniStatusBar = el('div', 'zb-mini-status', miniStatus);
-            miniStatusBar.hidden = true;
-
-            const setSetupOpen = (open: boolean) => {
-                setupOpen = open;
-                setupDrawer.hidden = !open;
-                setupToggleBtn.setAttribute('aria-expanded', String(open));
-                setupToggleBtn.dataset.active = String(open);
-                syncMiniStatus();
-            };
-            const syncMiniStatus = () => {
-                const showMini = !setupOpen && (busy || status.dataset.kind === 'error' || status.dataset.kind === 'warn');
-                miniStatusBar.hidden = !showMini;
-            };
-            setupToggleBtn.addEventListener('click', () => setSetupOpen(!setupOpen));
-            hideSetupBtn.addEventListener('click', () => setSetupOpen(false));
-
             // ── 3. Tab Strip (5 Tabs) ───────────────────────────────────────────────────────────
-            const activeRunPill = el('span', 'zb-run-pill zb-hide-narrow');
+            const viewDot = el('i', 'zc-dot');
+            const viewName = el('b');
+            const viewRun = el('span', 'zb-view-run');
+            const viewBtn = el('button', { type: 'button', className: 'zb-view-btn', ariaLabel: 'Strategy and run on view' }, viewDot, viewName, viewRun, iconEl('chevron-down'));
+            const viewMenu = new DropdownMenu({ trigger: viewBtn, host: ctx.host, items: [], minWidth: '220px', onSelect: (id) => viewStrategy(id) });
+            const viewBox = el('div', 'zb-view', el('span', 'zb-view-label zb-hide-narrow', 'Viewing'), viewBtn);
 
             // ── TAB 1: PERFORMANCE ──────────────────────────────────────────────────────────────
             const curveToggle = createToggleGroup({
@@ -1526,7 +1539,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
 
             // ── Assemble tabs and root ──────────────────────────────────────────────────────────
             const empty = el('div', 'zb-empty');
-            const comparePage = createComparePage(tip, (id) => focusStrategy(id, true));
+            const comparePage = createComparePage(tip, (id) => viewStrategy(id, true));
             const pages: Record<Tab, HTMLElement> = {
                 compare: comparePage.el,
                 performance: perfPage,
@@ -1552,9 +1565,8 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 },
             });
             for (const [value, page] of Object.entries(pages)) tabs.panel(value, page);
-            const focusBar = el('div', 'zb-focus');
-            const tabBar = el('div', 'zb-tabbar', tabs.el, focusBar, activeRunPill);
-            const rootEl = el('div', 'zj zb', topbar, setupDrawer, miniStatusBar, tabBar, comparePage.el, perfPage, tradesPage, simPage, sweepPage, empty);
+            const tabBar = el('div', 'zb-tabbar', tabs.el, viewBox);
+            const rootEl = el('div', 'zj zb', topbar, tabBar, comparePage.el, perfPage, tradesPage, simPage, sweepPage, empty);
             body.append(rootEl);
 
             // ── Core helpers & state sync ───────────────────────────────────────────────────────
@@ -1570,11 +1582,11 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     settings.tab = 'performance';
                     tabs.setValue('performance');
                 }
-                focusBar.hidden = !comparing || settings.tab === 'compare';
-                activeRunPill.hidden = settings.tab === 'compare';
+                viewBox.hidden = !viewId || settings.tab === 'compare';
                 empty.hidden = has;
                 tabBar.hidden = !has;
                 exportBtn.disabled = !last;
+                renderExportMenu();
                 mcLiveTag.hidden = !busy;
                 for (const [value, page] of Object.entries(pages)) page.hidden = !has || value !== settings.tab;
                 if (has) {
@@ -1602,12 +1614,28 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 }
             };
 
-            const setStatus = (text: string, kind: 'info' | 'busy' | 'warn' | 'error' = 'info') => {
+            const setStatus = (text: string, kind: 'info' | 'busy' | 'warn' | 'error' = 'info', detail = '') => {
                 statusText.textContent = text;
+                statusEta.textContent = '';
                 status.dataset.kind = kind;
-                miniStatusText.textContent = text;
-                miniStatus.dataset.kind = kind;
-                syncMiniStatus();
+                status.title = detail ? `${text}\n${detail}` : text;
+                progressBar.hidden = true;
+            };
+
+            /** The running backtest's place: runs done of the total, and what it works on. */
+            const progress = { done: 0, total: 0, startedAt: 0, label: '' };
+            const renderProgress = () => {
+                const { done, total } = progress;
+                const pct = total > 0 ? Math.min(100, Math.floor((done / total) * 100)) : 0;
+                const elapsed = Date.now() - progress.startedAt;
+                const left = done > 0 && done < total && elapsed > 2000 ? (elapsed / done) * (total - done) : null;
+                statusText.textContent = `${total > 1 ? `${done.toLocaleString('en-US')} / ${count(total, 'run')}` : 'Running'}${progress.label ? ` · ${progress.label}` : ''}`;
+                statusEta.textContent = total > 1 ? `${pct}%${left === null ? '' : ` · ${timeLeft(left)} left`}` : '';
+                status.dataset.kind = 'busy';
+                status.title = statusText.textContent;
+                progressBar.hidden = false;
+                progressFill.style.width = `${pct}%`;
+                progressBar.setAttribute('aria-valuenow', String(pct));
             };
 
             const setEmpty = (title: string, text: string) => {
@@ -1630,7 +1658,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 return schemaCache.get(src) ?? (schema.source === src ? schema.inputs : []);
             };
             const viewed = (): StrategyResult | undefined => (viewId ? results.get(viewId) : undefined);
-            const valuesOf = (id: string): { inputs: Values; props: Values } => settings.values[id] ?? { inputs: {}, props: {} };
+            const valuesOf = (id: string): { inputs: Values } => ({ inputs: settings.values[id]?.inputs ?? {} });
             const current = () => (settings.strategy ? scriptStore.get(settings.strategy) : undefined);
             const targetSymbols = (): string[] => (settings.symbols.length ? settings.symbols : chart?.market.symbol ? [chart.market.symbol] : []);
             const targetTimeframes = (): string[] => (settings.timeframes.length ? settings.timeframes : chart?.market.timeframe ? [chart.market.timeframe] : []);
@@ -1643,8 +1671,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 return cfg;
             };
 
-            const sweptAxes = (id = settings.strategy): SweepAxis[] => {
-                const cfg = sweepCfg(id);
+            const sweptAxes = (id = settings.strategy, cfg = sweepCfg(id)): SweepAxis[] => {
                 if (!cfg?.on || !id) return [];
                 const axes: SweepAxis[] = [];
                 for (const i of schemaOf(id).filter(sweepable)) {
@@ -1669,6 +1696,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 if (!ids.length || !chart) return '';
                 return JSON.stringify([
                     ids.map((id) => [id, scriptStore.get(id)?.source, valuesOf(id), sweepCfg(id)]),
+                    settings.props,
                     settings.oos,
                     targetSymbols(),
                     targetTimeframes(),
@@ -1681,10 +1709,15 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
             const renderAction = () => {
                 runBtn.el.hidden = busy;
                 stopBtn.el.hidden = !busy;
-                runBtn.setDisabled(!pickedIds().length || !chart || !targetSymbols().length || !targetTimeframes().length);
+                const ready = !!pickedIds().length && !!chart && !!targetSymbols().length && !!targetTimeframes().length;
+                runBtn.setDisabled(!ready);
+                setupRunBtn?.setDisabled(busy || !ready);
             };
 
             const syncStatus = () => {
+                renderSummary();
+                renderOptimizeStrats();
+                renderExportMenu();
                 if (busy) return;
                 const list = strategies();
                 if (!pickedIds().length || !chart) {
@@ -1707,9 +1740,9 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 }
                 const key = currentConfigKey();
                 if (testedKey && key !== testedKey) {
-                    setStatus(total > WARN_RUNS ? `${count(total, 'run')} ready.` : 'Settings changed.', total > WARN_RUNS ? 'warn' : 'info');
+                    setStatus(total > WARN_RUNS ? `${count(total, 'run')} ready · settings changed` : 'Settings changed · run again to update', total > WARN_RUNS ? 'warn' : 'info');
                 } else if (testedStatus.text) {
-                    setStatus(testedStatus.text, testedStatus.kind);
+                    setStatus(testedStatus.text, testedStatus.kind, testedStatus.detail);
                 }
             };
 
@@ -1741,7 +1774,6 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 toInput.value = isoDay(r.to);
                 const days = Math.max(1, Math.round((r.to - r.from) / DAY));
                 rangeSpanNote.textContent = `${days} ${days === 1 ? 'day' : 'days'}`;
-                metaRange.textContent = `${shortDateNoYear(r.from)} – ${shortDate(r.to)}`;
                 renderOos();
             };
 
@@ -1760,8 +1792,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     : 'Off: every run uses the whole range.';
                 oosCard.dataset.off = String(!settings.oos.on);
                 oosSwitch.setChecked(settings.oos.on);
-                metaOos.hidden = !settings.oos.on;
-                metaOos.textContent = `OOS last ${Math.round(pct * 100)}%`;
+                renderSummary();
             };
 
             // ── Popovers for Symbols & Timeframes ───────────────────────────────────────────────
@@ -1794,13 +1825,6 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 const tfs = targetTimeframes();
                 const chartSym = chart?.market.symbol ? displaySymbol(chart.market.symbol) : '';
                 const chartTf = chart?.market.timeframe ? tfLabel(chart.market.timeframe) : '';
-
-                metaMarkets.textContent = syms.length === 1 ? displaySymbol(syms[0]!) : `${syms.length} markets`;
-                metaTfs.textContent = tfs.length === 1 ? tfLabel(tfs[0]!) : `${tfs.length} timeframes`;
-
-                const multiMarket = syms.length > 1 || tfs.length > 1 || pickedIds().some((id) => sweptAxes(id).length > 0);
-                setupBadge.hidden = !multiMarket;
-                setupBadge.textContent = `${syms.length}×${tfs.length}`;
 
                 if (!settings.symbols.length) {
                     symbolsText.textContent = chartSym ? `Chart (${chartSym})` : 'Chart symbol';
@@ -1962,115 +1986,216 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
             symbolsBtn.addEventListener('click', openSymbolsPicker);
             tfsBtn.addEventListener('click', openTimeframesPicker);
 
+            /** The strategy whose inputs are open in the Setup dialog. */
+            let expandedId: string | null = null;
+
+            const strategyRow = (x: { id: string; name: string; source: string }, ids: string[]): HTMLElement => {
+                const on = ids.includes(x.id);
+                const label = x.name || 'Untitled strategy';
+                const open = expandedId === x.id;
+                const box = el('input', { type: 'checkbox', checked: on, ariaLabel: `Test ${label}` });
+                box.disabled = !on && ids.length >= MAX_COMPARED;
+                box.addEventListener('change', () => (box.checked ? choose(x.id) : unpick(x.id)));
+                const dot = el('i', 'zc-dot');
+                dot.style.background = on ? slotColor(slotOf(x.id)) : 'transparent';
+                const toggle = () => {
+                    expandedId = open ? null : x.id;
+                    renderPicker();
+                };
+                const name = el('button', { type: 'button', className: 'zb-strat-name', textContent: label, title: open ? 'Hide inputs' : 'Show inputs' });
+                name.addEventListener('click', toggle);
+                const presets = listPresets(x.id);
+                const sel = el(
+                    'select',
+                    { className: 'zb-select', ariaLabel: `Preset of ${label}` },
+                    el('option', { value: '', textContent: presets.length ? 'Custom inputs' : 'No presets' }),
+                    ...presets.map((p) => el('option', { value: p.id, textContent: p.name })),
+                );
+                const syncPreset = () => (sel.value = presets.find((p) => sameValues(p.inputs, valuesOf(x.id).inputs))?.id ?? '');
+                syncPreset();
+                sel.disabled = !presets.length;
+                sel.addEventListener('change', () => {
+                    const p = presets.find((q) => q.id === sel.value);
+                    if (p) applyPreset(x.id, p);
+                });
+                const known = schemaCache.get(x.source);
+                const changedText = () => {
+                    const n = known ? changedCount(known, valuesOf(x.id).inputs) : Object.keys(valuesOf(x.id).inputs).length;
+                    return n ? `${n} changed` : 'default';
+                };
+                const changed = el('span', 'zb-inputs-note', changedText());
+                const inputsBtn = el('button', { type: 'button', className: 'zb-hbtn zb-inputs-btn' }, el('span', '', 'Inputs'), changed, iconEl(open ? 'chevron-up' : 'chevron-down'));
+                inputsBtn.setAttribute('aria-expanded', String(open));
+                inputsBtn.addEventListener('click', toggle);
+                const row = el('div', 'zb-strat-row', box, dot, name, sel, inputsBtn);
+                if (!open) return el('div', 'zb-strat-item', row);
+
+                const fields = el('div', 'zb-sv zb-strat-fields');
+                if (known) {
+                    const rows = valueFields(ctx.host, known, valuesOf(x.id).inputs, (key, value) => {
+                        settings.values[x.id] = { inputs: { ...valuesOf(x.id).inputs, [key]: value } };
+                        save();
+                        changed.textContent = changedText();
+                        syncPreset();
+                        renderSweep();
+                        syncStatus();
+                    });
+                    fields.append(...(rows.length ? rows : [el('span', 'zb-card-sub', 'This strategy has no inputs.')]));
+                } else if (busy) {
+                    fields.append(el('span', 'zb-card-sub', 'Its inputs show once the run ends.'));
+                } else {
+                    fields.append(el('span', 'zb-card-sub', 'Reading its inputs…'));
+                    runner
+                        .schema(x.source)
+                        .then((inputs) => {
+                            schemaCache.set(x.source, inputs);
+                            if (expandedId === x.id) renderPicker();
+                        })
+                        .catch((err: unknown) => fields.replaceChildren(el('span', 'zb-card-sub', err instanceof Error ? err.message : String(err))));
+                }
+                const saveAs = el('button', { type: 'button', className: 'zb-link-btn', textContent: 'Save as preset…' });
+                saveAs.addEventListener('click', () => openSavePreset(x.id, null));
+                const manage = el('button', { type: 'button', className: 'zb-link-btn', textContent: 'Presets…' });
+                manage.addEventListener('click', () => openPresets(manage, x.id));
+                const reset = el('button', { type: 'button', className: 'zb-muted-btn', textContent: 'Reset to script defaults' });
+                reset.addEventListener('click', () => {
+                    settings.values[x.id] = { inputs: {} };
+                    save();
+                    renderPicker();
+                    renderSweep();
+                    syncStatus();
+                });
+                return el('div', 'zb-strat-item', row, fields, el('div', 'zb-strat-links', saveAs, ...(presets.length ? [manage] : []), reset));
+            };
+
             const renderPicker = () => {
                 const list = strategies();
                 const ids = pickedIds();
                 settings.slots = colorSlots(ids, settings.slots);
-                const view = settings.strategy;
-                stratChips.replaceChildren(
+                disposeWithin(stratList);
+                stratList.replaceChildren(
+                    ...(list.length ? list.map((x) => strategyRow(x, ids)) : [el('span', 'zb-card-sub', 'Create a strategy in the Script panel first.')]),
+                );
+                pickedNote.textContent = `${ids.length} of ${MAX_COMPARED} picked`;
+                renderOptimizeStrats();
+                renderViewing();
+                renderAction();
+                renderSummary();
+            };
+
+            /** The picked strategies as chips: the one pressed is the one the sweep below edits. */
+            const renderOptimizeStrats = () => {
+                const ids = pickedIds();
+                optimizeStrats.replaceChildren(
                     ...ids.map((id) => {
                         const dot = el('i', 'zc-dot');
                         dot.style.background = slotColor(slotOf(id));
-                        const main = el('button', { type: 'button', className: 'zb-chip-main', title: 'Show this strategy' }, dot, el('span', '', nameOf(id)));
-                        main.addEventListener('click', () => focusStrategy(id));
-                        const x = el('button', { type: 'button', className: 'zb-chip-x', ariaLabel: `Remove ${nameOf(id)}`, textContent: '✕' });
-                        x.addEventListener('click', () => unpick(id));
-                        const chip = el('span', 'zb-strat-chip', main, x);
-                        chip.style.setProperty('--zc-c', slotColor(slotOf(id)));
-                        chip.dataset.on = String(id === view);
+                        const combos = sweepCount(sweptAxes(id));
+                        const state = !sweepCfg(id)?.on ? 'off' : combos > 1 ? count(combos, 'combination') : 'no ranges yet';
+                        const chip = el('button', { type: 'button', className: 'zb-chip' }, dot, el('span', '', nameOf(id)), el('small', '', state));
+                        chip.setAttribute('aria-pressed', String(id === settings.strategy));
+                        chip.addEventListener('click', () => editStrategy(id));
                         return chip;
                     }),
                 );
-                const free = list.filter((x) => !ids.includes(x.id));
-                addStratBtn.disabled = ids.length >= MAX_COMPARED || !free.length;
-                addStratBtn.textContent = ids.length ? '+ Strategy' : list.length ? '+ Pick a strategy' : 'No strategies yet';
-                stratMenu.setItems(
-                    free.length
-                        ? free.map((x) => ({ id: x.id, label: x.name || 'Untitled strategy' }))
-                        : [{ id: 'none', label: list.length ? 'Every strategy is picked' : 'Write one in the Script panel: New strategy', disabled: true }],
-                );
-
-                stratList.replaceChildren(
-                    ...(list.length
-                        ? list.map((x) => {
-                              const on = ids.includes(x.id);
-                              const box = el('input', { type: 'checkbox', checked: on, ariaLabel: `Test ${x.name || 'Untitled strategy'}` });
-                              box.disabled = !on && ids.length >= MAX_COMPARED;
-                              box.addEventListener('change', () => (box.checked ? choose(x.id) : unpick(x.id)));
-                              const dot = el('i', 'zc-dot');
-                              dot.style.background = on ? slotColor(slotOf(x.id)) : 'transparent';
-                              const name = el('button', { type: 'button', className: 'zb-strat-name', textContent: x.name || 'Untitled strategy', title: 'Edit this strategy’s sweep below' });
-                              name.dataset.on = String(x.id === view);
-                              name.addEventListener('click', () => (on ? focusStrategy(x.id) : choose(x.id)));
-                              const presets = listPresets(x.id);
-                              const sel = el(
-                                  'select',
-                                  { className: 'zb-select', ariaLabel: `Preset of ${x.name || 'Untitled strategy'}` },
-                                  el('option', { value: '', textContent: presets.length ? 'Custom inputs' : 'No presets' }),
-                                  ...presets.map((p) => el('option', { value: p.id, textContent: p.name })),
-                              );
-                              sel.value = presets.find((p) => sameValues(p.inputs, valuesOf(x.id).inputs))?.id ?? '';
-                              sel.disabled = !presets.length;
-                              sel.addEventListener('change', () => {
-                                  const p = presets.find((q) => q.id === sel.value);
-                                  if (p) applyPreset(x.id, p);
-                              });
-                              const inputsBtn = el('button', { type: 'button', className: 'zb-link-btn', textContent: 'Inputs…' });
-                              inputsBtn.addEventListener('click', () => void openProps(x.id));
-                              return el('div', 'zb-strat-row', box, dot, name, sel, inputsBtn);
-                          })
-                        : [el('span', 'zb-card-sub', 'Create a strategy in the Script panel first.')]),
-                );
-                const used = new Set(ids.map(slotOf));
-                paletteNote.replaceChildren(
-                    el('span', '', 'Colors in pick order'),
-                    ...Array.from({ length: MAX_COMPARED }, (_, i) => {
-                        const sw = el('i');
-                        sw.style.background = slotColor(i);
-                        sw.dataset.free = String(!used.has(i));
-                        return sw;
-                    }),
-                    el('span', '', `${MAX_COMPARED - ids.length} of ${MAX_COMPARED} free`),
-                );
-                propsLinkBtn.disabled = !current();
-                renderFocusBar();
-                renderAction();
+                optimizeStrats.hidden = ids.length < 2;
+                sweepTitle.textContent = settings.strategy ? `Sweep inputs of ${nameOf(settings.strategy)}` : 'Sweep inputs';
             };
 
-            const renderFocusBar = () => {
-                focusBar.replaceChildren(
-                    ...compareIds().map((id) => {
+            const renderProps = () => {
+                const own = !('order_size' in settings.props) && !('order_size_type' in settings.props);
+                ownSize.setChecked(own);
+                const shown = strategyPropSchema(DEFAULT_PROPS.size).filter((p) => !own || (p.key !== 'order_size' && p.key !== 'order_size_type'));
+                disposeWithin(propsFields);
+                propsFields.replaceChildren(
+                    ...valueFields(ctx.host, shown, settings.props, (key, value) => {
+                        settings.props = { ...settings.props, [key]: value };
+                        save();
+                        renderSummary();
+                        syncStatus();
+                    }),
+                );
+                renderSummary();
+            };
+
+            /** The header's one-line account of what Run tests, and the counts beside each Setup section. */
+            const renderSummary = () => {
+                const ids = pickedIds();
+                const syms = targetSymbols();
+                const tfs = targetTimeframes();
+                const preset = PRESETS.find((p) => p.value === settings.preset);
+                const r = range();
+                const rangeText = preset && preset.value !== 'custom' ? preset.label : `${shortDateNoYear(r.from)} – ${shortDate(r.to)}`;
+                const swept = ids.filter((id) => sweptAxes(id).length > 0).length;
+                summaryDots.replaceChildren(
+                    ...ids.map((id) => {
                         const dot = el('i', 'zc-dot');
                         dot.style.background = slotColor(slotOf(id));
-                        const b = el('button', { type: 'button', className: 'zb-focus-btn', title: `Show ${nameOf(id)}` }, dot, el('span', '', nameOf(id)));
-                        b.style.setProperty('--zc-c', slotColor(slotOf(id)));
-                        b.setAttribute('aria-pressed', String(id === viewId));
-                        b.addEventListener('click', () => focusStrategy(id));
-                        return b;
+                        return dot;
                     }),
                 );
+                const parts = [
+                    ids.length === 1 ? nameOf(ids[0]!) : ids.length ? count(ids.length, 'strategy').replace('strategys', 'strategies') : 'Pick a strategy',
+                    syms.length === 1 ? displaySymbol(syms[0]!) : count(syms.length, 'symbol'),
+                    tfs.length === 1 ? tfLabel(tfs[0]!) : count(tfs.length, 'timeframe'),
+                    rangeText,
+                    ...(settings.oos.on ? [`OOS ${Math.round(settings.oos.pct * 100)}%`] : []),
+                    ...(swept ? ['Sweep'] : []),
+                ];
+                summaryText.textContent = parts.join(' · ');
+                setupBtn.title = `${parts.join(' · ')}\nClick to change the setup.`;
+
+                const props = strategyProps(settings.props, DEFAULT_PROPS.size);
+                const meta: Record<SetupSection, string> = {
+                    strategies: `${ids.length} picked`,
+                    markets: `${count(syms.length, 'symbol')} · ${tfs.length} TF · ${rangeText}`,
+                    props: `${money(props.capital)} USD · 1:${props.leverage}`,
+                    optimize: swept ? `${swept} swept` : 'Off',
+                    oos: settings.oos.on ? `Last ${Math.round(settings.oos.pct * 100)}%` : 'Off',
+                };
+                for (const [id, m] of navMeta) m.textContent = meta[id];
+                const total = totalRunCount();
+                setupCount.textContent = `${count(ids.length, 'strategy').replace('strategys', 'strategies')} · ${count(syms.length * tfs.length, 'market')} · ${count(total, 'run')}`;
+                setupCount.dataset.kind = total > WARN_RUNS ? 'warn' : 'info';
             };
 
-            /** Put a strategy on view: its setup in the drawer, and its runs in the tabs when the last run has them. */
-            const focusStrategy = (id: string, openPerformance = false) => {
-                if (!scriptStore.get(id)) return;
-                if (settings.strategy !== id) {
-                    settings.strategy = id;
-                    save();
-                    renderSweep(true);
-                }
+            /** The strategy on view in the tabs, with the market and inputs of its run on view. */
+            const renderViewing = () => {
+                const id = viewId;
+                viewBox.hidden = !id || settings.tab === 'compare';
+                if (!id) return;
+                const ids = compareIds();
+                viewDot.style.background = slotColor(slotOf(id));
+                viewName.textContent = nameOf(id);
+                viewMenu.setItems(ids.map((x) => ({ id: x, label: nameOf(x), checked: x === id })));
+                viewBtn.disabled = ids.length < 2;
+            };
+
+            /** Put a strategy's results on view, without touching the setup. */
+            const viewStrategy = (id: string, openPerformance = false) => {
                 if (results.has(id) && viewId !== id) showResult(id);
                 if (openPerformance) {
                     settings.tab = 'performance';
                     tabs.setValue('performance');
                     save();
                 }
-                renderPicker();
+                renderViewing();
                 showPage();
+            };
+
+            /** Make a picked strategy the one the sweep settings edit. */
+            const editStrategy = (id: string) => {
+                if (!scriptStore.get(id)) return;
+                if (settings.strategy !== id) {
+                    settings.strategy = id;
+                    save();
+                    renderSweep(true);
+                }
+                renderPicker();
                 syncStatus();
             };
 
-            /** Add a strategy to the run (up to the cap) and put it on view. */
+            /** Add a strategy to the run (up to the cap). */
             const choose = (id: string) => {
                 if (!scriptStore.get(id)) return;
                 if (!pickedIds().includes(id)) {
@@ -2079,7 +2204,8 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     settings.slots = colorSlots(settings.strategies, settings.slots);
                     save();
                 }
-                focusStrategy(id);
+                editStrategy(id);
+                if (results.has(id)) viewStrategy(id);
                 loadSchema();
                 renderMarket();
             };
@@ -2094,6 +2220,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     renderSweep(true);
                     loadSchema();
                 }
+                if (expandedId === id) expandedId = null;
                 save();
                 if (viewId === id) {
                     const next = compareIds()[0];
@@ -2104,6 +2231,130 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 renderMarket();
                 showPage();
                 syncStatus();
+            };
+
+            // ── Setup dialog ────────────────────────────────────────────────────────────────────
+            const SETUP_SECTIONS: Array<[SetupSection, string, HTMLElement]> = [
+                ['strategies', 'Strategies & inputs', el('div', 'zb-setup-page', strategiesCard)],
+                ['markets', 'Markets & dates', el('div', 'zb-setup-page', marketsCard, rangeCard)],
+                ['props', 'Properties', el('div', 'zb-setup-page', propsCard)],
+                ['optimize', 'Optimize', el('div', 'zb-setup-page', optimizeCard)],
+                ['oos', 'Out-of-sample', el('div', 'zb-setup-page', oosCard)],
+            ];
+            const navMeta = new Map<SetupSection, HTMLElement>();
+            const navBtns = new Map<SetupSection, HTMLButtonElement>();
+            const showSection = (id: SetupSection) => {
+                for (const [key, btn] of navBtns) btn.setAttribute('aria-current', String(key === id));
+                for (const [key, , page] of SETUP_SECTIONS) page.hidden = key !== id;
+            };
+            const setupNav = el(
+                'nav',
+                { className: 'zb-setup-nav', ariaLabel: 'Setup sections' },
+                ...SETUP_SECTIONS.map(([id, title]) => {
+                    const meta = el('span', 'zb-setup-nav-meta');
+                    navMeta.set(id, meta);
+                    const btn = el('button', { type: 'button', className: 'zb-setup-nav-btn' }, el('span', '', title), meta);
+                    btn.addEventListener('click', () => showSection(id));
+                    navBtns.set(id, btn);
+                    return btn;
+                }),
+            );
+            const setupBody = el('div', 'zj zb zb-setup', setupNav, el('div', 'zb-setup-main', ...SETUP_SECTIONS.map(([, , page]) => page)));
+            const setupCount = el('span', 'zb-setup-count');
+            showSection('strategies');
+            // Inside the dialog a press elsewhere does not reach the picker's own outside-press check.
+            setupBody.addEventListener('pointerdown', (e) => {
+                if (openPop?.open && !openPop.trigger.contains(e.target as Node)) openPop.hide();
+            });
+            let setupDialog: Dialog | null = null;
+            let setupRunBtn: ReturnType<typeof createButton> | null = null;
+
+            /** Put the settings back as they were when the dialog opened. */
+            const revertSetup = (snapshot: string) => restoreSettings(JSON.parse(snapshot) as Settings);
+
+            /** Every chart tab has its own panel, and all of them save to one key: take what another saved last, keeping this view's tab and ranking. */
+            const reloadSettings = () => {
+                const latest = loadSettings();
+                latest.tab = settings.tab;
+                latest.rankBy = settings.rankBy;
+                if (JSON.stringify(latest) !== JSON.stringify(settings)) restoreSettings(latest);
+            };
+
+            const restoreSettings = (before: Settings) => {
+                for (const key of Object.keys(settings) as Array<keyof Settings>) if (!(key in before)) delete (settings as Partial<Settings>)[key];
+                Object.assign(settings, before);
+                save();
+                renderRange();
+                renderMarket();
+                renderProps();
+                renderOos();
+                renderPicker();
+                renderSweep(true);
+                loadSchema();
+                renderCompare();
+                showPage();
+                syncStatus();
+            };
+
+            const openSetup = (at?: SetupSection) => {
+                if (setupDialog) return;
+                reloadSettings();
+                if (at) showSection(at);
+                const snapshot = JSON.stringify(settings);
+                let keep = false;
+                const close = (keepEdits: boolean, thenRun = false) => {
+                    keep = keepEdits;
+                    setupDialog?.hide();
+                    if (thenRun) void run();
+                };
+                const runNow = createButton({ text: 'Save & run', icon: 'desktop-backtest-play', size: 'sm', onClick: () => close(true, true) });
+                setupRunBtn = runNow;
+                const dialog = new Dialog({
+                    host: ctx.host,
+                    title: 'Backtest setup',
+                    // A modal machine locks pointer events on the body, so the symbol and select lists portaled out of it would not take clicks.
+                    modal: false,
+                    dimBackdrop: true,
+                    flush: true,
+                    className: 'zb-setup-dialog',
+                    content: (box) => box.append(setupBody),
+                    footer: (foot) => {
+                        foot.classList.add('zb-setup-foot');
+                        foot.append(
+                            setupCount,
+                            createButton({ text: 'Cancel', variant: 'ghost', size: 'sm', onClick: () => close(false) }).el,
+                            createButton({ text: 'Save', variant: 'outline', size: 'sm', onClick: () => close(true) }).el,
+                            runNow.el,
+                        );
+                    },
+                    onOpenChange: (open) => {
+                        if (open) return;
+                        openPop?.hide();
+                        if (!keep) revertSetup(snapshot);
+                        setupDialog = null;
+                        setupRunBtn = null;
+                        queueMicrotask(() => {
+                            // Destroying a dialog releases every control inside it, and the setup body outlives this dialog.
+                            setupBody.remove();
+                            dialog.destroy();
+                            runNow.destroy();
+                        });
+                    },
+                });
+                setupDialog = dialog;
+                renderPicker();
+                renderProps();
+                dialog.show();
+            };
+
+            // ── Presets ─────────────────────────────────────────────────────────────────────────
+            const applyPreset = (id: string, p: StrategyPreset) => {
+                settings.values[id] = { inputs: { ...p.inputs } };
+                save();
+                renderSweep();
+                renderPicker();
+                syncStatus();
+                setStatus(`Applied preset “${p.name}” to ${nameOf(id)}.`);
             };
 
             const preferChart = () => {
@@ -2120,31 +2371,6 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 settings.slots = colorSlots(settings.strategies, settings.slots);
             };
 
-            const openProps = async (id = settings.strategy) => {
-                const s = id ? scriptStore.get(id) : undefined;
-                if (!s) return;
-                const inputs = schemaCache.get(s.source) ?? (schema.source === s.source ? schema.inputs : await runner.schema(s.source).catch(() => []));
-                // shortcut: reads a literal `volume:` in strategy(); a computed one shows the 0.1 default, which the script's own still overrides until edited.
-                const volume = Number(/\bstrategy\s*\([^)]*?\bvolume\s*:\s*([\d.]+)/.exec(s.source)?.[1] ?? 0.1);
-                editStrategyValues(ctx.host, s.name || 'Strategy', { inputs, props: strategyPropSchema(volume) }, valuesOf(s.id), (next) => {
-                    settings.values[s.id] = next;
-                    save();
-                    renderSweep();
-                    renderPicker();
-                    syncStatus();
-                });
-            };
-
-            // ── Presets ─────────────────────────────────────────────────────────────────────────
-            const applyPreset = (id: string, p: StrategyPreset) => {
-                settings.values[id] = { inputs: { ...p.inputs }, props: p.props ? { ...p.props } : { ...valuesOf(id).props } };
-                save();
-                renderSweep();
-                renderPicker();
-                syncStatus();
-                setStatus(`Applied preset “${p.name}” to ${nameOf(id)}.`);
-            };
-
             const presetLine = (p: StrategyPreset): string => {
                 const sc = p.score;
                 if (!sc) return 'Saved inputs';
@@ -2154,9 +2380,9 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 return `${head}${split}${check}`;
             };
 
-            const openPresets = () => {
-                togglePopover(presetsBtn, 'zb-pop zb-preset-pop', (box, pop) => {
-                    const s = current();
+            const openPresets = (anchor: HTMLElement, id: string) => {
+                togglePopover(anchor, 'zb-pop zb-preset-pop', (box, pop) => {
+                    const s = scriptStore.get(id);
                     if (!s) {
                         box.append(el('div', 'zb-pop-empty', 'Pick a strategy first.'));
                         return;
@@ -2206,11 +2432,9 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     ? `${displaySymbol(r.symbol)} ${tfLabel(r.timeframe)}${shown.length ? ` · ${shown.slice(0, 3).map((k) => `${title(k)} ${valueText(inputs[k]!)}`).join(', ')}` : ''}`
                     : `${script.name || 'Strategy'} · ${new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'short' })}`;
                 const nameInput = el('input', { type: 'text', value: defaultName.slice(0, 80), ariaLabel: 'Preset name' });
-                const propsBox = el('input', { type: 'checkbox' });
                 let score: PresetScore | undefined;
                 const body: Node[] = [el('label', 'zb-field', el('span', '', 'Name'), nameInput)];
                 if (shown.length) body.push(el('div', 'zb-preset-chips', ...shown.map((k) => el('span', '', `${title(k)} ${valueText(inputs[k]!)}`))));
-                body.push(el('label', 'zb-filter-chk', propsBox, el('span', '', 'Include properties (capital, sizing, costs)')));
                 if (r && res) {
                     const cap = res.context.props.capital;
                     const f = r.figures;
@@ -2247,7 +2471,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                             nameInput.focus();
                             return false;
                         }
-                        savePreset(id, { name, inputs, ...(propsBox.checked ? { props: { ...valuesOf(id).props } } : {}), ...(score ? { score } : {}) });
+                        savePreset(id, { name, inputs, ...(score ? { score } : {}) });
                         renderPicker();
                         setStatus(`Saved preset “${name}”.`);
                     },
@@ -2306,7 +2530,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 bestDetails.clear();
                 for (const [k, v] of res.bestDetails) bestDetails.set(k, v);
                 detailCache.clear();
-                renderFocusBar();
+                renderViewing();
                 const winner = allRuns[0];
                 if (winner) selectMarketRun(winner);
             };
@@ -2451,6 +2675,8 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     : !axes.length
                       ? ''
                       : count(total, 'run');
+                renderOptimizeStrats();
+                renderSummary();
             };
 
             // ── Renderers for each tab ──────────────────────────────────────────────────────────
@@ -3057,11 +3283,8 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 mcPinnedIdx = -1;
 
                 const paramSummary = sweptKeys.map((k) => `${titleOf(k)} ${valueText(r.inputs[k]!)}`).join(' · ');
-                activeRunPill.replaceChildren(
-                    'Viewing: ',
-                    el('strong', '', `${displaySymbol(r.symbol)} ${tfLabel(r.timeframe)}`),
-                    ...(paramSummary ? [` (${paramSummary})`] : []),
-                );
+                viewRun.textContent = `${displaySymbol(r.symbol)} ${tfLabel(r.timeframe)}${paramSummary ? ` · ${paramSummary}` : ''}`;
+                viewRun.title = viewRun.textContent;
 
                 tabs.setCount('trades', detail.report.stats.trades || null);
                 tabs.setCount('sweep', hasSweepRuns() ? (testContext?.totalTested ?? allRuns.length) : null);
@@ -3114,12 +3337,82 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
             };
 
             // ── Export Handler (HTML / XLSX / XML) ──────────────────────────────────────────────
-            const runExport = (format: 'html' | 'xlsx' | 'xml') => {
+            const FORMATS: Array<[ExportFormat, string]> = [
+                ['xlsx', 'Excel workbook (.xlsx)'],
+                ['html', 'HTML report (.html)'],
+                ['xml', 'SpreadsheetML (.xml)'],
+            ];
+            const renderExportMenu = () => {
+                const ids = compareIds();
+                const one = viewId ? nameOf(viewId) : 'This strategy';
+                exportMenu.setItems([
+                    ...(ids.length >= 2
+                        ? FORMATS.map(([fmt, label]) => ({ id: `cmp-${fmt}`, label: `Comparison of ${ids.length} · ${label}` }))
+                        : []),
+                    ...FORMATS.map(([fmt, label], i) => ({ id: `one-${fmt}`, label: ids.length >= 2 ? `${one} only · ${label}` : label, separatorBefore: ids.length >= 2 && i === 0 })),
+                ]);
+            };
+
+            const download = (filename: string, format: ExportFormat, html: () => string, xlsx: () => Uint8Array, xml: () => string) => {
+                if (format === 'html') downloadExport(filename, html(), 'text/html;charset=utf-8');
+                else if (format === 'xml') downloadExport(filename, xml(), 'application/xml;charset=utf-8');
+                else downloadExport(filename, xlsx(), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+                setStatus(`Exported ${filename}`, 'info');
+            };
+
+            /** Each picked strategy's best run on every market, and the full report of its best run overall. */
+            const comparisonPayload = (): ComparisonExportPayload | null => {
+                const ids = compareIds();
+                if (ids.length < 2) return null;
+                const first = results.get(ids[0]!)!.context;
+                const payload: ComparisonExportPayload = { from: first.from, to: first.to, rows: [], reports: [] };
+                for (const id of ids) {
+                    const res = results.get(id)!;
+                    for (const symbol of res.context.symbols) {
+                        for (const tf of res.context.timeframes) {
+                            const best = res.runs.find((r) => r.symbol === symbol && r.timeframe === tf);
+                            if (!best) continue;
+                            const check = checkOf(best, res);
+                            payload.rows.push({
+                                strategy: res.name,
+                                symbol: displaySymbol(symbol),
+                                timeframe: tfLabel(tf),
+                                figures: best.figures,
+                                capital: res.context.props.capital,
+                                ...(check ? { check: check.cut ? cutLabel(check.cut, settings.rules) : 'Holds up' } : {}),
+                            });
+                        }
+                    }
+                    const top = res.runs[0];
+                    const detail = top && res.bestDetails.get(top.cacheKey);
+                    if (!top || !detail) continue;
+                    payload.reports.push({
+                        strategyName: res.name,
+                        symbol: displaySymbol(top.symbol),
+                        timeframe: tfLabel(top.timeframe),
+                        from: top.first,
+                        to: top.to,
+                        report: detail.report,
+                        props: res.context.props,
+                        costs: detail.costs,
+                        inputs: top.inputs,
+                        sweptKeys: res.sweptKeys,
+                    });
+                }
+                return payload;
+            };
+
+            const runExport = (id: string) => {
+                const [scope, format] = id.split('-') as ['cmp' | 'one', ExportFormat];
+                if (scope === 'cmp') {
+                    const c = comparisonPayload();
+                    if (c) download(comparisonFilename(c, format), format, () => exportComparisonHtml(c), () => exportComparisonXlsx(c), () => exportComparisonXml(c));
+                    return;
+                }
                 if (!last || !activeRun) return;
-                const script = current();
                 const { matched } = hasSweepRuns() ? filterAndRankSweepRuns(allRuns, sweepFilter) : { matched: [] };
                 const payload: BacktestExportPayload = {
-                    strategyName: script?.name || 'Strategy',
+                    strategyName: (viewId ? results.get(viewId)?.name : undefined) ?? current()?.name ?? 'Strategy',
                     symbol: displaySymbol(activeRun.symbol),
                     timeframe: tfLabel(activeRun.timeframe),
                     from: activeRun.first,
@@ -3131,49 +3424,29 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     sweptKeys,
                     sweepRuns: matched.map((r) => ({ symbol: displaySymbol(r.symbol), timeframe: tfLabel(r.timeframe), inputs: r.inputs, figures: r.figures })),
                 };
-                const filename = exportFilename(payload, format);
-                if (format === 'html') {
-                    downloadExport(filename, exportBacktestHtml(payload), 'text/html;charset=utf-8');
-                } else if (format === 'xml') {
-                    downloadExport(filename, exportBacktestXml(payload), 'application/xml;charset=utf-8');
-                } else {
-                    downloadExport(filename, exportBacktestXlsx(payload), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-                }
-                setStatus(`Exported ${filename}`, 'info');
+                download(exportFilename(payload, format), format, () => exportBacktestHtml(payload), () => exportBacktestXlsx(payload), () => exportBacktestXml(payload));
             };
 
             const stopLiveTimers = () => {
-                if (phraseTimer !== null) {
-                    clearInterval(phraseTimer);
-                    phraseTimer = null;
-                }
                 if (liveRefreshTimer !== null) {
                     clearInterval(liveRefreshTimer);
                     liveRefreshTimer = null;
                 }
             };
 
-            const setLivePhase = (phase: 'loading' | 'running') => {
-                if (livePhase === phase && status.dataset.kind === 'busy') return;
-                livePhase = phase;
-                phraseIndex = 0;
-                const list = phase === 'loading' ? LOADING_PHRASES : RUNNING_PHRASES;
-                setStatus(`${runningName ? `${runningName} · ` : ''}${list[0]!}`, 'busy');
+            /** What the run works on now; the progress line shows it at its next refresh. */
+            const setLiveLabel = (label: string) => {
+                progress.label = `${runningName ? `${runningName} · ` : ''}${label}`;
+                renderProgress();
             };
 
             const startLiveTimers = () => {
                 stopLiveTimers();
-                phraseIndex = 0;
-                setStatus(LOADING_PHRASES[0]!, 'busy');
-                phraseTimer = setInterval(() => {
-                    if (!busy) return;
-                    const list = livePhase === 'loading' ? LOADING_PHRASES : RUNNING_PHRASES;
-                    phraseIndex = (phraseIndex + 1) % list.length;
-                    setStatus(`${runningName ? `${runningName} · ` : ''}${list[phraseIndex]!}`, 'busy');
-                }, STATUS_PHRASE_MS);
+                renderProgress();
                 liveRefreshTimer = setInterval(() => {
-                    if (!busy || !liveSim) return;
-                    renderLiveSimulation(false);
+                    if (!busy) return;
+                    renderProgress();
+                    if (liveSim) renderLiveSimulation(false);
                 }, LIVE_REFRESH_MS);
             };
 
@@ -3199,6 +3472,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 to: number,
                 split: number | undefined,
                 fresh: () => boolean,
+                setup: RunSetup,
             ): Promise<StrategyResult | null> => {
                 let inputsSchema = schemaCache.get(script.source);
                 if (!inputsSchema) {
@@ -3210,9 +3484,10 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     schema = { source: script.source, inputs: inputsSchema };
                     renderSweep(true);
                 }
-                const axes = sweptAxes(script.id);
+                const axes = sweptAxes(script.id, setup.sweep[script.id]);
                 const totalMarkets = syms.length * tfs.length;
-                const { inputs, props: propValues } = valuesOf(script.id);
+                const inputs = setup.values[script.id]?.inputs ?? {};
+                const propValues = setup.props;
                 const base = { ...Object.fromEntries(inputsSchema.map((i) => [i.key, i.defval])), ...inputs };
 
                 const runs: MarketRun[] = [];
@@ -3227,10 +3502,11 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     let spec: PaperSpec | undefined;
 
                     for (const tf of tfs) {
+                        const marketStart = progress.done;
                         try {
                             const barsKey = `${symbol}|${tf}|${isoDay(from)}|${isoDay(to)}`;
                             if (!barsCache.has(barsKey) || Date.now() - barsCache.get(barsKey)!.at > BARS_FRESH_MS) {
-                                setLivePhase('loading');
+                                setLiveLabel(`loading ${symLabel} ${tfLabel(tf)} bars`);
                             }
                             const loaded = await loadBarsFor(symbol, tf, from, to);
                             if (!fresh()) return null;
@@ -3243,7 +3519,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                             spec ??= (await specOf?.(symbol).catch(() => undefined)) ?? fallbackSpec(symLabel, loaded);
                             if (!fresh()) return null;
 
-                            setLivePhase('running');
+                            setLiveLabel(`${symLabel} ${tfLabel(tf)}`);
 
                             const res = await runner.sweep(
                                 {
@@ -3263,8 +3539,10 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                                     curvePoints: CURVE_POINTS,
                                     ...(split === undefined ? {} : { split }),
                                 },
-                                (_doneCount, _totalCount, _workers, batch) => {
-                                    if (!fresh() || !batch || !liveSim) return;
+                                (doneCount, _totalCount, _workers, batch) => {
+                                    if (!fresh()) return;
+                                    progress.done = marketStart + doneCount;
+                                    if (!batch || !liveSim) return;
                                     liveSim.add(batch);
                                     if (batch.curves?.length) mcPathsChart.addRuns(batch.curves);
                                 },
@@ -3272,6 +3550,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                             if (!fresh()) return null;
 
                             totalTested += res.totalTested;
+                            progress.done = marketStart + sweepCount(axes);
                             resolvedProps = res.props;
                             liveCapital = res.props.capital;
                             syncPropLevels();
@@ -3297,6 +3576,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                             }
                         } catch (err) {
                             if (!fresh() || err instanceof BacktestCancelledError) return null;
+                            progress.done = marketStart + sweepCount(axes);
                             if (totalMarkets === 1) throw err;
                             firstErr ??= err instanceof Error ? err.message : String(err);
                         }
@@ -3336,7 +3616,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 }
 
                 busy = true;
-                livePhase = 'loading';
+                Object.assign(progress, { done: 0, total: totalRunCount(), startedAt: Date.now(), label: '' });
                 liveSim = createLiveSimulation();
                 mcPathsChart.startLive();
                 liveCapital = last?.props.capital ?? 100_000;
@@ -3344,8 +3624,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 mcPinnedIdx = -1;
                 renderAction();
 
-                // Collapse Setup and open Simulation immediately so charts stream in live every 0.5s.
-                setSetupOpen(false);
+                // Open Simulation at once so its charts stream in live every 0.5 s.
                 settings.tab = 'simulation';
                 tabs.setValue('simulation');
                 save();
@@ -3357,6 +3636,8 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     const { from, to } = range();
                     const split = settings.oos.on ? splitTime(from, to, settings.oos.pct) : undefined;
                     const configKey = currentConfigKey();
+                    // Setup stays open to edits during a run: every strategy tests what was set when Run was pressed.
+                    const setup = structuredClone({ values: settings.values, props: settings.props, sweep: settings.sweep });
                     const next = new Map<string, StrategyResult>();
                     const failed: string[] = [];
                     let totalTested = 0;
@@ -3369,9 +3650,9 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                             liveSim = createLiveSimulation();
                             mcPathsChart.startLive();
                         }
-                        runningName = ids.length > 1 ? `${script.name || 'Untitled strategy'} (${n + 1}/${ids.length})` : '';
+                        runningName = ids.length > 1 ? script.name || 'Untitled strategy' : '';
                         try {
-                            const res = await runStrategy(script, syms, tfs, from, to, split, fresh);
+                            const res = await runStrategy(script, syms, tfs, from, to, split, fresh, setup);
                             if (!res || !fresh()) return;
                             next.set(sid, res);
                             totalTested += res.context.totalTested;
@@ -3388,8 +3669,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     results.clear();
                     for (const [k, v] of next) results.set(k, v);
                     testedKey = configKey;
-                    const show = settings.strategy && results.has(settings.strategy) ? settings.strategy : [...results.keys()][0]!;
-                    settings.strategy = show;
+                    const show = viewId && results.has(viewId) ? viewId : settings.strategy && results.has(settings.strategy) ? settings.strategy : [...results.keys()][0]!;
 
                     sweepFilter.symbols = sweepFilter.symbols.filter((s) => syms.includes(s));
                     sweepFilter.timeframes = sweepFilter.timeframes.filter((t) => tfs.includes(t));
@@ -3401,16 +3681,18 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     const refused = winnerDetail?.refused.length ? ` · ${count(winnerDetail.refused.length, 'order')} refused` : '';
                     const clock = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
                     const strategiesNote = results.size > 1 ? ` · ${count(results.size, 'strategy').replace('strategys', 'strategies')}` : '';
-                    const failedNote = failed.length ? ` · failed: ${failed.join('; ')}` : '';
+                    const failedNote = failed.length ? ` · ${failed.length} failed` : '';
+                    const took = Date.now() - progress.startedAt;
                     testedStatus = {
-                        text: `Done${strategiesNote}${totalTested > 1 ? ` · ${count(totalTested, 'run')}` : ''} · ${clock}${refused}${failedNote}`,
+                        text: `Done${strategiesNote}${totalTested > 1 ? ` · ${count(totalTested, 'run')}` : ''} in ${took < 60_000 ? `${Math.max(1, Math.round(took / 1000))} s` : `${Math.round(took / 60_000)} min`} · ${clock}${refused}${failedNote}`,
                         kind: refused || failed.length ? 'error' : 'info',
+                        ...(failed.length ? { detail: failed.join('\n') } : {}),
                     };
 
                     stopLiveTimers();
                     busy = false;
                     liveSim = null;
-                    setStatus(testedStatus.text, testedStatus.kind);
+                    setStatus(testedStatus.text, testedStatus.kind, testedStatus.detail);
                     if (compareIds().length >= 2) {
                         settings.tab = 'compare';
                         tabs.setValue('compare');
@@ -3432,7 +3714,6 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                         liveSim = null;
                         renderAction();
                         loadSchema();
-                        syncMiniStatus();
                         showPage();
                     }
                 }
@@ -3457,8 +3738,8 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
             });
 
             take(scriptStore.takeBacktest());
-            setSetupOpen(true);
             renderRange();
+            renderProps();
             renderMarket();
             renderSweep();
             syncStatus();
@@ -3477,6 +3758,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     syncStatus();
                 },
                 onOpen: () => {
+                    reloadSettings();
                     renderMarket();
                     renderSweep();
                     syncStatus();
@@ -3501,8 +3783,10 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     offChart();
                     offBacktest();
                     offStore();
-                    stratMenu.destroy();
+                    setupDialog?.destroy();
+                    viewMenu.destroy();
                     exportMenu.destroy();
+                    ownSize.destroy();
                     sweepSwitch.destroy();
                     runBtn.destroy();
                     stopBtn.destroy();

@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { runBacktest } from '../desktop/algo/backtest';
-import { exportBacktestHtml, exportBacktestXlsx, exportBacktestXml, type BacktestExportPayload } from '../desktop/algo/backtest-export';
+import {
+    comparisonFilename,
+    exportBacktestHtml,
+    exportBacktestXlsx,
+    exportBacktestXml,
+    exportComparisonHtml,
+    exportComparisonXlsx,
+    exportComparisonXml,
+    type BacktestExportPayload,
+    type ComparisonExportPayload,
+} from '../desktop/algo/backtest-export';
 import { backtestReport } from '../desktop/algo/backtest-report';
 import { createBacktestWorkerHandler, type BacktestWorkerReply } from '../desktop/algo/backtest-runner';
 import { createLiveSimulation, LIVE_CURVE_STEPS, resampleNetCurve } from '../desktop/algo/live-simulation';
@@ -261,6 +271,57 @@ describe('Backtest report exporters (HTML, XML, XLSX)', () => {
         expect(text).toContain('xl/worksheets/sheet1.xml');
         expect(text).toContain('xl/worksheets/sheet5.xml');
         expect(text).toContain('Sweep Runs');
+    });
+    describe('comparison of several strategies', () => {
+        const figures = (net: number, oos?: number) => ({
+            net,
+            profitFactor: 1.5,
+            winRate: 0.5,
+            maxDrawdown: 200,
+            trades: 4,
+            ...(oos === undefined ? {} : { split: { is: { net: net - oos, profitFactor: 2, winRate: 0.5, maxDrawdown: 100, trades: 2 }, oos: { net: oos, profitFactor: 1.2, winRate: 0.5, maxDrawdown: 100, trades: 2 } } }),
+        });
+        const comparison: ComparisonExportPayload = {
+            from: payload.from,
+            to: payload.to,
+            rows: [
+                { strategy: 'FVG & Sweep <v1>', symbol: 'BTCUSD', timeframe: '5m', figures: figures(500, 120), capital: 10_000, check: 'Holds up' },
+                { strategy: 'Breakout', symbol: 'BTCUSD', timeframe: '5m', figures: figures(-250), capital: 10_000 },
+            ],
+            reports: [payload, { ...payload, strategyName: 'Breakout' }],
+        };
+
+        it('puts every strategy side by side, then the best run of each', () => {
+            const xml = exportComparisonXml(comparison);
+            const sheets = [...xml.matchAll(/<Worksheet ss:Name="([^"]+)"/g)].map((m) => m[1]);
+            expect(sheets[0]).toBe('Comparison');
+            expect(sheets).toContain('1 Summary · FVG &amp; Sweep &lt;v1&gt;');
+            expect(sheets).toContain('2 Trades Log · Breakout');
+            // The per-strategy reports leave the sweep runs to the single-strategy export.
+            expect(sheets.some((n) => n?.includes('Sweep Runs'))).toBe(false);
+            // Net 500 on 10,000 is 5%; the drawdown of 200 is 2%.
+            expect(xml).toMatch(/<Data ss:Type="Number">500<\/Data><\/Cell><Cell><Data ss:Type="Number">5<\/Data><\/Cell>/);
+            expect(xml).toContain('<Data ss:Type="Number">120</Data>');
+            expect(xml).toContain('Holds up');
+        });
+
+        it('keeps sheet names within the 31 characters spreadsheets allow', () => {
+            const long = { ...comparison, reports: [{ ...payload, strategyName: 'A strategy with a very long name indeed' }, payload] };
+            const names = [...exportComparisonXml(long).matchAll(/<Worksheet ss:Name="([^"]+)"/g)].map((m) => m[1]!.replace(/&[a-z]+;/g, '_'));
+            expect(names.every((n) => n.length <= 31)).toBe(true);
+            expect(new Set(names).size).toBe(names.length);
+        });
+
+        it('writes the comparison as a workbook and an HTML report', () => {
+            const text = new TextDecoder().decode(exportComparisonXlsx(comparison));
+            expect(text).toContain('Comparison');
+            expect(text).toContain('xl/worksheets/sheet9.xml');
+            const html = exportComparisonHtml(comparison);
+            expect(html.match(/<!DOCTYPE html>/g)).toHaveLength(1);
+            expect(html).toContain('Comparison of FVG &amp; Sweep &lt;v1&gt;, Breakout');
+            expect(html.match(/<h2>Trades Log/g)).toHaveLength(2);
+            expect(comparisonFilename(comparison, 'xlsx')).toMatch(/^backtest-comparison-2-strategies-\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.xlsx$/);
+        });
     });
 });
 

@@ -21,7 +21,8 @@ export function registerOneClick(router: TradeRouter): () => void {
     return registerLegendStrip({
         id: 'desktop.one-click',
         items(ctx, chart): LegendStripItem[] | null {
-            if (!tradeDisplay.get().oneClick) return null;
+            // A chart only shown, such as one on the Strategies canvas, trades nothing.
+            if (!tradeDisplay.get().oneClick || ctx.host.closest('[data-chart-only]')) return null;
             const symbol = chartSymbol(chart);
             const feed = router.feedFor(ctx.host);
             const bridge = ticket.current(ctx.host);

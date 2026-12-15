@@ -110,3 +110,20 @@ export function commissionOf(p: StrategyProps, spec: PaperSpec, volume: number, 
     if (p.commissionType === 'percent') return (lotWorth(spec, price) * volume * p.commission) / 100;
     return p.commission * volume;
 }
+
+/** Saved property values, keyed as {@link strategyPropSchema} names them. */
+export type PropValues = Record<string, InputValue>;
+
+/**
+ * The properties every strategy of a backtest runs with. Saves made before the properties were
+ * shared kept one set for each strategy, in `legacy[id].props`; `picked` lists the strategies a
+ * run tests, in pick order.
+ */
+export function sharedProps(saved: unknown, legacy: Readonly<Record<string, { props?: PropValues }>>, picked: readonly string[]): PropValues {
+    if (saved && typeof saved === 'object' && !Array.isArray(saved)) return { ...(saved as PropValues) };
+    for (const id of picked) {
+        const props = legacy[id]?.props;
+        if (props && typeof props === 'object' && !Array.isArray(props) && Object.keys(props).length) return { ...props };
+    }
+    return {};
+}

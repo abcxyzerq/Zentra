@@ -13,8 +13,10 @@ import { registerTradePanel } from '../trading/trade-panel';
 import { registerScriptPanel } from './script-panel';
 import { registerScriptLibrary } from './script-library';
 import { registerBacktestPanel } from './backtest-panel';
-import { registerLiveStrategies, setLiveRunner } from './live-strategies';
-import { ALGO_BRIDGE_URL, createAlgoRunner } from '../algo/runner';
+import { setLiveRunner } from './live-strategies';
+import { ALGO_BRIDGE_URL, createAlgoRunner, type LiveSizer } from '../algo/runner';
+import { DEFAULT_PROPS, orderVolume } from '../algo/properties';
+import { canvasStore } from '../algo/strategy-links';
 import { notifySystem } from '../lib/notify';
 import { createTradeGuard } from '../trading/guard';
 import { createNewsCalendar } from '../trading/news';
@@ -74,10 +76,13 @@ export async function installChartWindow(opts: ChartWindowOptions): Promise<Char
     registerTradeSettings();
     registerReplayAccount(router);
     registerFavoritesSetting();
-    /** The chart a canvas draws: cell ids repeat from workspace to workspace, so the one it sits in decides. */
+    /** The chart a canvas draws: cell ids repeat from workspace to workspace, so the one it sits in
+     *  decides. A chart of a panel (the Strategies canvas) sits in a workspace of its own inside a
+     *  tab's: it is none of the tab's charts. */
     const chartOf = (canvas: HTMLCanvasElement) => {
         const cell = canvas.closest<HTMLElement>('[data-cell-id]')?.dataset.cellId;
-        return cell ? opts.workspaces().find((ws) => ws.root.contains(canvas))?.cell(cell)?.chart : undefined;
+        const root = canvas.closest('.vela-workspace');
+        return cell ? opts.workspaces().find((ws) => ws.root === root)?.cell(cell)?.chart : undefined;
     };
     registerTradeLines(router, chartOf, (message, kind) => opts.toast(message, kind));
     registerTicketLines(chartOf);
@@ -92,6 +97,14 @@ export async function installChartWindow(opts: ChartWindowOptions): Promise<Char
     registerScriptLibrary();
     registerBacktestPanel(specOf);
     registerScriptPanel(specOf);
+    /** A link's order size from the account's equity and the symbol's price now. */
+    const sizer: LiveSizer = async (s, side, sl) => {
+        const spec = await specOf(s.symbol);
+        const account = router.live.snapshot?.account;
+        if (!spec || !account || !s.sizing) throw new Error(`No price or account to size the order on ${s.symbol}.`);
+        const props = { ...DEFAULT_PROPS, size: s.sizing.size, sizing: s.sizing.sizing, leverage: account.leverage };
+        return orderVolume(props, spec, account.equity, side === 'long' ? spec.ask : spec.bid, sl);
+    };
     // One window runs strategies live, or a pop-out would send every wish twice.
     setLiveRunner(
         opts.algo
@@ -99,7 +112,11 @@ export async function installChartWindow(opts: ChartWindowOptions): Promise<Char
                   const text = `${state.strategy.name} on ${state.strategy.symbol} stopped: ${reason}. Its position stays open.`;
                   opts.toast(text, 'error', 10_000);
                   notifySystem('Strategy stopped', text);
-              })
+                  canvasStore.update((c) => {
+                      const link = c.links.find((l) => l.id === state.strategy.key);
+                      if (link) link.stopped = reason;
+                  });
+              }, sizer)
             : undefined,
     );
     // A login to another account changes the symbols, prices and server clock: re-index the
@@ -172,7 +189,6 @@ export function buildDesktopWorkspace(host: HTMLElement, win: ChartWindow, opts:
     }
     registerPriceAlerts(workspace, (...args) => (opts.toastOn?.() ?? workspace).toast(...args), () => win.router.live.snapshot?.account);
     registerLiveSpread(workspace, win.router);
-    registerLiveStrategies(workspace, (...args) => workspace.toast(...args));
     installShortcuts(workspace, [...replayShortcuts(workspace), ...(opts.shortcuts ?? [])]);
     installQuickWheel(workspace);
     return workspace;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { runBacktest } from '../desktop/algo/backtest';
-import { DEFAULT_PROPS, orderVolume, strategyPropSchema, strategyProps, type StrategyProps } from '../desktop/algo/properties';
+import { DEFAULT_PROPS, orderVolume, sharedProps, strategyPropSchema, strategyProps, type StrategyProps } from '../desktop/algo/properties';
 import { runScript, type ScriptTarget } from '../desktop/indicators/script/runtime';
 import type { PaperSpec } from '../desktop/replay/paper';
 import type { OHLCV } from '../src/plugin';
@@ -136,5 +136,26 @@ describe('script engine properties', () => {
         } finally {
             globalThis.Worker = saved;
         }
+    });
+});
+
+describe('sharedProps', () => {
+    it('keeps the shared properties a newer save holds', () => {
+        const saved = { capital: 5_000 };
+        const out = sharedProps(saved, { a: { props: { capital: 1 } } }, ['a']);
+        expect(out).toEqual({ capital: 5_000 });
+        expect(out).not.toBe(saved);
+    });
+
+    it('takes an older save\'s properties from the first picked strategy that has any', () => {
+        const legacy = { a: {}, b: { props: {} }, c: { props: { capital: 2_000, leverage: 50 } }, d: { props: { capital: 9 } } };
+        const out = sharedProps(undefined, legacy, ['x', 'a', 'b', 'c', 'd']);
+        expect(out).toEqual({ capital: 2_000, leverage: 50 });
+        expect(out).not.toBe(legacy.c.props);
+    });
+
+    it('falls back to the defaults on a missing or broken save', () => {
+        expect(sharedProps(null, {}, ['a'])).toEqual({});
+        expect(sharedProps([1], { a: { props: [] as never } }, ['a'])).toEqual({});
     });
 });

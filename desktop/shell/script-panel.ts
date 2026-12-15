@@ -11,6 +11,8 @@ import { SCRIPT_LANGUAGE, ScriptEngine, type SpecLookup } from '../indicators/sc
 import { createCodeEditor } from './code-editor';
 import { confirmDelete, runOnChart, scriptOnChart, SCRIPT_PANEL_ID } from './script-library';
 import { isStrategy, scriptStore, type SavedScript } from './script-store';
+import { canvasStore, migrate, type ChartStrategy } from '../algo/strategy-links';
+import { liveRunner } from './live-strategies';
 
 export const BACKTEST_PANEL_ID = 'desktop.backtest';
 
@@ -62,6 +64,11 @@ const STYLE = `
 `;
 
 /** Restores one saved indicator from a layout, or null for an entry that is not one. */
+function moveToCanvas(strategies: ChartStrategy[]): void {
+    const c = canvasStore.get();
+    if (migrate(c, liveRunner()?.list().map((r) => r.strategy) ?? [], strategies)) canvasStore.update(() => {});
+}
+
 function savedIndicator(value: unknown): ExternalIndicatorEntry | null {
     if (!value || typeof value !== 'object') return null;
     const v = value as Record<string, unknown>;
@@ -96,7 +103,15 @@ export function registerScriptPanel(specOf?: SpecLookup): void {
         },
         restore: (payload, ctx) => {
             if (!Array.isArray(payload)) return;
-            for (const entry of payload.map(savedIndicator)) if (entry) ctx.addIndicator(entry);
+            const strategies: ChartStrategy[] = [];
+            for (const entry of payload.map(savedIndicator)) {
+                if (!entry) continue;
+                // Strategies left charts for the Strategies canvas: one on an older layout moves there, paused.
+                const { symbol, timeframe } = ctx.chart.market;
+                if (isStrategy(entry.script) && entry.id && symbol) strategies.push({ scriptId: entry.id.replace(/^script:/, ''), symbol, timeframe: timeframe ?? '60', inputs: (entry.inputs ?? {}) as ChartStrategy['inputs'] });
+                else ctx.addIndicator(entry);
+            }
+            if (strategies.length) moveToCanvas(strategies);
         },
     });
     registerIcon(
@@ -161,7 +176,7 @@ export function registerScriptPanel(specOf?: SpecLookup): void {
                 titleText.textContent = current.name || 'Untitled script';
                 dirty.hidden = !isDirty();
                 save.setDisabled(!isDirty());
-                run.setText(chart && scriptOnChart(ctx, current.id) ? 'Update on chart' : 'Add to chart');
+                run.setText(isStrategy(text()) ? 'Add to Strategies' : chart && scriptOnChart(ctx, current.id) ? 'Update on chart' : 'Add to chart');
                 run.setDisabled(!chart || busy);
                 backtest.el.hidden = !isStrategy(text());
                 menu.setItems(menuItems());
@@ -232,13 +247,13 @@ export function registerScriptPanel(specOf?: SpecLookup): void {
                 editor.markLine(null);
                 setStatus('Running…');
                 render();
-                const { error, updated, cancelled } = await runOnChart(ctx, current);
+                const { error, updated, strategies } = await runOnChart(ctx, current);
                 busy = false;
                 if (error) {
                     setStatus(error.message, 'error');
                     const line = /^Line (\d+):/.exec(error.message);
                     if (line) editor.markLine(Number(line[1]));
-                } else setStatus(cancelled ? 'Not added: it would trade live.' : updated ? 'Updated on the chart.' : 'Added to the chart.');
+                } else setStatus(strategies ? 'On the Strategies canvas: link it to a chart there.' : updated ? 'Updated on the chart.' : 'Added to the chart.');
                 render();
                 renderStats();
             };

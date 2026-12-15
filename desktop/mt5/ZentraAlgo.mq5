@@ -15,7 +15,7 @@
 //| listener. Positions stay open when the connection drops.         |
 //+------------------------------------------------------------------+
 #property copyright "Zentra contributors"
-#property version   "1.00"
+#property version   "1.10"
 #property description "Executes Zentra strategies: keeps each strategy's positions at the target"
 #property description "Zentra sends, and streams symbols, history and live bars to Zentra."
 
@@ -41,7 +41,7 @@ input bool                InpAllowTrading       = true;           // Allow tradi
 input uint                InpDeviation          = 20;             // Max slippage for market orders (points)
 
 #define ZENTRA_PROTOCOL       1
-#define ZENTRA_VERSION        "1.0"
+#define ZENTRA_VERSION        "1.1"
 #define ZENTRA_RETRY_MS       3000
 #define ZENTRA_PING_MS        5000
 #define ZENTRA_DETECT_MS      60000
@@ -650,6 +650,9 @@ string PositionJson()
 // `entry` names the strategy signal behind the target (its bar time). Once a position opened
 // for that signal has closed, by its stop, its target or by hand, the target is "spent": the
 // EA stays flat until a target with another entry arrives.
+// `pyramiding` (default 1) is how many positions the strategy may hold in one direction. Above
+// 1, each target with a new entry on the side already held adds one position of `volume` while
+// fewer are open, and positions are never resized: each keeps the size it opened with.
 void OpTarget(const long id, const string &line)
   {
    long magic = (long)JsonGetNumber(line, "magic", -1);
@@ -697,6 +700,7 @@ void OpTarget(const long id, const string &line)
    double tp = SnapTo(JsonGetNumber(line, "tp", 0), tick, digits);
    string comment = JsonGetString(line, "comment");
    long entry = (long)JsonGetNumber(line, "entry", 0);
+   int pyramiding = (int)MathMax(1, MathMin(50, JsonGetNumber(line, "pyramiding", 1)));
    string entryKey = "ZentraAlgo." + IntegerToString(magic) + ".entry";
    bool hedging = IsHedging();
    // A netting account holds one position per symbol, so two magics cannot share a symbol.
@@ -731,7 +735,13 @@ void OpTarget(const long id, const string &line)
             return;
      }
 
-   if(!flat)
+   if(!flat && pyramiding > 1)
+     {
+      if(!Pyramid(id, sym, magic, wantLong, side, target, entry, entryKey, pyramiding, hedging, step, vdigits, sl, tp, comment, actions))
+         return;
+     }
+   else
+      if(!flat)
      {
       // A hedging account keeps one position per strategy and symbol: close the extras.
       n = CollectPositions(sym, magic, tickets);
@@ -789,15 +799,21 @@ void OpTarget(const long id, const string &line)
 
    string position = "null";
    n = CollectPositions(sym, magic, tickets);
-   if(!flat && n > 0 && PositionSelectByTicket(tickets[0]))
+   // Every position of the strategy follows its stops, pyramided ones included.
+   for(int i = 0; !flat && i < n; i++)
      {
+      if(!PositionSelectByTicket(tickets[i]))
+         continue;
       if(MathAbs(PositionGetDouble(POSITION_SL) - sl) > point / 2
          || MathAbs(PositionGetDouble(POSITION_TP) - tp) > point / 2)
         {
-         if(!TradeOk(id, g_trade.PositionModify(tickets[0], sl, tp), actions))
+         if(!TradeOk(id, g_trade.PositionModify(tickets[i], sl, tp), actions))
             return;
-         AddAction(actions, "modify " + IntegerToString((long)tickets[0]));
+         AddAction(actions, "modify " + IntegerToString((long)tickets[i]));
         }
+     }
+   if(!flat && n > 0 && PositionSelectByTicket(tickets[0]))
+     {
       if(PositionSelectByTicket(tickets[0]))
          position = PositionJson();
       // Kept by the terminal across restarts, so a restarted Zentra cannot reopen it either.
@@ -806,6 +822,49 @@ void OpTarget(const long id, const string &line)
      }
    SendLine("{\"id\":" + IntegerToString(id) + ",\"ok\":true,\"data\":{\"position\":" + position
             + ",\"actions\":[" + actions + "]}}");
+  }
+
+// The side held with room for `pyramiding` positions: opens the first, or adds one for a new
+// entry while fewer are open. A resent target (same entry) never adds. False after an error
+// was answered.
+bool Pyramid(const long id, const string sym, const long magic, const bool wantLong, const string side,
+             const double target, const long entry, const string entryKey, const int pyramiding,
+             const bool hedging, const double step, const int vdigits, const double sl, const double tp,
+             const string comment, string &actions)
+  {
+   ulong tickets[];
+   int n = CollectPositions(sym, magic, tickets);
+   double half = step / 2;
+   // More than the strategy may hold (pyramiding lowered): close the newest extras.
+   if(hedging)
+      for(int i = n - 1; i >= pyramiding; i--)
+         if(!CloseTicket(id, tickets[i], actions))
+            return(false);
+   n = CollectPositions(sym, magic, tickets);
+   int layers = n;
+   if(!hedging && n > 0 && PositionSelectByTicket(tickets[0]))
+     {
+      double have = PositionGetDouble(POSITION_VOLUME);
+      double most = target * pyramiding;
+      if(have > most + half)
+        {
+         double cut = NormalizeDouble(have - most, vdigits);
+         bool cutSent = wantLong ? g_trade.Sell(cut, sym, 0, 0, 0, comment) : g_trade.Buy(cut, sym, 0, 0, 0, comment);
+         if(!TradeOk(id, cutSent, actions))
+            return(false);
+         AddAction(actions, "reduce " + Num(cut, vdigits));
+         have = most;
+        }
+      layers = (int)MathFloor(have / target + 1e-6);
+     }
+   bool fresh = entry > 0 && (!GlobalVariableCheck(entryKey) || (long)GlobalVariableGet(entryKey) != entry);
+   if(n > 0 && (!fresh || layers >= pyramiding))
+      return(true);
+   bool sent = wantLong ? g_trade.Buy(target, sym, 0, sl, tp, comment) : g_trade.Sell(target, sym, 0, sl, tp, comment);
+   if(!TradeOk(id, sent, actions))
+      return(false);
+   AddAction(actions, (n > 0 ? "add " : "open ") + side + " " + Num(target, vdigits));
+   return(true);
   }
 
 // The strategies' positions: every magic in the algo range, or only the magics listed.

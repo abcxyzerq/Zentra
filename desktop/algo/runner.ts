@@ -10,6 +10,7 @@ import { createEmitter } from '../lib/emitter';
 import { readJson, writeJson } from '../lib/storage';
 import { createScriptRunner } from '../indicators/script/engine';
 import { wantAt, type Want } from './reconcile';
+import type { Sizing } from './properties';
 
 export const ALGO_BRIDGE_URL = 'ws://127.0.0.1:18768';
 /** The magic numbers the EA accepts by default; each strategy takes one. */
@@ -36,7 +37,20 @@ export function liveErrorAction(error: Error, failures: number): 'stop' | 'wait'
     return failures >= MAX_TRADE_FAILURES ? 'stop' : 'retry';
 }
 
+/** How a live run sizes its positions and how many it may hold in one direction. */
+export interface LiveSizing {
+    /** Lots, a percent of the equity, or the percent of the equity lost at the stop, per {@link sizing}. */
+    size: number;
+    sizing: Sizing;
+    pyramiding: number;
+    /** Trade the script's own volume (target()'s, else strategy()'s), as before sizing existed. */
+    fromScript: boolean;
+}
+
 export interface LiveStrategy {
+    /** The run's own id (a link of the Strategies canvas); runs saved before links had none and use {@link id}. */
+    key: string;
+    /** The strategy script's id. */
     id: string;
     name: string;
     source: string;
@@ -45,7 +59,16 @@ export interface LiveStrategy {
     timeframe: string;
     magic: number;
     inputs: Record<string, InputValue>;
+    /** When the run started, ms. */
+    since: number;
+    /** Omitted: the script's own volume, one position. */
+    sizing?: LiveSizing;
+    /** The size the signal at bar time `entry` was given, kept so a resend never resizes the position. */
+    sized?: { entry: number; volume: number };
 }
+
+/** Sizes a new position of `strategy` on `side` with its stop at `sl` (0 for none), from the account and the symbol. */
+export type LiveSizer = (strategy: LiveStrategy, side: 'long' | 'short', sl: number) => Promise<number>;
 
 export interface LiveState {
     strategy: LiveStrategy;
@@ -58,9 +81,9 @@ export interface AlgoRunner {
     readonly connected: boolean;
     list(): LiveState[];
     start(strategy: LiveStrategy): void;
-    /** New inputs or code for a running strategy: it reruns at once on the bars already closed. */
-    update(id: string, patch: Partial<Pick<LiveStrategy, 'inputs' | 'source' | 'name'>>): void;
-    stop(id: string): void;
+    /** New inputs, code or sizing for a run: it reruns at once on the bars already closed. */
+    update(key: string, patch: Partial<Pick<LiveStrategy, 'inputs' | 'source' | 'name' | 'sizing'>>): void;
+    stop(key: string): void;
     /** A magic number no running strategy uses. */
     freeMagic(): number;
     on(listener: () => void): () => void;
@@ -72,7 +95,7 @@ type Call = Pick<Mt5Provider, 'call' | 'getBars' | 'subscribe' | 'onStatusChange
  * `onStopped` hears of a strategy the runner stopped on its own after an error; its position
  * stays open.
  */
-export function createAlgoRunner(provider: Call, onStopped: (state: LiveState, reason: string) => void = () => {}): AlgoRunner {
+export function createAlgoRunner(provider: Call, onStopped: (state: LiveState, reason: string) => void = () => {}, sizer?: LiveSizer): AlgoRunner {
     const scripts = createScriptRunner();
     const changes = createEmitter<[]>();
     const live = new Map<string, { state: LiveState; off: () => void; lastBar: number; busy: boolean; again: boolean; failures: number }>();
@@ -80,8 +103,8 @@ export function createAlgoRunner(provider: Call, onStopped: (state: LiveState, r
     const save = () => writeJson(STORE_KEY, [...live.values()].map((l) => l.state.strategy));
 
     /** Rerun the strategy over the closed bars and send the EA its wish at the last of them. */
-    const evaluate = async (id: string, formingBar: number): Promise<void> => {
-        const entry = live.get(id);
+    const evaluate = async (key: string, formingBar: number): Promise<void> => {
+        const entry = live.get(key);
         if (!entry) return;
         // An update during a run must not be lost: run once more when this one ends.
         if (entry.busy) {
@@ -100,26 +123,37 @@ export function createAlgoRunner(provider: Call, onStopped: (state: LiveState, r
             if (!want) return;
             // The signal's bar time tells the EA which signal this is, so it never reopens a position that signal already had.
             const signalTime = want.since >= 0 ? (bars[want.since]?.time ?? 0) : 0;
+            let volume = want.volume;
+            const sizing = strategy.sizing;
+            if (want.side !== 'flat' && sizing && !sizing.fromScript) {
+                const kept = strategy.sized?.entry === signalTime ? strategy.sized.volume : undefined;
+                volume = kept ?? (await (sizer ? sizer(strategy, want.side, want.sl) : Promise.resolve(want.volume)));
+                if (kept === undefined && live.get(key) === entry) {
+                    entry.state.strategy = { ...entry.state.strategy, sized: { entry: signalTime, volume } };
+                    save();
+                }
+            }
             const reply = await provider.call<{ spent?: boolean } | undefined>('target', {
                 magic: strategy.magic,
                 symbol: strategy.symbol,
                 side: want.side,
-                volume: want.volume,
+                volume,
+                pyramiding: sizing?.pyramiding ?? 1,
                 sl: want.sl,
                 tp: want.tp,
                 entry: signalTime,
                 comment: strategy.name.slice(0, 24),
             });
-            if (live.get(id) !== entry) return;
+            if (live.get(key) !== entry) return;
             entry.state.sent = { want, at: Date.now(), spent: reply?.spent === true };
             entry.state.error = null;
             entry.failures = 0;
         } catch (err) {
-            if (live.get(id) === entry) onLiveError(entry, err instanceof Error ? err : new Error(String(err)));
+            if (live.get(key) === entry) onLiveError(entry, err instanceof Error ? err : new Error(String(err)));
         } finally {
             entry.busy = false;
             changes.emit();
-            if (entry.again && live.get(id) === entry) void evaluate(id, entry.lastBar);
+            if (entry.again && live.get(key) === entry) void evaluate(key, entry.lastBar);
         }
     };
 
@@ -129,7 +163,7 @@ export function createAlgoRunner(provider: Call, onStopped: (state: LiveState, r
         if (broker) entry.failures += 1;
         entry.state.error = error.message;
         if (liveErrorAction(error, entry.failures) !== 'stop') return;
-        runner.stop(entry.state.strategy.id);
+        runner.stop(entry.state.strategy.key);
         onStopped(entry.state, error.message);
     };
 
@@ -139,33 +173,34 @@ export function createAlgoRunner(provider: Call, onStopped: (state: LiveState, r
         },
         list: () => [...live.values()].map((l) => l.state),
         start(strategy) {
-            runner.stop(strategy.id);
+            runner.stop(strategy.key);
             const entry = { state: { strategy, sent: null, error: null } as LiveState, off: () => {}, lastBar: 0, busy: false, again: false, failures: 0 };
-            live.set(strategy.id, entry);
+            live.set(strategy.key, entry);
             entry.off = provider.subscribe(strategy.symbol, strategy.timeframe, (bar) => {
                 // A bar with a newer open time means the previous one closed.
                 if (bar.time <= entry.lastBar) return;
                 const first = entry.lastBar === 0;
                 entry.lastBar = bar.time;
-                if (!first || connected) void evaluate(strategy.id, bar.time);
+                if (!first || connected) void evaluate(strategy.key, bar.time);
             });
             save();
             changes.emit();
         },
-        update(id, patch) {
-            const entry = live.get(id);
+        update(key, patch) {
+            const entry = live.get(key);
             if (!entry) return;
+            // New sizing sizes the next signal anew; the position already open keeps its size.
             entry.state.strategy = { ...entry.state.strategy, ...patch };
             entry.failures = 0;
             save();
             changes.emit();
-            if (entry.lastBar) void evaluate(id, entry.lastBar);
+            if (entry.lastBar) void evaluate(key, entry.lastBar);
         },
-        stop(id) {
-            const entry = live.get(id);
+        stop(key) {
+            const entry = live.get(key);
             if (!entry) return;
             entry.off();
-            live.delete(id);
+            live.delete(key);
             save();
             changes.emit();
         },
@@ -182,13 +217,17 @@ export function createAlgoRunner(provider: Call, onStopped: (state: LiveState, r
         const was = connected;
         connected = status.terminal;
         // Back online: send every wish again; the EA ignores the ones already in place.
-        if (connected && !was) for (const [id, entry] of live) if (entry.lastBar) void evaluate(id, entry.lastBar);
+        if (connected && !was) for (const [key, entry] of live) if (entry.lastBar) void evaluate(key, entry.lastBar);
         changes.emit();
     });
 
     const saved = readJson(STORE_KEY);
     if (Array.isArray(saved)) {
-        for (const s of saved as LiveStrategy[]) if (s && typeof s.id === 'string' && typeof s.source === 'string' && typeof s.magic === 'number') runner.start(s);
+        for (const s of saved as Partial<LiveStrategy>[]) {
+            if (!s || typeof s.id !== 'string' || typeof s.source !== 'string' || typeof s.magic !== 'number') continue;
+            // Runs saved before the Strategies canvas ran one per strategy, under its id.
+            runner.start({ ...(s as LiveStrategy), key: typeof s.key === 'string' ? s.key : s.id, since: typeof s.since === 'number' ? s.since : Date.now() });
+        }
     }
     return runner;
 }

@@ -1,80 +1,42 @@
-import { describe, expect, it, vi } from 'vitest';
-import type { AlgoRunner, LiveState } from '../desktop/algo/runner';
-import { liveOn, registerLiveStrategies, setLiveRunner, startLive, updateLive } from '../desktop/shell/live-strategies';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { statePersistenceHandlers } from '../src/plugin';
+import { canvasStore } from '../desktop/algo/strategy-links';
+import { runOnChart } from '../desktop/shell/script-library';
+import { registerScriptPanel } from '../desktop/shell/script-panel';
+import { STRATEGY_PANEL_ID } from '../desktop/shell/live-strategies';
 
-type Handler = (payload: { id: string }) => void;
+const strategy = { id: 's1', name: 'MA cross', source: 'strategy("x"); target([]);', updatedAt: 0 };
 
-/** A chart on `symbol` holding indicators with these inputs; `emit` fires a chart event. */
-function fakeChart(symbol: string, inputs: Record<string, Record<string, number>>) {
-    const handlers = new Map<string, Handler[]>();
-    const chart = {
-        market: { symbol, timeframe: '60' },
-        data: { resolve: () => undefined },
-        indicators: () => Object.entries(inputs).map(([id, values]) => ({ id, inputValues: () => values })),
-        on: (event: string, h: Handler) => {
-            handlers.set(event, [...(handlers.get(event) ?? []), h]);
-            return () => {};
-        },
-    };
-    const emit = (event: string, id: string) => handlers.get(event)?.forEach((h) => h({ id }));
-    return { chart, emit };
-}
+describe('strategies leave charts for the Strategies canvas', () => {
+    beforeEach(() => canvasStore.reset());
 
-function fakeRunner(): AlgoRunner & { states: LiveState[] } {
-    const states: LiveState[] = [];
-    return {
-        states,
-        connected: true,
-        list: () => states,
-        start: vi.fn((strategy) => {
-            states.splice(0, states.length, ...states.filter((s) => s.strategy.id !== strategy.id), { strategy, sent: null, error: null });
-        }),
-        update: vi.fn(),
-        stop: vi.fn((id: string) => states.splice(0, states.length, ...states.filter((s) => s.strategy.id !== id))),
-        freeMagic: () => 770_001,
-        on: () => () => {},
-    };
-}
+    it('puts a strategy on the canvas once and opens it instead of adding it to the chart', async () => {
+        const ctx = { addIndicator: vi.fn(), togglePanel: vi.fn(), chart: { indicators: () => [] } };
+        const first = await runOnChart(ctx as never, strategy as never);
+        await runOnChart(ctx as never, strategy as never);
 
-const strategy = { id: 's1', name: 'MA cross', source: 'strategy("x"); target([]);' };
-
-describe('live strategies on charts', () => {
-    it('starts with the chart market and inputs, follows input and code edits, and stops on removal', () => {
-        const runner = fakeRunner();
-        setLiveRunner(runner);
-        const { chart, emit } = fakeChart('EURUSD', { 'script:s1': { fast: 9 } });
-        const toast = vi.fn();
-        const workspace = { cells: () => [{ chart }], on: () => () => {}, cell: () => undefined };
-        registerLiveStrategies(workspace as never, toast);
-
-        startLive(chart as never, strategy);
-        expect(runner.start).toHaveBeenCalledWith({ ...strategy, symbol: 'EURUSD', timeframe: '60', magic: 770_001, inputs: { fast: 9 } });
-        expect(liveOn(chart as never, 's1')).toBeDefined();
-
-        emit('indicator:inputs', 'script:s1');
-        expect(runner.update).toHaveBeenCalledWith('s1', { inputs: { fast: 9 } });
-        updateLive(chart as never, { ...strategy, source: 'strategy("y"); target([]);' });
-        expect(runner.update).toHaveBeenLastCalledWith('s1', { source: 'strategy("y"); target([]);', name: 'MA cross' });
-
-        emit('indicator:removed', 'other');
-        expect(runner.stop).not.toHaveBeenCalled();
-        emit('indicator:removed', 'script:s1');
-        expect(runner.stop).toHaveBeenCalledWith('s1');
-        expect(toast).toHaveBeenCalledOnce();
-        setLiveRunner(undefined);
+        expect(first).toEqual({ error: null, updated: false, strategies: true });
+        expect(canvasStore.get().strategies.map((s) => s.id)).toEqual(['s1']);
+        expect(ctx.togglePanel).toHaveBeenCalledWith(STRATEGY_PANEL_ID, true);
+        expect(ctx.addIndicator).not.toHaveBeenCalled();
     });
 
-    it('leaves a run on another market alone', () => {
-        const runner = fakeRunner();
-        setLiveRunner(runner);
-        const eur = fakeChart('EURUSD', { 'script:s1': {} });
-        const gold = fakeChart('XAUUSD', { 'script:s1': {} });
-        registerLiveStrategies({ cells: () => [{ chart: eur.chart }, { chart: gold.chart }], on: () => () => {}, cell: () => undefined } as never, vi.fn());
-        startLive(eur.chart as never, strategy);
-        gold.emit('indicator:inputs', 'script:s1');
-        gold.emit('indicator:removed', 'script:s1');
-        expect(runner.update).not.toHaveBeenCalled();
-        expect(runner.stop).not.toHaveBeenCalled();
-        setLiveRunner(undefined);
+    it('moves a strategy saved on a chart layout onto the canvas as a paused link, and keeps indicators on the chart', () => {
+        registerScriptPanel();
+        const handler = statePersistenceHandlers('cell').find((h) => h.key === 'zentra.scripts');
+        const ctx = { cellId: 'c1', chart: { market: { symbol: 'mt5:EURUSD', timeframe: '15' } }, addIndicator: vi.fn(), addNativeIndicator: vi.fn() };
+        handler!.restore(
+            [
+                { id: 'script:s1', name: 'MA cross', script: strategy.source, inputs: { fast: 5 } },
+                { id: 'script:i1', name: 'My EMA', script: "indicator('My EMA'); plot([]);" },
+            ],
+            ctx as never,
+        );
+
+        expect(ctx.addIndicator).toHaveBeenCalledTimes(1);
+        expect(ctx.addIndicator.mock.calls[0]![0].id).toBe('script:i1');
+        const c = canvasStore.get();
+        expect(c.charts.map((n) => [n.symbol, n.timeframe])).toEqual([['mt5:EURUSD', '15']]);
+        expect(c.links).toEqual([expect.objectContaining({ strategyId: 's1', chartId: c.charts[0]!.id, inputs: { fast: 5 } })]);
     });
 });

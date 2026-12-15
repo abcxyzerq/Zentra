@@ -30,6 +30,26 @@ export interface BacktestExportPayload {
     sweepRuns?: ExportSweepRow[];
 }
 
+/** One strategy's best run on one market, as the comparison lists it. */
+export interface ExportCompareRow {
+    strategy: string;
+    symbol: string;
+    timeframe: string;
+    figures: RunFigures;
+    capital: number;
+    /** The out-of-sample check's verdict, when the run had one. */
+    check?: string;
+}
+
+/** Several strategies tested over the same markets and range. */
+export interface ComparisonExportPayload {
+    from: number;
+    to: number;
+    rows: ExportCompareRow[];
+    /** The best run of each strategy, in pick order. */
+    reports: BacktestExportPayload[];
+}
+
 type CellValue = string | number | null | undefined;
 interface SheetData {
     name: string;
@@ -189,10 +209,46 @@ function buildSheets(p: BacktestExportPayload): SheetData[] {
     return sheets;
 }
 
+const pctOf = (v: number, capital: number): number | null => (capital > 0 ? num2((v / capital) * 100) : null);
+
+function comparisonSheets(c: ComparisonExportPayload): SheetData[] {
+    const rows: CellValue[][] = [
+        ['Strategy', 'Symbol', 'Timeframe', 'Net P&L (USD)', 'Net P&L (%)', 'Profit Factor', 'Win Rate (%)', 'Max Drawdown (%)', 'Trades', 'In-sample Net (USD)', 'Out-of-sample Net (USD)', 'Check'],
+        ...c.rows.map((r): CellValue[] => [
+            r.strategy,
+            r.symbol,
+            r.timeframe,
+            num2(r.figures.net),
+            pctOf(r.figures.net, r.capital),
+            r.figures.profitFactor === null ? null : Number(r.figures.profitFactor.toFixed(3)),
+            r.figures.winRate === null ? null : num2(r.figures.winRate * 100),
+            pctOf(r.figures.maxDrawdown, r.capital),
+            r.figures.trades,
+            r.figures.split ? num2(r.figures.split.is.net) : null,
+            r.figures.split ? num2(r.figures.split.oos.net) : null,
+            r.check ?? '',
+        ]),
+    ];
+    // The number keeps names unique once Excel's 31-character limit cuts them.
+    const perStrategy = c.reports.flatMap((p, i) =>
+        buildSheets({ ...p, sweepRuns: [] }).map((sheet) => ({ ...sheet, name: `${i + 1} ${sheet.name} · ${p.strategyName}` })),
+    );
+    return [{ name: 'Comparison', rows }, ...perStrategy];
+}
+
+const comparisonTitle = (c: ComparisonExportPayload): string => `Comparison of ${c.reports.map((p) => p.strategyName).join(', ')}`;
+
 // ── 1. Standard Excel XML Spreadsheet 2003 (SpreadsheetML) ──────────────────────────────────────
 
 export function exportBacktestXml(payload: BacktestExportPayload): string {
-    const sheets = buildSheets(payload);
+    return sheetsXml(`${payload.strategyName} — ${payload.symbol} ${payload.timeframe}`, buildSheets(payload));
+}
+
+export function exportComparisonXml(c: ComparisonExportPayload): string {
+    return sheetsXml(comparisonTitle(c), comparisonSheets(c));
+}
+
+function sheetsXml(title: string, sheets: SheetData[]): string {
     const renderSheet = (sheet: SheetData): string => {
         const rowsXml = sheet.rows
             .map((row, rIdx) => {
@@ -222,7 +278,7 @@ export function exportBacktestXml(payload: BacktestExportPayload): string {
         ' xmlns:x="urn:schemas-microsoft-com:office:excel"',
         ' xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">',
         '<DocumentProperties xmlns="urn:schemas-microsoft-com:office:office">',
-        `<Title>${escXml(`${payload.strategyName} — ${payload.symbol} ${payload.timeframe}`)}</Title>`,
+        `<Title>${escXml(title)}</Title>`,
         `<Created>${new Date().toISOString()}</Created>`,
         '</DocumentProperties>',
         '<Styles>',
@@ -365,8 +421,15 @@ function buildWorksheetXml(sheet: SheetData): string {
 }
 
 export function exportBacktestXlsx(payload: BacktestExportPayload): Uint8Array {
+    return sheetsXlsx(buildSheets(payload));
+}
+
+export function exportComparisonXlsx(c: ComparisonExportPayload): Uint8Array {
+    return sheetsXlsx(comparisonSheets(c));
+}
+
+function sheetsXlsx(sheets: SheetData[]): Uint8Array {
     const enc = new TextEncoder();
-    const sheets = buildSheets(payload);
 
     const contentTypes = [
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
@@ -457,7 +520,7 @@ ${ticks.join('')}
 </svg>`;
 }
 
-export function exportBacktestHtml(payload: BacktestExportPayload): string {
+function reportSections(payload: BacktestExportPayload): string {
     const { report } = payload;
     const a = report.analytics;
     const pAll = a.performance.all;
@@ -490,39 +553,7 @@ export function exportBacktestHtml(payload: BacktestExportPayload): string {
                   .join('')}</tbody></table></section>`
             : '';
 
-    return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8"/>
-<title>${escHtml(`${payload.strategyName} — ${payload.symbol} ${payload.timeframe} Backtest Report`)}</title>
-<style>
-  :root { color-scheme: dark; }
-  body { margin:0; padding:24px; background:#151619; color:#d1d4dc; font:13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-variant-numeric:tabular-nums; }
-  .wrap { max-width:1120px; margin:0 auto; display:flex; flex-direction:column; gap:16px; }
-  .card { background:#1c1d20; border:1px solid #2a2b30; border-radius:10px; padding:16px; }
-  h1 { margin:0 0 4px; font-size:18px; color:#f0f3fa; }
-  h2 { margin:0 0 10px; font-size:14px; color:#f0f3fa; }
-  .sub { color:#868a96; font-size:12px; }
-  .kpis { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:10px; margin-top:12px; }
-  .kpi { background:#151619; border:1px solid #2a2b30; border-radius:8px; padding:10px 12px; }
-  .kpi label { display:block; font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:#868a96; }
-  .kpi strong { display:block; margin-top:4px; font-size:15px; color:#f0f3fa; }
-  .pos { color:#089981 !important; font-weight:600; }
-  .neg { color:#f23645 !important; font-weight:600; }
-  table { width:100%; border-collapse:collapse; font-size:12px; }
-  th { text-align:right; padding:7px 8px; color:#868a96; border-bottom:1px solid #2a2b30; font-weight:500; }
-  td { text-align:right; padding:7px 8px; border-bottom:1px solid rgba(178,181,190,.08); color:#f0f3fa; }
-  th:first-child, td:first-child { text-align:left; }
-  td.m { color:#868a96; }
-  .pill { display:inline-block; padding:1px 6px; border-radius:4px; font-size:10.5px; }
-  .pill.long { background:rgba(8,153,129,.18); color:#089981; }
-  .pill.short { background:rgba(242,54,69,.18); color:#f23645; }
-  @media print { body { background:#fff; color:#111; } .card, .kpi { background:#fff; border-color:#ddd; } h1, h2, td, .kpi strong { color:#111; } }
-</style>
-</head>
-<body>
-<div class="wrap">
-  <section class="card">
+    return `  <section class="card">
     <h1>${escHtml(payload.strategyName)}</h1>
     <div class="sub">${escHtml(payload.symbol)} · ${escHtml(payload.timeframe)} · ${escHtml(isoDate(payload.from))} to ${escHtml(isoDate(payload.to))} · Initial Capital ${escHtml(fmtUsd(payload.props.capital))}</div>
     <div class="kpis">
@@ -566,10 +597,76 @@ export function exportBacktestHtml(payload: BacktestExportPayload): string {
       <thead><tr><th>Trade #</th><th>Entry</th><th>Exit</th><th>Size</th><th>Net P&amp;L</th><th>MFE</th><th>MAE</th><th>Cumulative P&amp;L</th></tr></thead>
       <tbody>${tradesHtml || '<tr><td colspan="8" style="text-align:center;color:#868a96">No closed trades.</td></tr>'}</tbody>
     </table>
-  </section>
+  </section>`;
+}
+
+export function exportBacktestHtml(payload: BacktestExportPayload): string {
+    return htmlDocument(`${payload.strategyName} — ${payload.symbol} ${payload.timeframe} Backtest Report`, reportSections(payload));
+}
+
+export function exportComparisonHtml(c: ComparisonExportPayload): string {
+    const pctCell = (v: number, capital: number): string => {
+        const pct = pctOf(v, capital);
+        return pct === null ? '—' : `${pct.toFixed(2)}%`;
+    };
+    const rows = c.rows
+        .map(
+            (r) =>
+                `<tr><td>${escHtml(r.strategy)}</td><td>${escHtml(`${r.symbol} ${r.timeframe}`)}</td><td class="${r.figures.net >= 0 ? 'pos' : 'neg'}">${escHtml(fmtUsd(r.figures.net, true))}</td><td>${escHtml(pctCell(r.figures.net, r.capital))}</td><td>${escHtml(fmtNum(r.figures.profitFactor))}</td><td>${escHtml(fmtPct(r.figures.winRate))}</td><td>${escHtml(pctCell(r.figures.maxDrawdown, r.capital))}</td><td>${r.figures.trades}</td><td>${r.figures.split ? `${escHtml(fmtUsd(r.figures.split.is.net, true))} → ${escHtml(fmtUsd(r.figures.split.oos.net, true))}` : '—'}</td><td>${escHtml(r.check ?? '—')}</td></tr>`,
+        )
+        .join('');
+    const table = `<section class="card">
+    <h1>${escHtml(comparisonTitle(c))}</h1>
+    <div class="sub">${escHtml(isoDate(c.from))} to ${escHtml(isoDate(c.to))} · best run of each strategy on each market</div>
+    <table>
+      <thead><tr><th>Strategy</th><th>Market</th><th>Net P&amp;L</th><th>Net %</th><th>PF</th><th>Win Rate</th><th>Max DD %</th><th>Trades</th><th>In sample → Out of sample</th><th>Check</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </section>`;
+    return htmlDocument(comparisonTitle(c), [table, ...c.reports.map(reportSections)].join('\n'));
+}
+
+function htmlDocument(title: string, body: string): string {
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>${escHtml(title)}</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; padding:24px; background:#151619; color:#d1d4dc; font:13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-variant-numeric:tabular-nums; }
+  .wrap { max-width:1120px; margin:0 auto; display:flex; flex-direction:column; gap:16px; }
+  .card { background:#1c1d20; border:1px solid #2a2b30; border-radius:10px; padding:16px; }
+  h1 { margin:0 0 4px; font-size:18px; color:#f0f3fa; }
+  h2 { margin:0 0 10px; font-size:14px; color:#f0f3fa; }
+  .sub { color:#868a96; font-size:12px; }
+  .kpis { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:10px; margin-top:12px; }
+  .kpi { background:#151619; border:1px solid #2a2b30; border-radius:8px; padding:10px 12px; }
+  .kpi label { display:block; font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:#868a96; }
+  .kpi strong { display:block; margin-top:4px; font-size:15px; color:#f0f3fa; }
+  .pos { color:#089981 !important; font-weight:600; }
+  .neg { color:#f23645 !important; font-weight:600; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  th { text-align:right; padding:7px 8px; color:#868a96; border-bottom:1px solid #2a2b30; font-weight:500; }
+  td { text-align:right; padding:7px 8px; border-bottom:1px solid rgba(178,181,190,.08); color:#f0f3fa; }
+  th:first-child, td:first-child { text-align:left; }
+  td.m { color:#868a96; }
+  .pill { display:inline-block; padding:1px 6px; border-radius:4px; font-size:10.5px; }
+  .pill.long { background:rgba(8,153,129,.18); color:#089981; }
+  .pill.short { background:rgba(242,54,69,.18); color:#f23645; }
+  @media print { body { background:#fff; color:#111; } .card, .kpi { background:#fff; border-color:#ddd; } h1, h2, td, .kpi strong { color:#111; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+${body}
 </div>
 </body>
 </html>`;
+}
+
+export function comparisonFilename(c: ComparisonExportPayload, ext: 'html' | 'xlsx' | 'xml'): string {
+    return `backtest-comparison-${c.reports.length}-strategies-${isoDate(c.from)}_${isoDate(c.to)}.${ext}`;
 }
 
 export function exportFilename(payload: BacktestExportPayload, ext: 'html' | 'xlsx' | 'xml'): string {
