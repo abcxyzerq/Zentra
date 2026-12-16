@@ -667,8 +667,10 @@ interface StrategyResult {
     inputsSchema: InputSchema[];
     /** Each market's per-combination split figures, by `symbol|timeframe`. */
     splitStats: Map<string, Float64Array>;
-    /** A market that failed while the others ran. */
-    error?: string;
+    /** Markets that failed while the others ran, and markets whose history starts after the range does. */
+    notes: string[];
+    /** Whether a market's history started late. */
+    shortHistory: boolean;
 }
 
 const sameValues = (a: Values, b: Values): boolean => {
@@ -768,7 +770,7 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
             const detailCache = new Map<string, BacktestRunDetail>();
 
             let testedKey = '';
-            let testedStatus: { text: string; kind: 'info' | 'error'; detail?: string } = { text: '', kind: 'info' };
+            let testedStatus: { text: string; kind: 'info' | 'warn' | 'error'; detail?: string } = { text: '', kind: 'info' };
             let schema: { source: string; inputs: InputSchema[] } = { source: '', inputs: [] };
             let sweepRenderedKey = '';
 
@@ -3498,6 +3500,8 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                 let resolvedProps: StrategyProps | null = null;
                 let totalTested = 0;
                 let firstErr: string | undefined;
+                const notes: string[] = [];
+                let shortHistory = false;
 
                 for (const symbol of syms) {
                     const symLabel = displaySymbol(symbol);
@@ -3514,6 +3518,10 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                             if (!fresh()) return null;
                             const traded = loaded.filter((b) => b.time >= from).length;
                             if (!traded) throw new Error(`No ${symLabel} bars between ${shortDate(from)} and ${shortDate(to)}.`);
+                            if (loaded[0]!.time > from) {
+                                shortHistory = true;
+                                notes.push(`${symLabel} ${tfLabel(tf)}: history starts ${shortDate(loaded[0]!.time)}, after ${shortDate(from)}.`);
+                            }
                             const comparisons = await loadComparisonsFor(inputsSchema, base, symbol, tf, from, to);
                             if (!fresh()) return null;
                             const workerKey = barsKey + comparisonTag(comparisons);
@@ -3580,7 +3588,9 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                             if (!fresh() || err instanceof BacktestCancelledError) return null;
                             progress.done = marketStart + sweepCount(axes);
                             if (totalMarkets === 1) throw err;
-                            firstErr ??= err instanceof Error ? err.message : String(err);
+                            const message = err instanceof Error ? err.message : String(err);
+                            firstErr ??= message;
+                            notes.push(`${symLabel} ${tfLabel(tf)}: ${message}`);
                         }
                     }
                 }
@@ -3596,7 +3606,8 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     axes,
                     inputsSchema,
                     splitStats,
-                    ...(firstErr ? { error: firstErr } : {}),
+                    notes,
+                    shortHistory,
                 };
             };
 
@@ -3690,11 +3701,15 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     const clock = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
                     const strategiesNote = results.size > 1 ? ` · ${count(results.size, 'strategy').replace('strategys', 'strategies')}` : '';
                     const failedNote = failed.length ? ` · ${failed.length} failed` : '';
+                    const notes = [...next.values()].flatMap((r) => r.notes);
+                    // MetaTrader 5 serves at most its "Max bars in chart" bars of each timeframe.
+                    if ([...next.values()].some((r) => r.shortHistory)) notes.push('MetaTrader 5 keeps at most "Max bars in chart" bars of each timeframe: raise it under Tools > Options > Charts, then restart the terminal, for longer history.');
+                    const notesNote = notes.length ? ` · ${count(notes.length, 'note')}` : '';
                     const took = Date.now() - progress.startedAt;
                     testedStatus = {
-                        text: `Done${strategiesNote}${totalTested > 1 ? ` · ${count(totalTested, 'run')}` : ''} in ${took < 60_000 ? `${Math.max(1, Math.round(took / 1000))} s` : `${Math.round(took / 60_000)} min`} · ${clock}${refused}${failedNote}`,
-                        kind: refused || failed.length ? 'error' : 'info',
-                        ...(failed.length ? { detail: failed.join('\n') } : {}),
+                        text: `Done${strategiesNote}${totalTested > 1 ? ` · ${count(totalTested, 'run')}` : ''} in ${took < 60_000 ? `${Math.max(1, Math.round(took / 1000))} s` : `${Math.round(took / 60_000)} min`} · ${clock}${refused}${failedNote}${notesNote}`,
+                        kind: refused || failed.length ? 'error' : notes.length ? 'warn' : 'info',
+                        ...(failed.length || notes.length ? { detail: [...failed, ...notes].join('\n') } : {}),
                     };
 
                     stopLiveTimers();

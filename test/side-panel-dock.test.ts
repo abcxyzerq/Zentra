@@ -279,6 +279,23 @@ describe('PanelDock', () => {
         return { dock: d, panels: { a, b }, buttons: () => buttons, active, changed: () => changes, root };
     }
 
+    it('with openWide, opens each resizable panel at its widest every time, whatever it was dragged to', () => {
+        const { root } = stubDoc();
+        const d = new PanelDock(root as never, { chrome: { setPanelButtons: () => {}, setPanelActive: () => {} }, context: () => ctx, openWide: true });
+        const fixed = new SidePanel(root as never, 'F', 'x-f', { width: 300 });
+        const sized = new SidePanel(root as never, 'S', 'x-s', { width: 300, resizable: true, maxWidth: 600 });
+        d.addBuiltIn({ id: 'f', title: 'F', icon: 'if', order: 10, panel: fixed });
+        d.addBuiltIn({ id: 's', title: 'S', icon: 'is', order: 20, panel: sized });
+        d.toggle('s');
+        expect(sized.width).toBe(600);
+        sized.setWidth(350);
+        d.toggle('s', false);
+        d.toggle('s');
+        expect(sized.width).toBe(600);
+        d.toggle('f');
+        expect(fixed.width).toBe(300); // a fixed panel has no widest
+    });
+
     it('projects one button per panel, in dock order', () => {
         const { buttons } = dock();
         expect(buttons()).toEqual([

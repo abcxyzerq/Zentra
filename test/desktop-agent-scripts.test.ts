@@ -177,5 +177,7 @@ describe('save_preset', () => {
         const ind = json(await call(h.env, 'save_script', { name: 'I', source: IND }));
         expect((await call(h.env, 'save_preset', { id: ind.id, name: 'x', inputs: {} })).isError).toBe(true);
         expect((await call(h.env, 'save_preset', { id, name: 'x', inputs: { a: [1] } })).isError).toBe(true);
+        expect(json(await call(h.env, 'delete_preset', { id, name: 'XAU 1h' }))).toEqual({ removed: 'XAU 1h', left: [] });
+        expect((await call(h.env, 'delete_preset', { id, name: 'XAU 1h' })).isError).toBe(true);
     });
 });

@@ -12,7 +12,7 @@ Start with `get_state`. It lists the tabs and the cells in each tab, with their 
 
 `backtest_sweep` tests every combination of the input values you give in `axes` on several worker threads and returns the best runs. Use it instead of calling `backtest` in a loop. Give `split` to rank by the trades before it and check each run on the trades after it.
 
-`save_preset` stores a strategy's inputs, and optionally its properties, as a named preset the user applies from the Backtest panel.
+`save_preset` stores a strategy's inputs, and optionally its properties, as a named preset the user applies from the Backtest panel; `delete_preset` removes one by name.
 
 `perf_sample` measures frame rate, long frames, script run times and CPU for `durationMs`. Keep the Zentra window visible and in front while it runs: a hidden window is throttled and the numbers are not real.
 

@@ -425,6 +425,11 @@ export class SidePanel {
         return this.widthPx;
     }
 
+    /** Resize a resizable panel to its `maxWidth`. Silent, like {@link setWidth}. */
+    widen(): void {
+        if (Number.isFinite(this.maxWidth)) this.setWidth(this.maxWidth);
+    }
+
     /** Resize the panel (clamped). Silent — {@link onWidthChange} reports user drags only. */
     setWidth(px: number): void {
         const next = clampPanelWidth(px, this.minWidth, this.maxWidth);

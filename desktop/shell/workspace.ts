@@ -27,6 +27,7 @@ import { registerTicketLines } from '../trading/ticket-lines';
 import { registerPriceAlertTools, registerPriceAlerts } from '../trading/price-alerts';
 import { registerClosedTrades } from '../trading/closed-trades';
 import { registerLiveSpread } from '../trading/live-spread';
+import { registerSymbolDrawings } from './symbol-drawings';
 import { installEquity } from '../trading/equity';
 import { installChartCredit } from './credit';
 import { installDesktopLook, installFrameShade, installTopbarScroll, DESKTOP_THEME_ID } from './theme';
@@ -178,6 +179,7 @@ export function buildDesktopWorkspace(host: HTMLElement, win: ChartWindow, opts:
         live: true,
         autofocus: opts.focus,
         sidebar: true,
+        panelsOpenWide: true,
         persist: opts.key,
         storage: opts.storage,
     });
@@ -189,6 +191,7 @@ export function buildDesktopWorkspace(host: HTMLElement, win: ChartWindow, opts:
     }
     registerPriceAlerts(workspace, (...args) => (opts.toastOn?.() ?? workspace).toast(...args), () => win.router.live.snapshot?.account);
     registerLiveSpread(workspace, win.router);
+    registerSymbolDrawings(workspace);
     installShortcuts(workspace, [...replayShortcuts(workspace), ...(opts.shortcuts ?? [])]);
     installQuickWheel(workspace);
     return workspace;

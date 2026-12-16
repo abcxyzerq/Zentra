@@ -111,6 +111,9 @@ export interface VelaWorkspaceOptions extends Omit<VelaOptions, 'height'>, VelaS
      *  them out of this shell, for a workspace embedded as a small preview inside another
      *  one: the built-in object tree and data window stay. */
     sidePanels?: boolean;
+    /** Open every resizable side panel at its widest each time it opens, instead of the
+     *  width it was declared with or last dragged to (default `false`). */
+    panelsOpenWide?: boolean;
     /** Per-cell overrides of the top-level chart defaults, keyed by a FREE-FORM cell
      *  name — the name is the cell's durable IDENTITY (persistence, `sync` groups,
      *  `ws.cell(name)`), never its position: DECLARATION ORDER fills the layout's
@@ -807,6 +810,7 @@ export class VelaWorkspace {
             changed: () => this.markStateDirty(),
             i18n: this.localeState,
             columnHost: () => this.region('column'),
+            openWide: opts.panelsOpenWide === true,
         });
         this.objectTree = new ObjectTree(main, (sym) => this.feed.symbolIcon(sym), this.localeState);
         this.dataWindow = new DataWindow(main, this.localeState);

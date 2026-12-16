@@ -20,6 +20,8 @@ export interface ChartNode {
     /** The chart's plot size, when the user resized it. */
     w?: number;
     h?: number;
+    /** The chart's own settings (its renderer config), when the user changed them. */
+    look?: Record<string, unknown>;
 }
 
 export interface StrategyNode {
@@ -27,6 +29,9 @@ export interface StrategyNode {
     id: string;
     x: number;
     y: number;
+    /** The card's size, when the user resized it; the height is a minimum, the content can grow it. */
+    w?: number;
+    h?: number;
 }
 
 export interface Link {
@@ -68,6 +73,7 @@ const CHART_H = 300;
 const STRATEGY_H = 110;
 /** The size a chart's plot may take. */
 export const PLOT_LIMITS = { minW: 260, maxW: 1200, minH: 120, maxH: 800 } as const;
+export const CARD_LIMITS = { minW: 180, maxW: 600, minH: 80, maxH: 600 } as const;
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
 export const emptyCanvas = (): Canvas => ({ charts: [], strategies: [], links: [], shared: { ...DEFAULT_SHARED }, view: { x: 0, y: 0, zoom: 1 } });
@@ -103,10 +109,18 @@ export function readCanvas(raw: unknown): Canvas {
             ...(typeof n.w === 'number' && typeof n.h === 'number'
                 ? { w: clamp(n.w, PLOT_LIMITS.minW, PLOT_LIMITS.maxW), h: clamp(n.h, PLOT_LIMITS.minH, PLOT_LIMITS.maxH) }
                 : {}),
+            ...(isObj(n.look) ? { look: n.look } : {}),
         }));
     c.strategies = list(raw.strategies)
         .filter((n) => typeof n.id === 'string')
-        .map((n) => ({ id: n.id as string, x: num(n.x, STRATEGY_X), y: num(n.y, 0) }));
+        .map((n) => ({
+            id: n.id as string,
+            x: num(n.x, STRATEGY_X),
+            y: num(n.y, 0),
+            ...(typeof n.w === 'number' && typeof n.h === 'number'
+                ? { w: clamp(n.w, CARD_LIMITS.minW, CARD_LIMITS.maxW), h: clamp(n.h, CARD_LIMITS.minH, CARD_LIMITS.maxH) }
+                : {}),
+        }));
     const chartIds = new Set(c.charts.map((n) => n.id));
     const strategyIds = new Set(c.strategies.map((n) => n.id));
     const linked = new Set<string>();

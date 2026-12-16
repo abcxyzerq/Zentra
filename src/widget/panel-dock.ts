@@ -32,6 +32,8 @@ export interface PanelDockDeps {
     /** Where `placement: 'column'` panels mount — the shell's full-height column region.
      *  Absent: they mount with the others. */
     columnHost?(): HTMLElement;
+    /** Open each resizable panel at its widest, every time it opens. */
+    openWide?: boolean;
 }
 
 /** A panel the SHELL owns and destroys — the dock only docks it. */
@@ -228,6 +230,7 @@ export class PanelDock {
         if (this.pinned.has(entry.id)) entry.panel.setOverlay(false);
         entry.panel.onOpenChange = (open) => {
             if (open) {
+                if (this.deps.openWide) entry.panel.widen();
                 for (const other of this.entries) if (other !== entry) other.panel.toggle(false, true);
                 this.pendingOpen = null; // the user chose a column; a stale restore must not steal it
             }

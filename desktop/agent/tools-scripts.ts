@@ -1,5 +1,5 @@
 import { compileScript, ScriptError } from '../indicators/script/runtime';
-import { savePreset, type PresetScore } from '../shell/backtest-presets';
+import { deletePreset, listPresets, savePreset, type PresetScore } from '../shell/backtest-presets';
 import { runOnChart } from '../shell/script-library';
 import { isStrategy, scriptIndicatorId, type SavedScript } from '../shell/script-store';
 import { resolveTarget, TARGET_PROPS } from './target';
@@ -97,6 +97,20 @@ export const scriptTools: AgentTool[] = [
             const score = params.score === undefined ? undefined : (params.score as PresetScore);
             const saved = savePreset(s.id, { name, inputs, ...(props ? { props } : {}), ...(score ? { score } : {}) });
             return { strategy: s.id, preset: saved.id, name: saved.name };
+        },
+    },
+    {
+        name: 'delete_preset',
+        description: 'Delete a strategy\'s preset by name. Returns the names of its presets left.',
+        mutates: true,
+        inputSchema: { type: 'object', properties: { ...idProp, name: { type: 'string' } }, required: ['id', 'name'] },
+        async run(params, env) {
+            const s = scriptOf(env, params.id);
+            const name = str(params.name, 'name');
+            const found = listPresets(s.id).find((p) => p.name === name);
+            if (!found) throw new Error(`${s.name} has no preset "${name}"; its presets: ${listPresets(s.id).map((p) => p.name).join(', ') || 'none'}`);
+            deletePreset(s.id, found.id);
+            return { removed: name, left: listPresets(s.id).map((p) => p.name) };
         },
     },
     {

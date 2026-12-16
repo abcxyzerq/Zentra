@@ -207,6 +207,13 @@ Save a named preset of a strategy. It shows in the Backtest panel's preset menu 
 - `properties` (object): Strategy property values by key, such as `order_size`, `order_size_type`, and `leverage`. Without them, applying the preset keeps the current properties.
 - `score` (object): The run the preset came from: `symbol`, `timeframe`, `netPct`, `profitFactor`, `drawdownPct`, and `trades`. `netPct` and `drawdownPct` are percentages of the starting capital (`12.5` means 12.5%).
 
+### `delete_preset`
+
+Delete a strategy's preset by name. Returns the names of the presets left.
+
+- `id` (string, required): Strategy ID from `list_scripts`.
+- `name` (string, required)
+
 ### `delete_script`
 
 Delete a saved script. Only scripts this connection owns (`mine` in `list_scripts`) can be deleted.

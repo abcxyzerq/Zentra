@@ -177,10 +177,9 @@ export function backtestReport(result: BacktestResult, balance: number, symbol: 
         const x = result.equityTime[i] ?? 0;
         if (value > peak) peak = value;
         const fall = peak - value;
-        if (fall > maxDrawdown) {
-            maxDrawdown = fall;
-            maxDrawdownPct = peak > 0 ? fall / peak : 0;
-        }
+        // The deepest fall in percent can differ from the largest in money once the equity compounds.
+        if (fall > maxDrawdown) maxDrawdown = fall;
+        if (peak > 0 && fall / peak > maxDrawdownPct) maxDrawdownPct = fall / peak;
         if (stride === 1 || i % stride === 0 || i === total - 1) {
             equity.push({ x, y: value - balance });
             drawdown.push({ x, y: fall > 0 ? -fall : 0 });
@@ -263,10 +262,8 @@ function computePerfSide(
         running += r.net;
         if (running > peak) peak = running;
         const fall = peak - running;
-        if (fall > maxDd) {
-            maxDd = fall;
-            maxDdPct = peak > 0 ? fall / peak : 0;
-        }
+        if (fall > maxDd) maxDd = fall;
+        if (peak > 0 && fall / peak > maxDdPct) maxDdPct = fall / peak;
     }
 
     const finalDd = overrideMaxDd ? overrideMaxDd.dd : maxDd;

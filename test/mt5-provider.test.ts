@@ -159,6 +159,35 @@ describe('Mt5Provider requests', () => {
         p.dispose();
     });
 
+    it('pages forward through a window longer than one request serves', async () => {
+        // The bridge answers one request with at most its own bar cap, the newest bars: a 5-year 5m range needs pages.
+        const { p, socket } = provider();
+        const to = 25_000 * 5 * MIN;
+        const bars = p.getBars('NAS100', '5', { from: 5 * MIN, to });
+        await flush();
+        socket().open();
+        const pages: number[] = [];
+        for (;;) {
+            await flush();
+            const sent = lastSent(socket())!;
+            if (pages.includes(sent.from as number)) break;
+            pages.push(sent.from as number);
+            expect(sent).toMatchObject({ op: 'bars', tf: '5', limit: 10_000 });
+            expect(sent.to).toBeUndefined();
+            // Bars run to 2,000 past `to`, as the terminal holds bars up to now.
+            const first = Math.ceil((sent.from as number) / (5 * MIN));
+            const n = Math.min(10_000, 27_000 - first + 1);
+            socket().reply('bars', Array.from({ length: n }, (_, i) => [(first + i) * 5 * MIN, 1, 2, 0, 1, 1]));
+            if (n < 10_000 || (first + n - 1) * 5 * MIN >= to) break;
+        }
+        const got = await bars;
+        expect(pages).toEqual([5 * MIN, 10_000 * 5 * MIN + 1, 20_000 * 5 * MIN + 1]);
+        expect(got.length).toBe(25_000);
+        expect(got[0]!.time).toBe(5 * MIN);
+        expect(got[got.length - 1]!.time).toBe(to);
+        p.dispose();
+    });
+
     it('asks the bridge for second bars as they are, and names the bridge update an older one needs', async () => {
         const { p, socket } = provider();
         const bars = p.getBars('NAS100', '15s', { from: 60_000, to: 120_000 });

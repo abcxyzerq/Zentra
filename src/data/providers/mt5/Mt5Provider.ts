@@ -331,6 +331,21 @@ export class Mt5Provider implements DataProvider {
 
     private async fetchBars(symbol: string, tf: string, range: BarRange): Promise<OHLCV[]> {
         const params = windowParams(tf, range);
+        if (params.to == null || range.limit != null || params.from == null || !Number.isInteger(Number(tf))) return this.requestBars(symbol, tf, params, range);
+        // The bridge answers one request with at most its bar cap, the newest bars of the window:
+        // a long window goes out as forward pages instead, each answered at once.
+        const to = params.to;
+        const bars: OHLCV[] = [];
+        for (let from = params.from; ; ) {
+            const page = await this.requestBars(symbol, tf, { from, limit: FORWARD_WINDOW_BARS }, {});
+            for (const b of page) if (b.time >= from && b.time <= to) bars.push(b);
+            const last = page[page.length - 1];
+            if (!last || page.length < FORWARD_WINDOW_BARS || last.time >= to || last.time < from) return bars;
+            from = last.time + 1;
+        }
+    }
+
+    private async requestBars(symbol: string, tf: string, params: ReturnType<typeof windowParams>, range: BarRange): Promise<OHLCV[]> {
         const retries = tf.endsWith('S') ? TICK_HISTORY_RETRIES : HISTORY_RETRIES;
         for (let attempt = 0; ; attempt++) {
             try {

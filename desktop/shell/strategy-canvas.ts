@@ -27,12 +27,16 @@ import {
     freeMagic,
     linksOfChart,
     newId,
+    CARD_LIMITS,
     PLOT_LIMITS,
     removeNode,
     type Canvas,
     type ChartNode,
     type Link,
+    type StrategyNode,
 } from '../algo/strategy-links';
+import { midpoint, roundedPath, routeWire } from '../algo/wire-route';
+import { readJson, writeJson } from '../lib/storage';
 import type { TradeFeed } from '../trading/trade-feed';
 import { liveRunner, STRATEGY_PANEL_ID } from './live-strategies';
 import { isStrategy, scriptIndicatorId, scriptStore } from './script-store';
@@ -52,6 +56,9 @@ const STRATEGY_W = 220;
 const STRATEGY_H = 110;
 const chartW = (n: ChartNode): number => n.w ?? CHART_W;
 const plotH = (n: ChartNode): number => n.h ?? PLOT_H;
+const cardW = (s: StrategyNode): number => s.w ?? STRATEGY_W;
+/** Where the open-orders side panel's shown state is kept. */
+const ORDERS_KEY = 'zentra.strategies.orders';
 const CHART_PORT_Y = 21;
 const STRATEGY_PORT_Y = 44;
 const ZOOM_MIN = 0.25;
@@ -145,6 +152,21 @@ const STYLE = `
 .zsc-sw-row { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12.5px; white-space:nowrap; }
 .zsc-form .zb-sv-group { font-size:11px; color:var(--vela-fg-muted); margin-top:4px; }
 .zsc-note { font-size:12px; color:var(--vela-fg-muted); }
+.zsc-main { flex:1; min-height:0; display:flex; }
+.zsc-main > .zsc-stage { flex:1; min-width:0; }
+.zsc-orders { width:320px; flex:none; border-left:1px solid var(--vela-border); background:var(--vela-surface); overflow:auto; display:flex; flex-direction:column; }
+.zsc-orders-head { display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--vela-border); position:sticky; top:0; background:var(--vela-surface); }
+.zsc-orders-head b { color:var(--vela-fg-bright); }
+.zsc-orders-head span { margin-left:auto; font-size:12px; color:var(--vela-fg-muted); }
+.zsc-og { padding:8px 12px; border-bottom:1px solid var(--vela-border); display:flex; flex-direction:column; gap:4px; }
+.zsc-og-head { display:flex; align-items:center; gap:6px; min-width:0; }
+.zsc-og-head small { color:var(--vela-fg-muted); white-space:nowrap; }
+.zsc-ord { display:grid; grid-template-columns:auto 1fr auto; gap:2px 8px; font-size:12px; padding:4px 0 2px 16px; }
+.zsc-ord + .zsc-ord { border-top:1px dashed var(--vela-border); }
+.zsc-ord b { color:var(--vela-fg-bright); }
+.zsc-ord .zsc-k { grid-column:2 / 4; }
+.zsc-ord-side[data-side='buy'] { color:var(--vela-up); } .zsc-ord-side[data-side='sell'] { color:var(--vela-down); }
+.zsc-orders .zsc-note { padding:16px 12px; }
 `;
 
 const COLORS = ['#e8743b', '#8b5cf6', '#2f6fed', '#16a34a', '#d946ef', '#0891b2', '#ca8a04', '#64748b'];
@@ -274,6 +296,7 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
     const addSymbolBtn = createButton({ text: 'Add symbol', icon: 'plus', variant: 'outline', size: 'sm', onClick: () => pickSymbol(addSymbolBtn.el) });
     const addStrategyBtn = createButton({ text: 'Add strategy', icon: 'plus', variant: 'outline', size: 'sm', onClick: (e) => pickStrategy(e as MouseEvent) });
     const sharedBtn = createButton({ text: 'Shared settings', variant: 'outline', size: 'sm', onClick: () => editShared(sharedBtn.el) });
+    const ordersBtn = createButton({ text: 'Open orders', variant: 'outline', size: 'sm', onClick: () => showOrders(orders.hidden) });
     const pauseAll = createButton({
         text: 'Pause all',
         variant: 'outline',
@@ -284,7 +307,7 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
     const conn = el('span', {});
     const counts = el('span', {});
     const status = el('div', 'zsc-status', styled('span', 'display:flex;align-items:center;gap:6px', dot, conn), counts, pauseAll.el);
-    const bar = el('div', 'zsc-bar', addSymbolBtn.el, addStrategyBtn.el, sharedBtn.el, status);
+    const bar = el('div', 'zsc-bar', addSymbolBtn.el, addStrategyBtn.el, sharedBtn.el, ordersBtn.el, status);
 
     const wires = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     wires.classList.add('zsc-wires');
@@ -307,7 +330,15 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
     );
     const stage = el('div', 'zsc-stage', world, empty, zoomBox);
     stage.setAttribute('aria-label', 'Strategies canvas');
-    const root = el('div', 'zsc', bar, stage);
+    const orders = el('aside', { className: 'zsc-orders', ariaLabel: 'Open orders of the strategies' });
+    const root = el('div', 'zsc', bar, el('div', 'zsc-main', stage, orders));
+    function showOrders(on: boolean): void {
+        orders.hidden = !on;
+        ordersBtn.el.setAttribute('aria-pressed', String(on));
+        writeJson(ORDERS_KEY, on);
+        if (on) renderOrders();
+    }
+    showOrders(readJson(ORDERS_KEY) === true);
     body.append(root);
 
     // One menu for every right place: rebuilt on each open, so no node owns a kit control.
@@ -485,30 +516,70 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
             // The chart pans and zooms on its own: its presses and wheel stay off the canvas.
             plot.addEventListener('pointerdown', (ev) => ev.stopPropagation());
             plot.addEventListener('wheel', (ev) => ev.stopPropagation());
+            // A preview's menu: its view and its settings, none of a tab chart's tools.
+            plot.addEventListener('contextmenu', (ev) => chartMenu(n.id, ev), true);
             const box = el('div', 'zsc-node', head, plot, foot, port('chart', n.id, 'r', CHART_PORT_Y), grip);
             world.append(box);
             entry = { el: box, head, plot, foot };
             nodeEls.set(n.id, entry);
             movable(head, n, box);
-            resizable(grip, n, box, plot);
+            resizable(
+                grip,
+                PLOT_LIMITS,
+                () => ({ w: chartW(n), h: plotH(n) }),
+                (w, h) => {
+                    n.w = w;
+                    n.h = h;
+                    box.style.width = `${w}px`;
+                    plot.style.height = `${h}px`;
+                },
+            );
         }
         return entry;
     }
 
-    /** Drag the corner grip to size a chart's plot; the canvas saves when it is dropped. */
-    function resizable(grip: HTMLElement, n: ChartNode, box: HTMLElement, plot: HTMLElement): void {
+    function chartMenu(chartId: string, ev: MouseEvent): void {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const chart = nodeEls.get(chartId)?.ws?.context().chart;
+        if (!chart) return;
+        openMenu(
+            ev.clientX,
+            ev.clientY,
+            [
+                { id: 'reset', label: 'Reset chart view', icon: 'reset' },
+                { id: 'settings', label: 'Settings…', icon: 'gear', separatorBefore: true },
+            ],
+            (id) => {
+                if (id === 'settings') {
+                    chart.renderer.openSettings();
+                    return;
+                }
+                chart.renderer.set('autoScale', true);
+                chart.setVisibleRangePreset('ALL');
+            },
+        );
+    }
+
+    /** Drag a corner grip to size a node within `limits`; the canvas saves when it is dropped. */
+    function resizable(
+        grip: HTMLElement,
+        limits: { minW: number; maxW: number; minH: number; maxH: number },
+        size: () => { w: number; h: number },
+        set: (w: number, h: number) => void,
+    ): void {
         grip.addEventListener('pointerdown', (e) => {
             if (e.button !== 0) return;
             e.stopPropagation();
-            const from = { w: chartW(n), h: plotH(n) };
+            const from = size();
             drag(
                 e,
                 (dx, dy) => {
                     const z = c().view.zoom;
-                    n.w = Math.round(Math.min(PLOT_LIMITS.maxW, Math.max(PLOT_LIMITS.minW, from.w + dx / z)));
-                    n.h = Math.round(Math.min(PLOT_LIMITS.maxH, Math.max(PLOT_LIMITS.minH, from.h + dy / z)));
-                    box.style.width = `${n.w}px`;
-                    plot.style.height = `${n.h}px`;
+                    set(
+                        Math.round(Math.min(limits.maxW, Math.max(limits.minW, from.w + dx / z))),
+                        Math.round(Math.min(limits.maxH, Math.max(limits.minH, from.h + dy / z))),
+                    );
                     drawWires();
                 },
                 () => store.update(() => {}),
@@ -588,11 +659,10 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
         return box;
     }
 
-    function renderCard(s: { id: string; x: number; y: number }): void {
+    function renderCard(s: StrategyNode): void {
         let box = cardEls.get(s.id);
         if (!box) {
             box = el('div', 'zsc-node zsc-card');
-            box.style.width = `${STRATEGY_W}px`;
             world.append(box);
             cardEls.set(s.id, box);
         }
@@ -602,6 +672,8 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
         const stale = script ? live.filter((r) => r.strategy.source !== script.source) : [];
         box.style.left = `${s.x}px`;
         box.style.top = `${s.y}px`;
+        box.style.width = `${cardW(s)}px`;
+        box.style.minHeight = s.h ? `${s.h}px` : '';
         box.style.setProperty('--zsc-color', colorOf(s.id));
         const gear = links.length ? [iconButton('gear', `Inputs of ${scriptName(s.id)}`, (ev) => editInputs(s.id, ev))] : [];
         const head = el(
@@ -630,12 +702,26 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
             });
             lines.push(update);
         }
+        const grip = el('span', { className: 'zsc-resize', title: 'Drag to resize the card' });
+        const card = box;
+        resizable(
+            grip,
+            CARD_LIMITS,
+            () => ({ w: cardW(s), h: card.offsetHeight }),
+            (w, h) => {
+                s.w = w;
+                s.h = h;
+                card.style.width = `${w}px`;
+                card.style.minHeight = `${h}px`;
+            },
+        );
         disposeWithin(box);
         box.replaceChildren(
             head,
             el('div', 'zsc-card-body', ...lines),
             port('strategy', s.id, 'l', STRATEGY_PORT_Y),
             port('strategy', s.id, 'r', STRATEGY_PORT_Y),
+            grip,
         );
         for (const p of box.querySelectorAll<HTMLElement>('.zsc-port')) p.dataset.linked = String(links.length > 0);
         movable(head, s, box);
@@ -662,15 +748,16 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
 
     // ── Wires ───────────────────────────────────────────────────────────────────────────────
     /** The two port centres a link joins: the sides that face each other. */
-    function endsOf(link: Link): [{ x: number; y: number }, { x: number; y: number }] | null {
+    function endsOf(link: Link): { a: { x: number; y: number }; b: { x: number; y: number }; bSide: 'l' | 'r' } | null {
         const n = c().charts.find((x) => x.id === link.chartId);
         const s = c().strategies.find((x) => x.id === link.strategyId);
         if (!n || !s) return null;
-        const right = s.x + STRATEGY_W / 2 >= n.x + chartW(n);
-        return [
-            { x: n.x + chartW(n), y: n.y + CHART_PORT_Y },
-            { x: right ? s.x : s.x + STRATEGY_W, y: s.y + STRATEGY_PORT_Y },
-        ];
+        const right = s.x + cardW(s) / 2 >= n.x + chartW(n);
+        return {
+            a: { x: n.x + chartW(n), y: n.y + CHART_PORT_Y },
+            b: { x: right ? s.x : s.x + cardW(s), y: s.y + STRATEGY_PORT_Y },
+            bSide: right ? 'l' : 'r',
+        };
     }
     const curve = (a: { x: number; y: number }, b: { x: number; y: number }): string => {
         const d = Math.max(40, Math.abs(b.x - a.x) / 2) * (b.x >= a.x ? 1 : -1);
@@ -682,12 +769,16 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
     function drawWires(): void {
         const keep = new Set<string>();
         const paths: SVGPathElement[] = [];
+        const obstacles = boxes();
         for (const link of c().links) {
             const ends = endsOf(link);
             if (!ends) continue;
             const state = stateOf(link);
             const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-            path.setAttribute('d', curve(...ends));
+            // Around the cards when a way exists, else straight across.
+            const route = routeWire(ends.a, 'r', ends.b, ends.bSide, obstacles);
+            path.setAttribute('d', route ? roundedPath(route) : curve(ends.a, ends.b));
+            const mid = route ? midpoint(route) : { x: (ends.a.x + ends.b.x) / 2, y: (ends.a.y + ends.b.y) / 2 };
             path.dataset.state = state;
             path.style.stroke = state === 'stopped' ? 'var(--vela-danger)' : state === 'paused' ? 'var(--vela-fg-faint)' : colorOf(link.strategyId);
             paths.push(path);
@@ -702,8 +793,8 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
             chip.textContent = state === 'live' ? 'Live' : state === 'stopped' ? 'Stopped' : 'Paused';
             chip.dataset.state = state;
             chip.setAttribute('aria-label', `${scriptName(link.strategyId)} link: ${chip.textContent}. Open its menu`);
-            chip.style.left = `${(ends[0].x + ends[1].x) / 2}px`;
-            chip.style.top = `${(ends[0].y + ends[1].y) / 2}px`;
+            chip.style.left = `${mid.x}px`;
+            chip.style.top = `${mid.y}px`;
         }
         for (const [id, chip] of chips) {
             if (keep.has(id)) continue;
@@ -812,6 +903,8 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
         store.update(() => {
             if ('preset' in patch && patch.preset === undefined) delete n.preset;
             else Object.assign(n, patch);
+            // Another preset brings its own look.
+            if ('preset' in patch) delete n.look;
         });
         for (const link of linksOfChart(c(), n.id)) {
             const live = runFor(link);
@@ -829,8 +922,9 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
     };
     /** Every node's box, to place a new one clear of them. */
     const boxes = () => [
-        ...c().charts.map((n) => ({ x: n.x, y: n.y, w: chartW(n), h: nodeEls.get(n.id)?.el.offsetHeight ?? plotH(n) + 50 })),
-        ...c().strategies.map((x) => ({ x: x.x, y: x.y, w: STRATEGY_W, h: cardEls.get(x.id)?.offsetHeight ?? STRATEGY_H })),
+        // A hidden panel measures 0: the node's own size stands in.
+        ...c().charts.map((n) => ({ x: n.x, y: n.y, w: chartW(n), h: nodeEls.get(n.id)?.el.offsetHeight || plotH(n) + 50 })),
+        ...c().strategies.map((x) => ({ x: x.x, y: x.y, w: cardW(x), h: cardEls.get(x.id)?.offsetHeight || (x.h ?? STRATEGY_H) })),
     ];
 
     /**
@@ -1199,6 +1293,8 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
             sidePanels: false,
             // Price and signals only: no drawing tools, whatever a preset or the chart's width brings.
             drawings: false,
+            // The full settings dialog, not the phone sheet a narrow chart would get.
+            layoutMode: 'desktop',
             live: true,
             autofocus: false,
             bottombar: false,
@@ -1210,6 +1306,16 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
             for (const chart of next.charts ?? []) Object.assign(chart, { timeframe: n.timeframe, priceStyle: 'line' });
             ws.applyState(next as never);
         }
+        const chart = ws.context().chart;
+        // The settings dialog opens over the canvas, not inside the small chart.
+        chart.renderer.set('dialogHost', root);
+        if (n.look) chart.renderer.applyConfig(n.look);
+        chart.renderer.onConfigChanged(() => {
+            const node = c().charts.find((x) => x.id === n.id);
+            if (!node) return;
+            node.look = chart.renderer.getConfig() as Record<string, unknown>;
+            saveSoon();
+        });
         for (const link of linksOfChart(c(), n.id)) {
             const source = sourceOf(link);
             if (source)
@@ -1245,6 +1351,8 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
         if (next === visible) return;
         visible = next;
         syncCharts();
+        // The nodes have their real sizes only now: route the wires around them again.
+        if (visible) drawWires();
     });
     seen.observe(stage);
 
@@ -1269,6 +1377,7 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
         syncCharts();
         empty.hidden = cv.charts.length + cv.strategies.length > 0;
         renderStatus();
+        renderOrders();
     }
     function renderStatus(): void {
         const states = c().links.map(stateOf);
@@ -1291,6 +1400,85 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
             if (links.length && e) e.foot.replaceChildren(...links.map(footOf));
         }
         renderStatus();
+        renderOrders();
+    }
+
+    /** The open-orders panel: each link's positions and pending orders, by its magic number. */
+    function renderOrders(): void {
+        if (orders.hidden) return;
+        const snap = feed.snapshot;
+        let count = 0;
+        let pnl = 0;
+        const groups: HTMLElement[] = [];
+        for (const link of c().links) {
+            const positions = (snap?.positions ?? []).filter((p) => p.magic === link.magic);
+            const pending = (snap?.orders ?? []).filter((o) => o.magic === link.magic);
+            if (!positions.length && !pending.length) continue;
+            const n = c().charts.find((x) => x.id === link.chartId);
+            const state = stateOf(link);
+            const badge = el('span', { className: 'zsc-badge', textContent: state === 'live' ? 'Live' : state === 'stopped' ? 'Stopped' : 'Paused' });
+            badge.dataset.state = state;
+            const rows: HTMLElement[] = [];
+            for (const p of positions) {
+                count++;
+                const profit = p.profit + p.swap;
+                pnl += profit;
+                const side = el('b', { className: 'zsc-ord-side', textContent: p.side === 'buy' ? 'Long' : 'Short' });
+                side.dataset.side = p.side;
+                const stops = [p.sl ? `SL ${p.sl.toFixed(p.digits)}` : '', p.tp ? `TP ${p.tp.toFixed(p.digits)}` : ''].filter(Boolean).join(' · ');
+                rows.push(
+                    el(
+                        'div',
+                        'zsc-ord',
+                        side,
+                        el('span', { textContent: `${+p.volume.toFixed(2)} ${bare(p.symbol)} @ ${p.price.toFixed(p.digits)}` }),
+                        el('b', { className: profit >= 0 ? 'zsc-up' : 'zsc-down', textContent: money(profit) }),
+                        el('span', { className: 'zsc-k', textContent: [`#${p.ticket} · since ${dateOf(p.time)}`, stops].filter(Boolean).join(' · ') }),
+                    ),
+                );
+            }
+            for (const o of pending) {
+                count++;
+                const buy = o.type.startsWith('buy');
+                const side = el('b', { className: 'zsc-ord-side', textContent: o.type.replace(/_/g, ' ') });
+                side.dataset.side = buy ? 'buy' : 'sell';
+                rows.push(
+                    el(
+                        'div',
+                        'zsc-ord',
+                        side,
+                        el('span', { textContent: `${+o.volume.toFixed(2)} ${bare(o.symbol)} @ ${o.price.toFixed(o.digits)}` }),
+                        el('span', { className: 'zsc-k', textContent: 'Pending' }),
+                        el('span', { className: 'zsc-k', textContent: `#${o.ticket}` }),
+                    ),
+                );
+            }
+            const group = el(
+                'div',
+                'zsc-og',
+                el(
+                    'div',
+                    'zsc-og-head',
+                    el('span', 'zsc-swatch'),
+                    el('b', { className: 'zsc-title', textContent: scriptName(link.strategyId) }),
+                    el('small', { textContent: n ? `${bare(n.symbol)} ${tfText(n.timeframe)}` : '' }),
+                    badge,
+                ),
+                ...rows,
+            );
+            group.style.setProperty('--zsc-color', colorOf(link.strategyId));
+            groups.push(group);
+        }
+        const head = el(
+            'div',
+            'zsc-orders-head',
+            el('b', { textContent: 'Open orders' }),
+            el('span', {}, `${count} open`, ...(count ? [' · ', el('b', { className: pnl >= 0 ? 'zsc-up' : 'zsc-down', textContent: money(pnl) })] : [])),
+        );
+        orders.replaceChildren(
+            head,
+            ...(groups.length ? groups : [el('div', { className: 'zsc-note', textContent: 'No strategy has a position or a pending order open.' })]),
+        );
     }
 
     applyView();

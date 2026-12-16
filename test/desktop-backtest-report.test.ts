@@ -52,6 +52,13 @@ describe('backtest report', () => {
         expect(r.returns.filter((b) => b.value > 0).map((b) => b.tone)).toEqual(['loss', 'profit']);
     });
 
+    it('reports the deepest fall in percent, which is not the largest in money once equity compounds', () => {
+        // 20,000 -> 15,000 is 25 %; the later 30,000 -> 24,000 is more money but 20 %.
+        const r = backtestReport(result([], [10_000, 20_000, 15_000, 30_000, 24_000]), 10_000, 'EURUSD');
+        expect(r.maxDrawdown).toBe(6_000);
+        expect(r.maxDrawdownPct).toBeCloseTo(0.25);
+    });
+
     it('leaves out the trade still open', () => {
         const open = { ...trade(3, 'long', 0, 1, 20), exit: undefined, open: true };
         const r = backtestReport(result([open], [10_000, 10_020]), 10_000, 'EURUSD');
