@@ -19,7 +19,7 @@ Click the **Agent** chip to copy this command with your token already filled in.
 ## Limits
 
 - Accepts `POST /mcp` only, with a 4 MiB body limit.
-- Default timeout is 30 s (`perf_sample` adds `durationMs`; `backtest` allows up to 600 s).
+- Default timeout is 30 s (`perf_sample` adds `durationMs`; `backtest` and `backtest_sweep` allow up to 600 s).
 - Mutating calls run sequentially in arrival order.
 - User scripts are never overwritten or deleted: calling `save_script` on a user script creates a copy named `"<name> (agent)"`.
 - Each connection gets its own session on `initialize` (the `Mcp-Session-Id` header). A script belongs to the session that created it: other agents can read and backtest it, but `save_script` gives them a copy and `delete_script` refuses. Scripts created before sessions existed stay editable by every agent.
@@ -197,6 +197,16 @@ Create or update a script. Omit `id` to create a new script. Passing the ID of a
 - `name` (string)
 - `source` (string, required)
 
+### `save_preset`
+
+Save a named preset of a strategy. It shows in the Backtest panel's preset menu for that strategy, where the user applies it in one click. A preset with the same name on that strategy is replaced.
+
+- `id` (string, required): Strategy ID from `list_scripts`.
+- `name` (string, required)
+- `inputs` (object, required): Input values by key.
+- `properties` (object): Strategy property values by key, such as `order_size`, `order_size_type`, and `leverage`. Without them, applying the preset keeps the current properties.
+- `score` (object): The run the preset came from: `symbol`, `timeframe`, `netPct`, `profitFactor`, `drawdownPct`, and `trades`. `netPct` and `drawdownPct` are percentages of the starting capital (`12.5` means 12.5%).
+
 ### `delete_script`
 
 Delete a saved script. Only scripts this connection owns (`mine` in `list_scripts`) can be deleted.
@@ -226,6 +236,16 @@ Run a headless backtest for a strategy over real bars without touching the chart
 - `inputs` (object): Input overrides by key.
 - `properties` (object): Strategy property overrides (`initial_capital`, `order_size`, `order_size_type`, `pyramiding`, `leverage`, `spread_type`, `spread`, `commission`, `commission_type`, `slippage`).
 - `trades` (boolean): Include up to 1000 individual trades.
+
+### `backtest_sweep`
+
+Backtest a strategy over every combination of the given input values and rank the runs. It runs on a pool of worker threads, with the same thread share, duty cycle, and efficiency mode as a sweep started in the Backtest panel. The strategy, market, range, inputs, and properties work as in `backtest`; `inputs` sets the values the axes do not vary. Returns the number of combinations tested, the number of workers used, the top runs with their inputs and figures, and the best run's statistics.
+
+- `tab`, `cell`, `id`, `source`, `symbol`, `timeframe`, `from`, `to`, `inputs`, `properties`: As in `backtest`.
+- `axes` (array, required): The inputs to vary. `{ "key": "fast", "from": 3, "to": 20, "step": 1 }` for a number input, or `{ "key": "mode", "values": ["a", "b"] }` for any input.
+- `rankBy` (string): `net` (default), `profitFactor`, `winRate`, or `drawdown`.
+- `top` (integer): Runs to return, `1` to `100`. Defaults to `10`.
+- `split` (number): Out-of-sample split time in epoch ms, inside the range. Runs rank by the trades before it, and each run also reports the trades after it.
 
 ### `perf_sample`
 

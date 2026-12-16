@@ -164,3 +164,18 @@ describe('script tools', () => {
         expect(r.error).toEqual({ message: 'boom' });
     });
 });
+
+describe('save_preset', () => {
+    it('saves a preset the Backtest panel lists, and refuses an indicator', async () => {
+        const { listPresets } = await import('../desktop/shell/backtest-presets');
+        const h = harness();
+        const { id } = json(await call(h.env, 'save_script', { name: 'S', source: 'strategy("x");' }));
+        const r = json(await call(h.env, 'save_preset', { id, name: ' XAU 1h ', inputs: { stopAtr: 3 }, properties: { order_size: 1, order_size_type: '% of equity' } }));
+        expect(r.name).toBe('XAU 1h');
+        const [p] = listPresets(id);
+        expect(p).toMatchObject({ name: 'XAU 1h', inputs: { stopAtr: 3 }, props: { order_size: 1, order_size_type: '% of equity' } });
+        const ind = json(await call(h.env, 'save_script', { name: 'I', source: IND }));
+        expect((await call(h.env, 'save_preset', { id: ind.id, name: 'x', inputs: {} })).isError).toBe(true);
+        expect((await call(h.env, 'save_preset', { id, name: 'x', inputs: { a: [1] } })).isError).toBe(true);
+    });
+});

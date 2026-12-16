@@ -94,6 +94,13 @@ fn main() {
     tauri::Builder::default()
         .manage(RelayToken(relay.clone()))
         .plugin(tauri_plugin_notification::init())
+        // Pop-outs are only views of the main window: left open on their own they kept the process,
+        // and its agent and MetaTrader ports, alive, so the next launch could not take them.
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                window.app_handle().exit(0);
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             read_preset,
             write_preset,

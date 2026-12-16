@@ -1,7 +1,9 @@
 import { compileScript, ScriptError } from '../indicators/script/runtime';
+import { savePreset, type PresetScore } from '../shell/backtest-presets';
 import { runOnChart } from '../shell/script-library';
 import { isStrategy, scriptIndicatorId, type SavedScript } from '../shell/script-store';
 import { resolveTarget, TARGET_PROPS } from './target';
+import type { Values } from '../shell/strategy-values';
 import type { AgentTool, ToolEnv } from './types';
 
 const kindOf = (source: string) => (isStrategy(source) ? 'strategy' : 'indicator');
@@ -67,6 +69,34 @@ export const scriptTools: AgentTool[] = [
                 syntax = { ok: false, message: e.message, ...(e.line ? { line: e.line } : {}) };
             }
             return { id: script.id, kind: kindOf(source), syntax };
+        },
+    },
+    {
+        name: 'save_preset',
+        description:
+            'Save a named preset of a strategy for the Backtest panel\'s preset menu, where the user applies it in one click. inputs are the script\'s input values by key; properties, if given, are strategy property values (order_size, order_size_type, leverage...) applied with it. score optionally records the run it came from: {symbol, timeframe, netPct, profitFactor, drawdownPct, trades}, with netPct and drawdownPct in percent of the starting capital (12.5 for 12.5 %). A preset of the same name on that strategy is replaced.',
+        mutates: true,
+        inputSchema: {
+            type: 'object',
+            properties: { ...idProp, name: { type: 'string' }, inputs: { type: 'object' }, properties: { type: 'object' }, score: { type: 'object' } },
+            required: ['id', 'name', 'inputs'],
+        },
+        async run(params, env) {
+            const s = scriptOf(env, params.id);
+            if (!isStrategy(s.source)) throw new Error(`${s.name} is not a strategy`);
+            const name = str(typeof params.name === 'string' ? params.name.trim() : params.name, 'name');
+            const values = (v: unknown, key: string): Values => {
+                if (typeof v !== 'object' || v === null || Array.isArray(v)) throw new Error(`${key} must be an object`);
+                for (const [k, x] of Object.entries(v)) {
+                    if (!(typeof x === 'string' || typeof x === 'boolean' || (typeof x === 'number' && Number.isFinite(x)))) throw new Error(`${key}.${k} must be a string, number or boolean`);
+                }
+                return v as Values;
+            };
+            const inputs = values(params.inputs, 'inputs');
+            const props = params.properties === undefined ? undefined : values(params.properties, 'properties');
+            const score = params.score === undefined ? undefined : (params.score as PresetScore);
+            const saved = savePreset(s.id, { name, inputs, ...(props ? { props } : {}), ...(score ? { score } : {}) });
+            return { strategy: s.id, preset: saved.id, name: saved.name };
         },
     },
     {

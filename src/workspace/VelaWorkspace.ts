@@ -107,6 +107,10 @@ export interface VelaWorkspaceOptions extends Omit<VelaOptions, 'height'>, VelaS
      *  dormant in the pool). No `cells` entry is needed — the top-level chart
      *  options seed the single chart. */
     layout?: string | LayoutDefinition | false;
+    /** Mount the panels plugins add with `registerSidePanel` (default `true`). `false` keeps
+     *  them out of this shell, for a workspace embedded as a small preview inside another
+     *  one: the built-in object tree and data window stay. */
+    sidePanels?: boolean;
     /** Per-cell overrides of the top-level chart defaults, keyed by a FREE-FORM cell
      *  name — the name is the cell's durable IDENTITY (persistence, `sync` groups,
      *  `ws.cell(name)`), never its position: DECLARATION ORDER fills the layout's
@@ -808,7 +812,7 @@ export class VelaWorkspace {
         this.dataWindow = new DataWindow(main, this.localeState);
         this.dock.addBuiltIn({ id: 'dataWindow', title: DATA_WINDOW_TITLE, icon: 'datawindow', order: 10, panel: this.dataWindow, onChart: (c) => this.dataWindow.onChart(c) });
         this.dock.addBuiltIn({ id: 'objects', title: OBJECT_TREE_TITLE, icon: 'objects', order: 20, panel: this.objectTree, onChart: (c) => this.objectTree.onChart(c) });
-        this.dock.refresh();
+        if (opts.sidePanels !== false) this.dock.refresh();
         // The dock's own slice of the boot document (open panel, dragged widths, pinned
         // placements) — the sync-storage twin of what `applyState` does for a late document.
         // Panels that are not registered yet keep their entry until they dock.
@@ -1294,7 +1298,7 @@ export class VelaWorkspace {
         this.mountAttachments();
         this.topbar.renderActions();
         this.mobileBar?.renderActions();
-        this.dock.refresh(); // rebuilt panels bind to the active cell's chart on their own
+        if (this.opts.sidePanels !== false) this.dock.refresh(); // rebuilt panels bind to the active cell's chart on their own
         this.sidebar?.render();
         // Re-project every cell's legend rows so a late registerLegendAction /
         // registerLegendCallout (or a callout's own state change) appears there too.

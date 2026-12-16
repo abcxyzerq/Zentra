@@ -17,6 +17,9 @@ export interface ChartNode {
     preset?: string;
     x: number;
     y: number;
+    /** The chart's plot size, when the user resized it. */
+    w?: number;
+    h?: number;
 }
 
 export interface StrategyNode {
@@ -61,8 +64,11 @@ const STORE_KEY = 'zentra.strategies';
 export const CHART_X = 40;
 export const STRATEGY_X = 480;
 const GAP = 40;
-const CHART_H = 260;
+const CHART_H = 300;
 const STRATEGY_H = 110;
+/** The size a chart's plot may take. */
+export const PLOT_LIMITS = { minW: 260, maxW: 1200, minH: 120, maxH: 800 } as const;
+const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
 export const emptyCanvas = (): Canvas => ({ charts: [], strategies: [], links: [], shared: { ...DEFAULT_SHARED }, view: { x: 0, y: 0, zoom: 1 } });
 
@@ -87,7 +93,17 @@ export function readCanvas(raw: unknown): Canvas {
     const list = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isObj) : []);
     c.charts = list(raw.charts)
         .filter((n) => typeof n.id === 'string' && typeof n.symbol === 'string' && typeof n.timeframe === 'string')
-        .map((n) => ({ id: n.id as string, symbol: n.symbol as string, timeframe: n.timeframe as string, ...(typeof n.preset === 'string' ? { preset: n.preset } : {}), x: num(n.x, CHART_X), y: num(n.y, 0) }));
+        .map((n) => ({
+            id: n.id as string,
+            symbol: n.symbol as string,
+            timeframe: n.timeframe as string,
+            ...(typeof n.preset === 'string' ? { preset: n.preset } : {}),
+            x: num(n.x, CHART_X),
+            y: num(n.y, 0),
+            ...(typeof n.w === 'number' && typeof n.h === 'number'
+                ? { w: clamp(n.w, PLOT_LIMITS.minW, PLOT_LIMITS.maxW), h: clamp(n.h, PLOT_LIMITS.minH, PLOT_LIMITS.maxH) }
+                : {}),
+        }));
     c.strategies = list(raw.strategies)
         .filter((n) => typeof n.id === 'string')
         .map((n) => ({ id: n.id as string, x: num(n.x, STRATEGY_X), y: num(n.y, 0) }));
@@ -96,7 +112,10 @@ export function readCanvas(raw: unknown): Canvas {
     const linked = new Set<string>();
     c.links = list(raw.links)
         .filter((l) => typeof l.id === 'string' && typeof l.magic === 'number' && strategyIds.has(l.strategyId as string) && chartIds.has(l.chartId as string))
-        .filter((l) => !linked.has(l.chartId as string) && !!linked.add(l.chartId as string))
+        .filter((l) => {
+            const pair = `${l.strategyId as string} ${l.chartId as string}`;
+            return !linked.has(pair) && !!linked.add(pair);
+        })
         .map((l) => ({
             id: l.id as string,
             strategyId: l.strategyId as string,
@@ -111,11 +130,27 @@ export function readCanvas(raw: unknown): Canvas {
     return c;
 }
 
-/** Whether a line from `strategyId` to `chartId` may be drawn: both exist and the chart has no strategy yet. */
+/** Whether a line from `strategyId` to `chartId` may be drawn: both exist and they are not linked yet. */
 export const canLink = (c: Canvas, strategyId: string, chartId: string): boolean =>
-    c.strategies.some((s) => s.id === strategyId) && c.charts.some((n) => n.id === chartId) && !c.links.some((l) => l.chartId === chartId);
+    c.strategies.some((s) => s.id === strategyId) &&
+    c.charts.some((n) => n.id === chartId) &&
+    !c.links.some((l) => l.chartId === chartId && l.strategyId === strategyId);
 
-export const linkOfChart = (c: Canvas, chartId: string): Link | undefined => c.links.find((l) => l.chartId === chartId);
+/** The links a chart runs, in the order they were made. */
+export const linksOfChart = (c: Canvas, chartId: string): Link[] => c.links.filter((l) => l.chartId === chartId);
+
+/** `at`, moved down until a box of `w` by `h` there overlaps none of `boxes`. */
+export function clearSpot(
+    boxes: readonly { x: number; y: number; w: number; h: number }[],
+    at: { x: number; y: number },
+    w: number,
+    h: number,
+): { x: number; y: number } {
+    const spot = { ...at };
+    const hit = () => boxes.find((b) => spot.x < b.x + b.w && b.x < spot.x + w && spot.y < b.y + b.h && b.y < spot.y + h);
+    for (let box = hit(); box; box = hit()) spot.y = box.y + box.h + 16;
+    return spot;
+}
 
 export const effectiveSizing = (c: Canvas, link: Link): LiveSizing => link.sizing ?? c.shared;
 
@@ -160,9 +195,12 @@ export function removeNode(c: Canvas, kind: 'chart' | 'strategy', id: string): L
 
 const bare = (symbol: string): string => symbol.replace(/^[^:]*:/, '');
 
-/** The chart of `symbol` and `timeframe` that has no strategy, or a new one. */
-function freeChart(c: Canvas, symbol: string, timeframe: string): ChartNode {
-    return c.charts.find((n) => bare(n.symbol) === bare(symbol) && n.timeframe === timeframe && !linkOfChart(c, n.id)) ?? addChart(c, symbol.includes(':') ? symbol : `mt5:${symbol}`, timeframe);
+/** A chart of `symbol` and `timeframe` that does not run `strategyId`, or a new one. */
+function freeChart(c: Canvas, symbol: string, timeframe: string, strategyId: string): ChartNode {
+    return (
+        c.charts.find((n) => bare(n.symbol) === bare(symbol) && n.timeframe === timeframe && canLink(c, strategyId, n.id)) ??
+        addChart(c, symbol.includes(':') ? symbol : `mt5:${symbol}`, timeframe)
+    );
 }
 
 /**
@@ -175,7 +213,7 @@ export function migrate(c: Canvas, runs: readonly LiveStrategy[], chartStrategie
     for (const run of runs) {
         if (c.links.some((l) => l.id === run.key)) continue;
         addStrategy(c, run.id);
-        const chart = freeChart(c, run.symbol, run.timeframe);
+        const chart = freeChart(c, run.symbol, run.timeframe, run.id);
         c.links.push({ id: run.key, strategyId: run.id, chartId: chart.id, magic: run.magic, inputs: { ...run.inputs }, sizing: run.sizing ?? null });
         changed = true;
     }
@@ -186,8 +224,18 @@ export function migrate(c: Canvas, runs: readonly LiveStrategy[], chartStrategie
         });
         if (trades) continue;
         addStrategy(c, s.scriptId);
-        const chart = freeChart(c, s.symbol, s.timeframe);
-        c.links.push({ id: newId('l'), strategyId: s.scriptId, chartId: chart.id, magic: freeMagic(c, runs.map((r) => r.magic)), inputs: { ...s.inputs }, sizing: null });
+        const chart = freeChart(c, s.symbol, s.timeframe, s.scriptId);
+        c.links.push({
+            id: newId('l'),
+            strategyId: s.scriptId,
+            chartId: chart.id,
+            magic: freeMagic(
+                c,
+                runs.map((r) => r.magic),
+            ),
+            inputs: { ...s.inputs },
+            sizing: null,
+        });
         changed = true;
     }
     return changed;

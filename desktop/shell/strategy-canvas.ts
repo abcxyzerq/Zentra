@@ -5,7 +5,6 @@ import type { Mt5Provider } from '../../src/data/providers/mt5';
 import { timeframeLabel } from '../../src/widget/timeframe';
 import { Dialog } from '@luxalgo/vela-ui/dialog';
 import { DropdownMenu, type MenuItemDescriptor } from '@luxalgo/vela-ui/dropdown-menu';
-import { Popover } from '@luxalgo/vela-ui/popover';
 import { createButton } from '@luxalgo/vela-ui/button';
 import { iconEl } from '@luxalgo/vela-ui/icons';
 import { createNumberInput } from '@luxalgo/vela-ui/number-input';
@@ -18,7 +17,22 @@ import { modal } from '../lib/modal';
 import { createScriptRunner, SCRIPT_LANGUAGE } from '../indicators/script/engine';
 import type { LiveSizing, LiveState, LiveStrategy } from '../algo/runner';
 import type { Sizing } from '../algo/properties';
-import { addChart, addStrategy, canLink, canvasStore, effectiveSizing, freeMagic, linkOfChart, newId, removeNode, type Canvas, type ChartNode, type Link } from '../algo/strategy-links';
+import {
+    addChart,
+    addStrategy,
+    canLink,
+    canvasStore,
+    clearSpot,
+    effectiveSizing,
+    freeMagic,
+    linksOfChart,
+    newId,
+    PLOT_LIMITS,
+    removeNode,
+    type Canvas,
+    type ChartNode,
+    type Link,
+} from '../algo/strategy-links';
 import type { TradeFeed } from '../trading/trade-feed';
 import { liveRunner, STRATEGY_PANEL_ID } from './live-strategies';
 import { isStrategy, scriptIndicatorId, scriptStore } from './script-store';
@@ -32,9 +46,12 @@ import { valueFields, type Values } from './strategy-values';
 export { STRATEGY_PANEL_ID };
 
 /** Node geometry in canvas units: wires are drawn from it, not measured. */
-const CHART_W = 340;
-const PLOT_H = 180;
+const CHART_W = 420;
+const PLOT_H = 220;
 const STRATEGY_W = 220;
+const STRATEGY_H = 110;
+const chartW = (n: ChartNode): number => n.w ?? CHART_W;
+const plotH = (n: ChartNode): number => n.h ?? PLOT_H;
 const CHART_PORT_Y = 21;
 const STRATEGY_PORT_Y = 44;
 const ZOOM_MIN = 0.25;
@@ -78,7 +95,17 @@ const STYLE = `
 .zsc-icon { all:unset; box-sizing:border-box; width:26px; height:26px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center; color:var(--vela-fg-muted); cursor:pointer; flex:none; }
 .zsc-icon:hover { background:var(--vela-hover); color:var(--vela-fg-bright); }
 .zsc-push { margin-left:auto; }
-.zsc-plot { height:${PLOT_H}px; position:relative; pointer-events:none; overflow:hidden; }
+.zsc-plot { position:relative; overflow:hidden; }
+/* The chart runs at 1:1 inside the zoomed canvas: it measures its box and reads pointers in
+   screen pixels, so a scaled box would draw it smaller than its frame and offset the cursor. */
+.zsc-plot > [data-chart-only] { position:absolute; left:0; top:0; width:calc(100% * var(--zsc-z, 1)); height:calc(100% * var(--zsc-z, 1)); transform:scale(calc(1 / var(--zsc-z, 1))); transform-origin:0 0; }
+/* A canvas chart shows the price alone: no status line, legend toggle or empty top bar. */
+.zsc-plot .vela-statusline, .zsc-plot .vela-widget-topbar { display:none; }
+/* Nor the indicator legend, which a wide chart or a preset brings: the legend and its fold chip set their display inline. */
+.zsc-plot [data-vela-pane], .zsc-plot .vela-ind-fold { display:none !important; }
+.zsc-resize { position:absolute; right:0; bottom:0; width:16px; height:16px; cursor:nwse-resize; touch-action:none; z-index:3; background:linear-gradient(135deg, transparent 50%, var(--vela-border-strong) 50%, var(--vela-border-strong) 60%, transparent 60%, transparent 72%, var(--vela-border-strong) 72%, var(--vela-border-strong) 82%, transparent 82%); border-radius:0 0 12px 0; }
+.zsc-foot-link + .zsc-foot-link { border-top:1px solid var(--vela-border); padding-top:6px; }
+.zsc-foot-link { display:flex; flex-direction:column; gap:4px; }
 .zsc-plot > .zsc-wait { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--vela-fg-muted); font-size:12px; }
 .zsc-foot { padding:8px 12px 10px; border-top:1px solid var(--vela-border); background:color-mix(in srgb, var(--zsc-color) 7%, transparent); border-radius:0 0 12px 12px; display:flex; flex-direction:column; gap:6px; }
 .zsc-foot-row { display:flex; align-items:center; gap:6px; }
@@ -102,7 +129,10 @@ const STYLE = `
 .zsc-empty b { color:var(--vela-fg-bright); font-size:14px; }
 .zsc-zoom { position:absolute; left:12px; bottom:12px; display:flex; align-items:center; gap:2px; padding:2px; background:var(--vela-surface-elev); border:1px solid var(--vela-border); border-radius:10px; }
 .zsc-zoom span { min-width:44px; text-align:center; font-size:12px; }
+.zsc-zoom .zsc-icon { color:var(--vela-fg); font-size:17px; line-height:1; }
 .zsc-pop { background:var(--vela-surface-elev); border:1px solid var(--vela-border); border-radius:10px; box-shadow:0 12px 32px var(--vela-shadow, rgba(0,0,0,.18)); padding:8px; display:flex; flex-direction:column; gap:6px; width:280px; max-height:420px; }
+.zsc { position:relative; }
+.zsc-float { position:absolute; z-index:30; box-sizing:border-box; }
 .zsc-pop-list { overflow:auto; display:flex; flex-direction:column; min-height:0; }
 .zsc-pop-item { all:unset; padding:6px 8px; border-radius:6px; cursor:pointer; display:flex; gap:8px; }
 .zsc-pop-item:hover, .zsc-pop-item:focus-visible { background:var(--vela-hover); }
@@ -111,7 +141,8 @@ const STYLE = `
 .zsc-form { display:flex; flex-direction:column; gap:10px; min-width:min(460px, 86vw); max-height:68vh; overflow:auto; }
 .zsc-h { font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--vela-fg-muted); display:flex; align-items:center; gap:8px; }
 .zsc-h > :last-child:not(:first-child) { margin-left:auto; text-transform:none; letter-spacing:0; font-weight:400; }
-.zsc-form .zb-sv-row, .zsc-pop .zb-sv-row { display:grid; grid-template-columns:1fr 170px; align-items:center; gap:10px; font-size:12.5px; }
+.zsc-form .zb-sv-row, .zsc-pop .zb-sv-row { display:grid; grid-template-columns:1fr 130px; align-items:center; gap:10px; font-size:12.5px; }
+.zsc-sw-row { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12.5px; white-space:nowrap; }
 .zsc-form .zb-sv-group { font-size:11px; color:var(--vela-fg-muted); margin-top:4px; }
 .zsc-note { font-size:12px; color:var(--vela-fg-muted); }
 `;
@@ -160,11 +191,25 @@ function runOf(c: Canvas, link: Link): LiveStrategy | null {
     const script = scriptStore.get(link.strategyId);
     const chart = c.charts.find((n) => n.id === link.chartId);
     if (!script || !chart) return null;
-    return { key: link.id, id: script.id, name: script.name, source: script.source, symbol: bare(chart.symbol), timeframe: chart.timeframe, magic: link.magic, inputs: { ...link.inputs }, since: Date.now(), sizing: effectiveSizing(c, link) };
+    return {
+        key: link.id,
+        id: script.id,
+        name: script.name,
+        source: script.source,
+        symbol: bare(chart.symbol),
+        timeframe: chart.timeframe,
+        magic: link.magic,
+        inputs: { ...link.inputs },
+        since: Date.now(),
+        sizing: effectiveSizing(c, link),
+    };
 }
 
 type LinkState = 'live' | 'paused' | 'stopped';
-const runFor = (link: Link): LiveState | undefined => liveRunner()?.list().find((r) => r.strategy.key === link.id);
+const runFor = (link: Link): LiveState | undefined =>
+    liveRunner()
+        ?.list()
+        .find((r) => r.strategy.key === link.id);
 const stateOf = (link: Link): LinkState => (runFor(link) ? 'live' : link.stopped ? 'stopped' : 'paused');
 
 /** Ask before a link sends real orders, then start it. */
@@ -229,7 +274,12 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
     const addSymbolBtn = createButton({ text: 'Add symbol', icon: 'plus', variant: 'outline', size: 'sm', onClick: () => pickSymbol(addSymbolBtn.el) });
     const addStrategyBtn = createButton({ text: 'Add strategy', icon: 'plus', variant: 'outline', size: 'sm', onClick: (e) => pickStrategy(e as MouseEvent) });
     const sharedBtn = createButton({ text: 'Shared settings', variant: 'outline', size: 'sm', onClick: () => editShared(sharedBtn.el) });
-    const pauseAll = createButton({ text: 'Pause all', variant: 'outline', size: 'sm', onClick: () => runner?.list().forEach((r) => runner.stop(r.strategy.key)) });
+    const pauseAll = createButton({
+        text: 'Pause all',
+        variant: 'outline',
+        size: 'sm',
+        onClick: () => runner?.list().forEach((r) => runner.stop(r.strategy.key)),
+    });
     const dot = el('span', { className: 'zsc-dot' });
     const conn = el('span', {});
     const counts = el('span', {});
@@ -240,14 +290,19 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
     wires.classList.add('zsc-wires');
     wires.setAttribute('aria-hidden', 'true');
     const world = el('div', 'zsc-world', wires);
-    const empty = el('div', 'zsc-empty', el('b', { textContent: 'Nothing on the canvas yet' }), el('span', { textContent: 'Add a symbol and a strategy, then drag a line between their dots to trade it.' }));
+    const empty = el(
+        'div',
+        'zsc-empty',
+        el('b', { textContent: 'Nothing on the canvas yet' }),
+        el('span', { textContent: 'Add a symbol and a strategy, then drag a line between their dots to trade it.' }),
+    );
     const zoomText = el('span', { textContent: '100%' });
     const zoomBox = el(
         'div',
         'zsc-zoom',
-        iconButton('minus', 'Zoom out', () => zoomBy(1 / 1.2)),
+        el('button', { type: 'button', className: 'zsc-icon', textContent: '−', ariaLabel: 'Zoom out', title: 'Zoom out', onclick: () => zoomBy(1 / 1.2) }),
         zoomText,
-        iconButton('plus', 'Zoom in', () => zoomBy(1.2)),
+        el('button', { type: 'button', className: 'zsc-icon', textContent: '+', ariaLabel: 'Zoom in', title: 'Zoom in', onclick: () => zoomBy(1.2) }),
         el('button', { type: 'button', className: 'zsc-pill', textContent: 'Fit', onclick: () => fit() }),
     );
     const stage = el('div', 'zsc-stage', world, empty, zoomBox);
@@ -268,6 +323,7 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
     const applyView = (): void => {
         const { x, y, zoom } = c().view;
         world.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`;
+        world.style.setProperty('--zsc-z', String(zoom));
         stage.style.backgroundSize = `${22 * zoom}px ${22 * zoom}px`;
         stage.style.backgroundPosition = `${x}px ${y}px`;
         zoomText.textContent = `${Math.round(zoom * 100)}%`;
@@ -292,13 +348,13 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
         zoomAt(c().view.zoom * f, r.width / 2, r.height / 2);
     }
     function fit(): void {
-        const boxes = [...c().charts.map((n) => ({ x: n.x, y: n.y, w: CHART_W, h: nodeEls.get(n.id)?.el.offsetHeight ?? 260 })), ...c().strategies.map((s) => ({ x: s.x, y: s.y, w: STRATEGY_W, h: 110 }))];
+        const all = boxes();
         const r = stage.getBoundingClientRect();
-        if (!boxes.length || !r.width) return;
-        const minX = Math.min(...boxes.map((b) => b.x));
-        const minY = Math.min(...boxes.map((b) => b.y));
-        const maxX = Math.max(...boxes.map((b) => b.x + b.w));
-        const maxY = Math.max(...boxes.map((b) => b.y + b.h));
+        if (!all.length || !r.width) return;
+        const minX = Math.min(...all.map((b) => b.x));
+        const minY = Math.min(...all.map((b) => b.y));
+        const maxX = Math.max(...all.map((b) => b.x + b.w));
+        const maxY = Math.max(...all.map((b) => b.y + b.h));
         const pad = 40;
         const zoom = Math.min(1, ZOOM_MAX, Math.max(ZOOM_MIN, Math.min((r.width - pad * 2) / (maxX - minX), (r.height - pad * 2) / (maxY - minY))));
         const v = c().view;
@@ -371,7 +427,13 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
     }
     const nodeEls = new Map<string, ChartEl>();
     const cardEls = new Map<string, HTMLElement>();
-    const colorOf = (strategyId: string): string => COLORS[Math.max(0, c().strategies.findIndex((s) => s.id === strategyId)) % COLORS.length]!;
+    const colorOf = (strategyId: string): string =>
+        COLORS[
+            Math.max(
+                0,
+                c().strategies.findIndex((s) => s.id === strategyId),
+            ) % COLORS.length
+        ]!;
 
     function iconButton(icon: string, label: string, run: (e: MouseEvent) => void): HTMLButtonElement {
         const b = el('button', { type: 'button', className: 'zsc-icon', ariaLabel: label, title: label });
@@ -419,33 +481,69 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
             const head = el('div', 'zsc-head');
             const plot = el('div', 'zsc-plot');
             const foot = el('div', 'zsc-foot');
-            const box = el('div', 'zsc-node', head, plot, foot, port('chart', n.id, 'l', CHART_PORT_Y), port('chart', n.id, 'r', CHART_PORT_Y));
-            box.style.width = `${CHART_W}px`;
+            const grip = el('span', { className: 'zsc-resize', title: 'Drag to resize the chart' });
+            // The chart pans and zooms on its own: its presses and wheel stay off the canvas.
+            plot.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+            plot.addEventListener('wheel', (ev) => ev.stopPropagation());
+            const box = el('div', 'zsc-node', head, plot, foot, port('chart', n.id, 'r', CHART_PORT_Y), grip);
             world.append(box);
             entry = { el: box, head, plot, foot };
             nodeEls.set(n.id, entry);
             movable(head, n, box);
+            resizable(grip, n, box, plot);
         }
         return entry;
     }
 
+    /** Drag the corner grip to size a chart's plot; the canvas saves when it is dropped. */
+    function resizable(grip: HTMLElement, n: ChartNode, box: HTMLElement, plot: HTMLElement): void {
+        grip.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0) return;
+            e.stopPropagation();
+            const from = { w: chartW(n), h: plotH(n) };
+            drag(
+                e,
+                (dx, dy) => {
+                    const z = c().view.zoom;
+                    n.w = Math.round(Math.min(PLOT_LIMITS.maxW, Math.max(PLOT_LIMITS.minW, from.w + dx / z)));
+                    n.h = Math.round(Math.min(PLOT_LIMITS.maxH, Math.max(PLOT_LIMITS.minH, from.h + dy / z)));
+                    box.style.width = `${n.w}px`;
+                    plot.style.height = `${n.h}px`;
+                    drawWires();
+                },
+                () => store.update(() => {}),
+            );
+        });
+    }
+
     function renderChart(n: ChartNode): void {
         const e = chartEl(n);
-        const link = linkOfChart(c(), n.id);
-        const state = link ? stateOf(link) : undefined;
+        const links = linksOfChart(c(), n.id);
+        const states = links.map(stateOf);
+        const state = states.includes('stopped') ? 'stopped' : states.includes('live') ? 'live' : states.length ? 'paused' : '';
         e.el.style.left = `${n.x}px`;
         e.el.style.top = `${n.y}px`;
-        e.el.dataset.state = state ?? '';
-        e.el.style.setProperty('--zsc-color', link ? colorOf(link.strategyId) : 'var(--vela-fg-faint)');
-        for (const p of e.el.querySelectorAll<HTMLElement>('.zsc-port')) p.dataset.linked = String(!!link);
+        e.el.style.width = `${chartW(n)}px`;
+        e.plot.style.height = `${plotH(n)}px`;
+        e.el.dataset.state = state;
+        e.el.style.setProperty('--zsc-color', links[0] ? colorOf(links[0].strategyId) : 'var(--vela-fg-faint)');
+        for (const p of e.el.querySelectorAll<HTMLElement>('.zsc-port')) p.dataset.linked = String(links.length > 0);
         const tf = el('button', { type: 'button', className: 'zsc-pill', textContent: tfText(n.timeframe), title: 'Timeframe' });
         tf.addEventListener('click', (ev) =>
-            openMenu(ev.clientX, ev.clientY, TIMEFRAMES.filter((t) => DESKTOP_TIMEFRAMES.includes(t)).map((t) => ({ id: t, label: tfText(t), checked: t === n.timeframe })), (id) => changeChart(n, { timeframe: id })),
+            openMenu(
+                ev.clientX,
+                ev.clientY,
+                TIMEFRAMES.filter((t) => DESKTOP_TIMEFRAMES.includes(t)).map((t) => ({ id: t, label: tfText(t), checked: t === n.timeframe })),
+                (id) => changeChart(n, { timeframe: id }),
+            ),
         );
         const preset = el('button', { type: 'button', className: 'zsc-pill', textContent: n.preset ? `Preset: ${n.preset}` : 'Preset', title: 'Chart preset' });
         preset.addEventListener('click', (ev) => {
             const names = opts.presets().map((p) => p.name);
-            const items: MenuItemDescriptor[] = [{ id: '', label: 'No preset', checked: !n.preset }, ...names.map((name, i) => ({ id: `p:${name}`, label: name, checked: name === n.preset, separatorBefore: i === 0 }))];
+            const items: MenuItemDescriptor[] = [
+                { id: '', label: 'No preset', checked: !n.preset },
+                ...names.map((name, i) => ({ id: `p:${name}`, label: name, checked: name === n.preset, separatorBefore: i === 0 })),
+            ];
             if (!names.length) items.push({ id: 'none', label: 'Save a layout preset from the top bar first', disabled: true, separatorBefore: true });
             openMenu(ev.clientX, ev.clientY, items, (id) => changeChart(n, id ? { preset: id.slice(2) } : { preset: undefined }));
         });
@@ -453,15 +551,16 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
             el('span', { className: 'zsc-title', textContent: bare(n.symbol) }),
             tf,
             preset,
-            ...(link ? [iconButton('gear', `Inputs of ${scriptName(link.strategyId)} on ${bare(n.symbol)}`, () => openLinkDialog(link.strategyId, n.id, link))] : []),
             el('span', 'zsc-push'),
             iconButton('close', `Remove ${bare(n.symbol)}`, () => removeWithRuns('chart', n.id)),
         );
-        e.foot.hidden = !link;
-        if (link) e.foot.replaceChildren(...footOf(link, state!));
+        e.foot.hidden = !links.length;
+        e.foot.replaceChildren(...links.map(footOf));
     }
 
-    function footOf(link: Link, state: LinkState): HTMLElement[] {
+    /** One linked strategy's line in a chart's footer: its state, magic number, position and P&L. */
+    function footOf(link: Link): HTMLElement {
+        const state = stateOf(link);
         const run = runFor(link);
         const badge = el('span', { className: 'zsc-badge', textContent: state === 'live' ? 'Live' : state === 'stopped' ? 'Stopped' : 'Paused' });
         badge.dataset.state = state;
@@ -484,7 +583,9 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
                 cell('P&L', positions.length ? el('b', { className: pnl >= 0 ? 'zsc-up' : 'zsc-down', textContent: money(pnl) }) : '—'),
             ),
         );
-        return out;
+        const box = el('div', 'zsc-foot-link', ...out);
+        box.style.setProperty('--zsc-color', colorOf(link.strategyId));
+        return box;
     }
 
     function renderCard(s: { id: string; x: number; y: number }): void {
@@ -502,20 +603,61 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
         box.style.left = `${s.x}px`;
         box.style.top = `${s.y}px`;
         box.style.setProperty('--zsc-color', colorOf(s.id));
-        const head = el('div', 'zsc-head', el('span', 'zsc-swatch'), el('span', { className: 'zsc-title', textContent: scriptName(s.id) }), el('span', 'zsc-push'), iconButton('close', `Remove ${scriptName(s.id)}`, () => removeWithRuns('strategy', s.id)));
+        const gear = links.length ? [iconButton('gear', `Inputs of ${scriptName(s.id)}`, (ev) => editInputs(s.id, ev))] : [];
+        const head = el(
+            'div',
+            'zsc-head',
+            el('span', 'zsc-swatch'),
+            el('span', { className: 'zsc-title', textContent: scriptName(s.id) }),
+            el('span', 'zsc-push'),
+            ...gear,
+            iconButton('close', `Remove ${scriptName(s.id)}`, () => removeWithRuns('strategy', s.id)),
+        );
         const lines: (HTMLElement | string)[] = [el('span', { textContent: script ? 'Strategy' : 'The script was deleted. Its runs keep their code.' })];
-        lines.push(el('span', { textContent: links.length ? `${links.length} chart${links.length > 1 ? 's' : ''} · ${live.length} live` : 'Not linked: drag a dot to a chart' }));
+        lines.push(
+            el('span', {
+                textContent: links.length ? `${links.length} chart${links.length > 1 ? 's' : ''} · ${live.length} live` : 'Not linked: drag a dot to a chart',
+            }),
+        );
         if (stale.length) {
-            const update = el('button', { type: 'button', className: 'zsc-link-btn', textContent: `Code changed · update ${stale.length} live run${stale.length > 1 ? 's' : ''}` });
+            const update = el('button', {
+                type: 'button',
+                className: 'zsc-link-btn',
+                textContent: `Code changed · update ${stale.length} live run${stale.length > 1 ? 's' : ''}`,
+            });
             update.addEventListener('click', () => {
                 for (const r of stale) runner?.update(r.strategy.key, { source: script!.source, name: script!.name });
             });
             lines.push(update);
         }
         disposeWithin(box);
-        box.replaceChildren(head, el('div', 'zsc-card-body', ...lines), port('strategy', s.id, 'l', STRATEGY_PORT_Y), port('strategy', s.id, 'r', STRATEGY_PORT_Y));
+        box.replaceChildren(
+            head,
+            el('div', 'zsc-card-body', ...lines),
+            port('strategy', s.id, 'l', STRATEGY_PORT_Y),
+            port('strategy', s.id, 'r', STRATEGY_PORT_Y),
+        );
         for (const p of box.querySelectorAll<HTMLElement>('.zsc-port')) p.dataset.linked = String(links.length > 0);
         movable(head, s, box);
+    }
+
+    /** The gear of a strategy card: the inputs of its one link, or a pick of the charts it runs on. */
+    function editInputs(strategyId: string, ev: MouseEvent): void {
+        const links = c().links.filter((l) => l.strategyId === strategyId);
+        if (links.length === 1) return openLinkDialog(strategyId, links[0]!.chartId, links[0]);
+        const label = (l: Link) => {
+            const n = c().charts.find((x) => x.id === l.chartId);
+            return n ? `${bare(n.symbol)} ${tfText(n.timeframe)}` : l.chartId;
+        };
+        openMenu(
+            ev.clientX,
+            ev.clientY,
+            links.map((l) => ({ id: l.id, label: label(l) })),
+            (id) => {
+                const link = links.find((l) => l.id === id);
+                if (link) openLinkDialog(strategyId, link.chartId, link);
+            },
+        );
     }
 
     // ── Wires ───────────────────────────────────────────────────────────────────────────────
@@ -524,9 +666,9 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
         const n = c().charts.find((x) => x.id === link.chartId);
         const s = c().strategies.find((x) => x.id === link.strategyId);
         if (!n || !s) return null;
-        const right = s.x + STRATEGY_W / 2 >= n.x + CHART_W / 2;
+        const right = s.x + STRATEGY_W / 2 >= n.x + chartW(n);
         return [
-            { x: right ? n.x + CHART_W : n.x, y: n.y + CHART_PORT_Y },
+            { x: n.x + chartW(n), y: n.y + CHART_PORT_Y },
             { x: right ? s.x : s.x + STRATEGY_W, y: s.y + STRATEGY_PORT_Y },
         ];
     }
@@ -576,7 +718,10 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
         e.stopPropagation();
         const from = e.currentTarget as HTMLElement;
         const box = from.parentElement!;
-        const start = { x: (parseFloat(box.style.left) || 0) + (from.dataset.side === 'r' ? box.offsetWidth : 0), y: (parseFloat(box.style.top) || 0) + parseFloat(from.style.top) };
+        const start = {
+            x: (parseFloat(box.style.left) || 0) + (from.dataset.side === 'r' ? box.offsetWidth : 0),
+            y: (parseFloat(box.style.top) || 0) + parseFloat(from.style.top),
+        };
         const valid = (p: HTMLElement): boolean =>
             p.dataset.kind !== kind && (kind === 'strategy' ? canLink(c(), id, p.dataset.id!) : canLink(c(), p.dataset.id!, id));
         stage.dataset.linking = 'true';
@@ -634,18 +779,32 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
             store.update((cv) => (cv.links = cv.links.filter((l) => l !== link)));
         };
         if (!runFor(link)) return drop();
-        modal(ctx.host, 'Unlink and stop?', [el('div', { textContent: `${scriptName(link.strategyId)} stops trading under magic ${link.magic}. Its open position stays open; close it in MetaTrader 5 if needed.` })], {
-            text: 'Unlink',
-            destructive: true,
-            run: drop,
-        });
+        modal(
+            ctx.host,
+            'Unlink and stop?',
+            [
+                el('div', {
+                    textContent: `${scriptName(link.strategyId)} stops trading under magic ${link.magic}. Its open position stays open; close it in MetaTrader 5 if needed.`,
+                }),
+            ],
+            {
+                text: 'Unlink',
+                destructive: true,
+                run: drop,
+            },
+        );
     }
 
     function removeWithRuns(kind: 'chart' | 'strategy', id: string): void {
         const drop = () => store.update((cv) => removeNode(cv, kind, id).forEach((l) => runner?.stop(l.id)));
         const live = c().links.filter((l) => (kind === 'chart' ? l.chartId : l.strategyId) === id && runFor(l));
         if (!live.length) return drop();
-        modal(ctx.host, 'Remove and stop?', [el('div', { textContent: `${live.length} live run${live.length > 1 ? 's' : ''} stop. Open positions stay open.` })], { text: 'Remove', destructive: true, run: drop });
+        modal(
+            ctx.host,
+            'Remove and stop?',
+            [el('div', { textContent: `${live.length} live run${live.length > 1 ? 's' : ''} stop. Open positions stay open.` })],
+            { text: 'Remove', destructive: true, run: drop },
+        );
     }
 
     /** A chart's new market or look; a live run on it moves with it. */
@@ -654,9 +813,11 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
             if ('preset' in patch && patch.preset === undefined) delete n.preset;
             else Object.assign(n, patch);
         });
-        const link = linkOfChart(c(), n.id);
-        const run = link && runFor(link) && runOf(c(), link);
-        if (run) runner?.start({ ...run, since: runFor(link)!.strategy.since });
+        for (const link of linksOfChart(c(), n.id)) {
+            const live = runFor(link);
+            const run = live && runOf(c(), link);
+            if (run) runner?.start({ ...run, since: live.strategy.since });
+        }
     }
 
     // ── Add things ──────────────────────────────────────────────────────────────────────────
@@ -666,54 +827,97 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
         const v = c().view;
         return { x: Math.round((r.width / 2 - v.x) / v.zoom - CHART_W / 2), y: Math.round((r.height / 2 - v.y) / v.zoom - 100) };
     };
+    /** Every node's box, to place a new one clear of them. */
+    const boxes = () => [
+        ...c().charts.map((n) => ({ x: n.x, y: n.y, w: chartW(n), h: nodeEls.get(n.id)?.el.offsetHeight ?? plotH(n) + 50 })),
+        ...c().strategies.map((x) => ({ x: x.x, y: x.y, w: STRATEGY_W, h: cardEls.get(x.id)?.offsetHeight ?? STRATEGY_H })),
+    ];
 
-    let pop: Popover | null = null;
+    /**
+     * The toolbar's floating box under `trigger`; a second press of it closes it. Not a kit
+     * popover: the page shows one of those at a time, so a select's list would close it.
+     */
+    let float: { trigger: HTMLElement; el: HTMLElement; close(): void } | null = null;
+    function openFloat(trigger: HTMLElement, width: number, build: (box: HTMLElement, close: () => void) => void): void {
+        const again = float?.trigger === trigger;
+        float?.close();
+        if (again) return;
+        const box = el('div', 'zsc-pop zsc-float');
+        box.style.width = `${width}px`;
+        const rr = root.getBoundingClientRect();
+        const tr = trigger.getBoundingClientRect();
+        box.style.left = `${Math.max(4, Math.min(tr.left - rr.left, rr.width - width - 4))}px`;
+        box.style.top = `${tr.bottom - rr.top + 4}px`;
+        const outside = (e: PointerEvent) => {
+            const t = e.target as Node;
+            if (!box.contains(t) && !trigger.contains(t)) close();
+        };
+        const key = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') close();
+        };
+        const close = () => {
+            if (float?.el !== box) return;
+            float = null;
+            document.removeEventListener('pointerdown', outside, true);
+            document.removeEventListener('keydown', key, true);
+            trigger.setAttribute('aria-expanded', 'false');
+            disposeWithin(box);
+            box.remove();
+        };
+        float = { trigger, el: box, close };
+        trigger.setAttribute('aria-expanded', 'true');
+        root.append(box);
+        build(box, close);
+        // Deferred, so the press that opened it does not count as one outside it.
+        setTimeout(() => {
+            if (float?.el !== box) return;
+            document.addEventListener('pointerdown', outside, true);
+            document.addEventListener('keydown', key, true);
+        }, 0);
+    }
     function pickSymbol(trigger: HTMLElement): void {
-        pop?.destroy();
         let tf = '60';
-        pop = new Popover({
-            trigger,
-            host: ctx.host,
-            className: 'zsc-pop',
-            sideOffset: 4,
-            onClose: () => {
-                const p = pop;
-                queueMicrotask(() => {
-                    p?.destroy();
-                    if (pop === p) pop = null;
-                });
-            },
-            content: (box) => {
-                const search = el('input', { type: 'search', placeholder: 'Search symbols…', ariaLabel: 'Search symbols' });
-                const tfSelect = createSelect({ options: TIMEFRAMES.map((t) => ({ value: t, label: tfText(t) })), value: tf, size: 'sm', list: { host: ctx.host }, onValueChange: (v) => (tf = v) });
-                const list = el('div', 'zsc-pop-list');
-                const add = (ticker: string) => {
-                    store.update((cv) => addChart(cv, ticker.includes(':') ? ticker : `mt5:${ticker}`, tf, centre()));
-                    pop?.hide();
-                };
-                const draw = () => {
-                    const q = search.value.trim().toLowerCase();
-                    const all = ctx.chart.data.symbols();
-                    const shown = (q ? all.filter((s) => s.ticker.toLowerCase().includes(q) || (s.description ?? '').toLowerCase().includes(q)) : all).slice(0, 60);
-                    list.replaceChildren(
-                        ...shown.map((s) => {
-                            const row = el('button', { type: 'button', className: 'zsc-pop-item' }, el('b', { textContent: bare(s.ticker) }), el('small', { textContent: s.description ?? '' }));
-                            row.addEventListener('click', () => add(s.ticker));
-                            return row;
-                        }),
-                    );
-                    if (!shown.length) list.append(el('div', { className: 'zsc-note', textContent: q ? 'Press Enter to add it as typed.' : 'No symbols loaded yet.' }));
-                };
-                search.addEventListener('input', draw);
-                search.addEventListener('keydown', (e) => {
-                    if (e.key === 'Enter' && search.value.trim()) add(search.value.trim());
-                });
-                box.append(styled('div', 'display:flex;gap:6px;align-items:center', search, tfSelect.el), list);
-                draw();
-                queueMicrotask(() => search.focus());
-            },
+        openFloat(trigger, 300, (box, close) => {
+            const search = el('input', { type: 'search', placeholder: 'Search symbols…', ariaLabel: 'Search symbols' });
+            const tfSelect = createSelect({
+                options: TIMEFRAMES.map((t) => ({ value: t, label: tfText(t) })),
+                value: tf,
+                size: 'sm',
+                list: { host: box },
+                onValueChange: (v) => (tf = v),
+            });
+            const list = el('div', 'zsc-pop-list');
+            const add = (ticker: string) => {
+                store.update((cv) => addChart(cv, ticker.includes(':') ? ticker : `mt5:${ticker}`, tf, clearSpot(boxes(), centre(), CHART_W, PLOT_H + 50)));
+                close();
+            };
+            const draw = () => {
+                const q = search.value.trim().toLowerCase();
+                const all = ctx.chart.data.symbols();
+                const shown = (q ? all.filter((s) => s.ticker.toLowerCase().includes(q) || (s.description ?? '').toLowerCase().includes(q)) : all).slice(0, 60);
+                list.replaceChildren(
+                    ...shown.map((s) => {
+                        const row = el(
+                            'button',
+                            { type: 'button', className: 'zsc-pop-item' },
+                            el('b', { textContent: bare(s.ticker) }),
+                            el('small', { textContent: s.description ?? '' }),
+                        );
+                        row.addEventListener('click', () => add(s.ticker));
+                        return row;
+                    }),
+                );
+                if (!shown.length)
+                    list.append(el('div', { className: 'zsc-note', textContent: q ? 'Press Enter to add it as typed.' : 'No symbols loaded yet.' }));
+            };
+            search.addEventListener('input', draw);
+            search.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && search.value.trim()) add(search.value.trim());
+            });
+            box.append(styled('div', 'display:flex;gap:6px;align-items:center', search, tfSelect.el), list);
+            draw();
+            queueMicrotask(() => search.focus());
         });
-        pop.show();
     }
 
     function pickStrategy(e: MouseEvent): void {
@@ -723,22 +927,55 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
             ? scripts.map((s) => ({ id: s.id, label: s.name || 'Untitled script', checked: on.has(s.id), disabled: on.has(s.id) }))
             : [{ id: 'none', label: 'No strategies yet: write one in the Script tab', disabled: true }];
         const r = (e.currentTarget as HTMLElement | null)?.getBoundingClientRect();
-        openMenu(r ? r.left : e.clientX, r ? r.bottom + 4 : e.clientY, items, (id) => store.update((cv) => addStrategy(cv, id, { x: centre().x + CHART_W + 80, y: centre().y })));
+        openMenu(r ? r.left : e.clientX, r ? r.bottom + 4 : e.clientY, items, (id) =>
+            store.update((cv) => addStrategy(cv, id, clearSpot(boxes(), { x: centre().x + CHART_W + 80, y: centre().y }, STRATEGY_W, STRATEGY_H))),
+        );
     }
 
     // ── Sizing fields, shared and per link ─────────────────────────────────────────────────
-    function sizingFields(value: LiveSizing, set: (next: LiveSizing) => void): HTMLElement {
+    /** `listHost`: where the size select's list opens, inside a popover so picking keeps it open. */
+    function sizingFields(value: LiveSizing, set: (next: LiveSizing) => void, listHost: HTMLElement = ctx.host): HTMLElement {
         const box = styled('div', 'display:flex;flex-direction:column;gap:8px');
         const draw = () => {
             disposeWithin(box);
-            const fromScript = createSwitch({ defaultChecked: value.fromScript, label: 'Order size from the script', onCheckedChange: (on) => change({ fromScript: on }) });
-            const rows: HTMLElement[] = [el('div', 'zb-sv-row', el('span', { textContent: 'Order size from the script' }), fromScript.el)];
+            const fromScript = createSwitch({
+                defaultChecked: value.fromScript,
+                label: 'Order size from the script',
+                onCheckedChange: (on) => change({ fromScript: on }),
+            });
+            const rows: HTMLElement[] = [el('div', 'zsc-sw-row', el('span', { textContent: 'Order size from the script' }), fromScript.el)];
             if (!value.fromScript) {
-                const size = createNumberInput({ value: value.size, min: 0, step: value.sizing === 'lots' ? 0.01 : 0.1, steppers: false, fill: true, onChange: (v) => change({ size: v }) });
-                const kind = createSelect({ options: SIZINGS, value: value.sizing, size: 'sm', fill: true, list: { host: ctx.host }, onValueChange: (v) => change({ sizing: v as Sizing }) });
-                rows.push(el('label', 'zb-sv-row', el('span', { textContent: 'Order size' }), size.el), el('label', 'zb-sv-row', el('span', { textContent: 'Size in' }), kind.el));
+                const size = createNumberInput({
+                    value: value.size,
+                    min: 0,
+                    step: value.sizing === 'lots' ? 0.01 : 0.1,
+                    steppers: false,
+                    fill: true,
+                    onChange: (v) => change({ size: v }),
+                });
+                const kind = createSelect({
+                    options: SIZINGS,
+                    value: value.sizing,
+                    size: 'sm',
+                    fill: true,
+                    list: { host: listHost },
+                    onValueChange: (v) => change({ sizing: v as Sizing }),
+                });
+                rows.push(
+                    el('label', 'zb-sv-row', el('span', { textContent: 'Order size' }), size.el),
+                    el('label', 'zb-sv-row', el('span', { textContent: 'Size in' }), kind.el),
+                );
             }
-            const pyr = createNumberInput({ value: value.pyramiding, min: 1, max: 50, step: 1, integer: true, steppers: false, fill: true, onChange: (v) => change({ pyramiding: Math.max(1, Math.min(50, Math.round(v))) }) });
+            const pyr = createNumberInput({
+                value: value.pyramiding,
+                min: 1,
+                max: 50,
+                step: 1,
+                integer: true,
+                steppers: false,
+                fill: true,
+                onChange: (v) => change({ pyramiding: Math.max(1, Math.min(50, Math.round(v))) }),
+            });
             rows.push(el('label', 'zb-sv-row', el('span', { textContent: 'Pyramiding' }), pyr.el));
             box.replaceChildren(...rows);
         };
@@ -753,35 +990,19 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
     }
 
     function editShared(trigger: HTMLElement): void {
-        pop?.destroy();
-        let shared: HTMLElement = el('div');
-        pop = new Popover({
-            trigger,
-            host: ctx.host,
-            className: 'zsc-pop',
-            sideOffset: 4,
-            onClose: () => {
-                const p = pop;
-                queueMicrotask(() => {
-                    disposeWithin(shared);
-                    p?.destroy();
-                    if (pop === p) pop = null;
-                });
-            },
-            content: (box) => {
-                shared = box;
-                box.style.width = '320px';
-                box.append(
-                    el('div', 'zsc-h', el('span', { textContent: 'Shared settings' })),
-                    sizingFields({ ...c().shared }, (next) => {
+        openFloat(trigger, 300, (box) =>
+            box.append(
+                el('div', 'zsc-h', el('span', { textContent: 'Shared settings' })),
+                sizingFields(
+                    { ...c().shared },
+                    (next) => {
                         store.update((cv) => (cv.shared = next));
                         for (const link of c().links) if (!link.sizing && runFor(link)) runner?.update(link.id, { sizing: next });
-                    }),
-                    el('div', { className: 'zsc-note', textContent: 'Every link uses these unless it has its own. A change sizes the next signal; open positions keep their size. Pyramiding above 1 needs ZentraAlgo 1.1.' }),
-                );
-            },
-        });
-        pop.show();
+                    },
+                    box,
+                ),
+            ),
+        );
     }
 
     // ── The link dialog: first link, and the gear ──────────────────────────────────────────
@@ -802,7 +1023,16 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
         const drawFields = () => {
             disposeWithin(fields);
             const rows = valueFields(ctx.host, schema, values, (k, v) => (values[k] = v));
-            fields.replaceChildren(...(rows.length ? rows : [el('div', { className: 'zsc-note', textContent: schema.length ? 'This strategy has no inputs this form edits.' : 'Reading the inputs…' })]));
+            fields.replaceChildren(
+                ...(rows.length
+                    ? rows
+                    : [
+                          el('div', {
+                              className: 'zsc-note',
+                              textContent: schema.length ? 'This strategy has no inputs this form edits.' : 'Reading the inputs…',
+                          }),
+                      ]),
+            );
         };
         drawFields();
         schemaOf(script.source)
@@ -811,7 +1041,9 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
                 drawFields();
                 if (!s.length) fields.replaceChildren(el('div', { className: 'zsc-note', textContent: 'This strategy has no inputs.' }));
             })
-            .catch((err: unknown) => fields.replaceChildren(el('div', { className: 'zsc-err', textContent: err instanceof Error ? err.message : String(err) })));
+            .catch((err: unknown) =>
+                fields.replaceChildren(el('div', { className: 'zsc-err', textContent: err instanceof Error ? err.message : String(err) })),
+            );
 
         const others = c().links.filter((l) => l.strategyId === strategyId && l !== link);
         const presets = listPresets(strategyId);
@@ -829,11 +1061,18 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
             size: 'sm',
             list: { host: ctx.host },
             onValueChange: (v) => {
-                values = v.startsWith('p:') ? { ...(presets.find((p) => `p:${p.id}` === v)?.inputs ?? {}) } : v.startsWith('l:') ? { ...(others.find((l) => `l:${l.id}` === v)?.inputs ?? {}) } : {};
+                values = v.startsWith('p:')
+                    ? { ...(presets.find((p) => `p:${p.id}` === v)?.inputs ?? {}) }
+                    : v.startsWith('l:')
+                      ? { ...(others.find((l) => `l:${l.id}` === v)?.inputs ?? {}) }
+                      : {};
                 drawFields();
             },
         });
-        form.append(el('div', 'zsc-h', el('span', { textContent: 'Inputs' }), styled('span', 'display:flex;align-items:center;gap:6px', 'Start from', startFrom.el)), fields);
+        form.append(
+            el('div', 'zsc-h', el('span', { textContent: 'Inputs' }), styled('span', 'display:flex;align-items:center;gap:6px', 'Start from', startFrom.el)),
+            fields,
+        );
 
         const sizeBox = el('div', {});
         const drawSize = () => {
@@ -842,7 +1081,12 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
             sizeBox.replaceChildren(
                 sizing
                     ? sizingFields(sizing, (next) => (sizing = next))
-                    : el('div', { className: 'zsc-note', textContent: shared.fromScript ? `Shared: the script's own size, pyramiding ${shared.pyramiding}.` : `Shared: ${shared.size} ${SIZINGS.find((s) => s.value === shared.sizing)?.label ?? ''}, pyramiding ${shared.pyramiding}.` }),
+                    : el('div', {
+                          className: 'zsc-note',
+                          textContent: shared.fromScript
+                              ? `Shared: the script's own size, pyramiding ${shared.pyramiding}.`
+                              : `Shared: ${shared.size} ${SIZINGS.find((s) => s.value === shared.sizing)?.label ?? ''}, pyramiding ${shared.pyramiding}.`,
+                      }),
             );
         };
         const sizeToggle = createToggleGroup({
@@ -893,7 +1137,17 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
                 if (runFor(link)) runner?.update(link.id, { inputs: values, sizing: effectiveSizing(c(), link) });
             } else {
                 if (!canLink(c(), strategyId, chartId)) return dialog?.hide();
-                const next: Link = { id: newId('l'), strategyId, chartId, magic: freeMagic(c(), runner?.list().map((r) => r.strategy.magic)), inputs: values, sizing };
+                const next: Link = {
+                    id: newId('l'),
+                    strategyId,
+                    chartId,
+                    magic: freeMagic(
+                        c(),
+                        runner?.list().map((r) => r.strategy.magic),
+                    ),
+                    inputs: values,
+                    sizing,
+                };
                 store.update((cv) => cv.links.push(next));
                 const run = live && runOf(c(), next);
                 if (run) runner?.start(run);
@@ -907,7 +1161,10 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
             content: (box) => box.append(form),
             footer: (foot) => {
                 foot.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;';
-                foot.append(createButton({ text: 'Cancel', variant: 'ghost', onClick: () => dialog?.hide() }).el, createButton({ text: link ? 'Apply' : 'Link', onClick: confirm }).el);
+                foot.append(
+                    createButton({ text: 'Cancel', variant: 'ghost', onClick: () => dialog?.hide() }).el,
+                    createButton({ text: link ? 'Apply' : 'Link', onClick: confirm }).el,
+                );
             },
             onOpenChange: (open) => {
                 if (!open) queueMicrotask(() => dialog?.destroy());
@@ -918,16 +1175,17 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
 
     // ── Charts: built only while the canvas shows ──────────────────────────────────────────
     let visible = false;
+    /** The code a link's chart draws: the live run's, else the saved script's. */
+    const sourceOf = (link: Link): string => runFor(link)?.strategy.source ?? scriptStore.get(link.strategyId)?.source ?? '';
     const sigOf = (n: ChartNode): string => {
-        const link = linkOfChart(c(), n.id);
-        const source = link ? (runFor(link)?.strategy.source ?? scriptStore.get(link.strategyId)?.source ?? '') : '';
-        return JSON.stringify([n.symbol, n.timeframe, n.preset ?? '', link?.strategyId ?? '', source, link?.inputs ?? {}]);
+        const links = linksOfChart(c(), n.id).map((l) => [l.strategyId, sourceOf(l), l.inputs]);
+        return JSON.stringify([n.symbol, n.timeframe, n.preset ?? '', links]);
     };
     function buildChart(n: ChartNode, e: ChartEl): void {
         e.ws?.destroy();
         e.ws = undefined;
         e.plot.replaceChildren();
-        const host = styled('div', `width:${CHART_W - 2}px;height:${PLOT_H}px`);
+        const host = el('div');
         host.dataset.chartOnly = '';
         e.plot.append(host);
         const ws = new VelaWorkspace(host, {
@@ -937,6 +1195,10 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
             timeframe: n.timeframe,
             // A line reads at node size where candles turn to noise.
             priceStyle: 'line',
+            // A preview, not a tab: none of the app's side panels mount inside it.
+            sidePanels: false,
+            // Price and signals only: no drawing tools, whatever a preset or the chart's width brings.
+            drawings: false,
             live: true,
             autofocus: false,
             bottombar: false,
@@ -948,9 +1210,17 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
             for (const chart of next.charts ?? []) Object.assign(chart, { timeframe: n.timeframe, priceStyle: 'line' });
             ws.applyState(next as never);
         }
-        const link = linkOfChart(c(), n.id);
-        const source = link && (runFor(link)?.strategy.source ?? scriptStore.get(link.strategyId)?.source);
-        if (link && source) ws.context().addIndicator({ id: scriptIndicatorId(link.strategyId), name: scriptName(link.strategyId), script: source, language: SCRIPT_LANGUAGE, inputs: link.inputs });
+        for (const link of linksOfChart(c(), n.id)) {
+            const source = sourceOf(link);
+            if (source)
+                ws.context().addIndicator({
+                    id: scriptIndicatorId(link.strategyId),
+                    name: scriptName(link.strategyId),
+                    script: source,
+                    language: SCRIPT_LANGUAGE,
+                    inputs: link.inputs,
+                });
+        }
         e.ws = ws;
         e.sig = sigOf(n);
     }
@@ -1006,14 +1276,19 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
         dot.dataset.on = String(!!runner?.connected);
         conn.textContent = !runner ? 'Live trading runs in the main window' : runner.connected ? 'ZentraAlgo connected' : 'ZentraAlgo not connected';
         const account = feed.snapshot?.account;
-        counts.textContent = [account ? `${account.mode === 'real' ? 'Real' : 'Demo'} ${account.login}` : '', `${n('live')} live · ${n('paused')} paused${n('stopped') ? ` · ${n('stopped')} stopped` : ''}`].filter(Boolean).join(' · ');
+        counts.textContent = [
+            account ? `${account.mode === 'real' ? 'Real' : 'Demo'} ${account.login}` : '',
+            `${n('live')} live · ${n('paused')} paused${n('stopped') ? ` · ${n('stopped')} stopped` : ''}`,
+        ]
+            .filter(Boolean)
+            .join(' · ');
         pauseAll.setDisabled(!n('live'));
     }
     function renderFeeds(): void {
         for (const n of c().charts) {
-            const link = linkOfChart(c(), n.id);
+            const links = linksOfChart(c(), n.id);
             const e = nodeEls.get(n.id);
-            if (link && e) e.foot.replaceChildren(...footOf(link, stateOf(link)));
+            if (links.length && e) e.foot.replaceChildren(...links.map(footOf));
         }
         renderStatus();
     }
@@ -1034,7 +1309,7 @@ function mountCanvas(ctx: WidgetContext, body: HTMLElement, header: { setMaximiz
             seen.disconnect();
             clearTimeout(saveTimer);
             for (const e of nodeEls.values()) e.ws?.destroy();
-            pop?.destroy();
+            float?.close();
             menu.destroy();
             disposeWithin(root);
         },

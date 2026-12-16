@@ -1,4 +1,5 @@
 import { registerSettingsSection } from '../../src/plugin';
+import { createBacktestRunner } from '../algo/backtest-runner';
 import type { SpecLookup } from '../indicators/script/engine';
 import { createScriptRunner } from '../indicators/script/engine';
 import { readJson, writeJson } from '../lib/storage';
@@ -16,7 +17,7 @@ import { uiTools } from './tools-ui';
 import type { AgentTool, ToolEnv } from './types';
 
 /** Every tool an agent may call. None trades; keep it that way (test/desktop-agent-tools.test.ts pins the list). */
-export const AGENT_TOOLS: readonly AgentTool[] = [...readTools, ...uiTools, ...scriptTools, ...createBacktestTools(createScriptRunner()), ...perfTools];
+export const AGENT_TOOLS: readonly AgentTool[] = [...readTools, ...uiTools, ...scriptTools, ...createBacktestTools(createScriptRunner(), createBacktestRunner()), ...perfTools];
 
 const ENABLED_KEY = 'zentra.agents.enabled';
 

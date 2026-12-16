@@ -1,4 +1,5 @@
-import type { InputValue, OHLCV } from '../../src/plugin';
+import { servedSymbol } from '../indicators/symbol-alias';
+import type { InputSchema, InputValue, OHLCV } from '../../src/plugin';
 import type { DataControl } from '../../src/core/DataControl';
 import { timeframeToMs } from '../../src/data/timeframe';
 import { fallbackSpec, type createScriptRunner, type SpecLookup } from '../indicators/script/engine';
@@ -40,9 +41,26 @@ export interface BacktestOptions {
     name?: string;
 }
 
-/** Load the bars (warm-up included), run the script and trade its target over `from`..`to`. */
-export async function backtestStrategy(o: BacktestOptions): Promise<{ result: BacktestResult; props: StrategyProps; report: BacktestReport; bars: number; first: number }> {
-    const { symbol, timeframe: tf, from, to } = o;
+export interface LoadedBars {
+    /** The bars from the warm-up start to `to`. */
+    loaded: OHLCV[];
+    /** How many of them fall in `from`..`to`. */
+    traded: number;
+    comparisons?: ComparisonBars;
+    /** The symbol as this account names it, which may differ from the one asked for. */
+    symbol: string;
+}
+
+/**
+ * Load a strategy's bars (warm-up included) and the other symbols it compares against.
+ * `inputsOf` reads the script's input list; it runs only for a script that calls symbolBars().
+ */
+export async function loadStrategyBars(
+    o: Pick<BacktestOptions, 'source' | 'data' | 'symbol' | 'timeframe' | 'from' | 'to' | 'inputs' | 'cache'>,
+    inputsOf: () => Promise<readonly InputSchema[]>,
+): Promise<LoadedBars> {
+    const { timeframe: tf, from, to } = o;
+    const symbol = servedSymbol(o.data, o.symbol) ?? o.symbol;
     const resolved = o.data.resolve(symbol);
     const provider = resolved && o.data.providerInstance(resolved.provider);
     if (!resolved || !provider) throw new Error(`No data provider serves ${symbol}.`);
@@ -58,21 +76,26 @@ export async function backtestStrategy(o: BacktestOptions): Promise<{ result: Ba
     const traded = loaded.filter((b) => b.time >= from).length;
     if (!traded) throw new Error(`No ${symbol} bars between ${shortDate(from)} and ${shortDate(to)}.`);
     // Only a script that calls symbolBars() reads other symbols: the rest skip reading the inputs first.
-    const keys = /\bsymbolBars\b/.test(o.source) ? comparisonKeys((await o.runner.run(o.source, [], {}, true)).inputs, o.inputs) : [];
-    let comparisons: ComparisonBars | undefined;
-    if (keys.length) {
-        const cmpKey = keys.join(',');
-        if (cached.comparisons?.key !== cmpKey) {
-            const fetch = async (sym: string): Promise<OHLCV[]> => {
-                const r = o.data.resolve(sym);
-                const p = r && o.data.providerInstance(r.provider);
-                if (!r || !p) throw new Error(`No data provider serves ${sym}.`);
-                return (await p.getBars(r.ticker, tf, { from: from - WARM_UP_BARS * step, to })).filter((b) => b.time <= to);
-            };
-            cached.comparisons = { key: cmpKey, bars: await loadComparisons(keys, symbol, fetch) };
-        }
-        comparisons = cached.comparisons.bars;
+    const keys = /\bsymbolBars\b/.test(o.source) ? comparisonKeys(await inputsOf(), o.inputs) : [];
+    if (!keys.length) return { loaded, traded, symbol };
+    const cmpKey = keys.join(',');
+    if (cached.comparisons?.key !== cmpKey) {
+        const fetch = async (sym: string): Promise<OHLCV[]> => {
+            const served = servedSymbol(o.data, sym);
+            const r = served ? o.data.resolve(served) : null;
+            const p = r && o.data.providerInstance(r.provider);
+            if (!r || !p) throw new Error(`No data provider serves ${sym}.`);
+            return (await p.getBars(r.ticker, tf, { from: from - WARM_UP_BARS * step, to })).filter((b) => b.time <= to);
+        };
+        cached.comparisons = { key: cmpKey, bars: await loadComparisons(keys, symbol, fetch) };
     }
+    return { loaded, traded, comparisons: cached.comparisons.bars, symbol };
+}
+
+/** Load the bars (warm-up included), run the script and trade its target over `from`..`to`. */
+export async function backtestStrategy(o: BacktestOptions): Promise<{ result: BacktestResult; props: StrategyProps; report: BacktestReport; bars: number; first: number }> {
+    const { from } = o;
+    const { loaded, traded, comparisons, symbol } = await loadStrategyBars(o, async () => (await o.runner.run(o.source, [], {}, true)).inputs);
     const out = await o.runner.run(o.source, loaded, o.inputs, false, comparisons);
     if (!out.target || !out.strategy) throw new Error(`${o.name || 'This script'} is not a strategy: it never calls target().`);
     const spec = (await o.specOf?.(symbol).catch(() => undefined)) ?? fallbackSpec(symbol, loaded);

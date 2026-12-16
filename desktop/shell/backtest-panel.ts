@@ -64,6 +64,7 @@ import {
     type SweepFilterState,
 } from '../algo/sweep-filter';
 import { fallbackSpec, type SpecLookup } from '../indicators/script/engine';
+import { servedSymbol } from '../indicators/symbol-alias';
 import { comparisonKeys, comparisonTag, loadComparisons } from '../indicators/script/comparison';
 import type { JournalTrade } from '../journal/model';
 import { STYLE as JOURNAL_STYLE, card, pct, price, ratio, signed, toneClass } from '../journal/ui';
@@ -3260,9 +3261,10 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
             const loadBarsFor = async (symbol: string, tf: string, from: number, to: number): Promise<OHLCV[]> => {
                 const target = chart;
                 if (!target) throw new Error('No chart is active.');
-                const resolved = target.data.resolve(symbol);
+                const served = servedSymbol(target.data, symbol);
+                const resolved = served ? target.data.resolve(served) : null;
                 const provider = resolved && target.data.providerInstance(resolved.provider);
-                if (!resolved || !provider) throw new Error(`No data provider serves ${displaySymbol(symbol)}.`);
+                if (!resolved || !provider) throw new Error(`${displaySymbol(symbol)} is not on this account. Pick its symbol under Markets.`);
                 const step = timeframeToMs(tf) || 60_000;
                 const key = `${symbol}|${tf}|${isoDay(from)}|${isoDay(to)}`;
                 const cached = barsCache.get(key);
@@ -3608,7 +3610,13 @@ export function registerBacktestPanel(specOf?: SpecLookup): void {
                     syncStatus();
                     return;
                 }
-                const syms = targetSymbols();
+                // Symbols saved on another account run as this account names them, and the list keeps the new names.
+                const syms = targetSymbols().map((s) => servedSymbol(target.data, s) ?? s);
+                if (settings.symbols.length && syms.some((s, i) => s !== settings.symbols[i])) {
+                    settings.symbols = [...new Set(syms)];
+                    save();
+                    renderMarket();
+                }
                 const tfs = targetTimeframes();
                 if (!syms.length || !tfs.length) {
                     syncStatus();

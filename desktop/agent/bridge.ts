@@ -48,7 +48,7 @@ const MAX_MS = 600_000;
 
 /** Same budget as the Rust side, so a hung tool cannot hold the queue past the caller's own timeout. */
 function budgetMs(name: string, args: Record<string, unknown>): number {
-    if (name === 'backtest') return MAX_MS;
+    if (name === 'backtest' || name === 'backtest_sweep') return MAX_MS;
     const extra = name === 'perf_sample' && typeof args.durationMs === 'number' ? args.durationMs : 0;
     return Math.min(30_000 + Math.max(0, extra), MAX_MS);
 }

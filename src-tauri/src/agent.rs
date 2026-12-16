@@ -62,7 +62,7 @@ pub fn call_timeout(method: &str, params: &Value) -> Duration {
         return DEFAULT_TIMEOUT;
     }
     match params["name"].as_str() {
-        Some("backtest") => BACKTEST_TIMEOUT,
+        Some("backtest" | "backtest_sweep") => BACKTEST_TIMEOUT,
         Some("perf_sample") => {
             let ms = params["arguments"]["durationMs"].as_u64().unwrap_or(0);
             (DEFAULT_TIMEOUT + Duration::from_millis(ms)).min(MAX_TIMEOUT)
@@ -630,6 +630,7 @@ mod tests {
         assert_eq!(call_timeout("tools/list", &Value::Null), Duration::from_secs(30));
         assert_eq!(t(call("perf_sample", json!({"durationMs": 5000}))), Duration::from_secs(35));
         assert_eq!(t(call("backtest", json!({}))), Duration::from_secs(600));
+        assert_eq!(t(call("backtest_sweep", json!({}))), Duration::from_secs(600));
         assert_eq!(t(call("perf_sample", json!({"durationMs": 10_000_000}))), Duration::from_secs(600));
     }
 

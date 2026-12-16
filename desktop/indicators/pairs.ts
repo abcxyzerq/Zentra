@@ -7,6 +7,8 @@ const PAIRS: ReadonlyArray<readonly [string, string]> = [
     ['US100', 'US500'],
     ['US500', 'US100'],
     ['US30', 'SP500'],
+    ['USTEC', 'US500'],
+    ['SPX500', 'US100'],
     ['XAUUSD', 'XAGUSD'],
     ['XAGUSD', 'XAUUSD'],
     ['EURUSD', 'GBPUSD'],
