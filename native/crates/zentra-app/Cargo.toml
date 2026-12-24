@@ -1,0 +1,31 @@
+[package]
+name = "zentra-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "zentra-native"
+path = "src/main.rs"
+
+[dependencies]
+# The text engine's own font reader: advance widths of a variable font per weight.
+skrifa = "0.37"
+zentra-backend = { path = "../zentra-backend" }
+zentra-core = { path = "../zentra-core" }
+zentra-chart = { path = "../zentra-chart" }
+zentra-drawings = { path = "../zentra-drawings" }
+zentra-workspace = { path = "../zentra-workspace" }
+zentra-indicators = { path = "../zentra-indicators" }
+zentra-trading = { path = "../zentra-trading" }
+zentra-journal = { path = "../zentra-journal" }
+zentra-algo = { path = "../zentra-algo" }
+zentra-script = { path = "../zentra-script" }
+iced = { workspace = true, features = ["advanced"] }
+iced_winit = { version = "0.14", default-features = false }
+tokio.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+getrandom.workspace = true
+png = "0.17"

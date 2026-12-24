@@ -1,0 +1,7 @@
+
+# Fill sounds without a licence to redistribute: only on the owner's computer.
+/crates/zentra-app/assets/sounds/
+
+# Indicators of the owner's computer alone, with their tests.
+/crates/zentra-indicators/src/local/
+/crates/zentra-indicators/tests/local/

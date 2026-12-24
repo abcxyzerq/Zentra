@@ -1,0 +1,57 @@
+# Bat
+
+## Style dialog 423 218 360 216 hidden-below 1
+17 | 13 | 298x22 | div | Bat |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+150 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 95 | 96x16 | span | Line |  |  |  | 
+121 | 89 | 64x28 | button | Line |  |  |  | rgba(0, 0, 0, 0)
+17 | 131 | 96x16 | span | Fill |  |  |  | 
+121 | 126 | 26x26 | button | Fill |  |  |  | rgba(0, 0, 0, 0)
+13 | 176 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 183 | 52x15 | span | Template |  |  |  | 
+230 | 175 | 67x30 | button | Cancel |  |  |  | 
+304 | 175 | 43x30 | button | OK |  |  |  | 
+
+## Coordinates dialog 423 218 360 344 hidden-below 1
+17 | 13 | 298x22 | div | Bat |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+150 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 97 | 34x16 | span | A |  |  |  | 
+59 | 88 | 120x34 | spinbutton:text | Point A price | =1.08589 | checked=false |  | 
+187 | 98 | 156x15 | span | Wed 16 Dec '26 23:00 |  |  |  | 
+17 | 137 | 34x16 | span | B |  |  |  | 
+59 | 128 | 120x34 | spinbutton:text | Point B price | =1.09701 | checked=false |  | 
+187 | 138 | 156x15 | span | Thu 17 Dec '26 23:00 |  |  |  | 
+17 | 177 | 34x16 | span | C |  |  |  | 
+59 | 168 | 120x34 | spinbutton:text | Point C price | =1.08922 | checked=false |  | 
+187 | 178 | 156x15 | span | Fri 18 Dec '26 21:00 |  |  |  | 
+17 | 217 | 34x16 | span | D |  |  |  | 
+59 | 208 | 120x34 | spinbutton:text | Point D price | =1.09849 | checked=false |  | 
+187 | 218 | 156x15 | span | Sat 19 Dec '26 19:00 |  |  |  | 
+17 | 257 | 34x16 | span | E |  |  |  | 
+59 | 248 | 120x34 | spinbutton:text | Point E price | =1.09071 | checked=false |  | 
+187 | 258 | 156x15 | span | Sun 20 Dec '26 17:00 |  |  |  | 
+13 | 304 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 311 | 52x15 | span | Template |  |  |  | 
+230 | 303 | 67x30 | button | Cancel |  |  |  | 
+304 | 303 | 43x30 | button | OK |  |  |  | 
+
+## Visibility dialog 423 218 360 180 hidden-below 1
+17 | 13 | 298x22 | div | Bat |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+150 | 48 | 54x30 | tab | Visibility |  |  |  | 
+18 | 89 | 80x28 | button | All |  |  |  | 
+98 | 89 | 81x28 | button | Intraday |  |  |  | 
+180 | 89 | 81x28 | button | 1H and up |  |  |  | 
+261 | 89 | 81x28 | button | Custom |  |  |  | 
+13 | 140 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 147 | 52x15 | span | Template |  |  |  | 
+230 | 139 | 67x30 | button | Cancel |  |  |  | 
+304 | 139 | 43x30 | button | OK |  |  |  | 

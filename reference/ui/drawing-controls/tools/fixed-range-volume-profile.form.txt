@@ -1,0 +1,96 @@
+# Fixed Range Volume Profile
+
+## Inputs dialog 301 116 360 264 hidden-below 1
+17 | 13 | 298x22 | div | Fixed Range Volume Profile |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 39x30 | tab | Inputs |  |  |  | 
+68 | 48 | 32x30 | tab | Style |  |  |  | 
+112 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+201 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 97 | 96x16 | span | Row size |  |  |  | 
+121 | 88 | 100x34 | spinbutton:text | Row size | =24 | checked=false |  | 
+17 | 137 | 96x16 | span | Volume |  |  |  | 
+121 | 128 | 222x34 | button |  |  |  |  | rgba(0, 0, 0, 0)
+130 | 137 | 186x17 | span | Up/Down |  |  |  | 
+17 | 177 | 96x16 | span | Value area % |  |  |  | 
+121 | 168 | 100x34 | spinbutton:text | Value area % | =70 | checked=false |  | 
+13 | 224 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 231 | 52x15 | span | Template |  |  |  | 
+230 | 223 | 67x30 | button | Cancel |  |  |  | 
+304 | 223 | 43x30 | button | OK |  |  |  | 
+
+## Style dialog 301 116 360 584 hidden-below 1
+17 | 13 | 298x22 | div | Fixed Range Volume Profile |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 39x30 | tab | Inputs |  |  |  | 
+68 | 48 | 32x30 | tab | Style |  |  |  | 
+112 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+201 | 48 | 54x30 | tab | Visibility |  |  |  | 
+27 | 103 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+45 | 95 | 298x16 | span | Volume profile |  |  |  | 
+17 | 133 | 96x16 | span | Width % |  |  |  | 
+121 | 124 | 100x34 | spinbutton:text | Width % | =30 | checked=false |  | 
+17 | 173 | 96x16 | span | Placement |  |  |  | 
+121 | 164 | 222x34 | button |  |  |  |  | rgba(0, 0, 0, 0)
+130 | 173 | 186x17 | span | Left |  |  |  | 
+17 | 211 | 96x16 | span | Up/Down |  |  |  | 
+121 | 206 | 26x26 | button | Up Volume |  |  |  | rgba(0, 0, 0, 0)
+155 | 206 | 26x26 | button | Down Volume |  |  |  | rgba(0, 0, 0, 0)
+17 | 247 | 96x16 | span | Value area |  |  |  | 
+121 | 242 | 26x26 | button | Value Area Up |  |  |  | rgba(0, 0, 0, 0)
+155 | 242 | 26x26 | button | Value Area Down |  |  |  | rgba(0, 0, 0, 0)
+27 | 291 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+45 | 283 | 298x16 | span | Values |  |  |  | 
+27 | 327 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+45 | 319 | 226x16 | span | POC |  |  |  | 
+279 | 313 | 64x28 | button | POC |  |  |  | rgba(0, 0, 0, 0)
+27 | 363 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+45 | 355 | 226x16 | span | VAH |  |  |  | 
+279 | 349 | 64x28 | button | VAH |  |  |  | rgba(0, 0, 0, 0)
+27 | 399 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+45 | 391 | 226x16 | span | VAL |  |  |  | 
+279 | 385 | 64x28 | button | VAL |  |  |  | rgba(0, 0, 0, 0)
+27 | 435 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+45 | 427 | 226x16 | span | Developing POC |  |  |  | 
+279 | 421 | 64x28 | button | Developing POC |  |  |  | rgba(0, 0, 0, 0)
+27 | 471 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+45 | 463 | 226x16 | span | Developing VA |  |  |  | 
+279 | 457 | 64x28 | button | Developing VA |  |  |  | rgba(0, 0, 0, 0)
+27 | 507 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+45 | 499 | 298x16 | span | Labels on price scale |  |  |  | 
+13 | 544 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 551 | 52x15 | span | Template |  |  |  | 
+230 | 543 | 67x30 | button | Cancel |  |  |  | 
+304 | 543 | 43x30 | button | OK |  |  |  | 
+
+## Coordinates dialog 301 116 360 216 hidden-below 1
+17 | 13 | 298x22 | div | Fixed Range Volume Profile |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 39x30 | tab | Inputs |  |  |  | 
+68 | 48 | 32x30 | tab | Style |  |  |  | 
+112 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+201 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 95 | 34x16 | span | A |  |  |  | 
+187 | 96 | 156x15 | span | Wed 16 Dec '26 23:00 |  |  |  | 
+17 | 131 | 34x16 | span | B |  |  |  | 
+187 | 132 | 156x15 | span | Thu 17 Dec '26 23:00 |  |  |  | 
+13 | 176 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 183 | 52x15 | span | Template |  |  |  | 
+230 | 175 | 67x30 | button | Cancel |  |  |  | 
+304 | 175 | 43x30 | button | OK |  |  |  | 
+
+## Visibility dialog 301 116 360 180 hidden-below 1
+17 | 13 | 298x22 | div | Fixed Range Volume Profile |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 39x30 | tab | Inputs |  |  |  | 
+68 | 48 | 32x30 | tab | Style |  |  |  | 
+112 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+201 | 48 | 54x30 | tab | Visibility |  |  |  | 
+18 | 89 | 80x28 | button | All |  |  |  | 
+98 | 89 | 81x28 | button | Intraday |  |  |  | 
+180 | 89 | 81x28 | button | 1H and up |  |  |  | 
+261 | 89 | 81x28 | button | Custom |  |  |  | 
+13 | 140 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 147 | 52x15 | span | Template |  |  |  | 
+230 | 139 | 67x30 | button | Cancel |  |  |  | 
+304 | 139 | 43x30 | button | OK |  |  |  | 

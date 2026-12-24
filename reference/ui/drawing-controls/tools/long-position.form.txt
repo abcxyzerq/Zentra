@@ -1,0 +1,96 @@
+# Long Position
+
+## Inputs dialog 256 477 360 411 hidden-below 273
+17 | 13 | 298x22 | div | Long Position |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 39x30 | tab | Inputs |  |  |  | 
+68 | 48 | 32x30 | tab | Style |  |  |  | 
+112 | 48 | 27x30 | tab | Text |  |  |  | 
+152 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 88 | 327x26 | div | Levels |  |  |  | 
+17 | 139 | 105x17 | span | Entry price |  |  |  | 
+138 | 130 | 100x34 | spinbutton:text |  | =1.08589 | checked=false |  | 
+17 | 189 | 105x17 | span | Take profit |  |  |  | 
+138 | 180 | 100x34 | spinbutton:text |  | =1.08889 | checked=false |  | 
+17 | 239 | 105x17 | span | Take profit ticks |  |  |  | 
+138 | 230 | 100x34 | spinbutton:text |  | =300 | checked=false |  | 
+17 | 289 | 105x17 | span | Stop loss |  |  |  | 
+138 | 280 | 100x34 | spinbutton:text |  | =1.08289 | checked=false |  | 
+17 | 339 | 105x17 | span | Stop loss ticks |  |  |  | 
+138 | 330 | 100x34 | spinbutton:text |  | =300 | checked=false |  | 
+17 | 380 | 327x42 | div | Sizing |  |  |  | 
+17 | 447 | 105x17 | span | Account size |  |  |  | 
+138 | 438 | 100x34 | spinbutton:text |  | =1000 | checked=false |  | 
+17 | 497 | 105x17 | span | Lot size |  |  |  | 
+138 | 488 | 100x34 | spinbutton:text |  | =1 | checked=false |  | 
+17 | 547 | 105x17 | span | Risk |  |  |  | 
+138 | 538 | 100x34 | spinbutton:text |  | =25 | checked=false |  | 
+244 | 538 | 100x34 | button |  |  |  |  | rgba(0, 0, 0, 0)
+253 | 547 | 64x17 | span | % |  |  |  | 
+17 | 597 | 105x17 | span | Qty precision |  |  |  | 
+138 | 588 | 100x34 | button |  |  |  |  | rgba(0, 0, 0, 0)
+147 | 597 | 64x17 | span | Default |  |  |  | 
+13 | 371 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 378 | 52x15 | span | Template |  |  |  | 
+230 | 370 | 67x30 | button | Cancel |  |  |  | 
+304 | 370 | 43x30 | button | OK |  |  |  | 
+
+## Style dialog 256 477 360 411 hidden-below 6
+17 | 13 | 298x22 | div | Long Position |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 39x30 | tab | Inputs |  |  |  | 
+68 | 48 | 32x30 | tab | Style |  |  |  | 
+112 | 48 | 27x30 | tab | Text |  |  |  | 
+152 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 97 | 96x16 | span | Text |  |  |  | 
+121 | 92 | 26x26 | button | Text color |  |  |  | rgba(0, 0, 0, 0)
+155 | 88 | 188x34 | button |  |  |  |  | rgba(0, 0, 0, 0)
+164 | 97 | 152x17 | span | Normal |  |  |  | 
+17 | 151 | 96x16 | span | Stats |  |  |  | 
+121 | 143 | 222x32 | button | Stats |  |  |  | rgba(0, 0, 0, 0)
+134 | 151 | 182x16 | span | All |  |  |  | 
+27 | 196 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+45 | 188 | 298x16 | span | Compact stats mode |  |  |  | 
+27 | 232 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+45 | 224 | 298x16 | span | Always show stats |  |  |  | 
+27 | 268 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+45 | 260 | 298x16 | span | Price labels |  |  |  | 
+17 | 296 | 96x16 | span | Profit zone |  |  |  | 
+121 | 291 | 26x26 | button | Profit zone |  |  |  | rgba(0, 0, 0, 0)
+17 | 332 | 96x16 | span | Loss zone |  |  |  | 
+121 | 327 | 26x26 | button | Loss zone |  |  |  | rgba(0, 0, 0, 0)
+13 | 371 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 378 | 52x15 | span | Template |  |  |  | 
+230 | 370 | 67x30 | button | Cancel |  |  |  | 
+304 | 370 | 43x30 | button | OK |  |  |  | 
+
+## Text dialog 256 477 360 184 hidden-below 1
+17 | 13 | 298x22 | div | Long Position |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 39x30 | tab | Inputs |  |  |  | 
+68 | 48 | 32x30 | tab | Style |  |  |  | 
+112 | 48 | 27x30 | tab | Text |  |  |  | 
+152 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 92 | 26x26 | button | Text color |  |  |  | rgba(0, 0, 0, 0)
+51 | 88 | 292x34 | button |  |  |  |  | rgba(0, 0, 0, 0)
+60 | 97 | 256x17 | span | Normal |  |  |  | 
+13 | 144 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 151 | 52x15 | span | Template |  |  |  | 
+230 | 143 | 67x30 | button | Cancel |  |  |  | 
+304 | 143 | 43x30 | button | OK |  |  |  | 
+
+## Visibility dialog 256 477 360 180 hidden-below 1
+17 | 13 | 298x22 | div | Long Position |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 39x30 | tab | Inputs |  |  |  | 
+68 | 48 | 32x30 | tab | Style |  |  |  | 
+112 | 48 | 27x30 | tab | Text |  |  |  | 
+152 | 48 | 54x30 | tab | Visibility |  |  |  | 
+18 | 89 | 80x28 | button | All |  |  |  | 
+98 | 89 | 81x28 | button | Intraday |  |  |  | 
+180 | 89 | 81x28 | button | 1H and up |  |  |  | 
+261 | 89 | 81x28 | button | Custom |  |  |  | 
+13 | 140 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 147 | 52x15 | span | Template |  |  |  | 
+230 | 139 | 67x30 | button | Cancel |  |  |  | 
+304 | 139 | 43x30 | button | OK |  |  |  | 

@@ -1,0 +1,5723 @@
+[
+ {
+  "id": "sma",
+  "title": "Simple Moving Average",
+  "short": "SMA",
+  "overlay": true,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 20,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the SMA averages."
+   },
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price the SMA averages."
+   },
+   {
+    "key": "offset",
+    "title": "Offset",
+    "type": "int",
+    "default": 0,
+    "min": -500,
+    "max": 500,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Moves the line sideways by this many bars; above zero is to the right."
+   },
+   {
+    "key": "color",
+    "title": "Color",
+    "type": "color",
+    "default": "#5b9cf6",
+    "group": "Style"
+   }
+  ]
+ },
+ {
+  "id": "ema",
+  "title": "Exponential Moving Average",
+  "short": "EMA",
+  "overlay": true,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 20,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the EMA covers."
+   },
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price the EMA averages."
+   },
+   {
+    "key": "offset",
+    "title": "Offset",
+    "type": "int",
+    "default": 0,
+    "min": -500,
+    "max": 500,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Moves the line sideways by this many bars; above zero is to the right."
+   },
+   {
+    "key": "color",
+    "title": "Color",
+    "type": "color",
+    "default": "#5b9cf6",
+    "group": "Style"
+   }
+  ]
+ },
+ {
+  "id": "moving-average",
+  "title": "Moving Average",
+  "short": "MA",
+  "overlay": true,
+  "inputs": [
+   {
+    "key": "maType",
+    "title": "MA 1 Type",
+    "type": "string",
+    "default": "SMA",
+    "options": [
+     "SMA",
+     "EMA",
+     "WMA",
+     "RMA (SMMA)",
+     "HMA",
+     "ALMA",
+     "VWMA",
+     "DEMA",
+     "TEMA",
+     "KAMA",
+     "LSMA",
+     "McGinley",
+     "Hamming"
+    ],
+    "group": "Settings",
+    "hint": "How the first average is worked out."
+   },
+   {
+    "key": "length",
+    "title": "MA 1 Length",
+    "type": "int",
+    "default": 20,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the first average covers."
+   },
+   {
+    "key": "source",
+    "title": "MA 1 Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price the first average uses."
+   },
+   {
+    "key": "showMa2",
+    "title": "Show MA 2",
+    "type": "bool",
+    "default": false,
+    "group": "Settings",
+    "hint": "Adds a second average to the chart."
+   },
+   {
+    "key": "ma2Type",
+    "title": "MA 2 Type",
+    "type": "string",
+    "default": "SMA",
+    "options": [
+     "SMA",
+     "EMA",
+     "WMA",
+     "RMA (SMMA)",
+     "HMA",
+     "ALMA",
+     "VWMA",
+     "DEMA",
+     "TEMA",
+     "KAMA",
+     "LSMA",
+     "McGinley",
+     "Hamming"
+    ],
+    "group": "Settings",
+    "hint": "How the second average is worked out."
+   },
+   {
+    "key": "ma2Length",
+    "title": "MA 2 Length",
+    "type": "int",
+    "default": 50,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the second average covers."
+   },
+   {
+    "key": "ma2Source",
+    "title": "MA 2 Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price the second average uses."
+   },
+   {
+    "key": "almaOffset",
+    "title": "ALMA Offset",
+    "type": "float",
+    "default": 0.85,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Settings",
+    "hint": "For ALMA. Close to 1 follows price tightly; close to 0 gives a calmer line."
+   },
+   {
+    "key": "almaSigma",
+    "title": "ALMA Sigma",
+    "type": "float",
+    "default": 6,
+    "min": 0.1,
+    "max": 100,
+    "step": 0.5,
+    "group": "Settings",
+    "hint": "For ALMA. A higher number spreads the weights wider and calms the line."
+   },
+   {
+    "key": "lsmaOffset",
+    "title": "LSMA Offset",
+    "type": "int",
+    "default": 0,
+    "min": 0,
+    "max": 500,
+    "step": 1,
+    "group": "Settings",
+    "hint": "For LSMA. How many bars back the fitted line is read."
+   },
+   {
+    "key": "offset",
+    "title": "Offset",
+    "type": "int",
+    "default": 0,
+    "min": -500,
+    "max": 500,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Moves the line sideways by this many bars; above zero is to the right."
+   },
+   {
+    "key": "color",
+    "title": "MA 1",
+    "type": "color",
+    "default": "#5b9cf6",
+    "group": "Style",
+    "hint": "Color of the first average."
+   },
+   {
+    "key": "ma2Color",
+    "title": "MA 2",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Color of the second average."
+   }
+  ]
+ },
+ {
+  "id": "rma",
+  "title": "Smoothed Moving Average",
+  "short": "RMA",
+  "overlay": true,
+  "inputs": [
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price to smooth. The close is the usual pick."
+   },
+   {
+    "key": "length",
+    "title": "RMA Length",
+    "type": "int",
+    "default": 14,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Smoothing length N. Each bar adds 1/N of the new price to the line, so it moves about as slowly as an EMA of 2N − 1 bars."
+   },
+   {
+    "key": "trendColor",
+    "title": "Color by Slope",
+    "type": "bool",
+    "default": true,
+    "group": "Style",
+    "hint": "Uses the bullish color when the line goes up and the bearish color when it goes down. Off, the line stays neutral."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style"
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style"
+   },
+   {
+    "key": "neutralColor",
+    "title": "Neutral",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style"
+   },
+   {
+    "key": "lineWidth",
+    "title": "Line Width",
+    "type": "int",
+    "default": 2,
+    "min": 1,
+    "max": 5,
+    "step": 1,
+    "group": "Style",
+    "hint": "Line thickness in pixels."
+   }
+  ]
+ },
+ {
+  "id": "zlema",
+  "title": "Zero-Lag Exponential Moving Average",
+  "short": "ZLEMA",
+  "overlay": true,
+  "inputs": [
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price to smooth once its delay has been offset."
+   },
+   {
+    "key": "length",
+    "title": "ZLEMA Length",
+    "type": "int",
+    "default": 21,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Length of the EMA. It also decides how far the price is pushed ahead, about half this length, to make up for the delay."
+   },
+   {
+    "key": "trendColor",
+    "title": "Color by Slope",
+    "type": "bool",
+    "default": true,
+    "group": "Style",
+    "hint": "Uses the bullish color when the line goes up and the bearish color when it goes down. Off, the line stays neutral."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style"
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style"
+   },
+   {
+    "key": "neutralColor",
+    "title": "Neutral",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style"
+   },
+   {
+    "key": "lineWidth",
+    "title": "Line Width",
+    "type": "int",
+    "default": 2,
+    "min": 1,
+    "max": 5,
+    "step": 1,
+    "group": "Style",
+    "hint": "Line thickness in pixels."
+   }
+  ]
+ },
+ {
+  "id": "vidya",
+  "title": "Variable Index Dynamic Average",
+  "short": "VIDYA",
+  "overlay": true,
+  "inputs": [
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price to smooth. The close is the usual pick."
+   },
+   {
+    "key": "length",
+    "title": "VIDYA Length",
+    "type": "int",
+    "default": 12,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Speed of the average before it adapts, given as an EMA length."
+   },
+   {
+    "key": "scaler",
+    "title": "Speed Control",
+    "type": "string",
+    "default": "Momentum (|CMO|)",
+    "options": [
+     "Momentum (|CMO|)",
+     "Volatility (StDev Ratio)"
+    ],
+    "group": "Settings",
+    "hint": "What speeds the average up or slows it down: the strength of momentum, or recent volatility against its longer norm."
+   },
+   {
+    "key": "scalerLength",
+    "title": "Speed Control Length",
+    "type": "int",
+    "default": 9,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the speed control looks at."
+   },
+   {
+    "key": "refLength",
+    "title": "Volatility Norm Length",
+    "type": "int",
+    "default": 30,
+    "min": 2,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "For Volatility. How many bars the longer norm covers."
+   },
+   {
+    "key": "flatThreshold",
+    "title": "Flat Threshold",
+    "type": "float",
+    "default": 0.05,
+    "min": 0,
+    "max": 10,
+    "step": 0.01,
+    "group": "Trend Colors",
+    "hint": "How little the line may move in one bar, as a part of the ATR, and still count as flat."
+   },
+   {
+    "key": "atrLength",
+    "title": "Slope ATR Length",
+    "type": "int",
+    "default": 14,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Trend Colors",
+    "hint": "Length of the ATR that the flat threshold is measured in."
+   },
+   {
+    "key": "trendColor",
+    "title": "Color by Trend",
+    "type": "bool",
+    "default": true,
+    "group": "Style",
+    "hint": "Colors the line by its direction: bullish going up, bearish going down, flat when it hardly moves."
+   },
+   {
+    "key": "adaptiveGradient",
+    "title": "Fade with Momentum",
+    "type": "bool",
+    "default": true,
+    "group": "Style",
+    "hint": "Lets the color fade as momentum weakens."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style"
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style"
+   },
+   {
+    "key": "flatColor",
+    "title": "Flat",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style"
+   },
+   {
+    "key": "neutralColor",
+    "title": "Neutral",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style"
+   },
+   {
+    "key": "lineWidth",
+    "title": "Line Width",
+    "type": "int",
+    "default": 2,
+    "min": 1,
+    "max": 5,
+    "step": 1,
+    "group": "Style",
+    "hint": "Line thickness in pixels."
+   }
+  ]
+ },
+ {
+  "id": "ma-envelope",
+  "title": "Moving Average Envelope",
+  "short": "MA Env",
+  "overlay": true,
+  "inputs": [
+   {
+    "key": "maType",
+    "title": "MA Type",
+    "type": "string",
+    "default": "SMA",
+    "options": [
+     "SMA",
+     "EMA",
+     "WMA",
+     "RMA (SMMA)",
+     "HMA",
+     "VWMA"
+    ],
+    "group": "Settings",
+    "hint": "Which average runs through the middle."
+   },
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 20,
+    "min": 2,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the middle average covers."
+   },
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price the middle average uses."
+   },
+   {
+    "key": "percent",
+    "title": "Percent",
+    "type": "float",
+    "default": 2.5,
+    "min": 0,
+    "max": 50,
+    "step": 0.1,
+    "group": "Settings",
+    "hint": "How far each band sits from the middle, in percent of the middle value."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "For the lower band, and for the middle line when price is over it."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "For the upper band, and for the middle line when price is under it."
+   },
+   {
+    "key": "basisColor",
+    "title": "Basis",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "For the middle line when price is right on it."
+   }
+  ]
+ },
+ {
+  "id": "lsma",
+  "title": "Least Squares Moving Average",
+  "short": "LSMA",
+  "overlay": true,
+  "inputs": [
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price the line is fitted through."
+   },
+   {
+    "key": "length",
+    "title": "LSMA Length",
+    "type": "int",
+    "default": 25,
+    "min": 2,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars each fit covers. The line turns sooner than an SMA of the same length but can overshoot after a sharp move."
+   },
+   {
+    "key": "offset",
+    "title": "Regression Offset",
+    "type": "int",
+    "default": 0,
+    "min": 0,
+    "max": 500,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars back the fitted line is read. Zero reads its newest point; more is smoother and later."
+   },
+   {
+    "key": "trendColor",
+    "title": "Color by Slope",
+    "type": "bool",
+    "default": true,
+    "group": "Style",
+    "hint": "Uses the bullish color when the line goes up and the bearish color when it goes down. Off, the line stays neutral."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style"
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style"
+   },
+   {
+    "key": "neutralColor",
+    "title": "Neutral",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style"
+   },
+   {
+    "key": "lineWidth",
+    "title": "Line Width",
+    "type": "int",
+    "default": 2,
+    "min": 1,
+    "max": 5,
+    "step": 1,
+    "group": "Style",
+    "hint": "Line thickness in pixels."
+   }
+  ]
+ },
+ {
+  "id": "linear-regression-slope",
+  "title": "Linear Regression Slope",
+  "short": "LRS",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 100,
+    "min": 2,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars each fit covers."
+   },
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price the line is fitted through."
+   },
+   {
+    "key": "bullColor",
+    "title": "Rising",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when the fitted line points up."
+   },
+   {
+    "key": "bearColor",
+    "title": "Falling",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when the fitted line points down."
+   },
+   {
+    "key": "lineColor",
+    "title": "Slope Line",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Used when the fitted line is level."
+   }
+  ]
+ },
+ {
+  "id": "bollinger-bands",
+  "title": "Bollinger Bands",
+  "short": "BB",
+  "overlay": true,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 20,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the middle line and the deviation cover."
+   },
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price the bands are built from."
+   },
+   {
+    "key": "mult",
+    "title": "Multiplier",
+    "type": "float",
+    "default": 2,
+    "min": 0,
+    "max": 50,
+    "step": 0.1,
+    "group": "Settings",
+    "hint": "Distance of the bands from the middle, in standard deviations."
+   },
+   {
+    "key": "basisColor",
+    "title": "Basis",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Color of the middle line."
+   },
+   {
+    "key": "color",
+    "title": "Bands",
+    "type": "color",
+    "default": "#5b9cf6",
+    "group": "Style",
+    "hint": "Color of the two outer bands."
+   },
+   {
+    "key": "fillColor",
+    "title": "Fill",
+    "type": "color",
+    "default": "#5b9cf614",
+    "group": "Style",
+    "hint": "Background between the two outer bands."
+   }
+  ]
+ },
+ {
+  "id": "percent-b",
+  "title": "Bollinger Bands %B",
+  "short": "%B",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 20,
+    "min": 2,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Bars in the bands' middle line and in their deviation."
+   },
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price behind the bands."
+   },
+   {
+    "key": "mult",
+    "title": "Multiplier",
+    "type": "float",
+    "default": 2,
+    "min": 0.001,
+    "max": 50,
+    "step": 0.25,
+    "group": "Settings",
+    "hint": "Distance of the bands from their middle, in standard deviations."
+   },
+   {
+    "key": "overbought",
+    "title": "Overbought",
+    "type": "float",
+    "default": 1,
+    "min": -10,
+    "max": 10,
+    "step": 0.05,
+    "group": "Thresholds",
+    "hint": "Where overbought starts. At 1 the price is on the upper band."
+   },
+   {
+    "key": "oversold",
+    "title": "Oversold",
+    "type": "float",
+    "default": 0,
+    "min": -10,
+    "max": 10,
+    "step": 0.05,
+    "group": "Thresholds",
+    "hint": "Where oversold starts. At 0 the price is on the lower band."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when price is in the top half of the bands."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when price is in the bottom half of the bands."
+   },
+   {
+    "key": "gradientFill",
+    "title": "Shading",
+    "type": "bool",
+    "default": true,
+    "group": "Style",
+    "hint": "Shades from the 0.5 line toward %B, stronger the farther it goes."
+   },
+   {
+    "key": "levelsColor",
+    "title": "Levels Color",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the threshold lines and the middle line."
+   }
+  ]
+ },
+ {
+  "id": "bandwidth",
+  "title": "Bollinger Bands Width",
+  "short": "BandWidth",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 20,
+    "min": 2,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Bars in the bands' middle line and in their deviation."
+   },
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price behind the bands."
+   },
+   {
+    "key": "mult",
+    "title": "Multiplier",
+    "type": "float",
+    "default": 2,
+    "min": 0.001,
+    "max": 50,
+    "step": 0.25,
+    "group": "Settings",
+    "hint": "Distance of the bands from their middle, in standard deviations."
+   },
+   {
+    "key": "lookback",
+    "title": "Squeeze and Bulge Length",
+    "type": "int",
+    "default": 125,
+    "min": 2,
+    "max": 5000,
+    "step": 1,
+    "group": "Squeeze and Bulge",
+    "hint": "How far back to look for the narrowest and widest bands."
+   },
+   {
+    "key": "showSqueeze",
+    "title": "Mark the Squeeze",
+    "type": "bool",
+    "default": true,
+    "group": "Squeeze and Bulge",
+    "hint": "Marks the narrowest the bands have been in that period. It says volatility is low, not which way price will go."
+   },
+   {
+    "key": "showBulge",
+    "title": "Mark the Bulge",
+    "type": "bool",
+    "default": true,
+    "group": "Squeeze and Bulge",
+    "hint": "Marks the widest the bands have been in that period, which seldom lasts."
+   },
+   {
+    "key": "color",
+    "title": "BandWidth",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the width line, except where it touches the squeeze or bulge level."
+   },
+   {
+    "key": "gradientFill",
+    "title": "Shading",
+    "type": "bool",
+    "default": true,
+    "group": "Style",
+    "hint": "Shades from zero up to the width line."
+   },
+   {
+    "key": "squeezeColor",
+    "title": "Squeeze Level",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Color of the squeeze level."
+   },
+   {
+    "key": "bulgeColor",
+    "title": "Bulge Level",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Color of the bulge level."
+   }
+  ]
+ },
+ {
+  "id": "keltner-channels",
+  "title": "Keltner Channels",
+  "short": "KC",
+  "overlay": true,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "EMA Length",
+    "type": "int",
+    "default": 20,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the middle EMA covers."
+   },
+   {
+    "key": "atrLength",
+    "title": "ATR Length",
+    "type": "int",
+    "default": 10,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the ATR covers."
+   },
+   {
+    "key": "mult",
+    "title": "Multiplier",
+    "type": "float",
+    "default": 2,
+    "min": 0,
+    "max": 50,
+    "step": 0.1,
+    "group": "Settings",
+    "hint": "Distance of each band from the middle, in ATRs."
+   },
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price the middle line uses."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "For the lower band, and for the middle line when price is over it."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "For the upper band, and for the middle line when price is under it."
+   },
+   {
+    "key": "basisColor",
+    "title": "Basis Color",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "For the middle line when price is right on it."
+   }
+  ]
+ },
+ {
+  "id": "donchian-channels",
+  "title": "Donchian Channels",
+  "short": "DC",
+  "overlay": true,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 20,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars back to take the highest high and the lowest low."
+   },
+   {
+    "key": "upperColor",
+    "title": "Upper",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Color of the top line."
+   },
+   {
+    "key": "middleColor",
+    "title": "Middle",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the middle line."
+   },
+   {
+    "key": "lowerColor",
+    "title": "Lower",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Color of the bottom line."
+   },
+   {
+    "key": "fillColor",
+    "title": "Fill",
+    "type": "color",
+    "default": "#787b8614",
+    "group": "Style",
+    "hint": "Background between the top and bottom lines."
+   }
+  ]
+ },
+ {
+  "id": "chandelier-exit",
+  "title": "Chandelier Exit",
+  "short": "CE",
+  "overlay": true,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 22,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars both the price extremes and the ATR cover."
+   },
+   {
+    "key": "mult",
+    "title": "ATR Multiplier",
+    "type": "float",
+    "default": 3,
+    "min": 0,
+    "max": 50,
+    "step": 0.1,
+    "group": "Settings",
+    "hint": "Distance of each stop from the price extreme, in ATRs."
+   },
+   {
+    "key": "ratchet",
+    "title": "One-Way Stops",
+    "type": "bool",
+    "default": false,
+    "group": "Settings",
+    "hint": "A long stop can only go up and a short stop only down, until a close beyond the stop starts it again."
+   },
+   {
+    "key": "longColor",
+    "title": "Long Stop",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Color of the stop for longs."
+   },
+   {
+    "key": "shortColor",
+    "title": "Short Stop",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Color of the stop for shorts."
+   }
+  ]
+ },
+ {
+  "id": "chande-kroll-stop",
+  "title": "Chande Kroll Stop",
+  "short": "CKS",
+  "overlay": true,
+  "inputs": [
+   {
+    "key": "p",
+    "title": "ATR Length (P)",
+    "type": "int",
+    "default": 10,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the ATR and the price extremes cover in the first step."
+   },
+   {
+    "key": "x",
+    "title": "ATR Multiplier (X)",
+    "type": "float",
+    "default": 1,
+    "min": 0,
+    "max": 50,
+    "step": 0.1,
+    "group": "Settings",
+    "hint": "Distance of the first stops from the price extremes, in ATRs."
+   },
+   {
+    "key": "q",
+    "title": "Stop Length (Q)",
+    "type": "int",
+    "default": 9,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars of first stops the final stops are taken from."
+   },
+   {
+    "key": "shortColor",
+    "title": "Short Stop",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Color of the stop for shorts."
+   },
+   {
+    "key": "longColor",
+    "title": "Long Stop",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Color of the stop for longs."
+   }
+  ]
+ },
+ {
+  "id": "supertrend",
+  "title": "SuperTrend",
+  "short": "SuperTrend",
+  "overlay": true,
+  "inputs": [
+   {
+    "key": "atrLength",
+    "title": "ATR Length",
+    "type": "int",
+    "default": 10,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the ATR covers."
+   },
+   {
+    "key": "mult",
+    "title": "Factor",
+    "type": "float",
+    "default": 3,
+    "min": 0,
+    "max": 50,
+    "step": 0.1,
+    "group": "Settings",
+    "hint": "Distance of the stop from the middle of the bar, in ATRs."
+   },
+   {
+    "key": "upColor",
+    "title": "Uptrend Color",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used in an uptrend."
+   },
+   {
+    "key": "downColor",
+    "title": "Downtrend Color",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used in a downtrend."
+   }
+  ]
+ },
+ {
+  "id": "williams-alligator",
+  "title": "Williams Alligator",
+  "short": "Alligator",
+  "overlay": true,
+  "inputs": [
+   {
+    "key": "jawLength",
+    "title": "Jaw Length",
+    "type": "int",
+    "default": 13,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the jaw averages. Usually 13."
+   },
+   {
+    "key": "teethLength",
+    "title": "Teeth Length",
+    "type": "int",
+    "default": 8,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the teeth average. Usually 8."
+   },
+   {
+    "key": "lipsLength",
+    "title": "Lips Length",
+    "type": "int",
+    "default": 5,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the lips average. Usually 5."
+   },
+   {
+    "key": "jawOffset",
+    "title": "Jaw Offset",
+    "type": "int",
+    "default": 8,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How far ahead the jaw is drawn, in bars. Usually 8."
+   },
+   {
+    "key": "teethOffset",
+    "title": "Teeth Offset",
+    "type": "int",
+    "default": 5,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How far ahead the teeth are drawn, in bars. Usually 5."
+   },
+   {
+    "key": "lipsOffset",
+    "title": "Lips Offset",
+    "type": "int",
+    "default": 3,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How far ahead the lips are drawn, in bars. Usually 3."
+   },
+   {
+    "key": "jawColor",
+    "title": "Jaw",
+    "type": "color",
+    "default": "#ab47bc",
+    "group": "Style",
+    "hint": "Jaw color."
+   },
+   {
+    "key": "teethColor",
+    "title": "Teeth",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Teeth color."
+   },
+   {
+    "key": "lipsColor",
+    "title": "Lips",
+    "type": "color",
+    "default": "#ffd700",
+    "group": "Style",
+    "hint": "Lips color."
+   }
+  ]
+ },
+ {
+  "id": "gator-oscillator",
+  "title": "Gator Oscillator",
+  "short": "Gator Oscillator",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "HL2",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Lines",
+    "hint": "The price all three lines average. The middle of the bar is the usual pick."
+   },
+   {
+    "key": "maType",
+    "title": "Smoothing",
+    "type": "string",
+    "default": "SMMA (Wilder)",
+    "options": [
+     "SMMA (Wilder)",
+     "SMA",
+     "EMA"
+    ],
+    "group": "Lines",
+    "hint": "Which average draws the jaw, teeth and lips."
+   },
+   {
+    "key": "jawLength",
+    "title": "Jaw Length",
+    "type": "int",
+    "default": 13,
+    "min": 1,
+    "max": 500,
+    "step": 1,
+    "group": "Lines",
+    "hint": "How many bars the jaw averages."
+   },
+   {
+    "key": "jawOffset",
+    "title": "Jaw Offset",
+    "type": "int",
+    "default": 8,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Lines",
+    "hint": "How far ahead the jaw sits, in bars. The top columns show the gap between jaw and teeth."
+   },
+   {
+    "key": "teethLength",
+    "title": "Teeth Length",
+    "type": "int",
+    "default": 8,
+    "min": 1,
+    "max": 500,
+    "step": 1,
+    "group": "Lines",
+    "hint": "How many bars the teeth average."
+   },
+   {
+    "key": "teethOffset",
+    "title": "Teeth Offset",
+    "type": "int",
+    "default": 5,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Lines",
+    "hint": "How far ahead the teeth sit, in bars. Both sets of columns use them."
+   },
+   {
+    "key": "lipsLength",
+    "title": "Lips Length",
+    "type": "int",
+    "default": 5,
+    "min": 1,
+    "max": 500,
+    "step": 1,
+    "group": "Lines",
+    "hint": "How many bars the lips average."
+   },
+   {
+    "key": "lipsOffset",
+    "title": "Lips Offset",
+    "type": "int",
+    "default": 3,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Lines",
+    "hint": "How far ahead the lips sit, in bars. The bottom columns show the gap between teeth and lips."
+   },
+   {
+    "key": "growColor",
+    "title": "Expanding",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when the gap is wider than one bar earlier."
+   },
+   {
+    "key": "shrinkColor",
+    "title": "Contracting",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when the gap is narrower than one bar earlier. It does not tell the direction of the trend."
+   },
+   {
+    "key": "zeroColor",
+    "title": "Zero Line",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the line between the two sets of columns."
+   }
+  ]
+ },
+ {
+  "id": "rsi",
+  "title": "Relative Strength Index",
+  "short": "RSI",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 14,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars of gains and losses the RSI weighs."
+   },
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price the RSI reads."
+   },
+   {
+    "key": "overbought",
+    "title": "Overbought",
+    "type": "float",
+    "default": 70,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Overbought starts here."
+   },
+   {
+    "key": "oversold",
+    "title": "Oversold",
+    "type": "float",
+    "default": 30,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Oversold starts here."
+   },
+   {
+    "key": "color",
+    "title": "RSI",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the RSI halfway up. It shifts to the overbought or oversold color as the line gets closer to it."
+   },
+   {
+    "key": "oversoldColor",
+    "title": "Oversold",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used for the line and the shading in the oversold zone."
+   },
+   {
+    "key": "overboughtColor",
+    "title": "Overbought",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used for the line and the shading in the overbought zone."
+   },
+   {
+    "key": "levelsColor",
+    "title": "Levels",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the three level lines."
+   },
+   {
+    "key": "fillColor",
+    "title": "Band Fill",
+    "type": "color",
+    "default": "#787b861a",
+    "group": "Style",
+    "hint": "Background between the two thresholds."
+   }
+  ]
+ },
+ {
+  "id": "stochastic",
+  "title": "Stochastic",
+  "short": "Stoch",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "kLength",
+    "title": "%K Length",
+    "type": "int",
+    "default": 14,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars back to take the highest high and the lowest low."
+   },
+   {
+    "key": "kSmoothing",
+    "title": "%K Smoothing",
+    "type": "int",
+    "default": 3,
+    "min": 1,
+    "max": 500,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How much %K is smoothed: 1 for the fast version, 3 for the slow one."
+   },
+   {
+    "key": "dLength",
+    "title": "%D Smoothing",
+    "type": "int",
+    "default": 3,
+    "min": 1,
+    "max": 500,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many %K values the %D line averages."
+   },
+   {
+    "key": "overbought",
+    "title": "Overbought Level",
+    "type": "float",
+    "default": 80,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Overbought starts here."
+   },
+   {
+    "key": "oversold",
+    "title": "Oversold Level",
+    "type": "float",
+    "default": 20,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Oversold starts here."
+   },
+   {
+    "key": "kColor",
+    "title": "%K",
+    "type": "color",
+    "default": "#5b9cf6",
+    "group": "Style",
+    "hint": "Color of %K."
+   },
+   {
+    "key": "dColor",
+    "title": "%D",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Color of %D."
+   },
+   {
+    "key": "fillColor",
+    "title": "Band Fill",
+    "type": "color",
+    "default": "#5b9cf61a",
+    "group": "Style",
+    "hint": "Background between the two thresholds."
+   }
+  ]
+ },
+ {
+  "id": "stochastic-rsi",
+  "title": "Stochastic RSI",
+  "short": "Stoch RSI",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "source",
+    "title": "RSI Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price behind the RSI."
+   },
+   {
+    "key": "rsiLength",
+    "title": "RSI Length",
+    "type": "int",
+    "default": 14,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the RSI covers."
+   },
+   {
+    "key": "stochLength",
+    "title": "Stochastic Length",
+    "type": "int",
+    "default": 14,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many RSI values the range is taken from."
+   },
+   {
+    "key": "kSmoothing",
+    "title": "%K Smoothing",
+    "type": "int",
+    "default": 3,
+    "min": 1,
+    "max": 500,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many values the %K line averages."
+   },
+   {
+    "key": "dLength",
+    "title": "%D Smoothing",
+    "type": "int",
+    "default": 3,
+    "min": 1,
+    "max": 500,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many %K values the %D line averages."
+   },
+   {
+    "key": "overbought",
+    "title": "Overbought Level",
+    "type": "float",
+    "default": 80,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Overbought starts here."
+   },
+   {
+    "key": "oversold",
+    "title": "Oversold Level",
+    "type": "float",
+    "default": 20,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Oversold starts here."
+   },
+   {
+    "key": "kColor",
+    "title": "%K Color",
+    "type": "color",
+    "default": "#5b9cf6",
+    "group": "Style",
+    "hint": "Color of %K."
+   },
+   {
+    "key": "dColor",
+    "title": "%D Color",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Color of %D."
+   },
+   {
+    "key": "fillColor",
+    "title": "Zone Fill",
+    "type": "color",
+    "default": "#5b9cf61a",
+    "group": "Style",
+    "hint": "Background between the two thresholds."
+   }
+  ]
+ },
+ {
+  "id": "macd",
+  "title": "MACD",
+  "short": "MACD",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "fastLength",
+    "title": "Fast Length",
+    "type": "int",
+    "default": 12,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the quick EMA covers."
+   },
+   {
+    "key": "slowLength",
+    "title": "Slow Length",
+    "type": "int",
+    "default": 26,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the slow EMA covers."
+   },
+   {
+    "key": "signalLength",
+    "title": "Signal Smoothing",
+    "type": "int",
+    "default": 9,
+    "min": 1,
+    "max": 500,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many MACD values the signal line averages."
+   },
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price both EMAs use."
+   },
+   {
+    "key": "color",
+    "title": "MACD Line",
+    "type": "color",
+    "default": "#5b9cf6",
+    "group": "Style",
+    "hint": "Color of the MACD."
+   },
+   {
+    "key": "signalColor",
+    "title": "Signal Line",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Color of the signal."
+   },
+   {
+    "key": "growAboveColor",
+    "title": "Above Zero, Rising",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Above zero and getting taller."
+   },
+   {
+    "key": "fallAboveColor",
+    "title": "Above Zero, Falling",
+    "type": "color",
+    "default": "#08998180",
+    "group": "Style",
+    "hint": "Above zero and getting shorter."
+   },
+   {
+    "key": "growBelowColor",
+    "title": "Below Zero, Rising",
+    "type": "color",
+    "default": "#f2364580",
+    "group": "Style",
+    "hint": "Below zero and getting shorter."
+   },
+   {
+    "key": "fallBelowColor",
+    "title": "Below Zero, Falling",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Below zero and getting longer."
+   }
+  ]
+ },
+ {
+  "id": "ppo",
+  "title": "Percentage Price Oscillator",
+  "short": "PPO",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price both averages use."
+   },
+   {
+    "key": "fastLength",
+    "title": "Fast Length",
+    "type": "int",
+    "default": 12,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the quick average covers."
+   },
+   {
+    "key": "slowLength",
+    "title": "Slow Length",
+    "type": "int",
+    "default": 26,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the slow average covers. The result is a percentage of it."
+   },
+   {
+    "key": "maType",
+    "title": "Average Type",
+    "type": "string",
+    "default": "EMA",
+    "options": [
+     "EMA",
+     "SMA"
+    ],
+    "group": "Settings",
+    "hint": "Which average is used for both the quick and the slow line."
+   },
+   {
+    "key": "signalLength",
+    "title": "Signal Smoothing",
+    "type": "int",
+    "default": 9,
+    "min": 1,
+    "max": 500,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many PPO values the signal line averages."
+   },
+   {
+    "key": "signalType",
+    "title": "Signal Type",
+    "type": "string",
+    "default": "EMA",
+    "options": [
+     "EMA",
+     "SMA"
+    ],
+    "group": "Settings",
+    "hint": "Which average draws the signal line."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when the PPO is positive."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when the PPO is negative."
+   },
+   {
+    "key": "signalColor",
+    "title": "Signal Line",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Color of the signal."
+   },
+   {
+    "key": "showHistogram",
+    "title": "Show Histogram",
+    "type": "bool",
+    "default": true,
+    "group": "Style",
+    "hint": "Shows the gap between the PPO and its signal as columns, bright when the gap widens and pale when it closes."
+   },
+   {
+    "key": "gradientFill",
+    "title": "Shading",
+    "type": "bool",
+    "default": true,
+    "group": "Style",
+    "hint": "Shades from zero to the PPO."
+   }
+  ]
+ },
+ {
+  "id": "awesome-oscillator",
+  "title": "Awesome Oscillator",
+  "short": "AO",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "risingColor",
+    "title": "Rising",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when the value went up from the bar before."
+   },
+   {
+    "key": "fallingColor",
+    "title": "Falling",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when the value did not go up from the bar before."
+   },
+   {
+    "key": "zeroColor",
+    "title": "Zero Line",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the line at zero."
+   }
+  ]
+ },
+ {
+  "id": "commodity-channel-index",
+  "title": "Commodity Channel Index",
+  "short": "CCI",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 20,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the average and the usual distance from it cover."
+   },
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "HLC3",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price the CCI reads. The mean of high, low and close is the usual pick."
+   },
+   {
+    "key": "upper",
+    "title": "Upper Level",
+    "type": "float",
+    "default": 100,
+    "min": -1000,
+    "max": 1000,
+    "step": 10,
+    "group": "Settings",
+    "hint": "Where overbought starts. Usually 100."
+   },
+   {
+    "key": "lower",
+    "title": "Lower Level",
+    "type": "float",
+    "default": -100,
+    "min": -1000,
+    "max": 1000,
+    "step": 10,
+    "group": "Settings",
+    "hint": "Where oversold starts. Usually −100."
+   },
+   {
+    "key": "color",
+    "title": "CCI Line",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the CCI."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when the CCI is positive."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when the CCI is negative."
+   },
+   {
+    "key": "levelsColor",
+    "title": "Levels",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the three level lines."
+   }
+  ]
+ },
+ {
+  "id": "williams-percent-r",
+  "title": "Williams %R",
+  "short": "%R",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 14,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the range covers. Usually 14."
+   },
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price placed inside the range. The close is the usual pick."
+   },
+   {
+    "key": "overbought",
+    "title": "Overbought Level",
+    "type": "float",
+    "default": -20,
+    "min": -100,
+    "max": 0,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Overbought starts here."
+   },
+   {
+    "key": "oversold",
+    "title": "Oversold Level",
+    "type": "float",
+    "default": -80,
+    "min": -100,
+    "max": 0,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Oversold starts here."
+   },
+   {
+    "key": "color",
+    "title": "%R Line",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of %R in the middle. It shifts to the color of a threshold as the line gets closer to it."
+   },
+   {
+    "key": "overboughtColor",
+    "title": "Overbought",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used for the line and the shading in the overbought zone."
+   },
+   {
+    "key": "oversoldColor",
+    "title": "Oversold",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used for the line and the shading in the oversold zone."
+   }
+  ]
+ },
+ {
+  "id": "chande-momentum-oscillator",
+  "title": "Chande Momentum Oscillator",
+  "short": "CMO",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 9,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars of rises and falls are added up."
+   },
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price whose changes are added up."
+   },
+   {
+    "key": "overbought",
+    "title": "Overbought Level",
+    "type": "float",
+    "default": 50,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Overbought starts here."
+   },
+   {
+    "key": "oversold",
+    "title": "Oversold Level",
+    "type": "float",
+    "default": -50,
+    "min": -100,
+    "max": 0,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Oversold starts here."
+   },
+   {
+    "key": "color",
+    "title": "CMO Line",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the CMO."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "For positive momentum and the oversold zone."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "For negative momentum and the overbought zone."
+   },
+   {
+    "key": "levelsColor",
+    "title": "Levels",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the three level lines."
+   }
+  ]
+ },
+ {
+  "id": "connors-rsi",
+  "title": "Connors RSI",
+  "short": "CRSI",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "rsiLength",
+    "title": "RSI Length",
+    "type": "int",
+    "default": 3,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "RSI length for the close."
+   },
+   {
+    "key": "streakLength",
+    "title": "Streak RSI Length",
+    "type": "int",
+    "default": 2,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "RSI length for the run of closes in one direction."
+   },
+   {
+    "key": "rankLength",
+    "title": "Percent Rank Length",
+    "type": "int",
+    "default": 100,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the latest one-bar change is ranked against."
+   },
+   {
+    "key": "overbought",
+    "title": "Overbought Level",
+    "type": "float",
+    "default": 90,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Overbought starts here."
+   },
+   {
+    "key": "oversold",
+    "title": "Oversold Level",
+    "type": "float",
+    "default": 10,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Oversold starts here."
+   },
+   {
+    "key": "color",
+    "title": "CRSI Line",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the Connors RSI."
+   },
+   {
+    "key": "oversoldColor",
+    "title": "Oversold",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used in the oversold zone and on the way to it."
+   },
+   {
+    "key": "overboughtColor",
+    "title": "Overbought",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used in the overbought zone and on the way to it."
+   },
+   {
+    "key": "levelsColor",
+    "title": "Levels",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the two thresholds."
+   }
+  ]
+ },
+ {
+  "id": "fisher-transform",
+  "title": "Fisher Transform",
+  "short": "Fisher",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 9,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars back the price range is taken from. Usually 9 or 10."
+   },
+   {
+    "key": "color",
+    "title": "Fisher Line",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Used when the two lines have the same value."
+   },
+   {
+    "key": "triggerColor",
+    "title": "Trigger Line",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the trigger, which repeats the Fisher line one bar later."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when the Fisher line is over its trigger."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when the Fisher line is under its trigger."
+   }
+  ]
+ },
+ {
+  "id": "trix",
+  "title": "TRIX",
+  "short": "TRIX",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 18,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars each of the three EMAs covers."
+   },
+   {
+    "key": "signalLength",
+    "title": "Signal Length",
+    "type": "int",
+    "default": 9,
+    "min": 1,
+    "max": 500,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many TRIX values the signal line averages."
+   },
+   {
+    "key": "color",
+    "title": "TRIX Color",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of TRIX."
+   },
+   {
+    "key": "signalColor",
+    "title": "Signal Color",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Color of the signal."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when TRIX is positive."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when TRIX is negative."
+   }
+  ]
+ },
+ {
+  "id": "true-strength-index",
+  "title": "True Strength Index",
+  "short": "TSI",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "longLength",
+    "title": "Long Length",
+    "type": "int",
+    "default": 25,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the first, longer smoothing covers."
+   },
+   {
+    "key": "shortLength",
+    "title": "Short Length",
+    "type": "int",
+    "default": 13,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the second, shorter smoothing covers."
+   },
+   {
+    "key": "signalLength",
+    "title": "Signal Length",
+    "type": "int",
+    "default": 13,
+    "min": 1,
+    "max": 500,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many TSI values the signal line averages."
+   },
+   {
+    "key": "color",
+    "title": "TSI",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the TSI."
+   },
+   {
+    "key": "signalColor",
+    "title": "Signal",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Color of the signal."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when the TSI is positive."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when the TSI is negative."
+   }
+  ]
+ },
+ {
+  "id": "smi-ergodic",
+  "title": "SMI Ergodic Oscillator",
+  "short": "SMIE",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "longLength",
+    "title": "Long Length",
+    "type": "int",
+    "default": 20,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the first smoothing covers."
+   },
+   {
+    "key": "shortLength",
+    "title": "Short Length",
+    "type": "int",
+    "default": 5,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the second smoothing covers."
+   },
+   {
+    "key": "signalLength",
+    "title": "Signal Length",
+    "type": "int",
+    "default": 5,
+    "min": 1,
+    "max": 500,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many SMI values the signal line averages."
+   },
+   {
+    "key": "display",
+    "title": "Display",
+    "type": "string",
+    "default": "Indicator",
+    "options": [
+     "Indicator",
+     "Oscillator"
+    ],
+    "group": "Settings",
+    "hint": "Indicator shows the SMI with its signal; Oscillator shows the gap between the two as columns."
+   },
+   {
+    "key": "color",
+    "title": "SMI",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Used when the SMI equals its signal."
+   },
+   {
+    "key": "signalColor",
+    "title": "Signal",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Color of the signal."
+   },
+   {
+    "key": "growColor",
+    "title": "Columns Rising",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "For columns going up, and the SMI when it is over its signal."
+   },
+   {
+    "key": "fallColor",
+    "title": "Columns Falling",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "For columns going down, and the SMI when it is under its signal."
+   }
+  ]
+ },
+ {
+  "id": "schaff-trend-cycle",
+  "title": "Schaff Trend Cycle",
+  "short": "Schaff Trend Cycle",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price the cycle starts from."
+   },
+   {
+    "key": "fastLength",
+    "title": "Fast Length",
+    "type": "int",
+    "default": 23,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the quick EMA covers."
+   },
+   {
+    "key": "slowLength",
+    "title": "Slow Length",
+    "type": "int",
+    "default": 50,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the slow EMA covers."
+   },
+   {
+    "key": "cycleLength",
+    "title": "Cycle Length",
+    "type": "int",
+    "default": 10,
+    "min": 2,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars each of the two range steps looks back."
+   },
+   {
+    "key": "factor",
+    "title": "Smoothing Factor",
+    "type": "float",
+    "default": 0.5,
+    "min": 0.01,
+    "max": 1,
+    "step": 0.05,
+    "group": "Settings",
+    "hint": "How strongly each step is smoothed, from 0 to 1. Usually 0.5."
+   },
+   {
+    "key": "upper",
+    "title": "Upper Trigger",
+    "type": "float",
+    "default": 75,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Trigger Levels",
+    "hint": "Dropping under this line hints at a new downtrend."
+   },
+   {
+    "key": "lower",
+    "title": "Lower Trigger",
+    "type": "float",
+    "default": 25,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Trigger Levels",
+    "hint": "Rising over this line hints at a new uptrend."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish Color",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when the cycle is over 50."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish Color",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when the cycle is under 50."
+   },
+   {
+    "key": "levelsColor",
+    "title": "Levels Color",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the trigger lines and the middle line."
+   },
+   {
+    "key": "gradientFill",
+    "title": "Shading",
+    "type": "bool",
+    "default": true,
+    "group": "Style",
+    "hint": "Shades from the middle line to the cycle."
+   }
+  ]
+ },
+ {
+  "id": "know-sure-thing",
+  "title": "Know Sure Thing",
+  "short": "KST",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "rocLength1",
+    "title": "ROC Length #1",
+    "type": "int",
+    "default": 10,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the first price change spans, the shortest."
+   },
+   {
+    "key": "rocLength2",
+    "title": "ROC Length #2",
+    "type": "int",
+    "default": 15,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the second price change spans."
+   },
+   {
+    "key": "rocLength3",
+    "title": "ROC Length #3",
+    "type": "int",
+    "default": 20,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the third price change spans."
+   },
+   {
+    "key": "rocLength4",
+    "title": "ROC Length #4",
+    "type": "int",
+    "default": 30,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the fourth price change spans, the longest."
+   },
+   {
+    "key": "smaLength1",
+    "title": "SMA Length #1",
+    "type": "int",
+    "default": 10,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Smoothing of the first price change."
+   },
+   {
+    "key": "smaLength2",
+    "title": "SMA Length #2",
+    "type": "int",
+    "default": 10,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Smoothing of the second price change."
+   },
+   {
+    "key": "smaLength3",
+    "title": "SMA Length #3",
+    "type": "int",
+    "default": 10,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Smoothing of the third price change."
+   },
+   {
+    "key": "smaLength4",
+    "title": "SMA Length #4",
+    "type": "int",
+    "default": 15,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Smoothing of the fourth price change."
+   },
+   {
+    "key": "signalLength",
+    "title": "Signal Length",
+    "type": "int",
+    "default": 9,
+    "min": 1,
+    "max": 500,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many KST values the signal line averages."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when the KST is positive."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when the KST is negative."
+   },
+   {
+    "key": "signalColor",
+    "title": "Signal",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Color of the signal."
+   }
+  ]
+ },
+ {
+  "id": "coppock-curve",
+  "title": "Coppock Curve",
+  "short": "Coppock",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "wmaLength",
+    "title": "WMA Length",
+    "type": "int",
+    "default": 10,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars smooth the two price changes once added."
+   },
+   {
+    "key": "longRoc",
+    "title": "Long ROC Length",
+    "type": "int",
+    "default": 14,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the longer price change spans. Usually 14."
+   },
+   {
+    "key": "shortRoc",
+    "title": "Short ROC Length",
+    "type": "int",
+    "default": 11,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the shorter price change spans. Usually 11."
+   },
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price the changes are measured on."
+   },
+   {
+    "key": "color",
+    "title": "Coppock Curve",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the curve."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when the curve is positive."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when the curve is negative."
+   },
+   {
+    "key": "zeroColor",
+    "title": "Zero Line",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the line at zero."
+   }
+  ]
+ },
+ {
+  "id": "detrended-price-oscillator",
+  "title": "Detrended Price Oscillator",
+  "short": "DPO",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 21,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the average covers. Price is compared with the average from a little over half that many bars away."
+   },
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price compared with the average."
+   },
+   {
+    "key": "centered",
+    "title": "Centered",
+    "type": "bool",
+    "default": false,
+    "group": "Settings",
+    "hint": "Moves the line back so that its waves sit under the prices they belong to. The newest bars then stay empty."
+   },
+   {
+    "key": "color",
+    "title": "DPO",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Used when the value is exactly zero."
+   },
+   {
+    "key": "bullColor",
+    "title": "Above Zero",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when the value is positive."
+   },
+   {
+    "key": "bearColor",
+    "title": "Below Zero",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when the value is negative."
+   },
+   {
+    "key": "zeroColor",
+    "title": "Zero Line",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the line at zero."
+   }
+  ]
+ },
+ {
+  "id": "rate-of-change",
+  "title": "Rate of Change",
+  "short": "ROC",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 9,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars back the comparison price is."
+   },
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price to compare."
+   },
+   {
+    "key": "mode",
+    "title": "Mode",
+    "type": "string",
+    "default": "ROC %",
+    "options": [
+     "ROC %",
+     "Momentum"
+    ],
+    "group": "Settings",
+    "hint": "ROC % gives the change in percent; Momentum gives it in price."
+   },
+   {
+    "key": "color",
+    "title": "Line",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Used when nothing changed."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when price is higher than before."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when price is lower than before."
+   },
+   {
+    "key": "gradientFill",
+    "title": "Shading",
+    "type": "bool",
+    "default": true,
+    "group": "Style",
+    "hint": "Shades from zero to the line."
+   }
+  ]
+ },
+ {
+  "id": "ultimate-oscillator",
+  "title": "Ultimate Oscillator",
+  "short": "UO",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "fastLength",
+    "title": "Fast Length",
+    "type": "int",
+    "default": 7,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Bars in the short window, which counts most."
+   },
+   {
+    "key": "middleLength",
+    "title": "Middle Length",
+    "type": "int",
+    "default": 14,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Bars in the medium window, which counts half as much as the short one."
+   },
+   {
+    "key": "slowLength",
+    "title": "Slow Length",
+    "type": "int",
+    "default": 28,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Bars in the long window, which counts least."
+   },
+   {
+    "key": "overbought",
+    "title": "Overbought",
+    "type": "float",
+    "default": 70,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Overbought starts here."
+   },
+   {
+    "key": "oversold",
+    "title": "Oversold",
+    "type": "float",
+    "default": 30,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Oversold starts here."
+   },
+   {
+    "key": "color",
+    "title": "Oscillator",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the line in the middle. It shifts to the color of a threshold as the line gets closer to it."
+   },
+   {
+    "key": "levelsColor",
+    "title": "Levels",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the two thresholds."
+   },
+   {
+    "key": "oversoldColor",
+    "title": "Oversold",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used in the oversold zone."
+   },
+   {
+    "key": "overboughtColor",
+    "title": "Overbought",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used in the overbought zone."
+   }
+  ]
+ },
+ {
+  "id": "relative-vigor-index",
+  "title": "Relative Vigor Index",
+  "short": "RVGI",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 10,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars of bodies and ranges are added up."
+   },
+   {
+    "key": "color",
+    "title": "RVGI",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Color of the RVGI."
+   },
+   {
+    "key": "signalColor",
+    "title": "Signal",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Color of the signal."
+   }
+  ]
+ },
+ {
+  "id": "relative-volatility-index",
+  "title": "Relative Volatility Index",
+  "short": "RVI",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "stdevLength",
+    "title": "Stdev Length",
+    "type": "int",
+    "default": 10,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many closes each volatility reading covers."
+   },
+   {
+    "key": "smoothLength",
+    "title": "Smoothing Length",
+    "type": "int",
+    "default": 14,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars smooth the volatility of up bars and of down bars."
+   },
+   {
+    "key": "smoothType",
+    "title": "Smoothing Type",
+    "type": "string",
+    "default": "EMA",
+    "options": [
+     "EMA",
+     "Wilder (RMA)"
+    ],
+    "group": "Settings",
+    "hint": "Which average does that smoothing."
+   },
+   {
+    "key": "overbought",
+    "title": "Overbought Level",
+    "type": "float",
+    "default": 80,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Overbought starts here."
+   },
+   {
+    "key": "oversold",
+    "title": "Oversold Level",
+    "type": "float",
+    "default": 20,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Oversold starts here."
+   },
+   {
+    "key": "color",
+    "title": "RVI Line",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the RVI in the middle. It shifts to the color of a threshold as the line gets closer to it."
+   },
+   {
+    "key": "overboughtColor",
+    "title": "Overbought",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used for the line and the shading in the overbought zone."
+   },
+   {
+    "key": "oversoldColor",
+    "title": "Oversold",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used for the line and the shading in the oversold zone."
+   }
+  ]
+ },
+ {
+  "id": "balance-of-power",
+  "title": "Balance of Power",
+  "short": "BOP",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "smoothing",
+    "title": "Smoothing",
+    "type": "bool",
+    "default": false,
+    "group": "Settings",
+    "hint": "Averages the value over several bars; off, each bar stands alone."
+   },
+   {
+    "key": "smoothLength",
+    "title": "Length",
+    "type": "int",
+    "default": 14,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars that average covers."
+   },
+   {
+    "key": "color",
+    "title": "BOP Color",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Used when the value is zero."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when bars close over their open."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when bars close under their open."
+   }
+  ]
+ },
+ {
+  "id": "elder-ray",
+  "title": "Elder Ray",
+  "short": "Elder Ray",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "EMA Length",
+    "type": "int",
+    "default": 13,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the EMA covers that highs and lows are measured from. Usually 13."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bull Power",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Color of the bull columns."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bear Power",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Color of the bear columns."
+   }
+  ]
+ },
+ {
+  "id": "ttm-squeeze",
+  "title": "TTM Squeeze",
+  "short": "TTM Squeeze",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 20,
+    "min": 2,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the bands, the channels and the momentum all cover. Usually 20."
+   },
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price the bands, the channels and the momentum use."
+   },
+   {
+    "key": "bbMult",
+    "title": "Bollinger Bands Width",
+    "type": "float",
+    "default": 2,
+    "min": 0.1,
+    "max": 50,
+    "step": 0.1,
+    "group": "Settings",
+    "hint": "Width of the Bollinger Bands, in standard deviations."
+   },
+   {
+    "key": "kcMult",
+    "title": "Keltner Channels Width",
+    "type": "float",
+    "default": 1.5,
+    "min": 0.1,
+    "max": 50,
+    "step": 0.1,
+    "group": "Settings",
+    "hint": "Width of the Keltner Channels, in ATRs. A lower number finds only the tightest squeezes."
+   },
+   {
+    "key": "bullColor",
+    "title": "Momentum Up",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used for upward momentum, bright as it grows and dim as it fades."
+   },
+   {
+    "key": "bearColor",
+    "title": "Momentum Down",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used for downward momentum, bright as it grows and dim as it fades."
+   },
+   {
+    "key": "squeezeOnColor",
+    "title": "Squeeze On",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Dot color when the Bollinger Bands are inside the Keltner Channels."
+   },
+   {
+    "key": "squeezeOffColor",
+    "title": "Squeeze Off",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Dot color when the Bollinger Bands reach outside the Keltner Channels."
+   },
+   {
+    "key": "markFires",
+    "title": "Mark the Release",
+    "type": "bool",
+    "default": true,
+    "group": "Style",
+    "hint": "Puts a cross on the bar that ends a squeeze, in the color of the momentum there."
+   }
+  ]
+ },
+ {
+  "id": "aroon",
+  "title": "Aroon",
+  "short": "Aroon",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 14,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars back to look for the newest high and low."
+   },
+   {
+    "key": "upColor",
+    "title": "Aroon Up",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Color of Aroon Up."
+   },
+   {
+    "key": "downColor",
+    "title": "Aroon Down",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Color of Aroon Down."
+   }
+  ]
+ },
+ {
+  "id": "average-directional-index",
+  "title": "Average Directional Index",
+  "short": "ADX",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "diLength",
+    "title": "DI Length",
+    "type": "int",
+    "default": 14,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars smooth the two direction lines."
+   },
+   {
+    "key": "adxLength",
+    "title": "ADX Smoothing",
+    "type": "int",
+    "default": 14,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars smooth the ADX."
+   },
+   {
+    "key": "keyLevel",
+    "title": "Key Level",
+    "type": "float",
+    "default": 25,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Over this value the market counts as trending."
+   },
+   {
+    "key": "plusDiColor",
+    "title": "+DI Color",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "For +DI, and for the ADX in a strong uptrend."
+   },
+   {
+    "key": "minusDiColor",
+    "title": "−DI Color",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "For −DI, and for the ADX in a strong downtrend."
+   },
+   {
+    "key": "adxColor",
+    "title": "ADX Color",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Used for the ADX when the trend is weak."
+   }
+  ]
+ },
+ {
+  "id": "vortex-indicator",
+  "title": "Vortex Indicator",
+  "short": "VI",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 14,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars of movement and range are added up."
+   },
+   {
+    "key": "plusColor",
+    "title": "VI+",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Color of the upward line."
+   },
+   {
+    "key": "minusColor",
+    "title": "VI−",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Color of the downward line."
+   },
+   {
+    "key": "baselineColor",
+    "title": "Baseline",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the line at 1."
+   }
+  ]
+ },
+ {
+  "id": "average-true-range",
+  "title": "Average True Range",
+  "short": "ATR",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 14,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the ATR averages."
+   },
+   {
+    "key": "smoothing",
+    "title": "Smoothing",
+    "type": "string",
+    "default": "RMA",
+    "options": [
+     "RMA",
+     "SMA",
+     "EMA",
+     "WMA"
+    ],
+    "group": "Settings",
+    "hint": "Which average the ATR uses. RMA is the usual pick."
+   },
+   {
+    "key": "color",
+    "title": "ATR Line",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Used when the ATR is level or going down."
+   },
+   {
+    "key": "expandColor",
+    "title": "Expanding",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Used when the ATR is going up."
+   }
+  ]
+ },
+ {
+  "id": "historical-volatility",
+  "title": "Historical Volatility",
+  "short": "HV",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 10,
+    "min": 2,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars of returns the volatility is measured over."
+   },
+   {
+    "key": "annualize",
+    "title": "Annualize",
+    "type": "bool",
+    "default": true,
+    "group": "Settings",
+    "hint": "Turns the reading into a yearly figure."
+   },
+   {
+    "key": "periodsPerYear",
+    "title": "Periods Per Year",
+    "type": "int",
+    "default": 252,
+    "min": 1,
+    "max": 100000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars make a year: about 252 daily, 52 weekly or 12 monthly bars."
+   },
+   {
+    "key": "color",
+    "title": "Volatility Line",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Color when volatility is high for the period. It turns grey as volatility drops."
+   }
+  ]
+ },
+ {
+  "id": "chaikin-volatility",
+  "title": "Chaikin Volatility",
+  "short": "CHV",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "emaLength",
+    "title": "EMA Length",
+    "type": "int",
+    "default": 10,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars smooth the size of each bar."
+   },
+   {
+    "key": "rocLength",
+    "title": "ROC Length",
+    "type": "int",
+    "default": 10,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars back the smoothed size is compared with."
+   },
+   {
+    "key": "color",
+    "title": "CHV Color",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the line."
+   },
+   {
+    "key": "expansionColor",
+    "title": "Expansion",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Used when bars are larger than they were at the start of the comparison."
+   }
+  ]
+ },
+ {
+  "id": "mass-index",
+  "title": "Mass Index",
+  "short": "MI",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Sum Length",
+    "type": "int",
+    "default": 25,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars of the ratio are added up."
+   },
+   {
+    "key": "emaLength",
+    "title": "EMA Length",
+    "type": "int",
+    "default": 9,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars both EMAs of the bar size cover."
+   },
+   {
+    "key": "setupLevel",
+    "title": "Setup Level",
+    "type": "float",
+    "default": 27,
+    "min": 0,
+    "max": 1000,
+    "step": 0.1,
+    "group": "Settings",
+    "hint": "The pattern starts once the line goes over this value."
+   },
+   {
+    "key": "triggerLevel",
+    "title": "Trigger Level",
+    "type": "float",
+    "default": 26.5,
+    "min": 0,
+    "max": 1000,
+    "step": 0.1,
+    "group": "Settings",
+    "hint": "The pattern is complete once the line comes back under this value."
+   },
+   {
+    "key": "color",
+    "title": "Mass Index",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Used when no pattern has started."
+   },
+   {
+    "key": "armedColor",
+    "title": "Armed",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Used from the start of a pattern to its end."
+   },
+   {
+    "key": "levelsColor",
+    "title": "Levels",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the two pattern levels."
+   }
+  ]
+ },
+ {
+  "id": "standard-deviation",
+  "title": "Standard Deviation",
+  "short": "StdDev",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 20,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the deviation covers."
+   },
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price the deviation is measured on."
+   },
+   {
+    "key": "color",
+    "title": "Standard Deviation",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Used when volatility is level or going down."
+   },
+   {
+    "key": "expandColor",
+    "title": "Expanding",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Used when volatility is going up."
+   }
+  ]
+ },
+ {
+  "id": "ulcer-index",
+  "title": "Ulcer Index",
+  "short": "Ulcer Index",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 14,
+    "min": 2,
+    "max": 500,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars back to look for the highest price. The index grows with the depth and the length of the falls from it."
+   },
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price the falls are measured on. The close is the usual pick."
+   },
+   {
+    "key": "threshold",
+    "title": "Stress Threshold",
+    "type": "float",
+    "default": 5,
+    "min": 0,
+    "max": 1000,
+    "step": 0.25,
+    "group": "Settings",
+    "hint": "A level to compare the index with. A good value depends on the symbol and the length."
+   },
+   {
+    "key": "color",
+    "title": "Ulcer Index",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color when the index is low. It shifts to the stress color near the threshold."
+   },
+   {
+    "key": "stressColor",
+    "title": "Stress",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Color once the index reaches the threshold."
+   },
+   {
+    "key": "gradientFill",
+    "title": "Shading",
+    "type": "bool",
+    "default": true,
+    "group": "Style",
+    "hint": "Shades from zero to the index."
+   },
+   {
+    "key": "showDrawdown",
+    "title": "Drawdown %",
+    "type": "bool",
+    "default": false,
+    "group": "Style",
+    "hint": "Adds columns under zero that show how far price is now below its recent high, in percent."
+   },
+   {
+    "key": "drawdownColor",
+    "title": "Drawdown Color",
+    "type": "color",
+    "default": "#f2364580",
+    "group": "Style",
+    "hint": "Color of those columns."
+   },
+   {
+    "key": "thresholdColor",
+    "title": "Threshold",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the threshold."
+   }
+  ]
+ },
+ {
+  "id": "choppiness-index",
+  "title": "Choppiness Index",
+  "short": "CHOP",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 14,
+    "min": 2,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the total movement and the full range cover."
+   },
+   {
+    "key": "upperBand",
+    "title": "Upper Band",
+    "type": "float",
+    "default": 61.8,
+    "min": 0,
+    "max": 100,
+    "step": 0.1,
+    "group": "Settings",
+    "hint": "Over this value the market is moving sideways."
+   },
+   {
+    "key": "lowerBand",
+    "title": "Lower Band",
+    "type": "float",
+    "default": 38.2,
+    "min": 0,
+    "max": 100,
+    "step": 0.1,
+    "group": "Settings",
+    "hint": "Under this value the market is trending."
+   },
+   {
+    "key": "color",
+    "title": "CHOP Line",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the index."
+   },
+   {
+    "key": "trendingColor",
+    "title": "Trending",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used in the trending zone and on the way to it."
+   },
+   {
+    "key": "choppyColor",
+    "title": "Choppy",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used in the sideways zone and on the way to it."
+   },
+   {
+    "key": "fillColor",
+    "title": "Band Fill",
+    "type": "color",
+    "default": "#787b861a",
+    "group": "Style",
+    "hint": "Background between the two levels."
+   }
+  ]
+ },
+ {
+  "id": "on-balance-volume",
+  "title": "On Balance Volume",
+  "short": "OBV",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "smoothing",
+    "title": "Smoothing MA",
+    "type": "bool",
+    "default": false,
+    "group": "Settings",
+    "hint": "Adds an average of the OBV that can serve as a signal."
+   },
+   {
+    "key": "maType",
+    "title": "MA Type",
+    "type": "string",
+    "default": "SMA",
+    "options": [
+     "SMA",
+     "EMA",
+     "WMA",
+     "RMA (SMMA)"
+    ],
+    "group": "Settings",
+    "hint": "Which average that is."
+   },
+   {
+    "key": "maLength",
+    "title": "MA Length",
+    "type": "int",
+    "default": 20,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars that average covers."
+   },
+   {
+    "key": "color",
+    "title": "OBV",
+    "type": "color",
+    "default": "#5b9cf6",
+    "group": "Style",
+    "hint": "Color of the OBV."
+   },
+   {
+    "key": "maColor",
+    "title": "Smoothing MA",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Color of the average."
+   }
+  ]
+ },
+ {
+  "id": "accumulation-distribution",
+  "title": "Accumulation / Distribution",
+  "short": "A/D",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "slopeColoring",
+    "title": "Color by Slope",
+    "type": "bool",
+    "default": true,
+    "group": "Style",
+    "hint": "Uses the bullish color when the line goes up and the bearish color when it goes down."
+   },
+   {
+    "key": "color",
+    "title": "A/D Line",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Used when the line is level, or always when coloring by slope is off."
+   },
+   {
+    "key": "bullColor",
+    "title": "Rising",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when the line goes up."
+   },
+   {
+    "key": "bearColor",
+    "title": "Falling",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when the line goes down."
+   }
+  ]
+ },
+ {
+  "id": "chaikin-money-flow",
+  "title": "Chaikin Money Flow",
+  "short": "CMF",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 20,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars of volume are added up."
+   },
+   {
+    "key": "color",
+    "title": "CMF Line",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the line."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when more money flows in than out."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when more money flows out than in."
+   },
+   {
+    "key": "zeroColor",
+    "title": "Zero Line",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the line at zero."
+   }
+  ]
+ },
+ {
+  "id": "chaikin-oscillator",
+  "title": "Chaikin Oscillator",
+  "short": "Chaikin Osc",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "fastLength",
+    "title": "Fast Length",
+    "type": "int",
+    "default": 3,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the quick EMA covers."
+   },
+   {
+    "key": "slowLength",
+    "title": "Slow Length",
+    "type": "int",
+    "default": 10,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the slow EMA covers."
+   },
+   {
+    "key": "color",
+    "title": "Oscillator",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the line."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when the oscillator is positive."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when the oscillator is negative."
+   }
+  ]
+ },
+ {
+  "id": "ease-of-movement",
+  "title": "Ease of Movement",
+  "short": "EOM",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 14,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars smooth the result."
+   },
+   {
+    "key": "divisor",
+    "title": "Divisor",
+    "type": "int",
+    "default": 10000,
+    "min": 1,
+    "max": 1000000000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Scales the numbers to a readable size; higher makes them larger. Usually 10000."
+   },
+   {
+    "key": "color",
+    "title": "EOM Line",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Used when the value is exactly zero."
+   },
+   {
+    "key": "bullColor",
+    "title": "Above Zero",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when price rises easily."
+   },
+   {
+    "key": "bearColor",
+    "title": "Below Zero",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when price falls easily."
+   }
+  ]
+ },
+ {
+  "id": "force-index",
+  "title": "Force Index",
+  "short": "FI",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 13,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars smooth price change times volume. 13 suits swings, 2 short-term entries."
+   },
+   {
+    "key": "color",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when buyers are stronger."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when sellers are stronger."
+   }
+  ]
+ },
+ {
+  "id": "klinger-oscillator",
+  "title": "Klinger Oscillator",
+  "short": "KVO",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "fastLength",
+    "title": "Fast Length",
+    "type": "int",
+    "default": 34,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the quick EMA covers."
+   },
+   {
+    "key": "slowLength",
+    "title": "Slow Length",
+    "type": "int",
+    "default": 55,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the slow EMA covers."
+   },
+   {
+    "key": "signalLength",
+    "title": "Signal Length",
+    "type": "int",
+    "default": 13,
+    "min": 1,
+    "max": 500,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many oscillator values the signal line averages."
+   },
+   {
+    "key": "color",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when the oscillator is positive."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when the oscillator is negative."
+   },
+   {
+    "key": "signalColor",
+    "title": "Signal",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Color of the signal."
+   }
+  ]
+ },
+ {
+  "id": "money-flow-index",
+  "title": "Money Flow Index",
+  "short": "MFI",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 14,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars of money flow are added up."
+   },
+   {
+    "key": "overbought",
+    "title": "Overbought Level",
+    "type": "float",
+    "default": 80,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Overbought starts here."
+   },
+   {
+    "key": "oversold",
+    "title": "Oversold Level",
+    "type": "float",
+    "default": 20,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Settings",
+    "hint": "Oversold starts here."
+   },
+   {
+    "key": "color",
+    "title": "MFI",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the MFI in the middle. It shifts to the color of a threshold as the line gets closer to it."
+   },
+   {
+    "key": "overboughtColor",
+    "title": "Overbought",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used for the line and the shading in the overbought zone."
+   },
+   {
+    "key": "oversoldColor",
+    "title": "Oversold",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used for the line and the shading in the oversold zone."
+   },
+   {
+    "key": "fillColor",
+    "title": "Zone Fill",
+    "type": "color",
+    "default": "#787b860f",
+    "group": "Style",
+    "hint": "Background between the two thresholds."
+   }
+  ]
+ },
+ {
+  "id": "negative-volume-index",
+  "title": "Negative Volume Index",
+  "short": "Negative Volume Index",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "base",
+    "title": "Starting Value",
+    "type": "float",
+    "default": 1000,
+    "min": 0.01,
+    "max": 1000000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "The number the line starts from. Only its direction and its place against the average matter."
+   },
+   {
+    "key": "showSignal",
+    "title": "Signal EMA",
+    "type": "bool",
+    "default": true,
+    "group": "Settings",
+    "hint": "Shows the average. Hidden, it still decides the colors and the shading."
+   },
+   {
+    "key": "signalLength",
+    "title": "Signal Length",
+    "type": "int",
+    "default": 255,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the average covers. 255 is about a year of daily bars."
+   },
+   {
+    "key": "colorMode",
+    "title": "Color By",
+    "type": "string",
+    "default": "Position vs Average",
+    "options": [
+     "Position vs Average",
+     "Single Color"
+    ],
+    "group": "Settings",
+    "hint": "Color by the side of the average the line is on, or use one color throughout."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when the line is over its average."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when the line is under its average."
+   },
+   {
+    "key": "neutralColor",
+    "title": "Neutral",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Used when the line equals its average or has none yet."
+   },
+   {
+    "key": "signalColor",
+    "title": "Signal EMA",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the average."
+   },
+   {
+    "key": "gradientFill",
+    "title": "Shading",
+    "type": "bool",
+    "default": true,
+    "group": "Style",
+    "hint": "Shades from the average to the line."
+   }
+  ]
+ },
+ {
+  "id": "positive-volume-index",
+  "title": "Positive Volume Index",
+  "short": "Positive Volume Index",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "Close",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price whose change moves the line on bars that count."
+   },
+   {
+    "key": "base",
+    "title": "Starting Value",
+    "type": "float",
+    "default": 1000,
+    "min": 1,
+    "max": 1000000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "The number the line starts from. Only its direction and its place against the average matter."
+   },
+   {
+    "key": "showSignal",
+    "title": "Signal EMA",
+    "type": "bool",
+    "default": true,
+    "group": "Settings",
+    "hint": "Shows the average. Hidden, it still decides the colors and the shading."
+   },
+   {
+    "key": "signalLength",
+    "title": "Signal Length",
+    "type": "int",
+    "default": 255,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the average covers. 255 is about a year of daily bars."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when the line is over its average."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when the line is under its average."
+   },
+   {
+    "key": "neutralColor",
+    "title": "Neutral",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Used when the line equals its average or has none yet."
+   },
+   {
+    "key": "signalColor",
+    "title": "Signal Line",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the average."
+   },
+   {
+    "key": "gradientFill",
+    "title": "Shading",
+    "type": "bool",
+    "default": true,
+    "group": "Style",
+    "hint": "Shades from the average to the line."
+   }
+  ]
+ },
+ {
+  "id": "price-volume-trend",
+  "title": "Price Volume Trend",
+  "short": "PVT",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "showSignal",
+    "title": "Signal Line",
+    "type": "bool",
+    "default": false,
+    "group": "Settings",
+    "hint": "Adds an average of the PVT as a signal."
+   },
+   {
+    "key": "signalType",
+    "title": "Signal Type",
+    "type": "string",
+    "default": "SMA",
+    "options": [
+     "SMA",
+     "EMA"
+    ],
+    "group": "Settings",
+    "hint": "Which average draws the signal line."
+   },
+   {
+    "key": "signalLength",
+    "title": "Signal Length",
+    "type": "int",
+    "default": 21,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the signal covers."
+   },
+   {
+    "key": "color",
+    "title": "PVT Color",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Used when the line is level."
+   },
+   {
+    "key": "bullColor",
+    "title": "Rising",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when the line goes up."
+   },
+   {
+    "key": "bearColor",
+    "title": "Falling",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when the line goes down."
+   },
+   {
+    "key": "signalColor",
+    "title": "Signal Color",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Color of the signal."
+   }
+  ]
+ },
+ {
+  "id": "volume-oscillator",
+  "title": "Volume Oscillator",
+  "short": "Vol Osc",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "fastLength",
+    "title": "Fast Length",
+    "type": "int",
+    "default": 5,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the quick volume EMA covers."
+   },
+   {
+    "key": "slowLength",
+    "title": "Slow Length",
+    "type": "int",
+    "default": 10,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the slow volume EMA covers."
+   },
+   {
+    "key": "color",
+    "title": "Above Zero",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when volume is growing."
+   },
+   {
+    "key": "bearColor",
+    "title": "Below Zero",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when volume is shrinking."
+   }
+  ]
+ },
+ {
+  "id": "pvo",
+  "title": "Percentage Volume Oscillator",
+  "short": "PVO",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "fastLength",
+    "title": "Fast Length",
+    "type": "int",
+    "default": 12,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Oscillator",
+    "hint": "How many bars the quick volume EMA covers. Usually 12."
+   },
+   {
+    "key": "slowLength",
+    "title": "Slow Length",
+    "type": "int",
+    "default": 26,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Oscillator",
+    "hint": "How many bars the slow volume EMA covers. The result is a percentage of it."
+   },
+   {
+    "key": "signalLength",
+    "title": "Signal Length",
+    "type": "int",
+    "default": 9,
+    "min": 1,
+    "max": 500,
+    "step": 1,
+    "group": "Oscillator",
+    "hint": "How many PVO values the signal line averages."
+   },
+   {
+    "key": "color",
+    "title": "Expansion Color",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when volume is growing."
+   },
+   {
+    "key": "bearColor",
+    "title": "Contraction Color",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when volume is shrinking."
+   },
+   {
+    "key": "signalColor",
+    "title": "Signal Line",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Color of the signal."
+   },
+   {
+    "key": "zeroColor",
+    "title": "Zero Line",
+    "type": "color",
+    "default": "#787b8680",
+    "group": "Style",
+    "hint": "Color of the line at zero."
+   },
+   {
+    "key": "showSignal",
+    "title": "Show Signal Line",
+    "type": "bool",
+    "default": true,
+    "group": "Style",
+    "hint": "Adds an average of the PVO as a signal."
+   },
+   {
+    "key": "showHistogram",
+    "title": "Show Histogram",
+    "type": "bool",
+    "default": true,
+    "group": "Style",
+    "hint": "Adds columns for the gap between the PVO and its signal."
+   }
+  ]
+ },
+ {
+  "id": "volume-flow-indicator",
+  "title": "Volume Flow Indicator",
+  "short": "Volume Flow Indicator",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "length",
+    "title": "Length",
+    "type": "int",
+    "default": 130,
+    "min": 2,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars of volume are added up. Usually 130, for long daily trends."
+   },
+   {
+    "key": "coef",
+    "title": "Minimum Change",
+    "type": "float",
+    "default": 0.2,
+    "min": 0,
+    "max": 10,
+    "step": 0.05,
+    "group": "Settings",
+    "hint": "How large a price change must be to count. Smaller ones add no volume."
+   },
+   {
+    "key": "volCoef",
+    "title": "Volume Limit",
+    "type": "float",
+    "default": 2.5,
+    "min": 0.1,
+    "max": 50,
+    "step": 0.1,
+    "group": "Settings",
+    "hint": "The most volume one bar may add, as a multiple of the average, so a spike does not take over."
+   },
+   {
+    "key": "volLength",
+    "title": "Volatility Length",
+    "type": "int",
+    "default": 30,
+    "min": 2,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars of price changes set that minimum."
+   },
+   {
+    "key": "smooth",
+    "title": "Smooth the Line",
+    "type": "bool",
+    "default": true,
+    "group": "Settings",
+    "hint": "Smooths the line a little before it is drawn."
+   },
+   {
+    "key": "smoothLength",
+    "title": "Smoothing Length",
+    "type": "int",
+    "default": 3,
+    "min": 1,
+    "max": 500,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars that smoothing covers. Usually 3."
+   },
+   {
+    "key": "showSignal",
+    "title": "Signal Line",
+    "type": "bool",
+    "default": true,
+    "group": "Settings",
+    "hint": "Adds an average of the VFI as a signal."
+   },
+   {
+    "key": "signalLength",
+    "title": "Signal Length",
+    "type": "int",
+    "default": 5,
+    "min": 1,
+    "max": 500,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the signal covers."
+   },
+   {
+    "key": "color",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used when the VFI is positive."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used when the VFI is negative."
+   },
+   {
+    "key": "signalColor",
+    "title": "Signal Line",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Color of the signal."
+   },
+   {
+    "key": "gradientFill",
+    "title": "Shading",
+    "type": "bool",
+    "default": true,
+    "group": "Style",
+    "hint": "Shades from zero to the VFI."
+   }
+  ]
+ },
+ {
+  "id": "intraday-intensity",
+  "title": "Intraday Intensity",
+  "short": "Intraday Intensity",
+  "overlay": false,
+  "inputs": [
+   {
+    "key": "mode",
+    "title": "Display",
+    "type": "string",
+    "default": "Normalized Oscillator (II%)",
+    "options": [
+     "Normalized Oscillator (II%)",
+     "Cumulative Line"
+    ],
+    "group": "Settings",
+    "hint": "A running total to compare with the direction of price, or a value around zero that takes volume into account."
+   },
+   {
+    "key": "length",
+    "title": "Oscillator Length",
+    "type": "int",
+    "default": 21,
+    "min": 1,
+    "max": 5000,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars the version around zero adds up. Usually 21. The running total ignores it."
+   },
+   {
+    "key": "color",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "For values over zero and a rising total."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "For values under zero and a falling total."
+   },
+   {
+    "key": "gradientFill",
+    "title": "Shading",
+    "type": "bool",
+    "default": true,
+    "group": "Style",
+    "hint": "Shades from zero to the line. Only for the version around zero."
+   }
+  ]
+ },
+ {
+  "id": "parabolic-sar",
+  "title": "Parabolic SAR",
+  "short": "SAR",
+  "overlay": true,
+  "inputs": [
+   {
+    "key": "start",
+    "title": "Start",
+    "type": "float",
+    "default": 0.02,
+    "min": 0,
+    "max": 1,
+    "step": 0.01,
+    "group": "Settings",
+    "hint": "How fast the dots close in on price when a trend starts."
+   },
+   {
+    "key": "increment",
+    "title": "Increment",
+    "type": "float",
+    "default": 0.02,
+    "min": 0,
+    "max": 1,
+    "step": 0.01,
+    "group": "Settings",
+    "hint": "How much faster they close in with each new high or low of the trend."
+   },
+   {
+    "key": "maximum",
+    "title": "Maximum",
+    "type": "float",
+    "default": 0.2,
+    "min": 0.01,
+    "max": 1,
+    "step": 0.01,
+    "group": "Settings",
+    "hint": "The fastest they may close in."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Used in an uptrend, when the dots are under price."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Used in a downtrend, when the dots are over price."
+   }
+  ]
+ },
+ {
+  "id": "vwap",
+  "title": "Volume Weighted Average Price",
+  "short": "VWAP",
+  "overlay": true,
+  "inputs": [
+   {
+    "key": "anchor",
+    "title": "Anchor Period",
+    "type": "string",
+    "default": "Session",
+    "options": [
+     "Session",
+     "Week",
+     "Month",
+     "Quarter",
+     "Year"
+    ],
+    "group": "Settings",
+    "hint": "How often the average starts over, in UTC."
+   },
+   {
+    "key": "source",
+    "title": "Source",
+    "type": "string",
+    "default": "HLC3",
+    "options": [
+     "Close",
+     "Open",
+     "High",
+     "Low",
+     "HL2",
+     "HLC3",
+     "OHLC4",
+     "HLCC4"
+    ],
+    "group": "Settings",
+    "hint": "The price to weigh by volume. The mean of high, low and close is the usual pick."
+   },
+   {
+    "key": "bandsMode",
+    "title": "Bands Mode",
+    "type": "string",
+    "default": "Standard Deviation",
+    "options": [
+     "Standard Deviation",
+     "Percentage"
+    ],
+    "group": "Settings",
+    "hint": "Sets the bands by standard deviation or by percent of the VWAP."
+   },
+   {
+    "key": "band1",
+    "title": "Band #1",
+    "type": "bool",
+    "default": true,
+    "group": "Settings",
+    "hint": "Shows the inner bands."
+   },
+   {
+    "key": "band1Mult",
+    "title": "Band #1 Multiplier",
+    "type": "float",
+    "default": 1,
+    "min": 0,
+    "max": 50,
+    "step": 0.5,
+    "group": "Settings",
+    "hint": "Distance of these bands, in the unit chosen for the bands."
+   },
+   {
+    "key": "band2",
+    "title": "Band #2",
+    "type": "bool",
+    "default": false,
+    "group": "Settings",
+    "hint": "Shows the second bands."
+   },
+   {
+    "key": "band2Mult",
+    "title": "Band #2 Multiplier",
+    "type": "float",
+    "default": 2,
+    "min": 0,
+    "max": 50,
+    "step": 0.5,
+    "group": "Settings",
+    "hint": "Distance of these bands, in the unit chosen for the bands."
+   },
+   {
+    "key": "band3",
+    "title": "Band #3",
+    "type": "bool",
+    "default": false,
+    "group": "Settings",
+    "hint": "Shows the outer bands."
+   },
+   {
+    "key": "band3Mult",
+    "title": "Band #3 Multiplier",
+    "type": "float",
+    "default": 3,
+    "min": 0,
+    "max": 50,
+    "step": 0.5,
+    "group": "Settings",
+    "hint": "Distance of these bands, in the unit chosen for the bands."
+   },
+   {
+    "key": "hideDwm",
+    "title": "Hide on Daily and Longer",
+    "type": "bool",
+    "default": true,
+    "group": "Settings",
+    "hint": "Leaves the VWAP out on daily and longer charts, where it says little."
+   },
+   {
+    "key": "bullColor",
+    "title": "Bullish",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "For the VWAP when price closes over it, and for the lower bands."
+   },
+   {
+    "key": "bearColor",
+    "title": "Bearish",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "For the VWAP when price closes under it, and for the upper bands."
+   },
+   {
+    "key": "bandsColor",
+    "title": "Bands",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Background of the bands."
+   },
+   {
+    "key": "fill",
+    "title": "Bands Fill",
+    "type": "bool",
+    "default": true,
+    "group": "Style",
+    "hint": "Colors the space inside each pair of bands."
+   }
+  ]
+ },
+ {
+  "id": "pivot-points",
+  "title": "Pivot Points Standard",
+  "short": "Pivots",
+  "overlay": true,
+  "inputs": [
+   {
+    "key": "kind",
+    "title": "Type",
+    "type": "string",
+    "default": "Traditional",
+    "options": [
+     "Traditional",
+     "Fibonacci",
+     "Camarilla",
+     "Woodie"
+    ],
+    "group": "Settings",
+    "hint": "How the levels are worked out from the period before. Fibonacci places them at 38.2%, 61.8% and 100% of its range, Camarilla sets them around its close, and Woodie leans on the new open."
+   },
+   {
+    "key": "anchor",
+    "title": "Pivots Timeframe",
+    "type": "string",
+    "default": "Auto",
+    "options": [
+     "Auto",
+     "Daily",
+     "Weekly",
+     "Monthly",
+     "Yearly"
+    ],
+    "group": "Settings",
+    "hint": "How often new levels start. Auto picks days up to 15 minutes, weeks for other intraday charts, months for daily charts and years beyond that."
+   },
+   {
+    "key": "pivotColor",
+    "title": "Pivot",
+    "type": "color",
+    "default": "#ff9800",
+    "group": "Style",
+    "hint": "Color of the middle level."
+   },
+   {
+    "key": "resistanceColor",
+    "title": "Resistances",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Color of the levels over the pivot."
+   },
+   {
+    "key": "supportColor",
+    "title": "Supports",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Color of the levels under the pivot."
+   }
+  ]
+ },
+ {
+  "id": "52-week-high-low",
+  "title": "52-Week High/Low",
+  "short": "52W H/L",
+  "overlay": true,
+  "inputs": [
+   {
+    "key": "weeks",
+    "title": "Weeks",
+    "type": "int",
+    "default": 52,
+    "min": 1,
+    "max": 520,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many weeks to look back."
+   },
+   {
+    "key": "showAllTime",
+    "title": "All-Time High and Low",
+    "type": "bool",
+    "default": false,
+    "group": "Settings",
+    "hint": "Adds the highest and lowest price of all loaded bars."
+   },
+   {
+    "key": "highColor",
+    "title": "52-Week High",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Color of the yearly high."
+   },
+   {
+    "key": "lowColor",
+    "title": "52-Week Low",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Color of the yearly low."
+   },
+   {
+    "key": "allTimeColor",
+    "title": "All-Time High/Low",
+    "type": "color",
+    "default": "#787b86",
+    "group": "Style",
+    "hint": "Color of the highest and lowest price of all."
+   }
+  ]
+ },
+ {
+  "id": "zigzag",
+  "title": "ZigZag",
+  "short": "ZigZag",
+  "overlay": true,
+  "inputs": [
+   {
+    "key": "deviation",
+    "title": "Deviation (%)",
+    "type": "float",
+    "default": 5,
+    "min": 0.01,
+    "max": 100,
+    "step": 0.1,
+    "group": "Settings",
+    "hint": "How far price must turn back, in percent, before a new point is set."
+   },
+   {
+    "key": "depth",
+    "title": "Depth",
+    "type": "int",
+    "default": 10,
+    "min": 2,
+    "max": 500,
+    "step": 1,
+    "group": "Settings",
+    "hint": "The fewest bars between two points."
+   },
+   {
+    "key": "bullColor",
+    "title": "Up Leg",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Color of legs going up."
+   },
+   {
+    "key": "bearColor",
+    "title": "Down Leg",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Color of legs going down."
+   },
+   {
+    "key": "lineWidth",
+    "title": "Width",
+    "type": "int",
+    "default": 2,
+    "min": 1,
+    "max": 10,
+    "step": 1,
+    "group": "Style",
+    "hint": "Thickness of the legs."
+   }
+  ]
+ },
+ {
+  "id": "williams-fractal",
+  "title": "Williams Fractal",
+  "short": "Fractals",
+  "overlay": true,
+  "inputs": [
+   {
+    "key": "periods",
+    "title": "Periods",
+    "type": "int",
+    "default": 2,
+    "min": 2,
+    "max": 50,
+    "step": 1,
+    "group": "Settings",
+    "hint": "How many bars on each side must be lower or higher. The mark appears once that many later bars have closed. Usually 2."
+   },
+   {
+    "key": "upColor",
+    "title": "Up Fractal",
+    "type": "color",
+    "default": "#f23645",
+    "group": "Style",
+    "hint": "Color of the marks over highs."
+   },
+   {
+    "key": "downColor",
+    "title": "Down Fractal",
+    "type": "color",
+    "default": "#089981",
+    "group": "Style",
+    "hint": "Color of the marks under lows."
+   }
+  ]
+ }
+]

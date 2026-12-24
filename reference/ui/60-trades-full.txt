@@ -1,0 +1,496 @@
+x y w h | kind | text | font | ink | fill | border | radius | padding
+0 0 1440 900 | body |  |  | #ffffff | #212121 |  |  | 
+42 4 90.3 28 | tab |  |  | #ffffff | #ffffff@0.12 |  | 6px | 0px 9px
+51 10 16 16 | img |  |  | #ffffff |  |  |  | 
+74 12 49.3 12 | span | EURUSD | 12px/12px 700 "Inter Variable" | #ffffff |  |  |  | 
+136.3 13 10 10 | button | New tab |  | #a6a8b2 |  |  | 6px | 
+136.3 13 10 10 | svg |  |  | #a6a8b2 |  |  |  | 
+1224.1 5 209.9 26 | button |  |  | #a6a8b2 |  |  | 6px | 0px 8px
+1232.1 12 33.4 12 | span | Demo | 12px/12px 400 "Inter Variable" | #a6a8b2 op0.75 |  |  |  | 
+1272.5 12 60.8 12 | b | 12,280.46 | 12px/12px 600 "Inter Variable" | #a6a8b2 |  |  |  | 
+1340.3 12 85.7 12 | b | +167.00 today | 12px/12px 600 "Inter Variable" | #86bda9 |  |  |  | 
+0 0 1440 900 | div |  |  | #ffffff | #212121 |  |  | 
+0 36 44 864 | div |  |  | #ffffff |  | T1px solid #333333 |  | 
+0 37 44 644 | div |  |  | #d6d6d6 |  | R1px solid #333333 |  | 6px 1px 6px 0px
+0 43 42 30 | button | Cursor |  | #7fa6c6 |  |  |  | 
+7 44 28 28 | span |  |  | #7fa6c6 | #000101@0.16 |  | 6px | 
+9 46 24 24 | svg |  |  | #7fa6c6 |  |  |  | 
+6 86 30 30 | button | Lines |  | #d6d6d6 |  |  |  | 
+9 89 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 120 30 30 | button | Fibonacci |  | #d6d6d6 |  |  |  | 
+9 123 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 154 30 30 | button | Patterns |  | #d6d6d6 |  |  |  | 
+9 157 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 188 30 30 | button | Measurements |  | #d6d6d6 |  |  |  | 
+9 191 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 222 30 30 | button | Shapes |  | #d6d6d6 |  |  |  | 
+9 225 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 256 30 30 | button | Text |  | #d6d6d6 |  |  |  | 
+9 259 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 290 30 30 | button | Icons |  | #d6d6d6 |  |  |  | 
+9 293 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 333 42 30 | button | Measure |  | #d6d6d6 |  |  |  | 
+9 336 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 367 42 30 | button | Eraser (click/drag to delete) |  | #d6d6d6 |  |  |  | 
+9 370 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 401 30 30 | button | Magnet snap |  | #d6d6d6 op0.5 |  |  |  | 
+9 404 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 435 42 30 | button | Stay in drawing mode |  | #d6d6d6 op0.5 |  |  |  | 
+9 438 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 469 42 30 | button | Sync drawings on all charts |  | #d6d6d6 op0.5 |  |  |  | 
+9 472 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 681 44 219 | div |  |  | #ffffff |  | T1px solid #333333 R1px solid #333333 |  | 4px 0px
+5.5 686 32 30 | button | Trade |  | #9b9b9b |  |  | 6px | 
+12.5 692 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 716 32 30 | button | Backtest |  | #f0f0f0 | #ffffff@0.06 |  | 6px | 
+12.5 722 18 18 | svg |  |  | #f0f0f0 |  |  |  | 
+5.5 746 32 30 | button | Script |  | #9b9b9b |  |  | 6px | 
+12.5 752 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 776 32 30 | button | Journal |  | #9b9b9b |  |  | 6px | 
+12.5 782 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 806 32 30 | button | Strategies |  | #9b9b9b |  |  | 6px | 
+12.5 812 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 836 32 30 | button | Settings |  | #9b9b9b |  |  | 6px | 
+12.5 842 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 866 32 30 | button | Collapse toolbar |  | #9b9b9b |  |  | 6px | 
+12.5 872 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+44 36 1396 864 | div |  |  | #ffffff |  | T1px solid #333333 |  | 
+44 37 1396 863 | div |  |  | #ffffff | #333333 |  |  | 
+44 37 1396 863 | div |  |  | #ffffff | #1a1a1a |  |  | 
+44 37 1396 863 | div |  |  | #ffffff | #1a1a1a |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | application | Interactive price chart. Use Left/Right arrows to move between bars, Shift+Arrow to pan, plus/minus to zoom, Home/End to jump, 0 to reset. |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+1237.4 788.1 126.6 18 | span |  |  | #7fa6c6 | #212121 | all1px solid #7fa6c6 | 3px | 
+1238.4 789.1 31.8 16 | span | 0.5 | 11px/11px 600 "IBM Plex Mono" | #7fa6c6 | #000101@0.16 |  |  | 0px 6px
+1270.2 789.1 52.6 16 | span | +88.80 | 11px/11px 400 "IBM Plex Mono" | #7fa6c6 |  | L1px solid #7fa6c6 |  | 0px 6px
+1322.8 789.1 22.4 16 | button | BE | 10px/10px 600 "IBM Plex Mono" ls0.2px | #7fa6c6 |  |  |  | 0px 5px
+1345.2 789.1 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #7fa6c6 |  |  |  | 0px 5px
+1266.4 835.8 97.6 18 | span |  |  | #dd8f88 | #212121 | all1px solid #dd8f88 | 3px | 
+1267.4 836.8 25.2 16 | span | SL | 11px/11px 600 "IBM Plex Mono" | #dd8f88 | #010101@0.16 |  |  | 0px 6px
+1292.6 836.8 52.6 16 | span | −85.00 | 11px/11px 400 "IBM Plex Mono" | #dd8f88 |  | L1px solid #dd8f88 |  | 0px 6px
+1345.2 836.8 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 0px 5px
+1259.8 653.6 104.2 18 | span |  |  | #86bda9 | #212121 | all1px solid #86bda9 | 3px | 
+1260.8 654.6 25.2 16 | span | TP | 11px/11px 600 "IBM Plex Mono" | #86bda9 | #010101@0.16 |  |  | 0px 6px
+1286 654.6 59.2 16 | span | +240.00 | 11px/11px 400 "IBM Plex Mono" | #86bda9 |  | L1px solid #86bda9 |  | 0px 6px
+1345.2 654.6 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 0px 5px
+1240 810.6 124 18 | span |  |  | #7fa6c6 | #212121 | all1px solid #7fa6c6 | 3px | 
+1241 811.6 31.8 16 | span | 0.3 | 11px/11px 600 "IBM Plex Mono" | #7fa6c6 | #000101@0.16 |  |  | 0px 6px
+1272.8 811.6 72.4 16 | span | Buy limit | 11px/11px 400 "IBM Plex Mono" | #7fa6c6 |  | L1px solid #7fa6c6 |  | 0px 6px
+1345.2 811.6 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #7fa6c6 |  |  |  | 0px 5px
+1259.8 709.6 104.2 18 | span |  |  | #86bda9 | #212121 | all1px solid #86bda9 | 3px | 
+1260.8 710.6 25.2 16 | span | TP | 11px/11px 600 "IBM Plex Mono" | #86bda9 | #010101@0.16 |  |  | 0px 6px
+1286 710.6 59.2 16 | span | +108.00 | 11px/11px 400 "IBM Plex Mono" | #86bda9 |  | L1px solid #86bda9 |  | 0px 6px
+1345.2 710.6 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 0px 5px
+1165.4 849.8 97.6 18 | span |  |  | #dd8f88 | #212121 | all1px solid #dd8f88 | 3px | 
+1166.4 850.8 25.2 16 | span | SL | 11px/11px 600 "IBM Plex Mono" | #dd8f88 | #010101@0.16 |  |  | 0px 6px
+1191.6 850.8 52.6 16 | span | −42.00 | 11px/11px 400 "IBM Plex Mono" | #dd8f88 |  | L1px solid #dd8f88 |  | 0px 6px
+1244.2 850.8 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 0px 5px
+48 97 88.2 22 | div |  |  | #9b9b9b | #1a1a1a@0.6 |  | 4px | 2px 6px
+54 100 41.3 16 | span | Volume | 12px/normal 600 -apple-system | #9b9b9b |  |  |  | 
+101.3 100 29 16 | span | 1.32K | 12px/normal 400 -apple-system | #089981 |  |  |  | 
+47 71 46 20 | div |  |  | #d6d6d6 | #000000@0.6 |  | 6px | 2px 7px
+54 73 16 16 | span | Market Open |  | #6fa893 | #000101@0.2 |  | 50% | 
+56 75 12 12 | svg |  |  | #6fa893 |  |  |  | 
+1393 883.5 30 11 | a | Vela | 11px/11px 600 "Inter Variable" | #9b9b9b |  |  |  | 
+1416.1 881.5 6.9 14 | span | ™ | 11px/11px 600 "Inter Variable" | #9b9b9b op0.55 |  |  |  | 
+47 41 361.3 28 | div |  |  | #d6d6d6 | #000000@0.87 |  | 6px | 
+47 42 73.2 26 | button | EURUSD | 14px/normal 600 "Inter Variable" ls0.3px | #f0f0f0 |  |  | 6px | 0px 7px
+129.2 42 49.3 26 | button | 1h | 13px/normal 550 "Inter Variable" | #f0f0f0 |  |  | 6px | 0px 6px 0px 9px
+158.5 48 14 14 | svg |  |  | #f0f0f0 |  |  |  | 
+187.5 42 97.9 26 | button | Indicators | 13px/normal 500 "Inter Variable" | #f0f0f0 |  |  | 6px | 0px 7px
+194.5 47 16 16 | svg |  |  | #f0f0f0 |  |  |  | 
+294.4 42 77.9 26 | button | Replay | 13px/normal 500 "Inter Variable" | #f0f0f0 |  |  | 6px | 0px 7px
+301.4 47 16 16 | svg |  |  | #f0f0f0 |  |  |  | 
+374.3 42 32 26 | button | More |  | #9b9b9b |  |  | 6px | 
+382.3 47 16 16 | svg |  |  | #9b9b9b |  |  |  | 
+44 37 1396 863 | div |  |  | #d6d6d6 | #212121 | L1px solid #333333 |  | 
+45 37 1395 49 | div |  |  | #d6d6d6 |  | B1px solid #333333 |  | 8px 8px 8px 14px
+59 45 93.5 32 | button |  |  | #f0f0f0 | #1a1a1a | all1px solid #333333 | 6px | 0px 12px
+72 51.9 67.5 18.2 | span | EMA cross | 13px/18.2px 600 "Inter Variable" | #f0f0f0 |  |  |  | 
+160.5 45 79.3 32 | button |  |  | #f0f0f0 | #1a1a1a | all1px solid #333333 | 6px | 0px 12px
+173.5 51.9 53.3 18.2 | span | EURUSD | 13px/18.2px 400 "Inter Variable" | #f0f0f0 |  |  |  | 
+247.7 45 42.1 32 | button |  |  | #f0f0f0 | #1a1a1a | all1px solid #333333 | 6px | 0px 12px
+260.7 51.9 16.1 18.2 | span | 1h | 13px/18.2px 400 "Inter Variable" | #f0f0f0 |  |  |  | 
+297.9 45 46.2 32 | button |  |  | #f0f0f0 | #1a1a1a | all1px solid #333333 | 6px | 0px 12px
+310.9 51.9 20.2 18.2 | span | 3M | 13px/18.2px 400 "Inter Variable" | #f0f0f0 |  |  |  | 
+352 45 89.3 32 | button |  |  | #f0f0f0 | #1a1a1a | all1px solid #333333 | 6px | 0px 12px
+365 51.9 63.3 18.2 | span | Properties | 13px/18.2px 400 "Inter Variable" | #f0f0f0 |  |  |  | 
+461.3 52.6 805.3 16.8 | span | Done in 1 s · 14:14 | 12px/16.8px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+1280.6 45 79 32 | button | Export report |  | #f0f0f0 |  |  | 6px | 0px 10px
+1290.6 54.5 13 13 | svg |  |  | #f0f0f0 |  |  |  | 
+1309.6 51.9 40 18.2 | span | Export | 13px/18.2px 400 "Inter Variable" | #f0f0f0 |  |  |  | 
+1365.6 45 66.4 32 | button | Run | 13px/normal 600 "Inter Variable" | #010101 op0.85 | #000101@0.28 | all1px solid  | 6px | 0px 20px
+45 86 1395 814 | tabpanel |  |  | #d6d6d6 | #1a1a1a |  |  | 
+65 94 130.4 28 | radiogroup | Side filter |  | #d6d6d6 | #010101@0.06 |  | 7px | 2px
+67 96 30.6 24 | radio | All | 12px/16.8px 500 "Inter Variable" | #f0f0f0 | #010101@0.12 |  | 5px | 0px 8px
+99.6 96 44.7 24 | radio | Long | 12px/16.8px 500 "Inter Variable" | #9b9b9b |  |  | 5px | 0px 8px
+146.3 96 47.2 24 | radio | Short | 12px/16.8px 500 "Inter Variable" | #9b9b9b |  |  | 5px | 0px 8px
+201.4 94 156.9 28 | radiogroup | Outcome filter |  | #d6d6d6 | #010101@0.06 |  | 7px | 2px
+203.4 96 30.6 24 | radio | All | 12px/16.8px 500 "Inter Variable" | #f0f0f0 | #010101@0.12 |  | 5px | 0px 8px
+236 96 63.7 24 | radio | Winners | 12px/16.8px 500 "Inter Variable" | #9b9b9b |  |  | 5px | 0px 8px
+301.6 96 54.7 24 | radio | Losers | 12px/16.8px 500 "Inter Variable" | #9b9b9b |  |  | 5px | 0px 8px
+1282.7 94 137.3 28 | radiogroup | View mode |  | #d6d6d6 | #010101@0.06 |  | 7px | 2px
+1284.7 96 63.2 24 | radio | Detailed | 12px/16.8px 500 "Inter Variable" | #9b9b9b |  |  | 5px | 0px 8px
+1349.9 96 68.1 24 | radio | Compact | 12px/16.8px 500 "Inter Variable" | #f0f0f0 | #010101@0.12 |  | 5px | 0px 8px
+65 132 68 29.9 | th | # ↓ | 11px/15.4px 500 "Inter Variable" | #9b9b9b | #1a1a1a | B1px solid #333333 |  | 7px 8px
+133 132 91.9 29.9 | th | Side | 11px/15.4px 500 "Inter Variable" | #9b9b9b | #1a1a1a | B1px solid #333333 |  | 7px 8px
+224.9 132 292.6 29.9 | th | Entry | 11px/15.4px 500 "Inter Variable" | #9b9b9b | #1a1a1a | B1px solid #333333 |  | 7px 8px
+517.4 132 369.4 29.9 | th | Exit | 11px/15.4px 500 "Inter Variable" | #9b9b9b | #1a1a1a | B1px solid #333333 |  | 7px 8px
+886.8 132 73.5 29.9 | th | Size | 11px/15.4px 500 "Inter Variable" | #9b9b9b | #1a1a1a | B1px solid #333333 |  | 7px 8px
+960.3 132 114.9 29.9 | th | P&L | 11px/15.4px 500 "Inter Variable" | #9b9b9b | #1a1a1a | B1px solid #333333 |  | 7px 8px
+1075.2 132 99.3 29.9 | th | MFE | 11px/15.4px 500 "Inter Variable" | #9b9b9b | #1a1a1a | B1px solid #333333 |  | 7px 8px
+1174.6 132 114.9 29.9 | th | MAE | 11px/15.4px 500 "Inter Variable" | #9b9b9b | #1a1a1a | B1px solid #333333 |  | 7px 8px
+1289.5 132 130.5 29.9 | th | Total | 11px/15.4px 500 "Inter Variable" | #9b9b9b | #1a1a1a | B1px solid #333333 |  | 7px 8px
+65 161.9 68 32.5 | td | 52 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+133 161.9 91.9 32.5 | td | Short | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+224.9 161.9 292.6 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+232.9 171.4 84.3 14 | span | Dec 18, 16:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+317.2 170.4 52 15 | span | 1.09836 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+517.4 161.9 369.4 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+525.4 171.4 84.3 14 | span | Dec 19, 20:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+609.8 170.4 52 15 | span | 1.09177 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+665.7 171.4 14.1 14 | span | TP | 11px/15.4px 400 "Inter Variable" | #f0f0f0 op0.75 |  |  |  | 
+886.8 161.9 73.5 32.5 | td | 0.1 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+960.3 161.9 114.9 32.5 | td | +65.90 | 12.5px/17.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1075.2 161.9 99.3 32.5 | td | 65.90 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1174.6 161.9 114.9 32.5 | td | −23.40 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1289.5 161.9 130.5 32.5 | td | +359.97 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+65 194.4 68 32.5 | td | 51 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+133 194.4 91.9 32.5 | td | Long | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+224.9 194.4 292.6 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+232.9 203.9 84.3 14 | span | Dec 16, 14:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+317.2 202.9 52 15 | span | 1.09693 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+517.4 194.4 369.4 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+525.4 203.9 84.3 14 | span | Dec 18, 16:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+609.8 202.9 52 15 | span | 1.09836 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+665.7 203.9 36 14 | span | CLOSE | 11px/15.4px 400 "Inter Variable" | #f0f0f0 op0.75 |  |  |  | 
+886.8 194.4 73.5 32.5 | td | 0.1 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+960.3 194.4 114.9 32.5 | td | +14.30 | 12.5px/17.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1075.2 194.4 99.3 32.5 | td | 53.50 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1174.6 194.4 114.9 32.5 | td | −13.90 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1289.5 194.4 130.5 32.5 | td | +294.07 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+65 226.9 68 32.5 | td | 50 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+133 226.9 91.9 32.5 | td | Short | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+224.9 226.9 292.6 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+232.9 236.4 84.3 14 | span | Dec 16, 03:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+317.2 235.4 52 15 | span | 1.09505 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+517.4 226.9 369.4 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+525.4 236.4 84.3 14 | span | Dec 16, 14:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+609.8 235.4 52 15 | span | 1.09693 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+665.7 236.4 36 14 | span | CLOSE | 11px/15.4px 400 "Inter Variable" | #f0f0f0 op0.75 |  |  |  | 
+886.8 226.9 73.5 32.5 | td | 0.1 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+960.3 226.9 114.9 32.5 | td | −18.80 | 12.5px/17.5px 400 "Inter Variable" | #dd8f88 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1075.2 226.9 99.3 32.5 | td | 13.90 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1174.6 226.9 114.9 32.5 | td | −28.50 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1289.5 226.9 130.5 32.5 | td | +279.77 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+65 259.4 68 32.5 | td | 49 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+133 259.4 91.9 32.5 | td | Long | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+224.9 259.4 292.6 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+232.9 268.9 84.3 14 | span | Dec 08, 22:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+317.2 267.9 43.9 15 | span | 1.0657 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+517.4 259.4 369.4 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+525.4 268.9 84.3 14 | span | Dec 10, 19:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+609.8 267.9 52 15 | span | 1.07197 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+665.7 268.9 14.1 14 | span | TP | 11px/15.4px 400 "Inter Variable" | #f0f0f0 op0.75 |  |  |  | 
+886.8 259.4 73.5 32.5 | td | 0.1 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+960.3 259.4 114.9 32.5 | td | +62.73 | 12.5px/17.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1075.2 259.4 99.3 32.5 | td | 62.73 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1174.6 259.4 114.9 32.5 | td | −17.30 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1289.5 259.4 130.5 32.5 | td | +298.57 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+65 291.9 68 32.5 | td | 48 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+133 291.9 91.9 32.5 | td | Short | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+224.9 291.9 292.6 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+232.9 301.4 84.5 14 | span | Nov 30, 09:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+317.4 300.4 52 15 | span | 1.09261 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+517.4 291.9 369.4 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+525.4 301.4 84.3 14 | span | Dec 02, 05:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+609.8 300.4 52 15 | span | 1.08605 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+665.7 301.4 14.1 14 | span | TP | 11px/15.4px 400 "Inter Variable" | #f0f0f0 op0.75 |  |  |  | 
+886.8 291.9 73.5 32.5 | td | 0.1 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+960.3 291.9 114.9 32.5 | td | +65.56 | 12.5px/17.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1075.2 291.9 99.3 32.5 | td | 65.56 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1174.6 291.9 114.9 32.5 | td | −7.40 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1289.5 291.9 130.5 32.5 | td | +235.84 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+65 324.4 68 32.5 | td | 47 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+133 324.4 91.9 32.5 | td | Long | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+224.9 324.4 292.6 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+232.9 333.9 84.5 14 | span | Nov 29, 04:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+317.4 332.9 52 15 | span | 1.09177 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+517.4 324.4 369.4 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+525.4 333.9 84.5 14 | span | Nov 30, 09:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+610 332.9 52 15 | span | 1.09261 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+665.9 333.9 36 14 | span | CLOSE | 11px/15.4px 400 "Inter Variable" | #f0f0f0 op0.75 |  |  |  | 
+886.8 324.4 73.5 32.5 | td | 0.1 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+960.3 324.4 114.9 32.5 | td | +8.40 | 12.5px/17.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1075.2 324.4 99.3 32.5 | td | 56.70 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1174.6 324.4 114.9 32.5 | td | −4.70 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1289.5 324.4 130.5 32.5 | td | +170.28 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+65 356.9 68 32.5 | td | 46 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+133 356.9 91.9 32.5 | td | Short | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+224.9 356.9 292.6 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+232.9 366.4 84.5 14 | span | Nov 28, 22:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+317.4 365.4 52 15 | span | 1.09068 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+517.4 356.9 369.4 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+525.4 366.4 84.5 14 | span | Nov 29, 04:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+610 365.4 52 15 | span | 1.09177 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+665.9 366.4 36 14 | span | CLOSE | 11px/15.4px 400 "Inter Variable" | #f0f0f0 op0.75 |  |  |  | 
+886.8 356.9 73.5 32.5 | td | 0.1 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+960.3 356.9 114.9 32.5 | td | −10.90 | 12.5px/17.5px 400 "Inter Variable" | #dd8f88 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1075.2 356.9 99.3 32.5 | td | 9.40 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1174.6 356.9 114.9 32.5 | td | −19.40 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1289.5 356.9 130.5 32.5 | td | +161.88 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+65 389.4 68 32.5 | td | 45 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+133 389.4 91.9 32.5 | td | Long | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+224.9 389.4 292.6 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+232.9 398.9 84.5 14 | span | Nov 24, 01:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+317.4 397.9 52 15 | span | 1.07313 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+517.4 389.4 369.4 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+525.4 398.9 84.5 14 | span | Nov 24, 17:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+610 397.9 52 15 | span | 1.07945 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+665.9 398.9 14.1 14 | span | TP | 11px/15.4px 400 "Inter Variable" | #f0f0f0 op0.75 |  |  |  | 
+886.8 389.4 73.5 32.5 | td | 0.1 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+960.3 389.4 114.9 32.5 | td | +63.18 | 12.5px/17.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1075.2 389.4 99.3 32.5 | td | 63.18 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1174.6 389.4 114.9 32.5 | td | −6.40 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1289.5 389.4 130.5 32.5 | td | +172.78 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+65 421.9 68 32.5 | td | 44 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+133 421.9 91.9 32.5 | td | Short | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+224.9 421.9 292.6 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+232.9 431.4 84.5 14 | span | Nov 23, 19:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+317.4 430.4 52 15 | span | 1.07073 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+517.4 421.9 369.4 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+525.4 431.4 84.5 14 | span | Nov 24, 01:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+610 430.4 52 15 | span | 1.07313 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+665.9 431.4 36 14 | span | CLOSE | 11px/15.4px 400 "Inter Variable" | #f0f0f0 op0.75 |  |  |  | 
+886.8 421.9 73.5 32.5 | td | 0.1 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+960.3 421.9 114.9 32.5 | td | −24.00 | 12.5px/17.5px 400 "Inter Variable" | #dd8f88 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1075.2 421.9 99.3 32.5 | td | 11.80 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1174.6 421.9 114.9 32.5 | td | −29.00 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1289.5 421.9 130.5 32.5 | td | +109.60 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+65 454.4 68 32.5 | td | 43 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+133 454.4 91.9 32.5 | td | Long | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+224.9 454.4 292.6 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+232.9 463.9 84.5 14 | span | Nov 23, 18:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+317.4 462.9 52 15 | span | 1.07183 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+517.4 454.4 369.4 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+525.4 463.9 84.5 14 | span | Nov 23, 19:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+610 462.9 52 15 | span | 1.07073 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+665.9 463.9 36 14 | span | CLOSE | 11px/15.4px 400 "Inter Variable" | #f0f0f0 op0.75 |  |  |  | 
+886.8 454.4 73.5 32.5 | td | 0.1 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+960.3 454.4 114.9 32.5 | td | −11.00 | 12.5px/17.5px 400 "Inter Variable" | #dd8f88 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1075.2 454.4 99.3 32.5 | td | 5.60 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1174.6 454.4 114.9 32.5 | td | −15.10 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1289.5 454.4 130.5 32.5 | td | +133.60 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+65 486.9 68 32.5 | td | 42 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+133 486.9 91.9 32.5 | td | Short | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+224.9 486.9 292.6 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+232.9 496.4 84.5 14 | span | Nov 23, 03:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+317.4 495.4 35.8 15 | span | 1.071 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+517.4 486.9 369.4 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+525.4 496.4 84.5 14 | span | Nov 23, 18:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+610 495.4 52 15 | span | 1.07183 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+665.9 496.4 36 14 | span | CLOSE | 11px/15.4px 400 "Inter Variable" | #f0f0f0 op0.75 |  |  |  | 
+886.8 486.9 73.5 32.5 | td | 0.1 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+960.3 486.9 114.9 32.5 | td | −8.30 | 12.5px/17.5px 400 "Inter Variable" | #dd8f88 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1075.2 486.9 99.3 32.5 | td | 24.30 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1174.6 486.9 114.9 32.5 | td | −22.90 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1289.5 486.9 130.5 32.5 | td | +144.60 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+65 519.4 68 32.5 | td | 41 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+133 519.4 91.9 32.5 | td | Long | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+224.9 519.4 292.6 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+232.9 528.9 84.5 14 | span | Nov 22, 16:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+317.4 527.9 52 15 | span | 1.07409 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+517.4 519.4 369.4 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+525.4 528.9 84.5 14 | span | Nov 23, 00:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+610 527.9 52 15 | span | 1.07075 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+665.9 528.9 13.3 14 | span | SL | 11px/15.4px 400 "Inter Variable" | #f0f0f0 op0.75 |  |  |  | 
+886.8 519.4 73.5 32.5 | td | 0.1 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+960.3 519.4 114.9 32.5 | td | −33.42 | 12.5px/17.5px 400 "Inter Variable" | #dd8f88 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1075.2 519.4 99.3 32.5 | td | 10.40 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1174.6 519.4 114.9 32.5 | td | −33.42 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1289.5 519.4 130.5 32.5 | td | +152.90 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+65 551.9 68 32.5 | td | 40 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+133 551.9 91.9 32.5 | td | Short | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+224.9 551.9 292.6 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+232.9 561.4 84.5 14 | span | Nov 18, 05:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+317.4 560.4 52 15 | span | 1.08967 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+517.4 551.9 369.4 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+525.4 561.4 84.5 14 | span | Nov 19, 13:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+610 560.4 52 15 | span | 1.08313 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+665.9 561.4 14.1 14 | span | TP | 11px/15.4px 400 "Inter Variable" | #f0f0f0 op0.75 |  |  |  | 
+886.8 551.9 73.5 32.5 | td | 0.1 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+960.3 551.9 114.9 32.5 | td | +65.38 | 12.5px/17.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1075.2 551.9 99.3 32.5 | td | 65.38 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1174.6 551.9 114.9 32.5 | td | −20.30 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1289.5 551.9 130.5 32.5 | td | +186.32 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+65 584.4 68 32.5 | td | 39 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+133 584.4 91.9 32.5 | td | Long | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+224.9 584.4 292.6 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+232.9 593.9 84.5 14 | span | Nov 16, 00:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+317.4 592.9 43.9 15 | span | 1.0883 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+517.4 584.4 369.4 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+525.4 593.9 84.5 14 | span | Nov 18, 05:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+610 592.9 52 15 | span | 1.08967 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+665.9 593.9 36 14 | span | CLOSE | 11px/15.4px 400 "Inter Variable" | #f0f0f0 op0.75 |  |  |  | 
+886.8 584.4 73.5 32.5 | td | 0.1 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+960.3 584.4 114.9 32.5 | td | +13.70 | 12.5px/17.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1075.2 584.4 99.3 32.5 | td | 55.30 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1174.6 584.4 114.9 32.5 | td | −8.40 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1289.5 584.4 130.5 32.5 | td | +120.94 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+65 616.9 68 32.5 | td | 38 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+133 616.9 91.9 32.5 | td | Short | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+224.9 616.9 292.6 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+232.9 626.4 84.5 14 | span | Nov 15, 11:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+317.4 625.4 52 15 | span | 1.08539 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+517.4 616.9 369.4 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+525.4 626.4 84.5 14 | span | Nov 16, 00:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+610 625.4 43.9 15 | span | 1.0883 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+657.8 626.4 36 14 | span | CLOSE | 11px/15.4px 400 "Inter Variable" | #f0f0f0 op0.75 |  |  |  | 
+886.8 616.9 73.5 32.5 | td | 0.1 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+960.3 616.9 114.9 32.5 | td | −29.10 | 12.5px/17.5px 400 "Inter Variable" | #dd8f88 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1075.2 616.9 99.3 32.5 | td | 27.30 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1174.6 616.9 114.9 32.5 | td | −32.50 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1289.5 616.9 130.5 32.5 | td | +107.24 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+65 649.4 68 32.5 | td | 37 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+133 649.4 91.9 32.5 | td | Long | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+224.9 649.4 292.6 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+232.9 658.9 84.5 14 | span | Nov 15, 04:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+317.4 657.9 52 15 | span | 1.08769 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+517.4 649.4 369.4 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+525.4 658.9 84.5 14 | span | Nov 15, 11:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+610 657.9 52 15 | span | 1.08539 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+665.9 658.9 36 14 | span | CLOSE | 11px/15.4px 400 "Inter Variable" | #f0f0f0 op0.75 |  |  |  | 
+886.8 649.4 73.5 32.5 | td | 0.1 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+960.3 649.4 114.9 32.5 | td | −23.00 | 12.5px/17.5px 400 "Inter Variable" | #dd8f88 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1075.2 649.4 99.3 32.5 | td | 9.30 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1174.6 649.4 114.9 32.5 | td | −28.60 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1289.5 649.4 130.5 32.5 | td | +136.34 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+65 681.9 68 32.5 | td | 36 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+133 681.9 91.9 32.5 | td | Short | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+224.9 681.9 292.6 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+232.9 691.4 84.5 14 | span | Nov 15, 01:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+317.4 690.4 52 15 | span | 1.08572 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+517.4 681.9 369.4 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+525.4 691.4 84.5 14 | span | Nov 15, 04:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+610 690.4 52 15 | span | 1.08769 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+665.9 691.4 36 14 | span | CLOSE | 11px/15.4px 400 "Inter Variable" | #f0f0f0 op0.75 |  |  |  | 
+886.8 681.9 73.5 32.5 | td | 0.1 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+960.3 681.9 114.9 32.5 | td | −19.70 | 12.5px/17.5px 400 "Inter Variable" | #dd8f88 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1075.2 681.9 99.3 32.5 | td | 3.50 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1174.6 681.9 114.9 32.5 | td | −27.00 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1289.5 681.9 130.5 32.5 | td | +159.34 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+65 714.4 68 32.5 | td | 35 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+133 714.4 91.9 32.5 | td | Long | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+224.9 714.4 292.6 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+232.9 723.9 84.5 14 | span | Nov 10, 18:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+317.4 722.9 52 15 | span | 1.06873 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+517.4 714.4 369.4 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+525.4 723.9 84.5 14 | span | Nov 11, 01:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+610 722.9 52 15 | span | 1.07502 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+665.9 723.9 14.1 14 | span | TP | 11px/15.4px 400 "Inter Variable" | #f0f0f0 op0.75 |  |  |  | 
+886.8 714.4 73.5 32.5 | td | 0.1 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+960.3 714.4 114.9 32.5 | td | +62.92 | 12.5px/17.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1075.2 714.4 99.3 32.5 | td | 62.92 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1174.6 714.4 114.9 32.5 | td | −7.90 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1289.5 714.4 130.5 32.5 | td | +179.04 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+65 746.9 68 32.5 | td | 34 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+133 746.9 91.9 32.5 | td | Short | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+224.9 746.9 292.6 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+232.9 756.4 84.5 14 | span | Nov 09, 20:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+317.4 755.4 43.9 15 | span | 1.0676 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+517.4 746.9 369.4 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+525.4 756.4 84.5 14 | span | Nov 10, 18:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+610 755.4 52 15 | span | 1.06873 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+665.9 756.4 36 14 | span | CLOSE | 11px/15.4px 400 "Inter Variable" | #f0f0f0 op0.75 |  |  |  | 
+886.8 746.9 73.5 32.5 | td | 0.1 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+960.3 746.9 114.9 32.5 | td | −11.30 | 12.5px/17.5px 400 "Inter Variable" | #dd8f88 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1075.2 746.9 99.3 32.5 | td | 29.40 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1174.6 746.9 114.9 32.5 | td | −16.40 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1289.5 746.9 130.5 32.5 | td | +116.12 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+65 779.4 68 32.5 | td | 33 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+133 779.4 91.9 32.5 | td | Long | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+224.9 779.4 292.6 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+232.9 788.9 84.5 14 | span | Nov 09, 14:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+317.4 787.9 43.9 15 | span | 1.0693 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+517.4 779.4 369.4 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+525.4 788.9 84.5 14 | span | Nov 09, 20:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+610 787.9 43.9 15 | span | 1.0676 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+657.8 788.9 36 14 | span | CLOSE | 11px/15.4px 400 "Inter Variable" | #f0f0f0 op0.75 |  |  |  | 
+886.8 779.4 73.5 32.5 | td | 0.1 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+960.3 779.4 114.9 32.5 | td | −17.00 | 12.5px/17.5px 400 "Inter Variable" | #dd8f88 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1075.2 779.4 99.3 32.5 | td | 14.10 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1174.6 779.4 114.9 32.5 | td | −23.90 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1289.5 779.4 130.5 32.5 | td | +127.42 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+65 811.9 68 32.5 | td | 32 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+133 811.9 91.9 32.5 | td | Short | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+224.9 811.9 292.6 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+232.9 821.4 84.5 14 | span | Nov 09, 06:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+317.4 820.4 52 15 | span | 1.06744 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+517.4 811.9 369.4 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+525.4 821.4 84.5 14 | span | Nov 09, 14:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+610 820.4 43.9 15 | span | 1.0693 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+657.8 821.4 36 14 | span | CLOSE | 11px/15.4px 400 "Inter Variable" | #f0f0f0 op0.75 |  |  |  | 
+886.8 811.9 73.5 32.5 | td | 0.1 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+960.3 811.9 114.9 32.5 | td | −18.60 | 12.5px/17.5px 400 "Inter Variable" | #dd8f88 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1075.2 811.9 99.3 32.5 | td | 8.70 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1174.6 811.9 114.9 32.5 | td | −29.20 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1289.5 811.9 130.5 32.5 | td | +144.42 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+65 844.4 68 32.5 | td | 31 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+133 844.4 91.9 32.5 | td | Long | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+224.9 844.4 292.6 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+232.9 853.9 84.5 14 | span | Nov 07, 05:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+317.4 852.9 43.9 15 | span | 1.0637 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+517.4 844.4 369.4 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+525.4 853.9 84.5 14 | span | Nov 08, 02:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+610 852.9 52 15 | span | 1.06996 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+665.9 853.9 14.1 14 | span | TP | 11px/15.4px 400 "Inter Variable" | #f0f0f0 op0.75 |  |  |  | 
+886.8 844.4 73.5 32.5 | td | 0.1 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+960.3 844.4 114.9 32.5 | td | +62.61 | 12.5px/17.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1075.2 844.4 99.3 32.5 | td | 62.61 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1174.6 844.4 114.9 32.5 | td | −8.40 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1289.5 844.4 130.5 32.5 | td | +163.02 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+65 876.9 68 32.5 | td | 30 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+133 876.9 91.9 32.5 | td | Short | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+224.9 876.9 292.6 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+232.9 886.4 84.5 14 | span | Nov 02, 18:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+317.4 885.4 52 15 | span | 1.08071 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+517.4 876.9 369.4 32.5 | td |  |  | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+525.4 886.4 84.5 14 | span | Nov 03, 05:00 · | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+610 885.4 52 15 | span | 1.07423 | 12.5px/17.5px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+665.9 886.4 14.1 14 | span | TP | 11px/15.4px 400 "Inter Variable" | #f0f0f0 op0.75 |  |  |  | 
+886.8 876.9 73.5 32.5 | td | 0.1 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+960.3 876.9 114.9 32.5 | td | +64.84 | 12.5px/17.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1075.2 876.9 99.3 32.5 | td | 64.84 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1174.6 876.9 114.9 32.5 | td | −7.90 | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+1289.5 876.9 130.5 32.5 | td | +100.41 | 12.5px/17.5px 400 "Inter Variable" | #f0f0f0 |  | B1px solid #9b9b9b@0.08 |  | 7px 8px
+45 690 1395 616 | section |  |  | #d6d6d6 |  | T1px solid #333333 |  | 14px 20px 18px
+65 705 665.5 17.5 | div | P&L Distribution (USD) | 12.5px/17.5px 600 "Inter Variable" | #f0f0f0 |  |  |  | 
+65 722.5 665.5 185 | canvas |  |  | #d6d6d6 |  |  |  | 
+754.5 705 665.5 17.5 | div | Win Rate | 12.5px/17.5px 600 "Inter Variable" | #f0f0f0 |  |  |  | 
+972.2 740 150 150 | canvas |  |  | #d6d6d6 |  |  |  | 
+1146.2 782.8 8 8 | span |  |  | #d6d6d6 | #86bda9 |  | 50% | 
+1161.2 778.8 41 14.4 | b | 19 | 12px/14.4px 600 "Inter Variable" | #f0f0f0 |  |  |  | 
+1161.2 794.2 41 14 | small | winners | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+1146.2 824 8 8 | span |  |  | #d6d6d6 | #dd8f88 |  | 50% | 
+1161.2 820 31.4 14.4 | b | 33 | 12px/14.4px 600 "Inter Variable" | #f0f0f0 |  |  |  | 
+1161.2 835.4 31.4 14 | small | losers | 11px/15.4px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+162 0 105.7 36 | tab | Performance | 13px/normal 600 "Inter Variable" | #9b9b9b |  |  | 6px | 0px 12px
+267.7 0 96.3 36 | tab | Trades | 13px/normal 600 "Inter Variable" | #f0f0f0 | #ffffff@0.06 |  | 6px | 0px 12px
+329 10 23 16 | span | 52 | 10px/normal 600 "Inter Variable" | #9b9b9b | #ffffff@0.06 |  | 8px | 0px 5px
+364 0 90.3 36 | tab | Simulation | 13px/normal 600 "Inter Variable" | #9b9b9b |  |  | 6px | 0px 12px
+456.2 3 30 30 | button | Dock beside the charts |  | #9b9b9b |  | all1px solid  | 6px | 
+463.2 10 16 16 | svg |  |  | #9b9b9b |  |  |  | 
+488.2 3 30 30 | button | Close |  | #9b9b9b |  | all1px solid  | 6px | 
+495.2 10 16 16 | svg |  |  | #9b9b9b |  |  |  | 

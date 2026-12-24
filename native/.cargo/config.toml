@@ -1,0 +1,5 @@
+# The prebuilt V8 library is built for the static C runtime. Linking it with the DLL runtime puts two
+# C runtimes in one program (LNK4098), so every crate and its C code use the static one.
+# Cargo reads this file only when it is run from `native/` or below.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

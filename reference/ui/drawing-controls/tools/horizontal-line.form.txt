@@ -1,0 +1,65 @@
+# Horizontal LineAlt+H
+
+## Style dialog 519 270 360 231 hidden-below 1
+17 | 13 | 298x22 | div | Horizontal Line |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 27x30 | tab | Text |  |  |  | 
+100 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+189 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 95 | 96x16 | span | Line |  |  |  | 
+121 | 89 | 64x28 | button | Line |  |  |  | rgba(0, 0, 0, 0)
+27 | 154 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+45 | 146 | 298x16 | span | Show price |  |  |  | 
+13 | 191 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 198 | 52x15 | span | Template |  |  |  | 
+230 | 190 | 67x30 | button | Cancel |  |  |  | 
+304 | 190 | 43x30 | button | OK |  |  |  | 
+
+## Text dialog 519 265 360 236 hidden-below 1
+17 | 13 | 298x22 | div | Horizontal Line |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 27x30 | tab | Text |  |  |  | 
+100 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+189 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 92 | 26x26 | button | Text color |  |  |  | rgba(0, 0, 0, 0)
+51 | 88 | 222x34 | button |  |  |  |  | rgba(0, 0, 0, 0)
+60 | 97 | 186x17 | span | Normal |  |  |  | 
+281 | 92 | 31x26 | button | B |  |  |  | 
+318 | 92 | 26x26 | button | I |  |  |  | 
+17 | 128 | 326x46 | textarea |  |  |  |  | 
+13 | 196 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 203 | 52x15 | span | Template |  |  |  | 
+230 | 195 | 67x30 | button | Cancel |  |  |  | 
+304 | 195 | 43x30 | button | OK |  |  |  | 
+
+## Coordinates dialog 519 317 360 184 hidden-below 1
+17 | 13 | 298x22 | div | Horizontal Line |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 27x30 | tab | Text |  |  |  | 
+100 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+189 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 97 | 34x16 | span | Price |  |  |  | 
+59 | 88 | 120x34 | spinbutton:text | Point Price price | =1.08589 | checked=false |  | 
+187 | 98 | 156x15 | span | Wed 16 Dec '26 23:00 |  |  |  | 
+13 | 144 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 151 | 52x15 | span | Template |  |  |  | 
+230 | 143 | 67x30 | button | Cancel |  |  |  | 
+304 | 143 | 43x30 | button | OK |  |  |  | 
+
+## Visibility dialog 519 317 360 184 hidden-below 1
+17 | 13 | 298x22 | div | Horizontal Line |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 27x30 | tab | Text |  |  |  | 
+100 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+189 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 97 | 34x16 | span | Price |  |  |  | 
+59 | 88 | 120x34 | spinbutton:text | Point Price price | =1.08589 | checked=false |  | 
+187 | 98 | 156x15 | span | Wed 16 Dec '26 23:00 |  |  |  | 
+13 | 144 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 151 | 52x15 | span | Template |  |  |  | 
+230 | 143 | 67x30 | button | Cancel |  |  |  | 
+304 | 143 | 43x30 | button | OK |  |  |  | 

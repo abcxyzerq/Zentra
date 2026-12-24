@@ -1,0 +1,15 @@
+[package]
+name = "zentra-script"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+v8 = "=158.1.0"
+zentra-core = { path = "../zentra-core" }
+zentra-algo = { path = "../zentra-algo" }
+
+[dev-dependencies]
+zentra-trading = { path = "../zentra-trading" }

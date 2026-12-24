@@ -1,0 +1,421 @@
+x y w h | kind | text | font | ink | fill | border | radius | padding
+0 0 1440 900 | body |  |  | #ffffff | #212121 |  |  | 
+42 4 90.3 28 | tab |  |  | #ffffff | #ffffff@0.12 |  | 6px | 0px 9px
+51 10 16 16 | img |  |  | #ffffff |  |  |  | 
+74 12 49.3 12 | span | EURUSD | 12px/12px 700 "Inter Variable" | #ffffff |  |  |  | 
+136.3 13 10 10 | button | New tab |  | #a6a8b2 |  |  | 6px | 
+136.3 13 10 10 | svg |  |  | #a6a8b2 |  |  |  | 
+1224.1 5 209.9 26 | button |  |  | #a6a8b2 |  |  | 6px | 0px 8px
+1232.1 12 33.4 12 | span | Demo | 12px/12px 400 "Inter Variable" | #a6a8b2 op0.75 |  |  |  | 
+1272.5 12 60.8 12 | b | 12,280.46 | 12px/12px 600 "Inter Variable" | #a6a8b2 |  |  |  | 
+1340.3 12 85.7 12 | b | +167.00 today | 12px/12px 600 "Inter Variable" | #86bda9 |  |  |  | 
+0 0 1440 900 | div |  |  | #ffffff | #212121 |  |  | 
+0 36 44 864 | div |  |  | #ffffff |  | T1px solid #333333 |  | 
+0 37 44 644 | div |  |  | #d6d6d6 |  | R1px solid #333333 |  | 6px 1px 6px 0px
+0 43 42 30 | button | Cursor |  | #7fa6c6 |  |  |  | 
+7 44 28 28 | span |  |  | #7fa6c6 | #000101@0.16 |  | 6px | 
+9 46 24 24 | svg |  |  | #7fa6c6 |  |  |  | 
+6 86 30 30 | button | Lines |  | #d6d6d6 |  |  |  | 
+9 89 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 120 30 30 | button | Fibonacci |  | #d6d6d6 |  |  |  | 
+9 123 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 154 30 30 | button | Patterns |  | #d6d6d6 |  |  |  | 
+9 157 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 188 30 30 | button | Measurements |  | #d6d6d6 |  |  |  | 
+9 191 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 222 30 30 | button | Shapes |  | #d6d6d6 |  |  |  | 
+9 225 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 256 30 30 | button | Text |  | #d6d6d6 |  |  |  | 
+9 259 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 290 30 30 | button | Icons |  | #d6d6d6 |  |  |  | 
+9 293 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 333 42 30 | button | Measure |  | #d6d6d6 |  |  |  | 
+9 336 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 367 42 30 | button | Eraser (click/drag to delete) |  | #d6d6d6 |  |  |  | 
+9 370 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 401 30 30 | button | Magnet snap |  | #d6d6d6 op0.5 |  |  |  | 
+9 404 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 435 42 30 | button | Stay in drawing mode |  | #d6d6d6 op0.5 |  |  |  | 
+9 438 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 469 42 30 | button | Sync drawings on all charts |  | #d6d6d6 op0.5 |  |  |  | 
+9 472 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 681 44 219 | div |  |  | #ffffff |  | T1px solid #333333 R1px solid #333333 |  | 4px 0px
+5.5 686 32 30 | button | Trade |  | #9b9b9b |  |  | 6px | 
+12.5 692 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 716 32 30 | button | Backtest |  | #9b9b9b |  |  | 6px | 
+12.5 722 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 746 32 30 | button | Script |  | #9b9b9b |  |  | 6px | 
+12.5 752 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 776 32 30 | button | Journal |  | #f0f0f0 | #ffffff@0.06 |  | 6px | 
+12.5 782 18 18 | svg |  |  | #f0f0f0 |  |  |  | 
+5.5 806 32 30 | button | Strategies |  | #9b9b9b |  |  | 6px | 
+12.5 812 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 836 32 30 | button | Settings |  | #9b9b9b |  |  | 6px | 
+12.5 842 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 866 32 30 | button | Collapse toolbar |  | #9b9b9b |  |  | 6px | 
+12.5 872 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+44 36 1396 864 | div |  |  | #ffffff |  | T1px solid #333333 |  | 
+44 37 1396 863 | div |  |  | #ffffff | #333333 |  |  | 
+44 37 1396 863 | div |  |  | #ffffff | #1a1a1a |  |  | 
+44 37 1396 863 | div |  |  | #ffffff | #1a1a1a |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | application | Interactive price chart. Use Left/Right arrows to move between bars, Shift+Arrow to pan, plus/minus to zoom, Home/End to jump, 0 to reset. |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+1237.4 788.1 126.6 18 | span |  |  | #7fa6c6 | #212121 | all1px solid #7fa6c6 | 3px | 
+1238.4 789.1 31.8 16 | span | 0.5 | 11px/11px 600 "IBM Plex Mono" | #7fa6c6 | #000101@0.16 |  |  | 0px 6px
+1270.2 789.1 52.6 16 | span | +88.80 | 11px/11px 400 "IBM Plex Mono" | #7fa6c6 |  | L1px solid #7fa6c6 |  | 0px 6px
+1322.8 789.1 22.4 16 | button | BE | 10px/10px 600 "IBM Plex Mono" ls0.2px | #7fa6c6 |  |  |  | 0px 5px
+1345.2 789.1 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #7fa6c6 |  |  |  | 0px 5px
+1266.4 835.8 97.6 18 | span |  |  | #dd8f88 | #212121 | all1px solid #dd8f88 | 3px | 
+1267.4 836.8 25.2 16 | span | SL | 11px/11px 600 "IBM Plex Mono" | #dd8f88 | #010101@0.16 |  |  | 0px 6px
+1292.6 836.8 52.6 16 | span | −85.00 | 11px/11px 400 "IBM Plex Mono" | #dd8f88 |  | L1px solid #dd8f88 |  | 0px 6px
+1345.2 836.8 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 0px 5px
+1259.8 653.6 104.2 18 | span |  |  | #86bda9 | #212121 | all1px solid #86bda9 | 3px | 
+1260.8 654.6 25.2 16 | span | TP | 11px/11px 600 "IBM Plex Mono" | #86bda9 | #010101@0.16 |  |  | 0px 6px
+1286 654.6 59.2 16 | span | +240.00 | 11px/11px 400 "IBM Plex Mono" | #86bda9 |  | L1px solid #86bda9 |  | 0px 6px
+1345.2 654.6 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 0px 5px
+1240 810.6 124 18 | span |  |  | #7fa6c6 | #212121 | all1px solid #7fa6c6 | 3px | 
+1241 811.6 31.8 16 | span | 0.3 | 11px/11px 600 "IBM Plex Mono" | #7fa6c6 | #000101@0.16 |  |  | 0px 6px
+1272.8 811.6 72.4 16 | span | Buy limit | 11px/11px 400 "IBM Plex Mono" | #7fa6c6 |  | L1px solid #7fa6c6 |  | 0px 6px
+1345.2 811.6 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #7fa6c6 |  |  |  | 0px 5px
+1259.8 709.6 104.2 18 | span |  |  | #86bda9 | #212121 | all1px solid #86bda9 | 3px | 
+1260.8 710.6 25.2 16 | span | TP | 11px/11px 600 "IBM Plex Mono" | #86bda9 | #010101@0.16 |  |  | 0px 6px
+1286 710.6 59.2 16 | span | +108.00 | 11px/11px 400 "IBM Plex Mono" | #86bda9 |  | L1px solid #86bda9 |  | 0px 6px
+1345.2 710.6 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 0px 5px
+1165.4 849.8 97.6 18 | span |  |  | #dd8f88 | #212121 | all1px solid #dd8f88 | 3px | 
+1166.4 850.8 25.2 16 | span | SL | 11px/11px 600 "IBM Plex Mono" | #dd8f88 | #010101@0.16 |  |  | 0px 6px
+1191.6 850.8 52.6 16 | span | −42.00 | 11px/11px 400 "IBM Plex Mono" | #dd8f88 |  | L1px solid #dd8f88 |  | 0px 6px
+1244.2 850.8 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 0px 5px
+48 97 88.2 22 | div |  |  | #9b9b9b | #1a1a1a@0.6 |  | 4px | 2px 6px
+54 100 41.3 16 | span | Volume | 12px/normal 600 -apple-system | #9b9b9b |  |  |  | 
+101.3 100 29 16 | span | 1.32K | 12px/normal 400 -apple-system | #089981 |  |  |  | 
+47 71 46 20 | div |  |  | #d6d6d6 | #000000@0.6 |  | 6px | 2px 7px
+54 73 16 16 | span | Market Open |  | #6fa893 | #000101@0.2 |  | 50% | 
+56 75 12 12 | svg |  |  | #6fa893 |  |  |  | 
+1393 883.5 30 11 | a | Vela | 11px/11px 600 "Inter Variable" | #9b9b9b |  |  |  | 
+1416.1 881.5 6.9 14 | span | ™ | 11px/11px 600 "Inter Variable" | #9b9b9b op0.55 |  |  |  | 
+47 41 361.3 28 | div |  |  | #d6d6d6 | #000000@0.87 |  | 6px | 
+47 42 73.2 26 | button | EURUSD | 14px/normal 600 "Inter Variable" ls0.3px | #f0f0f0 |  |  | 6px | 0px 7px
+129.2 42 49.3 26 | button | 1h | 13px/normal 550 "Inter Variable" | #f0f0f0 |  |  | 6px | 0px 6px 0px 9px
+158.5 48 14 14 | svg |  |  | #f0f0f0 |  |  |  | 
+187.5 42 97.9 26 | button | Indicators | 13px/normal 500 "Inter Variable" | #f0f0f0 |  |  | 6px | 0px 7px
+194.5 47 16 16 | svg |  |  | #f0f0f0 |  |  |  | 
+294.4 42 77.9 26 | button | Replay | 13px/normal 500 "Inter Variable" | #f0f0f0 |  |  | 6px | 0px 7px
+301.4 47 16 16 | svg |  |  | #f0f0f0 |  |  |  | 
+374.3 42 32 26 | button | More |  | #9b9b9b |  |  | 6px | 
+382.3 47 16 16 | svg |  |  | #9b9b9b |  |  |  | 
+44 37 1396 863 | div |  |  | #d6d6d6 | #212121 | L1px solid #333333 |  | 
+45 37 1395 863 | div |  |  | #d6d6d6 | #1a1a1a |  |  | 
+45 37 1395 45 | div |  |  | #d6d6d6 |  | B1px solid #333333 |  | 8px 14px
+59 45 200 28 | input |  |  | #d6d6d6 | #212121 | all1px solid #454545 | 6px | 0px 8px
+267 45 139.8 28 | radiogroup | Result |  | #d6d6d6 | #010101@0.06 |  | 7px | 2px
+269 47 30.6 24 | radio | All | 12px/18px 500 "Inter Variable" | #f0f0f0 | #010101@0.12 |  | 5px | 0px 8px
+301.6 47 44.8 24 | radio | Wins | 12px/18px 500 "Inter Variable" | #9b9b9b |  |  | 5px | 0px 8px
+348.3 47 56.5 24 | radio | Losses | 12px/18px 500 "Inter Variable" | #9b9b9b |  |  | 5px | 0px 8px
+414.8 45 142.3 28 | radiogroup | Side |  | #d6d6d6 | #010101@0.06 |  | 7px | 2px
+416.8 47 42.5 24 | radio | Both | 12px/18px 500 "Inter Variable" | #f0f0f0 | #010101@0.12 |  | 5px | 0px 8px
+461.3 47 44.7 24 | radio | Long | 12px/18px 500 "Inter Variable" | #9b9b9b |  |  | 5px | 0px 8px
+507.9 47 47.2 24 | radio | Short | 12px/18px 500 "Inter Variable" | #9b9b9b |  |  | 5px | 0px 8px
+565.1 45 189.2 28 | radiogroup | Review |  | #d6d6d6 | #010101@0.06 |  | 7px | 2px
+567.1 47 38.5 24 | radio | Any | 12px/18px 500 "Inter Variable" | #f0f0f0 | #010101@0.12 |  | 5px | 0px 8px
+607.5 47 71.3 24 | radio | To review | 12px/18px 500 "Inter Variable" | #9b9b9b |  |  | 5px | 0px 8px
+680.9 47 71.4 24 | radio | Reviewed | 12px/18px 500 "Inter Variable" | #9b9b9b |  |  | 5px | 0px 8px
+1134.8 50 54.7 18 | span | 52 trades | 12px/18px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+1197.5 50 174.1 18 | span | Synced 12:46 · 105 new deals | 12px/18px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+1379.6 46 46.4 26 | button | Sync | 12px/normal 400 "Inter Variable" | #9b9b9b |  | all1px solid  | 6px | 0px 8px
+45 82 230.5 32 | th | Closed | 12px/18px 500 "Inter Variable" | #9b9b9b | #1a1a1a | B1px solid #9b9b9b@0.08 |  | 0px 10px
+99 91.5 7.8 13.5 | span | ▼ | 9px/13.5px 500 "Inter Variable" | #9b9b9b op0.8 |  |  |  | 
+275.5 82 157.6 32 | th | Symbol | 12px/18px 500 "Inter Variable" | #9b9b9b | #1a1a1a | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 82 112.3 32 | th | Side | 12px/18px 500 "Inter Variable" | #9b9b9b | #1a1a1a | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 82 93.9 32 | th | Lots | 12px/18px 500 "Inter Variable" | #9b9b9b | #1a1a1a | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 82 163.1 32 | th | Held | 12px/18px 500 "Inter Variable" | #9b9b9b | #1a1a1a | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 82 120.8 32 | th | R | 12px/18px 500 "Inter Variable" | #9b9b9b | #1a1a1a | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 82 156.4 32 | th | P&L | 12px/18px 500 "Inter Variable" | #9b9b9b | #1a1a1a | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 82 118.8 32 | th | Rating | 12px/18px 500 "Inter Variable" | #9b9b9b | #1a1a1a | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 82 113 32 | th | Setup | 12px/18px 500 "Inter Variable" | #9b9b9b | #1a1a1a | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 82 100.7 32 | th | Tags | 12px/18px 500 "Inter Variable" | #9b9b9b | #1a1a1a | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 82 28 32 | th |  |  | #9b9b9b | #1a1a1a | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 114 230.5 34 | td | 21 Dec, 19:40 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 114 157.6 34 | td | XAUUSD | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 114 112.3 34 | td | Short | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 114 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 114 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 114 120.8 34 | td | 1.67 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 114 156.4 34 | td | +160.39 | 13px/19.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 114 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 114 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 114 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 114 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 148 230.5 34 | td | 19 Dec, 08:31 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 148 157.6 34 | td | GBPUSD | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 148 112.3 34 | td | Short | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 148 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 148 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 148 120.8 34 | td | 1.67 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 148 156.4 34 | td | +103.12 | 13px/19.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 148 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 148 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 148 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 148 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 182 230.5 34 | td | 18 Dec, 14:48 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 182 157.6 34 | td | XAUUSD | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 182 112.3 34 | td | Long | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 182 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 182 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 182 120.8 34 | td | 1.67 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 182 156.4 34 | td | +175.35 | 13px/19.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 182 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 182 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 182 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 182 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 216 230.5 34 | td | 17 Dec, 23:04 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 216 157.6 34 | td | EURUSD | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 216 112.3 34 | td | Long | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 216 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 216 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 216 120.8 34 | td | 1.66 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 216 156.4 34 | td | +194.49 | 13px/19.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 216 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 216 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 216 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 216 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 250 230.5 34 | td | 17 Dec, 03:21 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 250 157.6 34 | td | NAS100 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 250 112.3 34 | td | Long | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 250 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 250 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 250 120.8 34 | td | 1.67 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 250 156.4 34 | td | +124.96 | 13px/19.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 250 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 250 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 250 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 250 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 284 230.5 34 | td | 16 Dec, 09:38 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 284 157.6 34 | td | GBPUSD | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 284 112.3 34 | td | Long | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 284 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 284 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 284 120.8 34 | td | 1.67 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 284 156.4 34 | td | +127.97 | 13px/19.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 284 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 284 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 284 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 284 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 318 230.5 34 | td | 15 Dec, 12:55 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 318 157.6 34 | td | XAUUSD | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 318 112.3 34 | td | Long | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 318 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 318 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 318 120.8 34 | td | 1.67 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 318 156.4 34 | td | +79.60 | 13px/19.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 318 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 318 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 318 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 318 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 352 230.5 34 | td | 14 Dec, 18:12 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 352 157.6 34 | td | EURUSD | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 352 112.3 34 | td | Short | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 352 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 352 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 352 120.8 34 | td | −1.00 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 352 156.4 34 | td | −107.98 | 13px/19.5px 400 "Inter Variable" | #dd8f88 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 352 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 352 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 352 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 352 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 386 230.5 34 | td | 12 Dec, 06:02 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 386 157.6 34 | td | XAUUSD | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 386 112.3 34 | td | Long | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 386 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 386 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 386 120.8 34 | td | 1.67 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 386 156.4 34 | td | +65.29 | 13px/19.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 386 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 386 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 386 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 386 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 420 230.5 34 | td | 11 Dec, 17:19 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 420 157.6 34 | td | EURUSD | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 420 112.3 34 | td | Long | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 420 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 420 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 420 120.8 34 | td | 1.66 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 420 156.4 34 | td | +142.79 | 13px/19.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 420 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 420 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 420 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 420 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 454 230.5 34 | td | 10 Dec, 20:36 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 454 157.6 34 | td | NAS100 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 454 112.3 34 | td | Short | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 454 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 454 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 454 120.8 34 | td | −1.00 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 454 156.4 34 | td | −96.25 | 13px/19.5px 400 "Inter Variable" | #dd8f88 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 454 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 454 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 454 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 454 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 488 230.5 34 | td | 10 Dec, 03:52 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 488 157.6 34 | td | GBPUSD | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 488 112.3 34 | td | Short | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 488 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 488 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 488 120.8 34 | td | 1.67 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 488 156.4 34 | td | +52.81 | 13px/19.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 488 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 488 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 488 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 488 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 522 230.5 34 | td | 09 Dec, 03:09 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 522 157.6 34 | td | XAUUSD | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 522 112.3 34 | td | Short | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 522 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 522 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 522 120.8 34 | td | −1.00 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 522 156.4 34 | td | −117.89 | 13px/19.5px 400 "Inter Variable" | #dd8f88 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 522 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 522 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 522 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 522 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 556 230.5 34 | td | 08 Dec, 11:26 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 556 157.6 34 | td | EURUSD | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 556 112.3 34 | td | Long | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 556 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 556 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 556 120.8 34 | td | 1.66 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 556 156.4 34 | td | +140.58 | 13px/19.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 556 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 556 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 556 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 556 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 590 230.5 34 | td | 07 Dec, 17:43 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 590 157.6 34 | td | NAS100 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 590 112.3 34 | td | Short | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 590 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 590 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 590 120.8 34 | td | −1.00 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 590 156.4 34 | td | −46.29 | 13px/19.5px 400 "Inter Variable" | #dd8f88 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 590 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 590 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 590 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 590 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 624 230.5 34 | td | 04 Dec, 10:50 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 624 157.6 34 | td | NAS100 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 624 112.3 34 | td | Short | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 624 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 624 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 624 120.8 34 | td | −1.00 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 624 156.4 34 | td | −45.52 | 13px/19.5px 400 "Inter Variable" | #dd8f88 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 624 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 624 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 624 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 624 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 658 230.5 34 | td | 03 Dec, 19:07 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 658 157.6 34 | td | GBPUSD | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 658 112.3 34 | td | Long | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 658 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 658 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 658 120.8 34 | td | 1.67 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 658 156.4 34 | td | +177.71 | 13px/19.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 658 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 658 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 658 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 658 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 692 230.5 34 | td | 02 Dec, 21:24 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 692 157.6 34 | td | XAUUSD | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 692 112.3 34 | td | Short | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 692 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 692 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 692 120.8 34 | td | −1.00 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 692 156.4 34 | td | −34.80 | 13px/19.5px 400 "Inter Variable" | #dd8f88 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 692 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 692 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 692 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 692 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 726 230.5 34 | td | 02 Dec, 04:40 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 726 157.6 34 | td | EURUSD | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 726 112.3 34 | td | Short | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 726 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 726 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 726 120.8 34 | td | 1.66 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 726 156.4 34 | td | +137.15 | 13px/19.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 726 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 726 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 726 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 726 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 760 230.5 34 | td | 01 Dec, 14:57 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 760 157.6 34 | td | NAS100 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 760 112.3 34 | td | Long | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 760 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 760 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 760 120.8 34 | td | −1.00 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 760 156.4 34 | td | −73.22 | 13px/19.5px 400 "Inter Variable" | #dd8f88 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 760 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 760 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 760 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 760 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 794 230.5 34 | td | 30 Nov, 19:14 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 794 157.6 34 | td | GBPUSD | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 794 112.3 34 | td | Long | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 794 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 794 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 794 120.8 34 | td | 1.67 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 794 156.4 34 | td | +138.06 | 13px/19.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 794 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 794 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 794 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 794 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 828 230.5 34 | td | 28 Nov, 08:04 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 828 157.6 34 | td | NAS100 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 828 112.3 34 | td | Short | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 828 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 828 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 828 120.8 34 | td | 1.67 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 828 156.4 34 | td | +194.52 | 13px/19.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 828 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 828 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 828 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 828 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 862 230.5 34 | td | 27 Nov, 16:21 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 862 157.6 34 | td | GBPUSD | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 862 112.3 34 | td | Long | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 862 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 862 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 862 120.8 34 | td | −1.00 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 862 156.4 34 | td | −88.69 | 13px/19.5px 400 "Inter Variable" | #dd8f88 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 862 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 862 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 862 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 862 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+45 896 230.5 34 | td | 26 Nov, 21:38 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+275.5 896 157.6 34 | td | XAUUSD | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+433.1 896 112.3 34 | td | Short | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+545.3 896 93.9 34 | td | 0.5 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+639.2 896 163.1 34 | td | 2 h 0 min | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+802.3 896 120.8 34 | td | 1.67 | 13px/19.5px 400 "Inter Variable" | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+923.1 896 156.4 34 | td | +121.11 | 13px/19.5px 400 "Inter Variable" | #86bda9 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1079.5 896 118.8 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1198.3 896 113 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1311.3 896 100.7 34 | td |  |  | #d6d6d6 |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+1412 896 28 34 | td |  |  | #9b9b9b |  | B1px solid #9b9b9b@0.08 |  | 0px 10px
+162 0 83.9 36 | tab | Overview | 13px/normal 600 "Inter Variable" | #9b9b9b |  |  | 6px | 0px 12px
+245.9 0 96.3 36 | tab | Trades | 13px/normal 600 "Inter Variable" | #f0f0f0 | #ffffff@0.06 |  | 6px | 0px 12px
+307.2 10 23 16 | span | 52 | 10px/normal 600 "Inter Variable" | #9b9b9b | #ffffff@0.06 |  | 8px | 0px 5px
+342.1 0 80.8 36 | tab | Calendar | 13px/normal 600 "Inter Variable" | #9b9b9b |  |  | 6px | 0px 12px
+423 0 73.1 36 | tab | Reports | 13px/normal 600 "Inter Variable" | #9b9b9b |  |  | 6px | 0px 12px
+506 3 30 30 | button | Dock beside the charts |  | #9b9b9b |  | all1px solid  | 6px | 
+513 10 16 16 | svg |  |  | #9b9b9b |  |  |  | 
+538 3 30 30 | button | Close |  | #9b9b9b |  | all1px solid  | 6px | 
+545 10 16 16 | svg |  |  | #9b9b9b |  |  |  | 

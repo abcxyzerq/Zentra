@@ -1,0 +1,31 @@
+node_modules/
+dist/
+packages/vela-ui/llms.txt
+packages/vela-ui/registry/
+.scratchpad/
+*.log
+.env.local
+.DS_Store
+
+release/
+src-tauri/target/
+
+# Local build output and agent settings.
+src-tauri/target-updated/
+.claude/
+graphify-out/
+# The old separate journal's bundled Node runtime and server, left from its builds.
+src-tauri/journal/
+# The session script's Pine source, kept on some machines for reference; Zentra no longer reads it.
+desktop/indicators/main.pine
+
+# Indicators of this computer alone, with their tests.
+desktop/indicators/local/
+
+# The native app: its build output.
+native/target/
+
+# Local agent instructions.
+GEMINI.md
+CLAUDE.md
+AGENTS.md

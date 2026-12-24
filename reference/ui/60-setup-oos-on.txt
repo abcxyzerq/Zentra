@@ -1,0 +1,185 @@
+x y w h | kind | text | font | ink | fill | border | radius | padding
+0 0 1440 900 | body |  |  | #ffffff | #212121 |  |  | 
+42 4 90.3 28 | tab |  |  | #ffffff | #ffffff@0.12 |  | 6px | 0px 9px
+51 10 16 16 | img |  |  | #ffffff |  |  |  | 
+74 12 49.3 12 | span | EURUSD | 12px/12px 700 "Inter Variable" | #ffffff |  |  |  | 
+136.3 13 10 10 | button | New tab |  | #a6a8b2 |  |  | 6px | 
+136.3 13 10 10 | svg |  |  | #a6a8b2 |  |  |  | 
+1224.1 5 209.9 26 | button |  |  | #a6a8b2 |  |  | 6px | 0px 8px
+1232.1 12 33.4 12 | span | Demo | 12px/12px 400 "Inter Variable" | #a6a8b2 op0.75 |  |  |  | 
+1272.5 12 60.8 12 | b | 12,280.46 | 12px/12px 600 "Inter Variable" | #a6a8b2 |  |  |  | 
+1340.3 12 85.7 12 | b | +167.00 today | 12px/12px 600 "Inter Variable" | #86bda9 |  |  |  | 
+0 0 1440 900 | div |  |  | #ffffff | #212121 |  |  | 
+0 36 44 864 | div |  |  | #ffffff |  | T1px solid #333333 |  | 
+0 37 44 644 | div |  |  | #d6d6d6 |  | R1px solid #333333 |  | 6px 1px 6px 0px
+0 43 42 30 | button | Cursor |  | #7fa6c6 |  |  |  | 
+7 44 28 28 | span |  |  | #7fa6c6 | #000101@0.16 |  | 6px | 
+9 46 24 24 | svg |  |  | #7fa6c6 |  |  |  | 
+6 86 30 30 | button | Lines |  | #d6d6d6 |  |  |  | 
+9 89 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 120 30 30 | button | Fibonacci |  | #d6d6d6 |  |  |  | 
+9 123 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 154 30 30 | button | Patterns |  | #d6d6d6 |  |  |  | 
+9 157 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 188 30 30 | button | Measurements |  | #d6d6d6 |  |  |  | 
+9 191 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 222 30 30 | button | Shapes |  | #d6d6d6 |  |  |  | 
+9 225 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 256 30 30 | button | Text |  | #d6d6d6 |  |  |  | 
+9 259 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 290 30 30 | button | Icons |  | #d6d6d6 |  |  |  | 
+9 293 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 333 42 30 | button | Measure |  | #d6d6d6 |  |  |  | 
+9 336 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 367 42 30 | button | Eraser (click/drag to delete) |  | #d6d6d6 |  |  |  | 
+9 370 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 401 30 30 | button | Magnet snap |  | #d6d6d6 op0.5 |  |  |  | 
+9 404 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 435 42 30 | button | Stay in drawing mode |  | #d6d6d6 op0.5 |  |  |  | 
+9 438 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 469 42 30 | button | Sync drawings on all charts |  | #d6d6d6 op0.5 |  |  |  | 
+9 472 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 681 44 219 | div |  |  | #ffffff |  | T1px solid #333333 R1px solid #333333 |  | 4px 0px
+5.5 686 32 30 | button | Trade |  | #9b9b9b |  |  | 6px | 
+12.5 692 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 716 32 30 | button | Backtest |  | #f0f0f0 | #ffffff@0.06 |  | 6px | 
+12.5 722 18 18 | svg |  |  | #f0f0f0 |  |  |  | 
+5.5 746 32 30 | button | Script |  | #9b9b9b |  |  | 6px | 
+12.5 752 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 776 32 30 | button | Journal |  | #9b9b9b |  |  | 6px | 
+12.5 782 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 806 32 30 | button | Strategies |  | #9b9b9b |  |  | 6px | 
+12.5 812 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 836 32 30 | button | Settings |  | #9b9b9b |  |  | 6px | 
+12.5 842 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 866 32 30 | button | Collapse toolbar |  | #9b9b9b |  |  | 6px | 
+12.5 872 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+44 36 1396 832 | div |  |  | #ffffff |  | T1px solid #333333 |  | 
+44 37 756 831 | div |  |  | #ffffff | #333333 |  |  | 
+44 37 756 831 | div |  |  | #ffffff | #1a1a1a |  |  | 
+44 37 756 831 | div |  |  | #ffffff | #1a1a1a |  |  | 
+44 37 756 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 756 831 | application | Interactive price chart. Use Left/Right arrows to move between bars, Shift+Arrow to pan, plus/minus to zoom, Home/End to jump, 0 to reset. |  | #ffffff |  |  |  | 
+44 37 756 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 756 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 756 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 756 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 756 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 756 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 756 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 756 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 756 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 756 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 756 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 756 831 | canvas |  |  | #ffffff |  |  |  | 
+597.4 760.1 126.6 18 | span |  |  | #7fa6c6 | #212121 | all1px solid #7fa6c6 | 3px | 
+598.4 761.1 31.8 16 | span | 0.5 | 11px/11px 600 "IBM Plex Mono" | #7fa6c6 | #000101@0.16 |  |  | 0px 6px
+630.2 761.1 52.6 16 | span | +88.80 | 11px/11px 400 "IBM Plex Mono" | #7fa6c6 |  | L1px solid #7fa6c6 |  | 0px 6px
+682.8 761.1 22.4 16 | button | BE | 10px/10px 600 "IBM Plex Mono" ls0.2px | #7fa6c6 |  |  |  | 0px 5px
+705.2 761.1 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #7fa6c6 |  |  |  | 0px 5px
+626.4 823.6 97.6 18 | span |  |  | #dd8f88 | #212121 | all1px solid #dd8f88 | 3px | 
+627.4 824.6 25.2 16 | span | SL | 11px/11px 600 "IBM Plex Mono" | #dd8f88 | #010101@0.16 |  |  | 0px 6px
+652.6 824.6 52.6 16 | span | −85.00 | 11px/11px 400 "IBM Plex Mono" | #dd8f88 |  | L1px solid #dd8f88 |  | 0px 6px
+705.2 824.6 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 0px 5px
+619.8 580.6 104.2 18 | span |  |  | #86bda9 | #212121 | all1px solid #86bda9 | 3px | 
+620.8 581.6 25.2 16 | span | TP | 11px/11px 600 "IBM Plex Mono" | #86bda9 | #010101@0.16 |  |  | 0px 6px
+646 581.6 59.2 16 | span | +240.00 | 11px/11px 400 "IBM Plex Mono" | #86bda9 |  | L1px solid #86bda9 |  | 0px 6px
+705.2 581.6 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 0px 5px
+600 790 124 18 | span |  |  | #7fa6c6 | #212121 | all1px solid #7fa6c6 | 3px | 
+601 791 31.8 16 | span | 0.3 | 11px/11px 600 "IBM Plex Mono" | #7fa6c6 | #000101@0.16 |  |  | 0px 6px
+632.8 791 72.4 16 | span | Buy limit | 11px/11px 400 "IBM Plex Mono" | #7fa6c6 |  | L1px solid #7fa6c6 |  | 0px 6px
+705.2 791 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #7fa6c6 |  |  |  | 0px 5px
+619.8 655.4 104.2 18 | span |  |  | #86bda9 | #212121 | all1px solid #86bda9 | 3px | 
+620.8 656.4 25.2 16 | span | TP | 11px/11px 600 "IBM Plex Mono" | #86bda9 | #010101@0.16 |  |  | 0px 6px
+646 656.4 59.2 16 | span | +108.00 | 11px/11px 400 "IBM Plex Mono" | #86bda9 |  | L1px solid #86bda9 |  | 0px 6px
+705.2 656.4 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 0px 5px
+48 97 88.2 22 | div |  |  | #9b9b9b | #1a1a1a@0.6 |  | 4px | 2px 6px
+54 100 41.3 16 | span | Volume | 12px/normal 600 -apple-system | #9b9b9b |  |  |  | 
+101.3 100 29 16 | span | 1.32K | 12px/normal 400 -apple-system | #089981 |  |  |  | 
+47 71 46 20 | div |  |  | #d6d6d6 | #000000@0.6 |  | 6px | 2px 7px
+54 73 16 16 | span | Market Open |  | #6fa893 | #000101@0.2 |  | 50% | 
+56 75 12 12 | svg |  |  | #6fa893 |  |  |  | 
+753 851.5 30 11 | a | Vela | 11px/11px 600 "Inter Variable" | #9b9b9b |  |  |  | 
+776.1 849.5 6.9 14 | span | ™ | 11px/11px 600 "Inter Variable" | #9b9b9b op0.55 |  |  |  | 
+47 41 361.3 28 | div |  |  | #d6d6d6 | #000000@0.87 |  | 6px | 
+47 42 73.2 26 | button | EURUSD | 14px/normal 600 "Inter Variable" ls0.3px | #f0f0f0 |  |  | 6px | 0px 7px
+129.2 42 49.3 26 | button | 1h | 13px/normal 550 "Inter Variable" | #f0f0f0 |  |  | 6px | 0px 6px 0px 9px
+158.5 48 14 14 | svg |  |  | #f0f0f0 |  |  |  | 
+187.5 42 97.9 26 | button | Indicators | 13px/normal 500 "Inter Variable" | #f0f0f0 |  |  | 6px | 0px 7px
+194.5 47 16 16 | svg |  |  | #f0f0f0 |  |  |  | 
+294.4 42 77.9 26 | button | Replay | 13px/normal 500 "Inter Variable" | #f0f0f0 |  |  | 6px | 0px 7px
+301.4 47 16 16 | svg |  |  | #f0f0f0 |  |  |  | 
+374.3 42 32 26 | button | More |  | #9b9b9b |  |  | 6px | 
+382.3 47 16 16 | svg |  |  | #9b9b9b |  |  |  | 
+800 37 640 831 | div |  |  | #d6d6d6 | #212121 | L1px solid #333333 |  | 
+801 37 639 47 | div |  |  | #d6d6d6 |  | B1px solid #333333 |  | 8px 10px
+811 50.9 555 18.2 | span | Backtest | 13px/18.2px 600 "Inter Variable" | #f0f0f0 |  |  |  | 0px 0px 0px 4px
+1368 45 30 30 | button | Cover the charts |  | #9b9b9b |  | all1px solid  | 6px | 
+1375 52 16 16 | svg |  |  | #9b9b9b |  |  |  | 
+1400 45 30 30 | button | Close |  | #9b9b9b |  | all1px solid  | 6px | 
+1407 52 16 16 | svg |  |  | #9b9b9b |  |  |  | 
+801 84 639 109.8 | div |  |  | #d6d6d6 |  | B1px solid #333333 |  | 8px 10px
+811 92 87.5 32 | button |  |  | #f0f0f0 | #1a1a1a | all1px solid #333333 | 6px | 0px 9px
+821 98.9 67.5 18.2 | span | EMA cross | 13px/18.2px 600 "Inter Variable" | #f0f0f0 |  |  |  | 
+904.5 92 73.3 32 | button |  |  | #f0f0f0 | #1a1a1a | all1px solid #333333 | 6px | 0px 9px
+914.5 98.9 53.3 18.2 | span | EURUSD | 13px/18.2px 400 "Inter Variable" | #f0f0f0 |  |  |  | 
+983.7 92 36.1 32 | button |  |  | #f0f0f0 | #1a1a1a | all1px solid #333333 | 6px | 0px 9px
+993.7 98.9 16.1 18.2 | span | 1h | 13px/18.2px 400 "Inter Variable" | #f0f0f0 |  |  |  | 
+1025.9 92 40.2 32 | button |  |  | #f0f0f0 | #1a1a1a | all1px solid #333333 | 6px | 0px 9px
+1035.9 98.9 20.2 18.2 | span | 3M | 13px/18.2px 400 "Inter Variable" | #f0f0f0 |  |  |  | 
+1072 92 83.3 32 | button |  |  | #f0f0f0 | #1a1a1a | all1px solid #333333 | 6px | 0px 9px
+1082 98.9 63.3 18.2 | span | Properties | 13px/18.2px 400 "Inter Variable" | #f0f0f0 |  |  |  | 
+1161.3 92 82.2 32 | button |  |  | #f0f0f0 | #1a1a1a | all1px solid #333333 | 6px | 0px 9px
+1171.3 98.9 62.2 18.2 | span | Sweep 20 | 13px/18.2px 400 "Inter Variable" | #f0f0f0 |  |  |  | 
+811 130 81.3 32 | button |  |  | #f0f0f0 | #1a1a1a | all1px solid #333333 | 6px | 0px 9px
+821 136.9 61.3 18.2 | span | OOS 33% | 13px/18.2px 400 "Inter Variable" | #f0f0f0 |  |  |  | 
+823 168 601 16.8 | span | 20 runs ready. | 12px/16.8px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+1324.6 111 33 32 | button | Export report |  | #f0f0f0 op0.45 |  |  | 6px | 0px 10px
+1334.6 120.5 13 13 | svg |  |  | #f0f0f0 |  |  |  | 
+1363.6 111 66.4 32 | button | Run | 13px/normal 600 "Inter Variable" | #010101 | #000101@0.18 | all1px solid  | 6px | 0px 20px
+1010.2 486.4 220.6 89.1 | div | Pick a strategy and click Run. | 12.5px/17.5px 400 "Inter Variable" | #9b9b9b |  |  |  | 24px
+1034.2 510.4 172.6 19.6 | b | Backtest a strategy | 14px/19.6px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+44 868 1396 32 | group | Order bar |  | #9b9b9b | #212121 | T1px solid #333333 |  | 0px 4px 0px 6px
+50 872.5 46.6 24 | button | 0.5% | 12px/12px 400 "Inter Variable" | #9b9b9b |  |  | 5px | 0px 8px
+98.6 872.5 35.8 24 | button | 1% | 12px/12px 600 "Inter Variable" | #f0f0f0 | #ffffff@0.1 |  | 5px | 0px 8px
+136.4 872.5 35.6 24 | button | 2% | 12px/12px 400 "Inter Variable" | #9b9b9b |  |  | 5px | 0px 8px
+174 872.5 35.6 24 | button | 3% | 12px/12px 400 "Inter Variable" | #9b9b9b |  |  | 5px | 0px 8px
+1208 872.5 112 24 | button | Sell 1.08000 | 13px/13px 600 "Inter Variable" | #f0c9c5 | #4a2d2b |  | 5px | 1px 6px
+1324 872.5 112 24 | button | Buy 1.08012 | 13px/13px 600 "Inter Variable" | #c4e3d8 | #29463d |  | 5px | 1px 6px
+0 0 1440 900 | div |  |  | #ffffff | #000000@0.45 |  |  | 
+270 90 900 630 | dialog |  |  | #d6d6d6 | #212121 | all1px solid #454545 | 10px | 
+271 91 898 49 | div |  |  | #d6d6d6 |  | B1px solid #333333 |  | 9px 9px 9px 16px
+287 105 843 20 | div | Backtest setup | 17px/normal 600 "Inter Variable" ls0.2px | #f0f0f0 |  |  |  | 
+1130 100 30 30 | button |  |  | #9b9b9b |  |  | 4px | 
+1137.5 107.5 15 15 | svg |  |  | #9b9b9b |  |  |  | 
+271 140 190 533 | nav | Setup sections |  | #d6d6d6 | #1a1a1a | R1px solid #333333 |  | 10px
+281 150 169 50.3 | button |  |  | #f0f0f0 |  |  | 6px | 7px 10px
+291 157 149 18.8 | span | Strategies & inputs | 12.5px/18.75px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+291 176.8 149 16.5 | span | 1 picked | 11px/16.5px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+281 202.3 169 50.3 | button |  |  | #f0f0f0 |  |  | 6px | 7px 10px
+291 209.3 149 18.8 | span | Markets & dates | 12.5px/18.75px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+291 229 149 16.5 | span | 1 symbol · 1 TF · 3M | 11px/16.5px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+281 254.5 169 50.3 | button |  |  | #f0f0f0 |  |  | 6px | 7px 10px
+291 261.5 149 18.8 | span | Properties | 12.5px/18.75px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+291 281.3 149 16.5 | span | 10,000.00 USD · 1:100 | 11px/16.5px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+281 306.8 169 50.3 | button |  |  | #f0f0f0 |  |  | 6px | 7px 10px
+291 313.8 149 18.8 | span | Optimize | 12.5px/18.75px 500 "Inter Variable" | #f0f0f0 |  |  |  | 
+291 333.5 149 16.5 | span | 1 swept | 11px/16.5px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+281 359 169 50.3 | button |  |  | #f0f0f0 | #000101@0.16 |  | 6px | 7px 10px
+291 366 149 18.8 | span | Out-of-sample | 12.5px/18.75px 600 "Inter Variable" | #f0f0f0 |  |  |  | 
+291 385.8 149 16.5 | span | Last 33% | 11px/16.5px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+477 154 676 129 | div |  |  | #d6d6d6 | #212121 | all1px solid #333333 | 6px | 10px 12px
+490 165 118.1 16.5 | span | Out-of-sample check | 11px/16.5px 600 "Inter Variable" | #9b9b9b |  |  |  | 
+1116 166.3 24 14 | span |  |  | #d6d6d6 | #2b353d |  | 999px | 
+1128 168.3 10 10 | span |  |  | #d6d6d6 | #9dbdd8 |  | 50% | 
+490 188.9 88.3 17.3 | span | Hold out the last | 11.5px/17.25px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+584.3 188.9 26.6 17.3 | b | 33% | 11.5px/17.25px 700 "Inter Variable" | #f0f0f0 |  |  |  | 
+618.9 189.5 519.1 16 | input | Share held out of sample | 13.3333px/normal 400 Arial | #ffffff | #3b3b3b |  |  | 
+490 215.5 428 18 | span | In sample · Sep 23 – Nov 23 | 11px/16.5px 600 "Inter Variable" | #f0f0f0 | #000101@0.22 |  | 4px | 0px 6px
+920 215.5 220 18 | span | OOS · Nov 23 – Dec 23 | 11px/16.5px 600 "Inter Variable" | #f0f0f0 |  |  | 4px | 0px 6px
+490 237.5 650 34.5 | div | Sweeps rank on the in-sample part only. The held-back part scores them and the overfit rules flag what did not carry over. | 11.5px/17.25px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+287 680.5 609.2 15 | span | 1 strategy · 1 market · 20 runs | 12px/normal 400 "Inter Variable" | #9b9b9b |  |  |  | 
+904.2 673 66.6 30 | button | Cancel | 13px/normal 400 "Inter Variable" | #9b9b9b |  | all1px solid  | 6px | 0px 11px
+978.9 673 54.1 30 | button | Save | 13px/normal 400 "Inter Variable" | #d6d6d6 |  | all1px solid #454545 | 6px | 0px 11px
+1041 673 112 30 | button | Save & run | 13px/normal 400 "Inter Variable" | #9dbdd8 | #2b353d | all1px solid #2b353d | 6px | 0px 11px
+1053 680 16 16 | svg |  |  | #9dbdd8 |  |  |  | 

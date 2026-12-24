@@ -1,0 +1,66 @@
+# Linear Regression
+
+## Style dialog 138 97 360 468 hidden-below 1
+17 | 13 | 298x22 | div | Linear Regression |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+150 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 95 | 96x16 | span | Midline color |  |  |  | 
+121 | 90 | 26x26 | button | Midline color |  |  |  | rgba(0, 0, 0, 0)
+17 | 131 | 96x16 | span | Midline style |  |  |  | 
+122 | 125 | 34x28 | button | Solid |  |  |  | rgba(255, 255, 255, 0.1)
+156 | 125 | 35x28 | button | Dashed |  |  |  | rgba(0, 0, 0, 0)
+191 | 125 | 35x28 | button | Dotted |  |  |  | rgba(0, 0, 0, 0)
+17 | 167 | 96x16 | span | Upper line color |  |  |  | 
+121 | 162 | 26x26 | button | Upper line color |  |  |  | rgba(0, 0, 0, 0)
+17 | 203 | 96x16 | span | Upper line style |  |  |  | 
+122 | 197 | 34x28 | button | Solid |  |  |  | rgba(255, 255, 255, 0.1)
+156 | 197 | 35x28 | button | Dashed |  |  |  | rgba(0, 0, 0, 0)
+191 | 197 | 35x28 | button | Dotted |  |  |  | rgba(0, 0, 0, 0)
+17 | 239 | 96x16 | span | Lower line color |  |  |  | 
+121 | 234 | 26x26 | button | Lower line color |  |  |  | rgba(0, 0, 0, 0)
+17 | 275 | 96x16 | span | Lower line style |  |  |  | 
+122 | 269 | 34x28 | button | Solid |  |  |  | rgba(255, 255, 255, 0.1)
+156 | 269 | 35x28 | button | Dashed |  |  |  | rgba(0, 0, 0, 0)
+191 | 269 | 35x28 | button | Dotted |  |  |  | rgba(0, 0, 0, 0)
+17 | 311 | 96x16 | span | Upper fill |  |  |  | 
+121 | 306 | 26x26 | button | Upper fill |  |  |  | rgba(0, 0, 0, 0)
+17 | 347 | 96x16 | span | Lower fill |  |  |  | 
+121 | 342 | 26x26 | button | Lower fill |  |  |  | rgba(0, 0, 0, 0)
+27 | 391 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+45 | 383 | 298x16 | span | Show R² |  |  |  | 
+13 | 428 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 435 | 52x15 | span | Template |  |  |  | 
+230 | 427 | 67x30 | button | Cancel |  |  |  | 
+304 | 427 | 43x30 | button | OK |  |  |  | 
+
+## Coordinates dialog 138 97 360 216 hidden-below 1
+17 | 13 | 298x22 | div | Linear Regression |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+150 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 95 | 34x16 | span | A |  |  |  | 
+187 | 96 | 156x15 | span | Wed 16 Dec '26 23:00 |  |  |  | 
+17 | 131 | 34x16 | span | B |  |  |  | 
+187 | 132 | 156x15 | span | Thu 17 Dec '26 23:00 |  |  |  | 
+13 | 176 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 183 | 52x15 | span | Template |  |  |  | 
+230 | 175 | 67x30 | button | Cancel |  |  |  | 
+304 | 175 | 43x30 | button | OK |  |  |  | 
+
+## Visibility dialog 138 97 360 180 hidden-below 1
+17 | 13 | 298x22 | div | Linear Regression |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+150 | 48 | 54x30 | tab | Visibility |  |  |  | 
+18 | 89 | 80x28 | button | All |  |  |  | 
+98 | 89 | 81x28 | button | Intraday |  |  |  | 
+180 | 89 | 81x28 | button | 1H and up |  |  |  | 
+261 | 89 | 81x28 | button | Custom |  |  |  | 
+13 | 140 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 147 | 52x15 | span | Template |  |  |  | 
+230 | 139 | 67x30 | button | Cancel |  |  |  | 
+304 | 139 | 43x30 | button | OK |  |  |  | 
