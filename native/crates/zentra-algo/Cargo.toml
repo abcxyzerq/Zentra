@@ -1,0 +1,12 @@
+[package]
+name = "zentra-algo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+zentra-core = { path = "../zentra-core" }
+zentra-trading = { path = "../zentra-trading" }
+zentra-journal = { path = "../zentra-journal" }

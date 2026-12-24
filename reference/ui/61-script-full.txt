@@ -1,0 +1,492 @@
+x y w h | kind | text | font | ink | fill | border | radius | padding
+0 0 1440 900 | body |  |  | #ffffff | #212121 |  |  | 
+42 4 90.3 28 | tab |  |  | #ffffff | #ffffff@0.12 |  | 6px | 0px 9px
+51 10 16 16 | img |  |  | #ffffff |  |  |  | 
+74 12 49.3 12 | span | EURUSD | 12px/12px 700 "Inter Variable" | #ffffff |  |  |  | 
+136.3 13 10 10 | button | New tab |  | #a6a8b2 |  |  | 6px | 
+136.3 13 10 10 | svg |  |  | #a6a8b2 |  |  |  | 
+1224.1 5 209.9 26 | button |  |  | #a6a8b2 |  |  | 6px | 0px 8px
+1232.1 12 33.4 12 | span | Demo | 12px/12px 400 "Inter Variable" | #a6a8b2 op0.75 |  |  |  | 
+1272.5 12 60.8 12 | b | 12,280.46 | 12px/12px 600 "Inter Variable" | #a6a8b2 |  |  |  | 
+1340.3 12 85.7 12 | b | +167.00 today | 12px/12px 600 "Inter Variable" | #86bda9 |  |  |  | 
+0 0 1440 900 | div |  |  | #ffffff | #212121 |  |  | 
+0 36 44 864 | div |  |  | #ffffff |  | T1px solid #333333 |  | 
+0 37 44 644 | div |  |  | #d6d6d6 |  | R1px solid #333333 |  | 6px 1px 6px 0px
+0 43 42 30 | button | Cursor |  | #7fa6c6 |  |  |  | 
+7 44 28 28 | span |  |  | #7fa6c6 | #000101@0.16 |  | 6px | 
+9 46 24 24 | svg |  |  | #7fa6c6 |  |  |  | 
+6 86 30 30 | button | Lines |  | #d6d6d6 |  |  |  | 
+9 89 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 120 30 30 | button | Fibonacci |  | #d6d6d6 |  |  |  | 
+9 123 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 154 30 30 | button | Patterns |  | #d6d6d6 |  |  |  | 
+9 157 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 188 30 30 | button | Measurements |  | #d6d6d6 |  |  |  | 
+9 191 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 222 30 30 | button | Shapes |  | #d6d6d6 |  |  |  | 
+9 225 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 256 30 30 | button | Text |  | #d6d6d6 |  |  |  | 
+9 259 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 290 30 30 | button | Icons |  | #d6d6d6 |  |  |  | 
+9 293 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 333 42 30 | button | Measure |  | #d6d6d6 |  |  |  | 
+9 336 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 367 42 30 | button | Eraser (click/drag to delete) |  | #d6d6d6 |  |  |  | 
+9 370 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 401 30 30 | button | Magnet snap |  | #d6d6d6 op0.5 |  |  |  | 
+9 404 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 435 42 30 | button | Stay in drawing mode |  | #d6d6d6 op0.5 |  |  |  | 
+9 438 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 469 42 30 | button | Sync drawings on all charts |  | #d6d6d6 op0.5 |  |  |  | 
+9 472 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 681 44 219 | div |  |  | #ffffff |  | T1px solid #333333 R1px solid #333333 |  | 4px 0px
+5.5 686 32 30 | button | Trade |  | #9b9b9b |  |  | 6px | 
+12.5 692 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 716 32 30 | button | Backtest |  | #9b9b9b |  |  | 6px | 
+12.5 722 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 746 32 30 | button | Script |  | #f0f0f0 | #ffffff@0.06 |  | 6px | 
+12.5 752 18 18 | svg |  |  | #f0f0f0 |  |  |  | 
+5.5 776 32 30 | button | Journal |  | #9b9b9b |  |  | 6px | 
+12.5 782 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 806 32 30 | button | Strategies |  | #9b9b9b |  |  | 6px | 
+12.5 812 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 836 32 30 | button | Settings |  | #9b9b9b |  |  | 6px | 
+12.5 842 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 866 32 30 | button | Collapse toolbar |  | #9b9b9b |  |  | 6px | 
+12.5 872 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+44 36 1396 864 | div |  |  | #ffffff |  | T1px solid #333333 |  | 
+44 37 1396 863 | div |  |  | #ffffff | #333333 |  |  | 
+44 37 1396 863 | div |  |  | #ffffff | #1a1a1a |  |  | 
+44 37 1396 863 | div |  |  | #ffffff | #1a1a1a |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | application | Interactive price chart. Use Left/Right arrows to move between bars, Shift+Arrow to pan, plus/minus to zoom, Home/End to jump, 0 to reset. |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 863 | canvas |  |  | #ffffff |  |  |  | 
+1237.4 788.1 126.6 18 | span |  |  | #7fa6c6 | #212121 | all1px solid #7fa6c6 | 3px | 
+1238.4 789.1 31.8 16 | span | 0.5 | 11px/11px 600 "IBM Plex Mono" | #7fa6c6 | #000101@0.16 |  |  | 0px 6px
+1270.2 789.1 52.6 16 | span | +88.80 | 11px/11px 400 "IBM Plex Mono" | #7fa6c6 |  | L1px solid #7fa6c6 |  | 0px 6px
+1322.8 789.1 22.4 16 | button | BE | 10px/10px 600 "IBM Plex Mono" ls0.2px | #7fa6c6 |  |  |  | 0px 5px
+1345.2 789.1 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #7fa6c6 |  |  |  | 0px 5px
+1266.4 835.8 97.6 18 | span |  |  | #dd8f88 | #212121 | all1px solid #dd8f88 | 3px | 
+1267.4 836.8 25.2 16 | span | SL | 11px/11px 600 "IBM Plex Mono" | #dd8f88 | #010101@0.16 |  |  | 0px 6px
+1292.6 836.8 52.6 16 | span | −85.00 | 11px/11px 400 "IBM Plex Mono" | #dd8f88 |  | L1px solid #dd8f88 |  | 0px 6px
+1345.2 836.8 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 0px 5px
+1259.8 653.6 104.2 18 | span |  |  | #86bda9 | #212121 | all1px solid #86bda9 | 3px | 
+1260.8 654.6 25.2 16 | span | TP | 11px/11px 600 "IBM Plex Mono" | #86bda9 | #010101@0.16 |  |  | 0px 6px
+1286 654.6 59.2 16 | span | +240.00 | 11px/11px 400 "IBM Plex Mono" | #86bda9 |  | L1px solid #86bda9 |  | 0px 6px
+1345.2 654.6 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 0px 5px
+1240 810.6 124 18 | span |  |  | #7fa6c6 | #212121 | all1px solid #7fa6c6 | 3px | 
+1241 811.6 31.8 16 | span | 0.3 | 11px/11px 600 "IBM Plex Mono" | #7fa6c6 | #000101@0.16 |  |  | 0px 6px
+1272.8 811.6 72.4 16 | span | Buy limit | 11px/11px 400 "IBM Plex Mono" | #7fa6c6 |  | L1px solid #7fa6c6 |  | 0px 6px
+1345.2 811.6 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #7fa6c6 |  |  |  | 0px 5px
+1259.8 709.6 104.2 18 | span |  |  | #86bda9 | #212121 | all1px solid #86bda9 | 3px | 
+1260.8 710.6 25.2 16 | span | TP | 11px/11px 600 "IBM Plex Mono" | #86bda9 | #010101@0.16 |  |  | 0px 6px
+1286 710.6 59.2 16 | span | +108.00 | 11px/11px 400 "IBM Plex Mono" | #86bda9 |  | L1px solid #86bda9 |  | 0px 6px
+1345.2 710.6 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 0px 5px
+1165.4 849.8 97.6 18 | span |  |  | #dd8f88 | #212121 | all1px solid #dd8f88 | 3px | 
+1166.4 850.8 25.2 16 | span | SL | 11px/11px 600 "IBM Plex Mono" | #dd8f88 | #010101@0.16 |  |  | 0px 6px
+1191.6 850.8 52.6 16 | span | −42.00 | 11px/11px 400 "IBM Plex Mono" | #dd8f88 |  | L1px solid #dd8f88 |  | 0px 6px
+1244.2 850.8 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 0px 5px
+48 97 88.2 22 | div |  |  | #9b9b9b | #1a1a1a@0.6 |  | 4px | 2px 6px
+54 100 41.3 16 | span | Volume | 12px/normal 600 -apple-system | #9b9b9b |  |  |  | 
+101.3 100 29 16 | span | 1.32K | 12px/normal 400 -apple-system | #089981 |  |  |  | 
+47 71 46 20 | div |  |  | #d6d6d6 | #000000@0.6 |  | 6px | 2px 7px
+54 73 16 16 | span | Market Open |  | #6fa893 | #000101@0.2 |  | 50% | 
+56 75 12 12 | svg |  |  | #6fa893 |  |  |  | 
+1416.1 881.5 6.9 14 | span | ™ | 11px/11px 600 "Inter Variable" | #9b9b9b op0.55 |  |  |  | 
+47 41 361.3 28 | div |  |  | #d6d6d6 | #000000@0.87 |  | 6px | 
+47 42 73.2 26 | button | EURUSD | 14px/normal 600 "Inter Variable" ls0.3px | #f0f0f0 |  |  | 6px | 0px 7px
+129.2 42 49.3 26 | button | 1h | 13px/normal 550 "Inter Variable" | #f0f0f0 |  |  | 6px | 0px 6px 0px 9px
+158.5 48 14 14 | svg |  |  | #f0f0f0 |  |  |  | 
+187.5 42 97.9 26 | button | Indicators | 13px/normal 500 "Inter Variable" | #f0f0f0 |  |  | 6px | 0px 7px
+194.5 47 16 16 | svg |  |  | #f0f0f0 |  |  |  | 
+294.4 42 77.9 26 | button | Replay | 13px/normal 500 "Inter Variable" | #f0f0f0 |  |  | 6px | 0px 7px
+301.4 47 16 16 | svg |  |  | #f0f0f0 |  |  |  | 
+374.3 42 32 26 | button | More |  | #9b9b9b |  |  | 6px | 
+382.3 47 16 16 | svg |  |  | #9b9b9b |  |  |  | 
+44 37 1396 863 | div |  |  | #d6d6d6 | #212121 | L1px solid #333333 |  | 
+45 37 1395 45 | div |  |  | #d6d6d6 |  | B1px solid #333333 |  | 6px 8px
+53 45.9 102.3 26.2 | button | Scripts |  | #f0f0f0 |  |  | 6px | 4px 8px
+61 49.9 67.3 18.2 | span | EMA cross | 13px/18.2px 600 "Inter Variable" | #f0f0f0 |  |  |  | 
+134.3 52.5 13 13 | svg |  |  | #f0f0f0 |  |  |  | 
+1167.4 44 54.1 30 | button | Save | 13px/normal 400 "Inter Variable" | #9b9b9b op0.5 |  | all1px solid  | 6px | 0px 11px
+1225.5 43 134.5 32 | button | Add to Strategies | 13px/normal 600 "Inter Variable" | #010101 | #000101@0.18 | all1px solid  | 6px | 0px 12px
+1368 44 30 30 | button | Dock beside the charts |  | #f0f0f0 | #ffffff@0.06 | all1px solid  | 6px | 
+1375 51 16 16 | svg |  |  | #f0f0f0 |  |  |  | 
+1402 44 30 30 | button | Close |  | #9b9b9b |  | all1px solid  | 6px | 
+1409 51 16 16 | svg |  |  | #9b9b9b |  |  |  | 
+45 82 1395 783 | div |  |  | #d6d6d6 | #1a1a1a |  |  | 
+45 86 37 20 | div | 1 | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 0px 10px 0px 12px
+45 106 37 20 | div | 2 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 126 37 20 | div | 3 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 146 37 20 | div | 4 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 166 37 20 | div | 5 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 186 37 20 | div | 6 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 206 37 20 | div | 7 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 226 37 20 | div | 8 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 246 37 20 | div | 9 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 266 37 20 | div | 10 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 286 37 20 | div | 11 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 306 37 20 | div | 12 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 326 37 20 | div | 13 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 346 37 20 | div | 14 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 366 37 20 | div | 15 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 386 37 20 | div | 16 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 406 37 20 | div | 17 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 426 37 20 | div | 18 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 446 37 20 | div | 19 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 466 37 20 | div | 20 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 486 37 20 | div | 21 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 506 37 20 | div | 22 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 526 37 20 | div | 23 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 546 37 20 | div | 24 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 566 37 20 | div | 25 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 586 37 20 | div | 26 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 606 37 20 | div | 27 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 626 37 20 | div | 28 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+45 646 37 20 | div | 29 | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 10px 0px 12px
+82 368 9 16 | span | ⌄ | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 0px 1px
+91.5 86 1348.5 20 | div |  |  | #f0f0f0 | #000101@0.07 |  |  | 0px 2px 0px 6px
+97.5 88 367.5 16 | span | // Moving average cross with a stop and a target. | 12.5px/20px 400 "IBM Plex Mono" | #9b9b9b |  |  |  | 
+97.5 108 60 16 | span | strategy | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+157.5 108 7.5 16 | span | ( | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+165 108 82.5 16 | span | 'EMA cross' | 12.5px/20px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 
+247.5 108 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+262.5 108 7.5 16 | span | { | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+277.5 108 52.5 16 | span | overlay | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+330 108 7.5 16 | span | : | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+345 108 30 16 | span | true | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+375 108 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+390 108 45 16 | span | volume | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+435 108 7.5 16 | span | : | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+450 108 22.5 16 | span | 0.1 | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+480 108 7.5 16 | span | } | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+487.5 108 7.5 16 | span | ) | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+495 108 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+91.5 146 1348.5 20 | div | fast | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 0px 2px 0px 6px
+97.5 148 37.5 16 | span | const | 12.5px/20px 400 "IBM Plex Mono" | #9dbdd8 |  |  |  | 
+180 148 7.5 16 | span | = | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+195 148 37.5 16 | span | input | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+232.5 148 7.5 16 | span | ( | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+240 148 45 16 | span | 'fast' | 12.5px/20px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 
+285 148 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+300 148 15 16 | span | 10 | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+315 148 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+330 148 7.5 16 | span | { | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+345 148 37.5 16 | span | title | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+382.5 148 7.5 16 | span | : | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+397.5 148 75 16 | span | 'Fast EMA' | 12.5px/20px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 
+472.5 148 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+487.5 148 22.5 16 | span | min | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+510 148 7.5 16 | span | : | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+525 148 7.5 16 | span | 2 | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+532.5 148 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+547.5 148 22.5 16 | span | max | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+570 148 7.5 16 | span | : | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+585 148 15 16 | span | 50 | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+607.5 148 7.5 16 | span | } | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+615 148 7.5 16 | span | ) | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+622.5 148 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+91.5 166 1348.5 20 | div | slow | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 0px 2px 0px 6px
+97.5 168 37.5 16 | span | const | 12.5px/20px 400 "IBM Plex Mono" | #9dbdd8 |  |  |  | 
+180 168 7.5 16 | span | = | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+195 168 37.5 16 | span | input | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+232.5 168 7.5 16 | span | ( | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+240 168 45 16 | span | 'slow' | 12.5px/20px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 
+285 168 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+300 168 15 16 | span | 30 | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+315 168 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+330 168 7.5 16 | span | { | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+345 168 37.5 16 | span | title | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+382.5 168 7.5 16 | span | : | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+397.5 168 75 16 | span | 'Slow EMA' | 12.5px/20px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 
+472.5 168 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+487.5 168 22.5 16 | span | min | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+510 168 7.5 16 | span | : | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+525 168 7.5 16 | span | 5 | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+532.5 168 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+547.5 168 22.5 16 | span | max | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+570 168 7.5 16 | span | : | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+585 168 22.5 16 | span | 200 | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+615 168 7.5 16 | span | } | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+622.5 168 7.5 16 | span | ) | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+630 168 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+91.5 186 1348.5 20 | div | stopPct | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 0px 2px 0px 6px
+97.5 188 37.5 16 | span | const | 12.5px/20px 400 "IBM Plex Mono" | #9dbdd8 |  |  |  | 
+202.5 188 7.5 16 | span | = | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+217.5 188 37.5 16 | span | input | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+255 188 7.5 16 | span | ( | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+262.5 188 67.5 16 | span | 'stopPct' | 12.5px/20px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 
+330 188 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+345 188 22.5 16 | span | 0.3 | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+367.5 188 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+382.5 188 7.5 16 | span | { | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+397.5 188 37.5 16 | span | title | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+435 188 7.5 16 | span | : | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+450 188 142.5 16 | span | 'Stop (% of price)' | 12.5px/20px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 
+592.5 188 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+607.5 188 22.5 16 | span | min | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+630 188 7.5 16 | span | : | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+645 188 30 16 | span | 0.05 | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+675 188 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+690 188 22.5 16 | span | max | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+712.5 188 7.5 16 | span | : | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+727.5 188 7.5 16 | span | 5 | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+735 188 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+750 188 30 16 | span | step | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+780 188 7.5 16 | span | : | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+795 188 30 16 | span | 0.05 | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+825 188 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+840 188 37.5 16 | span | group | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+877.5 188 7.5 16 | span | : | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+892.5 188 45 16 | span | 'Risk' | 12.5px/20px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 
+945 188 7.5 16 | span | } | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+952.5 188 7.5 16 | span | ) | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+960 188 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+91.5 206 1348.5 20 | div | rr | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 0px 2px 0px 6px
+97.5 208 37.5 16 | span | const | 12.5px/20px 400 "IBM Plex Mono" | #9dbdd8 |  |  |  | 
+165 208 7.5 16 | span | = | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+180 208 37.5 16 | span | input | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+217.5 208 7.5 16 | span | ( | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+225 208 30 16 | span | 'rr' | 12.5px/20px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 
+255 208 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+270 208 7.5 16 | span | 2 | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+277.5 208 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+292.5 208 7.5 16 | span | { | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+307.5 208 37.5 16 | span | title | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+345 208 7.5 16 | span | : | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+360 208 232.5 16 | span | 'Target (multiple of the stop)' | 12.5px/20px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 
+592.5 208 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+607.5 208 22.5 16 | span | min | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+630 208 7.5 16 | span | : | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+645 208 22.5 16 | span | 0.5 | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+667.5 208 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+682.5 208 22.5 16 | span | max | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+705 208 7.5 16 | span | : | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+720 208 15 16 | span | 10 | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+735 208 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+750 208 30 16 | span | step | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+780 208 7.5 16 | span | : | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+795 208 22.5 16 | span | 0.5 | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+817.5 208 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+832.5 208 37.5 16 | span | group | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+870 208 7.5 16 | span | : | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+885 208 45 16 | span | 'Risk' | 12.5px/20px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 
+937.5 208 7.5 16 | span | } | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+945 208 7.5 16 | span | ) | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+952.5 208 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+91.5 246 1348.5 20 | div | a ta close fast | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 0px 2px 0px 6px
+97.5 248 37.5 16 | span | const | 12.5px/20px 400 "IBM Plex Mono" | #9dbdd8 |  |  |  | 
+157.5 248 7.5 16 | span | = | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+187.5 248 7.5 16 | span | . | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+195 248 22.5 16 | span | ema | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+217.5 248 7.5 16 | span | ( | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+262.5 248 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+307.5 248 7.5 16 | span | ) | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+315 248 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+91.5 266 1348.5 20 | div | b ta close slow | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 0px 2px 0px 6px
+97.5 268 37.5 16 | span | const | 12.5px/20px 400 "IBM Plex Mono" | #9dbdd8 |  |  |  | 
+157.5 268 7.5 16 | span | = | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+187.5 268 7.5 16 | span | . | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+195 268 22.5 16 | span | ema | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+217.5 268 7.5 16 | span | ( | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+262.5 268 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+307.5 268 7.5 16 | span | ) | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+315 268 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+91.5 286 1348.5 20 | div | n close | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 0px 2px 0px 6px
+97.5 288 37.5 16 | span | const | 12.5px/20px 400 "IBM Plex Mono" | #9dbdd8 |  |  |  | 
+157.5 288 7.5 16 | span | = | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+210 288 7.5 16 | span | . | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+217.5 288 45 16 | span | length | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+262.5 288 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+91.5 306 1348.5 20 | div | signal   n | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 0px 2px 0px 6px
+97.5 308 37.5 16 | span | const | 12.5px/20px 400 "IBM Plex Mono" | #9dbdd8 |  |  |  | 
+195 308 7.5 16 | span | = | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+210 308 22.5 16 | span | new | 12.5px/20px 400 "IBM Plex Mono" | #9dbdd8 |  |  |  | 
+240 308 37.5 16 | span | Array | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+277.5 308 7.5 16 | span | ( | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+292.5 308 7.5 16 | span | ) | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+300 308 7.5 16 | span | . | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+307.5 308 30 16 | span | fill | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+337.5 308 7.5 16 | span | ( | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+345 308 30 16 | span | null | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+375 308 7.5 16 | span | ) | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+382.5 308 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+91.5 326 1348.5 20 | div | sl   n | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 0px 2px 0px 6px
+97.5 328 37.5 16 | span | const | 12.5px/20px 400 "IBM Plex Mono" | #9dbdd8 |  |  |  | 
+165 328 7.5 16 | span | = | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+180 328 22.5 16 | span | new | 12.5px/20px 400 "IBM Plex Mono" | #9dbdd8 |  |  |  | 
+210 328 37.5 16 | span | Array | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+247.5 328 7.5 16 | span | ( | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+262.5 328 7.5 16 | span | ) | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+270 328 7.5 16 | span | . | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+277.5 328 30 16 | span | fill | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+307.5 328 7.5 16 | span | ( | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+315 328 30 16 | span | null | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+345 328 7.5 16 | span | ) | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+352.5 328 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+91.5 346 1348.5 20 | div | tp   n | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 0px 2px 0px 6px
+97.5 348 37.5 16 | span | const | 12.5px/20px 400 "IBM Plex Mono" | #9dbdd8 |  |  |  | 
+165 348 7.5 16 | span | = | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+180 348 22.5 16 | span | new | 12.5px/20px 400 "IBM Plex Mono" | #9dbdd8 |  |  |  | 
+210 348 37.5 16 | span | Array | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+247.5 348 7.5 16 | span | ( | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+262.5 348 7.5 16 | span | ) | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+270 348 7.5 16 | span | . | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+277.5 348 30 16 | span | fill | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+307.5 348 7.5 16 | span | ( | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+315 348 30 16 | span | null | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+345 348 7.5 16 | span | ) | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+352.5 348 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+91.5 366 1348.5 20 | div | i  i n i | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 0px 2px 0px 6px
+97.5 368 22.5 16 | span | for | 12.5px/20px 400 "IBM Plex Mono" | #9dbdd8 |  |  |  | 
+127.5 368 7.5 16 | span | ( | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+135 368 22.5 16 | span | let | 12.5px/20px 400 "IBM Plex Mono" | #9dbdd8 |  |  |  | 
+180 368 7.5 16 | span | = | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+195 368 7.5 16 | span | 1 | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+202.5 368 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+232.5 368 7.5 16 | span | < | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+255 368 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+277.5 368 15 16 | span | ++ | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+292.5 368 7.5 16 | span | ) | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+307.5 368 7.5 16 | span | { | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+91.5 386 1348.5 20 | div | up a i  b i  a i   b i | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 0px 2px 0px 6px
+127.5 388 37.5 16 | span | const | 12.5px/20px 400 "IBM Plex Mono" | #9dbdd8 |  |  |  | 
+195 388 7.5 16 | span | = | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+217.5 388 7.5 16 | span | [ | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+232.5 388 7.5 16 | span | ] | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+247.5 388 7.5 16 | span | > | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+270 388 7.5 16 | span | [ | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+285 388 7.5 16 | span | ] | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+300 388 15 16 | span | && | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+330 388 7.5 16 | span | [ | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+352.5 388 7.5 16 | span | - | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+367.5 388 7.5 16 | span | 1 | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+375 388 7.5 16 | span | ] | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+390 388 15 16 | span | <= | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+420 388 7.5 16 | span | [ | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+442.5 388 7.5 16 | span | - | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+457.5 388 7.5 16 | span | 1 | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+465 388 7.5 16 | span | ] | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+472.5 388 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+91.5 406 1348.5 20 | div | down a i  b i  a i   b i | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 0px 2px 0px 6px
+127.5 408 37.5 16 | span | const | 12.5px/20px 400 "IBM Plex Mono" | #9dbdd8 |  |  |  | 
+210 408 7.5 16 | span | = | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+232.5 408 7.5 16 | span | [ | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+247.5 408 7.5 16 | span | ] | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+262.5 408 7.5 16 | span | < | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+285 408 7.5 16 | span | [ | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+300 408 7.5 16 | span | ] | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+315 408 15 16 | span | && | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+345 408 7.5 16 | span | [ | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+367.5 408 7.5 16 | span | - | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+382.5 408 7.5 16 | span | 1 | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+390 408 7.5 16 | span | ] | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+405 408 15 16 | span | >= | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+435 408 7.5 16 | span | [ | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+457.5 408 7.5 16 | span | - | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+472.5 408 7.5 16 | span | 1 | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+480 408 7.5 16 | span | ] | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+487.5 408 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+91.5 426 1348.5 20 | div | up  down | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 0px 2px 0px 6px
+127.5 428 15 16 | span | if | 12.5px/20px 400 "IBM Plex Mono" | #9dbdd8 |  |  |  | 
+150 428 7.5 16 | span | ( | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+157.5 428 7.5 16 | span | ! | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+187.5 428 15 16 | span | && | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+210 428 7.5 16 | span | ! | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+247.5 428 7.5 16 | span | ) | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+262.5 428 60 16 | span | continue | 12.5px/20px 400 "IBM Plex Mono" | #9dbdd8 |  |  |  | 
+322.5 428 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+91.5 446 1348.5 20 | div | dir up | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 0px 2px 0px 6px
+127.5 448 37.5 16 | span | const | 12.5px/20px 400 "IBM Plex Mono" | #9dbdd8 |  |  |  | 
+202.5 448 7.5 16 | span | = | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+240 448 7.5 16 | span | ? | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+255 448 7.5 16 | span | 1 | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+270 448 7.5 16 | span | : | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+285 448 7.5 16 | span | - | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+292.5 448 7.5 16 | span | 1 | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+300 448 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+91.5 466 1348.5 20 | div | risk close i  stopPct | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 0px 2px 0px 6px
+127.5 468 37.5 16 | span | const | 12.5px/20px 400 "IBM Plex Mono" | #9dbdd8 |  |  |  | 
+210 468 7.5 16 | span | = | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+262.5 468 7.5 16 | span | [ | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+277.5 468 7.5 16 | span | ] | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+292.5 468 7.5 16 | span | * | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+367.5 468 7.5 16 | span | / | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+382.5 468 22.5 16 | span | 100 | 12.5px/20px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 
+405 468 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+91.5 486 1348.5 20 | div | signal i  dir | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 0px 2px 0px 6px
+172.5 488 7.5 16 | span | [ | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+187.5 488 7.5 16 | span | ] | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+202.5 488 7.5 16 | span | = | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+240 488 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+91.5 506 1348.5 20 | div | sl i  close i  dir risk | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 0px 2px 0px 6px
+142.5 508 7.5 16 | span | [ | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+157.5 508 7.5 16 | span | ] | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+172.5 508 7.5 16 | span | = | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+225 508 7.5 16 | span | [ | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+240 508 7.5 16 | span | ] | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+255 508 7.5 16 | span | - | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+300 508 7.5 16 | span | * | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+345 508 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+91.5 526 1348.5 20 | div | tp i  close i  dir risk rr | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 0px 2px 0px 6px
+142.5 528 7.5 16 | span | [ | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+157.5 528 7.5 16 | span | ] | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+172.5 528 7.5 16 | span | = | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+225 528 7.5 16 | span | [ | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+240 528 7.5 16 | span | ] | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+255 528 7.5 16 | span | + | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+300 528 7.5 16 | span | * | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+352.5 528 7.5 16 | span | * | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+382.5 528 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+97.5 548 7.5 16 | span | } | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+91.5 586 1348.5 20 | div | a | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 0px 2px 0px 6px
+97.5 588 30 16 | span | plot | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+127.5 588 7.5 16 | span | ( | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+142.5 588 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+157.5 588 45 16 | span | 'Fast' | 12.5px/20px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 
+202.5 588 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+217.5 588 7.5 16 | span | { | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+232.5 588 37.5 16 | span | color | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+270 588 7.5 16 | span | : | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+285 588 67.5 16 | span | '#6fa693' | 12.5px/20px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 
+360 588 7.5 16 | span | } | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+367.5 588 7.5 16 | span | ) | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+375 588 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+91.5 606 1348.5 20 | div | b | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 0px 2px 0px 6px
+97.5 608 30 16 | span | plot | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+127.5 608 7.5 16 | span | ( | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+142.5 608 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+157.5 608 45 16 | span | 'Slow' | 12.5px/20px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 
+202.5 608 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+217.5 608 7.5 16 | span | { | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+232.5 608 37.5 16 | span | color | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+270 608 7.5 16 | span | : | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+285 608 67.5 16 | span | '#b8645f' | 12.5px/20px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 
+360 608 7.5 16 | span | } | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+367.5 608 7.5 16 | span | ) | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+375 608 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+91.5 626 1348.5 20 | div | signal | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 0px 2px 0px 6px
+97.5 628 45 16 | span | target | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+142.5 628 7.5 16 | span | ( | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+195 628 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+210 628 7.5 16 | span | { | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+225 628 15 16 | span | sl | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+240 628 7.5 16 | span | , | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+255 628 15 16 | span | tp | 12.5px/20px 400 "IBM Plex Mono" | #f0f0f0 |  |  |  | 
+277.5 628 7.5 16 | span | } | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+285 628 7.5 16 | span | ) | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+292.5 628 7.5 16 | span | ; | 12.5px/20px 400 "IBM Plex Mono" | #d6d6d6 |  |  |  | 
+45 865 1395 35 | div |  |  | #d6d6d6 |  | T1px solid #333333 |  | 4px 8px 4px 14px
+59 874.6 1293.9 16.8 | div | Ctrl+S save · Ctrl+Enter run | 12px/16.8px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+1364.9 870 67.1 26 | button | Backtest | 12px/normal 400 "Inter Variable" | #9b9b9b |  | all1px solid  | 6px | 0px 8px

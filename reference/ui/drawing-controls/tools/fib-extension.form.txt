@@ -1,0 +1,124 @@
+# Fib Extension
+
+## Style dialog 201 258 360 630 hidden-below 152
+17 | 13 | 298x22 | div | Fib Extension |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+150 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 95 | 96x16 | span | Line |  |  |  | 
+121 | 89 | 42x28 | button | Line |  |  |  | rgba(0, 0, 0, 0)
+17 | 133 | 96x16 | span | Extend |  |  |  | 
+121 | 124 | 222x34 | button |  |  |  |  | rgba(0, 0, 0, 0)
+130 | 133 | 186x17 | span | Don't extend |  |  |  | 
+17 | 179 | 326x14 | div | Levels |  |  |  | 
+27 | 213 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+43 | 199 | 76x28 | spinbutton:text | Level 1 | =0 | checked=false |  | 
+125 | 200 | 26x26 | button | Level 1 color |  |  |  | rgba(0, 0, 0, 0)
+197 | 213 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+213 | 199 | 76x28 | spinbutton:text | Level 2 | =0.236 | checked=false |  | 
+295 | 200 | 26x26 | button | Level 2 color |  |  |  | rgba(0, 0, 0, 0)
+27 | 247 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+43 | 233 | 76x28 | spinbutton:text | Level 3 | =0.382 | checked=false |  | 
+125 | 234 | 26x26 | button | Level 3 color |  |  |  | rgba(0, 0, 0, 0)
+197 | 247 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+213 | 233 | 76x28 | spinbutton:text | Level 4 | =0.5 | checked=false |  | 
+295 | 234 | 26x26 | button | Level 4 color |  |  |  | rgba(0, 0, 0, 0)
+27 | 281 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+43 | 267 | 76x28 | spinbutton:text | Level 5 | =0.618 | checked=false |  | 
+125 | 268 | 26x26 | button | Level 5 color |  |  |  | rgba(0, 0, 0, 0)
+197 | 281 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+213 | 267 | 76x28 | spinbutton:text | Level 6 | =0.786 | checked=false |  | 
+295 | 268 | 26x26 | button | Level 6 color |  |  |  | rgba(0, 0, 0, 0)
+27 | 315 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+43 | 301 | 76x28 | spinbutton:text | Level 7 | =1 | checked=false |  | 
+125 | 302 | 26x26 | button | Level 7 color |  |  |  | rgba(0, 0, 0, 0)
+197 | 315 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+213 | 301 | 76x28 | spinbutton:text | Level 8 | =1.272 | checked=false |  | 
+295 | 302 | 26x26 | button | Level 8 color |  |  |  | rgba(0, 0, 0, 0)
+27 | 349 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+43 | 335 | 76x28 | spinbutton:text | Level 9 | =1.414 | checked=false |  | 
+125 | 336 | 26x26 | button | Level 9 color |  |  |  | rgba(0, 0, 0, 0)
+197 | 349 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+213 | 335 | 76x28 | spinbutton:text | Level 10 | =1.618 | checked=false |  | 
+295 | 336 | 26x26 | button | Level 10 color |  |  |  | rgba(0, 0, 0, 0)
+27 | 383 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+43 | 369 | 76x28 | spinbutton:text | Level 11 | =2 | checked=false |  | 
+125 | 370 | 26x26 | button | Level 11 color |  |  |  | rgba(0, 0, 0, 0)
+197 | 383 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+213 | 369 | 76x28 | spinbutton:text | Level 12 | =2.272 | checked=false |  | 
+295 | 370 | 26x26 | button | Level 12 color |  |  |  | rgba(0, 0, 0, 0)
+27 | 417 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+43 | 403 | 76x28 | spinbutton:text | Level 13 | =2.414 | checked=false |  | 
+125 | 404 | 26x26 | button | Level 13 color |  |  |  | rgba(0, 0, 0, 0)
+197 | 417 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+213 | 403 | 76x28 | spinbutton:text | Level 14 | =2.618 | checked=false |  | 
+295 | 404 | 26x26 | button | Level 14 color |  |  |  | rgba(0, 0, 0, 0)
+27 | 451 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+43 | 437 | 76x28 | spinbutton:text | Level 15 | =3 | checked=false |  | 
+125 | 438 | 26x26 | button | Level 15 color |  |  |  | rgba(0, 0, 0, 0)
+197 | 451 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+213 | 437 | 76x28 | spinbutton:text | Level 16 | =3.272 | checked=false |  | 
+295 | 438 | 26x26 | button | Level 16 color |  |  |  | rgba(0, 0, 0, 0)
+27 | 485 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+43 | 471 | 76x28 | spinbutton:text | Level 17 | =3.618 | checked=false |  | 
+125 | 472 | 26x26 | button | Level 17 color |  |  |  | rgba(0, 0, 0, 0)
+197 | 485 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+213 | 471 | 76x28 | spinbutton:text | Level 18 | =4.236 | checked=false |  | 
+295 | 472 | 26x26 | button | Level 18 color |  |  |  | rgba(0, 0, 0, 0)
+27 | 519 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+43 | 505 | 76x28 | spinbutton:text | Level 19 | =4.618 | checked=false |  | 
+125 | 506 | 26x26 | button | Level 19 color |  |  |  | rgba(0, 0, 0, 0)
+17 | 560 | 96x16 | span | Show |  |  |  | 
+121 | 539 | 60x26 | button | Ratios |  |  |  | 
+187 | 539 | 60x26 | button | Prices |  |  |  | 
+121 | 571 | 96x26 | button | Background |  |  |  | 
+17 | 610 | 96x16 | span | Label side |  |  |  | 
+122 | 604 | 40x28 | button | Left |  |  |  | 
+162 | 604 | 48x28 | button | Right |  |  |  | 
+17 | 661 | 96x16 | span | Numbers |  |  |  | 
+122 | 655 | 54x28 | button | Small |  |  |  | 
+176 | 655 | 55x28 | button | Normal |  |  |  | 
+232 | 655 | 55x28 | button | Large |  |  |  | 
+287 | 655 | 55x28 | button | Huge |  |  |  | 
+17 | 697 | 96x16 | span | Labels |  |  |  | 
+122 | 691 | 54x28 | button | Small |  |  |  | 
+176 | 691 | 55x28 | button | Normal |  |  |  | 
+232 | 691 | 55x28 | button | Large |  |  |  | 
+287 | 691 | 55x28 | button | Huge |  |  |  | 
+13 | 590 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 597 | 52x15 | span | Template |  |  |  | 
+230 | 589 | 67x30 | button | Cancel |  |  |  | 
+304 | 589 | 43x30 | button | OK |  |  |  | 
+
+## Coordinates dialog 201 258 360 224 hidden-below 1
+17 | 13 | 298x22 | div | Fib Extension |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+150 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 97 | 34x16 | span | A |  |  |  | 
+59 | 88 | 120x34 | spinbutton:text | Point A price | =1.08589 | checked=false |  | 
+187 | 98 | 156x15 | span | Wed 16 Dec '26 23:00 |  |  |  | 
+17 | 137 | 34x16 | span | B |  |  |  | 
+59 | 128 | 120x34 | spinbutton:text | Point B price | =1.09701 | checked=false |  | 
+187 | 138 | 156x15 | span | Thu 17 Dec '26 23:00 |  |  |  | 
+13 | 184 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 191 | 52x15 | span | Template |  |  |  | 
+230 | 183 | 67x30 | button | Cancel |  |  |  | 
+304 | 183 | 43x30 | button | OK |  |  |  | 
+
+## Visibility dialog 201 258 360 180 hidden-below 1
+17 | 13 | 298x22 | div | Fib Extension |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+150 | 48 | 54x30 | tab | Visibility |  |  |  | 
+18 | 89 | 80x28 | button | All |  |  |  | 
+98 | 89 | 81x28 | button | Intraday |  |  |  | 
+180 | 89 | 81x28 | button | 1H and up |  |  |  | 
+261 | 89 | 81x28 | button | Custom |  |  |  | 
+13 | 140 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 147 | 52x15 | span | Template |  |  |  | 
+230 | 139 | 67x30 | button | Cancel |  |  |  | 
+304 | 139 | 43x30 | button | OK |  |  |  | 

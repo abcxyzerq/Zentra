@@ -1,0 +1,46 @@
+# Text
+
+## Style dialog 181 266 360 236 hidden-below 1
+17 | 13 | 298x22 | div | Text |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+150 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 92 | 26x26 | button | Text color |  |  |  | rgba(0, 0, 0, 0)
+51 | 88 | 222x34 | button |  |  |  |  | rgba(0, 0, 0, 0)
+60 | 97 | 186x17 | span | 22 |  |  |  | 
+281 | 92 | 31x26 | button | B |  |  |  | 
+318 | 92 | 26x26 | button | I |  |  |  | 
+17 | 128 | 326x46 | textarea |  |  |  |  | 
+13 | 196 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 203 | 52x15 | span | Template |  |  |  | 
+230 | 195 | 67x30 | button | Cancel |  |  |  | 
+304 | 195 | 43x30 | button | OK |  |  |  | 
+
+## Coordinates dialog 181 318 360 184 hidden-below 1
+17 | 13 | 298x22 | div | Text |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+150 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 97 | 34x16 | span | Price |  |  |  | 
+59 | 88 | 120x34 | spinbutton:text | Point Price price | =1.08589 | checked=false |  | 
+187 | 98 | 156x15 | span | Wed 16 Dec '26 23:00 |  |  |  | 
+13 | 144 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 151 | 52x15 | span | Template |  |  |  | 
+230 | 143 | 67x30 | button | Cancel |  |  |  | 
+304 | 143 | 43x30 | button | OK |  |  |  | 
+
+## Visibility dialog 181 318 360 184 hidden-below 1
+17 | 13 | 298x22 | div | Text |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+150 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 97 | 34x16 | span | Price |  |  |  | 
+59 | 88 | 120x34 | spinbutton:text | Point Price price | =1.08589 | checked=false |  | 
+187 | 98 | 156x15 | span | Wed 16 Dec '26 23:00 |  |  |  | 
+13 | 144 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 151 | 52x15 | span | Template |  |  |  | 
+230 | 143 | 67x30 | button | Cancel |  |  |  | 
+304 | 143 | 43x30 | button | OK |  |  |  | 

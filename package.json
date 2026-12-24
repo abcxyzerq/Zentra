@@ -1,0 +1,12 @@
+{
+  "name": "zentra",
+  "private": true,
+  "description": "Only needed to rebuild the script runtime after changing its sources.",
+  "type": "module",
+  "scripts": {
+    "script-runtime": "node native/scripts/build-script-runtime.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.1"
+  }
+}

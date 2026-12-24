@@ -1,0 +1,51 @@
+# Note
+
+## Style dialog 104 179 360 323 hidden-below 1
+17 | 13 | 298x22 | div | Note |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+150 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 92 | 26x26 | button | Text color |  |  |  | rgba(0, 0, 0, 0)
+51 | 88 | 222x34 | button |  |  |  |  | rgba(0, 0, 0, 0)
+60 | 97 | 186x17 | span | Normal |  |  |  | 
+281 | 92 | 31x26 | button | B |  |  |  | 
+318 | 92 | 26x26 | button | I |  |  |  | 
+17 | 128 | 326x46 | textarea |  | =Note |  |  | 
+17 | 202 | 96x16 | span | Line |  |  |  | 
+121 | 196 | 64x28 | button | Line |  |  |  | rgba(0, 0, 0, 0)
+17 | 238 | 96x16 | span | Fill |  |  |  | 
+121 | 233 | 26x26 | button | Fill |  |  |  | rgba(0, 0, 0, 0)
+13 | 283 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 290 | 52x15 | span | Template |  |  |  | 
+230 | 282 | 67x30 | button | Cancel |  |  |  | 
+304 | 282 | 43x30 | button | OK |  |  |  | 
+
+## Coordinates dialog 104 318 360 184 hidden-below 1
+17 | 13 | 298x22 | div | Note |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+150 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 97 | 34x16 | span | Price |  |  |  | 
+59 | 88 | 120x34 | spinbutton:text | Point Price price | =1.08589 | checked=false |  | 
+187 | 98 | 156x15 | span | Wed 16 Dec '26 23:00 |  |  |  | 
+13 | 144 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 151 | 52x15 | span | Template |  |  |  | 
+230 | 143 | 67x30 | button | Cancel |  |  |  | 
+304 | 143 | 43x30 | button | OK |  |  |  | 
+
+## Visibility dialog 104 322 360 180 hidden-below 1
+17 | 13 | 298x22 | div | Note |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+150 | 48 | 54x30 | tab | Visibility |  |  |  | 
+18 | 89 | 80x28 | button | All |  |  |  | 
+98 | 89 | 81x28 | button | Intraday |  |  |  | 
+180 | 89 | 81x28 | button | 1H and up |  |  |  | 
+261 | 89 | 81x28 | button | Custom |  |  |  | 
+13 | 140 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 147 | 52x15 | span | Template |  |  |  | 
+230 | 139 | 67x30 | button | Cancel |  |  |  | 
+304 | 139 | 43x30 | button | OK |  |  |  | 

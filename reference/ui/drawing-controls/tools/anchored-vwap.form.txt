@@ -1,0 +1,54 @@
+# Anchored VWAP
+
+## Style dialog 600 142 360 364 hidden-below 1
+17 | 13 | 298x22 | div | Anchored VWAP |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+150 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 95 | 96x16 | span | VWAP color |  |  |  | 
+121 | 90 | 26x26 | button | VWAP color |  |  |  | rgba(0, 0, 0, 0)
+17 | 131 | 96x16 | span | VWAP style |  |  |  | 
+122 | 125 | 34x28 | button | Solid |  |  |  | rgba(255, 255, 255, 0.1)
+156 | 125 | 35x28 | button | Dashed |  |  |  | rgba(0, 0, 0, 0)
+191 | 125 | 35x28 | button | Dotted |  |  |  | rgba(0, 0, 0, 0)
+17 | 169 | 96x16 | span | Band multiplier |  |  |  | 
+121 | 160 | 100x34 | spinbutton:text | Band multiplier | =1 | checked=false |  | 
+17 | 207 | 96x16 | span | Upper band color |  |  |  | 
+121 | 202 | 26x26 | button | Upper band color |  |  |  | rgba(0, 0, 0, 0)
+17 | 243 | 96x16 | span | Lower band color |  |  |  | 
+121 | 238 | 26x26 | button | Lower band color |  |  |  | rgba(0, 0, 0, 0)
+17 | 279 | 96x16 | span | Band fill |  |  |  | 
+121 | 274 | 26x26 | button | Band fill |  |  |  | rgba(0, 0, 0, 0)
+13 | 324 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 331 | 52x15 | span | Template |  |  |  | 
+230 | 323 | 67x30 | button | Cancel |  |  |  | 
+304 | 323 | 43x30 | button | OK |  |  |  | 
+
+## Coordinates dialog 600 142 360 180 hidden-below 1
+17 | 13 | 298x22 | div | Anchored VWAP |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+150 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 95 | 34x16 | span | Time |  |  |  | 
+187 | 96 | 156x15 | span | Wed 16 Dec '26 23:00 |  |  |  | 
+13 | 140 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 147 | 52x15 | span | Template |  |  |  | 
+230 | 139 | 67x30 | button | Cancel |  |  |  | 
+304 | 139 | 43x30 | button | OK |  |  |  | 
+
+## Visibility dialog 600 142 360 180 hidden-below 1
+17 | 13 | 298x22 | div | Anchored VWAP |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+150 | 48 | 54x30 | tab | Visibility |  |  |  | 
+18 | 89 | 80x28 | button | All |  |  |  | 
+98 | 89 | 81x28 | button | Intraday |  |  |  | 
+180 | 89 | 81x28 | button | 1H and up |  |  |  | 
+261 | 89 | 81x28 | button | Custom |  |  |  | 
+13 | 140 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 147 | 52x15 | span | Template |  |  |  | 
+230 | 139 | 67x30 | button | Cancel |  |  |  | 
+304 | 139 | 43x30 | button | OK |  |  |  | 

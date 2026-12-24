@@ -1,0 +1,147 @@
+x y w h | kind | text | font | ink | fill | border | radius | padding
+0 0 1440 900 | body |  |  | #ffffff | #212121 |  |  | 
+42 4 90.3 28 | tab |  |  | #ffffff | #ffffff@0.12 |  | 6px | 0px 9px
+51 10 16 16 | img |  |  | #ffffff |  |  |  | 
+74 12 49.3 12 | span | EURUSD | 12px/12px 700 "Inter Variable" | #ffffff |  |  |  | 
+136.3 13 10 10 | button | New tab |  | #a6a8b2 |  |  | 6px | 
+136.3 13 10 10 | svg |  |  | #a6a8b2 |  |  |  | 
+1224.1 5 209.9 26 | button |  |  | #a6a8b2 |  |  | 6px | 0px 8px
+1232.1 12 33.4 12 | span | Demo | 12px/12px 400 "Inter Variable" | #a6a8b2 op0.75 |  |  |  | 
+1272.5 12 60.8 12 | b | 12,280.46 | 12px/12px 600 "Inter Variable" | #a6a8b2 |  |  |  | 
+1340.3 12 85.7 12 | b | +167.00 today | 12px/12px 600 "Inter Variable" | #86bda9 |  |  |  | 
+0 0 1440 900 | div |  |  | #ffffff | #212121 |  |  | 
+382 252 220 83 | menu |  |  | #d6d6d6 | #212121 | all1px solid #454545 | 6px | 6px
+399 266 186 16 | span | Save indicator template… | 13px/normal 400 "Inter Variable" | #d6d6d6 |  |  |  | 
+399 305 186 16 | span | No saved templates | 13px/normal 400 "Inter Variable" | #d6d6d6 |  |  |  | 
+0 36 44 864 | div |  |  | #ffffff |  | T1px solid #333333 |  | 
+0 37 44 644 | div |  |  | #d6d6d6 |  | R1px solid #333333 |  | 6px 1px 6px 0px
+0 43 42 30 | button | Cursor |  | #7fa6c6 |  |  |  | 
+7 44 28 28 | span |  |  | #7fa6c6 | #000101@0.16 |  | 6px | 
+9 46 24 24 | svg |  |  | #7fa6c6 |  |  |  | 
+6 86 30 30 | button | Lines |  | #d6d6d6 |  |  |  | 
+9 89 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 120 30 30 | button | Fibonacci |  | #d6d6d6 |  |  |  | 
+9 123 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 154 30 30 | button | Patterns |  | #d6d6d6 |  |  |  | 
+9 157 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 188 30 30 | button | Measurements |  | #d6d6d6 |  |  |  | 
+9 191 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 222 30 30 | button | Shapes |  | #d6d6d6 |  |  |  | 
+9 225 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 256 30 30 | button | Text |  | #d6d6d6 |  |  |  | 
+9 259 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 290 30 30 | button | Icons |  | #d6d6d6 |  |  |  | 
+9 293 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 333 42 30 | button | Measure |  | #d6d6d6 |  |  |  | 
+9 336 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 367 42 30 | button | Eraser (click/drag to delete) |  | #d6d6d6 |  |  |  | 
+9 370 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+6 401 30 30 | button | Magnet snap |  | #d6d6d6 op0.5 |  |  |  | 
+9 404 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 435 42 30 | button | Stay in drawing mode |  | #d6d6d6 op0.5 |  |  |  | 
+9 438 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 469 42 30 | button | Sync drawings on all charts |  | #d6d6d6 op0.5 |  |  |  | 
+9 472 24 24 | svg |  |  | #d6d6d6 |  |  |  | 
+0 681 44 219 | div |  |  | #ffffff |  | T1px solid #333333 R1px solid #333333 |  | 4px 0px
+5.5 686 32 30 | button | Trade |  | #9b9b9b |  |  | 6px | 
+12.5 692 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 716 32 30 | button | Backtest |  | #9b9b9b |  |  | 6px | 
+12.5 722 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 746 32 30 | button | Script |  | #9b9b9b |  |  | 6px | 
+12.5 752 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 776 32 30 | button | Journal |  | #9b9b9b |  |  | 6px | 
+12.5 782 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 806 32 30 | button | Strategies |  | #9b9b9b |  |  | 6px | 
+12.5 812 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 836 32 30 | button | Settings |  | #9b9b9b |  |  | 6px | 
+12.5 842 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+5.5 866 32 30 | button | Collapse toolbar |  | #9b9b9b |  |  | 6px | 
+12.5 872 18 18 | svg |  |  | #9b9b9b |  |  |  | 
+44 36 1396 832 | div |  |  | #ffffff |  | T1px solid #333333 |  | 
+44 37 1396 831 | div |  |  | #ffffff | #333333 |  |  | 
+44 37 1396 831 | div |  |  | #ffffff | #1a1a1a |  |  | 
+44 37 1396 831 | div |  |  | #ffffff | #1a1a1a |  |  | 
+44 37 1396 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 831 | application | Interactive price chart. Use Left/Right arrows to move between bars, Shift+Arrow to pan, plus/minus to zoom, Home/End to jump, 0 to reset. |  | #ffffff |  |  |  | 
+44 37 1396 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 831 | canvas |  |  | #ffffff |  |  |  | 
+44 37 1396 831 | canvas |  |  | #ffffff |  |  |  | 
+1237.4 759.3 126.6 18 | span |  |  | #7fa6c6 | #212121 | all1px solid #7fa6c6 | 3px | 
+1238.4 760.3 31.8 16 | span | 0.5 | 11px/11px 600 "IBM Plex Mono" | #7fa6c6 | #000101@0.16 |  |  | 0px 6px
+1270.2 760.3 52.6 16 | span | +88.80 | 11px/11px 400 "IBM Plex Mono" | #7fa6c6 |  | L1px solid #7fa6c6 |  | 0px 6px
+1322.8 760.3 22.4 16 | button | BE | 10px/10px 600 "IBM Plex Mono" ls0.2px | #7fa6c6 |  |  |  | 0px 5px
+1345.2 760.3 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #7fa6c6 |  |  |  | 0px 5px
+1266.4 805.1 97.6 18 | span |  |  | #dd8f88 | #212121 | all1px solid #dd8f88 | 3px | 
+1267.4 806.1 25.2 16 | span | SL | 11px/11px 600 "IBM Plex Mono" | #dd8f88 | #010101@0.16 |  |  | 0px 6px
+1292.6 806.1 52.6 16 | span | −85.00 | 11px/11px 400 "IBM Plex Mono" | #dd8f88 |  | L1px solid #dd8f88 |  | 0px 6px
+1345.2 806.1 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 0px 5px
+1259.8 629.8 104.2 18 | span |  |  | #86bda9 | #212121 | all1px solid #86bda9 | 3px | 
+1260.8 630.8 25.2 16 | span | TP | 11px/11px 600 "IBM Plex Mono" | #86bda9 | #010101@0.16 |  |  | 0px 6px
+1286 630.8 59.2 16 | span | +240.00 | 11px/11px 400 "IBM Plex Mono" | #86bda9 |  | L1px solid #86bda9 |  | 0px 6px
+1345.2 630.8 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 0px 5px
+1111 780.8 124 18 | span |  |  | #7fa6c6 | #212121 | all1px solid #7fa6c6 | 3px | 
+1112 781.8 31.8 16 | span | 0.3 | 11px/11px 600 "IBM Plex Mono" | #7fa6c6 | #000101@0.16 |  |  | 0px 6px
+1143.8 781.8 72.4 16 | span | Buy limit | 11px/11px 400 "IBM Plex Mono" | #7fa6c6 |  | L1px solid #7fa6c6 |  | 0px 6px
+1216.2 781.8 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #7fa6c6 |  |  |  | 0px 5px
+1166.4 818.6 97.6 18 | span |  |  | #dd8f88 | #212121 | all1px solid #dd8f88 | 3px | 
+1167.4 819.6 25.2 16 | span | SL | 11px/11px 600 "IBM Plex Mono" | #dd8f88 | #010101@0.16 |  |  | 0px 6px
+1192.6 819.6 52.6 16 | span | −42.00 | 11px/11px 400 "IBM Plex Mono" | #dd8f88 |  | L1px solid #dd8f88 |  | 0px 6px
+1245.2 819.6 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #dd8f88 |  |  |  | 0px 5px
+1259.8 683.8 104.2 18 | span |  |  | #86bda9 | #212121 | all1px solid #86bda9 | 3px | 
+1260.8 684.8 25.2 16 | span | TP | 11px/11px 600 "IBM Plex Mono" | #86bda9 | #010101@0.16 |  |  | 0px 6px
+1286 684.8 59.2 16 | span | +108.00 | 11px/11px 400 "IBM Plex Mono" | #86bda9 |  | L1px solid #86bda9 |  | 0px 6px
+1345.2 684.8 17.8 16 | button | × | 13px/13px 400 "IBM Plex Mono" | #86bda9 |  |  |  | 0px 5px
+48 97 88.2 22 | div |  |  | #9b9b9b | #1a1a1a@0.6 |  | 4px | 2px 6px
+54 100 41.3 16 | span | Volume | 12px/normal 600 -apple-system | #9b9b9b |  |  |  | 
+101.3 100 29 16 | span | 1.32K | 12px/normal 400 -apple-system | #089981 |  |  |  | 
+47 71 46 20 | div |  |  | #d6d6d6 | #000000@0.6 |  | 6px | 2px 7px
+54 73 16 16 | span | Market Open |  | #6fa893 | #000101@0.2 |  | 50% | 
+56 75 12 12 | svg |  |  | #6fa893 |  |  |  | 
+1416.1 849.5 6.9 14 | span | ™ | 11px/11px 600 "Inter Variable" | #9b9b9b op0.55 |  |  |  | 
+47 41 361.3 28 | div |  |  | #d6d6d6 | #000000@0.87 |  | 6px | 
+47 42 73.2 26 | button | EURUSD | 14px/normal 600 "Inter Variable" ls0.3px | #f0f0f0 |  |  | 6px | 0px 7px
+129.2 42 49.3 26 | button | 1h | 13px/normal 550 "Inter Variable" | #f0f0f0 |  |  | 6px | 0px 6px 0px 9px
+158.5 48 14 14 | svg |  |  | #f0f0f0 |  |  |  | 
+187.5 42 97.9 26 | button | Indicators | 13px/normal 500 "Inter Variable" | #f0f0f0 |  |  | 6px | 0px 7px
+194.5 47 16 16 | svg |  |  | #f0f0f0 |  |  |  | 
+294.4 42 77.9 26 | button | Replay | 13px/normal 500 "Inter Variable" | #f0f0f0 |  |  | 6px | 0px 7px
+301.4 47 16 16 | svg |  |  | #f0f0f0 |  |  |  | 
+374.3 42 32 26 | button | More |  | #9b9b9b |  |  | 6px | 
+382.3 47 16 16 | svg |  |  | #9b9b9b |  |  |  | 
+44 868 1396 32 | group | Order bar |  | #9b9b9b | #212121 | T1px solid #333333 |  | 0px 4px 0px 6px
+50 872.5 46.6 24 | button | 0.5% | 12px/12px 400 "Inter Variable" | #9b9b9b |  |  | 5px | 0px 8px
+98.6 872.5 35.8 24 | button | 1% | 12px/12px 600 "Inter Variable" | #f0f0f0 | #ffffff@0.1 |  | 5px | 0px 8px
+136.4 872.5 35.6 24 | button | 2% | 12px/12px 400 "Inter Variable" | #9b9b9b |  |  | 5px | 0px 8px
+174 872.5 35.6 24 | button | 3% | 12px/12px 400 "Inter Variable" | #9b9b9b |  |  | 5px | 0px 8px
+1208 872.5 112 24 | button | Sell 1.08000 | 13px/13px 600 "Inter Variable" | #f0c9c5 | #4a2d2b |  | 5px | 1px 6px
+1324 872.5 112 24 | button | Buy 1.08012 | 13px/13px 600 "Inter Variable" | #c4e3d8 | #29463d |  | 5px | 1px 6px
+375.8 70.8 220 308 | group | More |  | #d6d6d6 | #212121 | all1px solid #333333 | 6px | 4px
+380.8 75.8 210 28 | button | Chart style — Candles |  | #d6d6d6 |  |  | 4px | 0px 8px
+388.8 81.8 16 16 | svg |  |  | #9b9b9b |  |  |  | 
+380.8 103.8 210 28 | button | Layout — 1 |  | #d6d6d6 |  |  | 4px | 0px 8px
+388.8 109.8 16 16 | svg |  |  | #9b9b9b |  |  |  | 
+380.8 131.8 210 28 | button | Presets | 13px/13px 400 "Inter Variable" | #d6d6d6 |  |  | 4px | 0px 8px
+388.8 137.8 16 16 | svg |  |  | #9b9b9b |  |  |  | 
+380.8 159.8 210 28 | button | Alerts |  | #d6d6d6 |  |  | 4px | 0px 8px
+388.8 165.8 16 16 | svg |  |  | #9b9b9b |  |  |  | 
+380.8 187.8 210 28 | button | Download screenshot |  | #d6d6d6 |  |  | 4px | 0px 8px
+388.8 193.8 16 16 | svg |  |  | #9b9b9b |  |  |  | 
+380.8 215.8 210 28 | button | Indicator templates |  | #d6d6d6 | #ffffff@0.06 |  | 4px | 0px 8px
+388.8 221.8 16 16 | svg |  |  | #9b9b9b |  |  |  | 
+380.8 252.8 210 28 | button | Object tree |  | #d6d6d6 |  |  | 4px | 0px 8px
+388.8 258.8 16 16 | svg |  |  | #9b9b9b |  |  |  | 
+380.8 280.8 210 28 | button | Data window |  | #d6d6d6 |  |  | 4px | 0px 8px
+388.8 286.8 16 16 | svg |  |  | #9b9b9b |  |  |  | 
+380.8 317.8 210 28 | button | Undo |  | #d6d6d6 op0.4 |  |  | 4px | 0px 8px
+388.8 323.8 16 16 | svg |  |  | #9b9b9b |  |  |  | 
+380.8 345.8 210 28 | button | Redo |  | #d6d6d6 op0.4 |  |  | 4px | 0px 8px
+388.8 351.8 16 16 | svg |  |  | #9b9b9b |  |  |  | 

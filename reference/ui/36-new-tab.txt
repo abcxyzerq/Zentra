@@ -1,0 +1,40 @@
+x y w h | kind | text | font | ink | fill | border | radius | padding
+0 0 1440 900 | body |  |  | #ffffff | #212121 |  |  | 
+0 0 1440 36 | div |  |  | #a6a8b2 | #212121 |  |  | 
+42 4 109.3 28 | tab |  |  | #e6e7ec | #ffffff@0.06 |  | 6px | 0px 28px 0px 9px
+51 10 16 16 | img |  |  | #ffffff |  |  |  | 
+74 12 49.3 12 | span | EURUSD | 12px/12px 700 "Inter Variable" | #e6e7ec |  |  |  | 
+127.3 8 20 20 | button | Close tab |  | #ffffff | #212121 |  | 6px | 
+133.3 14 8 8 | svg |  |  | #ffffff |  |  |  | 
+155.3 4 107.8 28 | tab |  |  | #ffffff | #ffffff@0.12 |  | 6px | 0px 28px 0px 9px
+165.3 11 14 14 | svg |  |  | #ffffff |  |  |  | 
+187.3 12 47.8 12 | span | New tab | 12px/12px 600 "Inter Variable" | #ffffff |  |  |  | 
+267.1 13 10 10 | button | New tab |  | #a6a8b2 |  |  | 6px | 
+267.1 13 10 10 | svg |  |  | #a6a8b2 |  |  |  | 
+1224.1 5 209.9 26 | button |  |  | #a6a8b2 |  |  | 6px | 0px 8px
+1232.1 12 33.4 12 | span | Demo | 12px/12px 400 "Inter Variable" | #a6a8b2 op0.75 |  |  |  | 
+1272.5 12 60.8 12 | b | 12,280.46 | 12px/12px 600 "Inter Variable" | #a6a8b2 |  |  |  | 
+1340.3 12 85.7 12 | b | +167.00 today | 12px/12px 600 "Inter Variable" | #86bda9 |  |  |  | 
+0 36 1440 864 | div |  |  | #d6d6d6 | #1a1a1a |  |  | 36px 48px 48px
+160 72 1120 25.2 | h1 | New tab | 18px/25.2px 600 "Inter Variable" | #f0f0f0 |  |  |  | 
+160 125.2 1120 18.2 | h2 | Charts | 13px/18.2px 600 "Inter Variable" | #9b9b9b |  |  |  | 
+160 155.4 269.5 96 | button | New chart | 15px/21px 600 "Inter Variable" | #f0f0f0 |  | all1px dashed #454545 | 6px | 16px 18px
+243.5 191.9 18 18 | svg |  |  | #f0f0f0 |  |  |  | 
+443.5 186.6 269.5 33.6 | span | Presets you save from the Presets menu show here. | 12px/16.8px 400 "Inter Variable" | #9b9b9b |  |  |  | 
+160 279.4 1120 18.2 | h2 | Tools | 13px/18.2px 600 "Inter Variable" | #9b9b9b |  |  |  | 
+160 309.6 269.5 96 | button |  |  | #d6d6d6 | #1a1a1a | all1px solid #333333 | 6px | 16px 18px
+179 335.6 44 44 | span |  |  | #f0f0f0 | #212121 |  | 6px | 
+190 346.6 22 22 | svg |  |  | #f0f0f0 |  |  |  | 
+237 347.1 63.3 21 | span | Backtest | 15px/21px 600 "Inter Variable" | #f0f0f0 |  |  |  | 
+443.5 309.6 269.5 96 | button |  |  | #d6d6d6 | #1a1a1a | all1px solid #333333 | 6px | 16px 18px
+462.5 335.6 44 44 | span |  |  | #f0f0f0 | #212121 |  | 6px | 
+473.5 346.6 22 22 | svg |  |  | #f0f0f0 |  |  |  | 
+520.5 347.1 54.8 21 | span | Journal | 15px/21px 600 "Inter Variable" | #f0f0f0 |  |  |  | 
+727 309.6 269.5 96 | button |  |  | #d6d6d6 | #1a1a1a | all1px solid #333333 | 6px | 16px 18px
+746 335.6 44 44 | span |  |  | #f0f0f0 | #212121 |  | 6px | 
+757 346.6 22 22 | svg |  |  | #f0f0f0 |  |  |  | 
+804 347.1 43.1 21 | span | Script | 15px/21px 600 "Inter Variable" | #f0f0f0 |  |  |  | 
+1010.5 309.6 269.5 96 | button |  |  | #d6d6d6 | #1a1a1a | all1px solid #333333 | 6px | 16px 18px
+1029.5 335.6 44 44 | span |  |  | #f0f0f0 | #212121 |  | 6px | 
+1040.5 346.6 22 22 | svg |  |  | #f0f0f0 |  |  |  | 
+1087.5 347.1 73.9 21 | span | Strategies | 15px/21px 600 "Inter Variable" | #f0f0f0 |  |  |  | 

@@ -1,0 +1,41 @@
+[workspace]
+resolver = "2"
+exclude = ["vendor"]
+members = [
+    "crates/zentra-backend",
+    "crates/zentra-core",
+    "crates/zentra-drawings",
+    "crates/zentra-chart",
+    "crates/zentra-app",
+    "crates/zentra-indicators",
+    "crates/zentra-trading",
+    "crates/zentra-journal",
+    "crates/zentra-algo",
+    "crates/zentra-workspace",
+    "crates/zentra-script",
+]
+
+[workspace.package]
+version = "0.7.1"
+edition = "2024"
+license = "Apache-2.0"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+tokio = { version = "1", features = ["net", "io-util", "sync", "time", "macros", "rt", "rt-multi-thread"] }
+futures-util = "0.3"
+tokio-tungstenite = "0.26"
+getrandom = "0.3"
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+rusqlite = { version = "0.34", features = ["bundled"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", "Win32_System_ProcessStatus", "Win32_UI_WindowsAndMessaging"] }
+iced = { version = "0.14", features = ["wgpu", "canvas", "tokio", "advanced"] }
+
+# Each lists its changes in CHANGES.md.
+[patch.crates-io]
+iced_wgpu = { path = "vendor/iced_wgpu" }
+iced_winit = { path = "vendor/iced_winit" }
+cryoglyph = { path = "vendor/cryoglyph" }

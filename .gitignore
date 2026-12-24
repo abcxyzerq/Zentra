@@ -1,0 +1,5 @@
+node_modules/
+native/target/
+.scratchpad/
+*.log
+.DS_Store

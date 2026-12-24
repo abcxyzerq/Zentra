@@ -1,0 +1,58 @@
+# Order Block
+
+## Style dialog 333 242 360 440 hidden-below 1
+17 | 13 | 298x22 | div | Order Block |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+150 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 97 | 96x16 | span | Zone |  |  |  | 
+121 | 88 | 222x34 | button |  |  |  |  | rgba(0, 0, 0, 0)
+130 | 97 | 186x17 | span | Body |  |  |  | 
+17 | 137 | 96x16 | span | Extend right |  |  |  | 
+121 | 128 | 222x34 | button |  |  |  |  | rgba(0, 0, 0, 0)
+130 | 137 | 186x17 | span | Until broken |  |  |  | 
+17 | 175 | 96x16 | span | Bullish |  |  |  | 
+121 | 170 | 26x26 | button | Bullish |  |  |  | rgba(0, 0, 0, 0)
+17 | 211 | 96x16 | span | Bearish |  |  |  | 
+121 | 206 | 26x26 | button | Bearish |  |  |  | rgba(0, 0, 0, 0)
+27 | 255 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+45 | 247 | 298x16 | span | Midline |  |  |  | 
+27 | 291 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+45 | 283 | 298x16 | span | Border |  |  |  | 
+27 | 327 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+45 | 319 | 298x16 | span | Fade at end |  |  |  | 
+27 | 363 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+45 | 355 | 298x16 | span | Breaker |  |  |  | 
+13 | 400 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 407 | 52x15 | span | Template |  |  |  | 
+230 | 399 | 67x30 | button | Cancel |  |  |  | 
+304 | 399 | 43x30 | button | OK |  |  |  | 
+
+## Coordinates dialog 333 242 360 180 hidden-below 1
+17 | 13 | 298x22 | div | Order Block |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+150 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 95 | 34x16 | span | Time |  |  |  | 
+187 | 96 | 156x15 | span | Wed 16 Dec '26 23:00 |  |  |  | 
+13 | 140 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 147 | 52x15 | span | Template |  |  |  | 
+230 | 139 | 67x30 | button | Cancel |  |  |  | 
+304 | 139 | 43x30 | button | OK |  |  |  | 
+
+## Visibility dialog 333 242 360 180 hidden-below 1
+17 | 13 | 298x22 | div | Order Block |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+150 | 48 | 54x30 | tab | Visibility |  |  |  | 
+18 | 89 | 80x28 | button | All |  |  |  | 
+98 | 89 | 81x28 | button | Intraday |  |  |  | 
+180 | 89 | 81x28 | button | 1H and up |  |  |  | 
+261 | 89 | 81x28 | button | Custom |  |  |  | 
+13 | 140 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 147 | 52x15 | span | Template |  |  |  | 
+230 | 139 | 67x30 | button | Cancel |  |  |  | 
+304 | 139 | 43x30 | button | OK |  |  |  | 

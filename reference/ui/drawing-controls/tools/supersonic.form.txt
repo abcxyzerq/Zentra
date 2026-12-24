@@ -1,0 +1,110 @@
+# Supersonic
+
+## Style dialog 924 162 360 550 hidden-below 1
+17 | 13 | 298x22 | div | Supersonic |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 27x30 | tab | Text |  |  |  | 
+100 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+189 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 95 | 96x16 | span | Line |  |  |  | 
+121 | 89 | 64x28 | button | Line |  |  |  | rgba(0, 0, 0, 0)
+17 | 139 | 326x14 | div | Levels |  |  |  | 
+17 | 166 | 96x16 | span | Ratios |  |  |  | 
+333 | 174 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+27 | 209 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+43 | 195 | 76x28 | spinbutton:text | Level 1 | =1 | checked=false |  | 
+125 | 196 | 26x26 | button | Level 1 color |  |  |  | rgba(0, 0, 0, 0)
+197 | 209 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+213 | 195 | 76x28 | spinbutton:text | Level 2 | =2 | checked=false |  | 
+295 | 196 | 26x26 | button | Level 2 color |  |  |  | rgba(0, 0, 0, 0)
+27 | 243 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+43 | 229 | 76x28 | spinbutton:text | Level 3 | =3 | checked=false |  | 
+125 | 230 | 26x26 | button | Level 3 color |  |  |  | rgba(0, 0, 0, 0)
+197 | 243 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+213 | 229 | 76x28 | spinbutton:text | Level 4 | =4 | checked=false |  | 
+295 | 230 | 26x26 | button | Level 4 color |  |  |  | rgba(0, 0, 0, 0)
+27 | 277 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+43 | 263 | 76x28 | spinbutton:text | Level 5 | =5 | checked=false |  | 
+125 | 264 | 26x26 | button | Level 5 color |  |  |  | rgba(0, 0, 0, 0)
+197 | 277 | 1x1 | input:checkbox |  | =on | checked=true |  | 
+213 | 263 | 76x28 | spinbutton:text | Level 6 | =6 | checked=false |  | 
+295 | 264 | 26x26 | button | Level 6 color |  |  |  | rgba(0, 0, 0, 0)
+27 | 311 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+43 | 297 | 76x28 | spinbutton:text | Level 7 | =7 | checked=false |  | 
+125 | 298 | 26x26 | button | Level 7 color |  |  |  | rgba(0, 0, 0, 0)
+197 | 311 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+213 | 297 | 76x28 | spinbutton:text | Level 8 | =8 | checked=false |  | 
+295 | 298 | 26x26 | button | Level 8 color |  |  |  | rgba(0, 0, 0, 0)
+27 | 345 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+43 | 331 | 76x28 | spinbutton:text | Level 9 | =9 | checked=false |  | 
+125 | 332 | 26x26 | button | Level 9 color |  |  |  | rgba(0, 0, 0, 0)
+197 | 345 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+213 | 331 | 76x28 | spinbutton:text | Level 10 | =10 | checked=false |  | 
+295 | 332 | 26x26 | button | Level 10 color |  |  |  | rgba(0, 0, 0, 0)
+27 | 379 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+43 | 365 | 76x28 | spinbutton:text | Level 11 | =11 | checked=false |  | 
+125 | 366 | 26x26 | button | Level 11 color |  |  |  | rgba(0, 0, 0, 0)
+197 | 379 | 1x1 | input:checkbox |  | =on | checked=false |  | 
+213 | 365 | 76x28 | spinbutton:text | Level 12 | =12 | checked=false |  | 
+295 | 366 | 26x26 | button | Level 12 color |  |  |  | rgba(0, 0, 0, 0)
+17 | 423 | 96x16 | span | Mach number |  |  |  | 
+121 | 414 | 100x34 | spinbutton:text | Mach number | =2 | checked=false |  | 
+17 | 463 | 96x16 | span | Waves |  |  |  | 
+121 | 454 | 100x34 | spinbutton:text | Waves | =6 | checked=false |  | 
+13 | 510 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 517 | 52x15 | span | Template |  |  |  | 
+230 | 509 | 67x30 | button | Cancel |  |  |  | 
+304 | 509 | 43x30 | button | OK |  |  |  | 
+
+## Text dialog 924 476 360 236 hidden-below 1
+17 | 13 | 298x22 | div | Supersonic |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 27x30 | tab | Text |  |  |  | 
+100 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+189 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 92 | 26x26 | button | Text color |  |  |  | rgba(0, 0, 0, 0)
+51 | 88 | 222x34 | button |  |  |  |  | rgba(0, 0, 0, 0)
+60 | 97 | 186x17 | span | Normal |  |  |  | 
+281 | 92 | 31x26 | button | B |  |  |  | 
+318 | 92 | 26x26 | button | I |  |  |  | 
+17 | 128 | 326x46 | textarea |  |  |  |  | 
+13 | 196 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 203 | 52x15 | span | Template |  |  |  | 
+230 | 195 | 67x30 | button | Cancel |  |  |  | 
+304 | 195 | 43x30 | button | OK |  |  |  | 
+
+## Coordinates dialog 924 488 360 224 hidden-below 1
+17 | 13 | 298x22 | div | Supersonic |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 27x30 | tab | Text |  |  |  | 
+100 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+189 | 48 | 54x30 | tab | Visibility |  |  |  | 
+17 | 97 | 34x16 | span | A |  |  |  | 
+59 | 88 | 120x34 | spinbutton:text | Point A price | =1.08589 | checked=false |  | 
+187 | 98 | 156x15 | span | Wed 16 Dec '26 23:00 |  |  |  | 
+17 | 137 | 34x16 | span | B |  |  |  | 
+59 | 128 | 120x34 | spinbutton:text | Point B price | =1.09701 | checked=false |  | 
+187 | 138 | 156x15 | span | Thu 17 Dec '26 23:00 |  |  |  | 
+13 | 184 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 191 | 52x15 | span | Template |  |  |  | 
+230 | 183 | 67x30 | button | Cancel |  |  |  | 
+304 | 183 | 43x30 | button | OK |  |  |  | 
+
+## Visibility dialog 924 532 360 180 hidden-below 1
+17 | 13 | 298x22 | div | Supersonic |  |  |  | 
+321 | 9 | 30x30 | button |  |  |  |  | rgba(0, 0, 0, 0)
+17 | 48 | 32x30 | tab | Style |  |  |  | 
+61 | 48 | 27x30 | tab | Text |  |  |  | 
+100 | 48 | 77x30 | tab | Coordinates |  |  |  | 
+189 | 48 | 54x30 | tab | Visibility |  |  |  | 
+18 | 89 | 80x28 | button | All |  |  |  | 
+98 | 89 | 81x28 | button | Intraday |  |  |  | 
+180 | 89 | 81x28 | button | 1H and up |  |  |  | 
+261 | 89 | 81x28 | button | Custom |  |  |  | 
+13 | 140 | 86x28 | button | Styles |  |  |  | rgba(0, 0, 0, 0)
+24 | 147 | 52x15 | span | Template |  |  |  | 
+230 | 139 | 67x30 | button | Cancel |  |  |  | 
+304 | 139 | 43x30 | button | OK |  |  |  | 

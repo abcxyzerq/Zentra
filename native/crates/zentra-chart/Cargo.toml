@@ -1,0 +1,18 @@
+[package]
+name = "zentra-chart"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+zentra-core = { path = "../zentra-core" }
+zentra-drawings = { path = "../zentra-drawings" }
+zentra-workspace = { path = "../zentra-workspace" }
+zentra-indicators = { path = "../zentra-indicators" }
+zentra-trading = { path = "../zentra-trading" }
+iced = { workspace = true, features = ["advanced"] }
+
+[dev-dependencies]
+iced_wgpu = "0.14"
+iced_core = "0.14"
+tokio.workspace = true
