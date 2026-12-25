@@ -9,7 +9,7 @@ use zentra_chart::{Arrow, MarkInput, MarkLine, Marks, Part};
 use zentra_core::LineStyle;
 use zentra_trading::alerts::{Alerts, round_price};
 use zentra_trading::events::Watcher;
-use zentra_trading::feed::{DealPages, Deal, Feed, Snapshot, Spec, deals_request, snapshot_request};
+use zentra_trading::feed::{DealPages, Deal, Feed, POLL_MS, Snapshot, Spec, TICK_POLL_MS, deals_request, snapshot_request};
 use zentra_trading::guard::{DayRead, DayTracker, GuardSettings, GuardStore, server_day_start};
 use zentra_trading::lines::{self, Change, InitialStops, Level, Overrides, Role};
 use zentra_trading::news::Calendar;
@@ -24,7 +24,8 @@ use super::fake::{Fake, FakeFail};
 use super::i18n::msg;
 use super::persist::TextFile;
 use super::{App, ChartKey, sound};
-use crate::mt5_sub::Mt5Command;
+use crate::feed::FeedCommand;
+use super::platform_app::Dirs;
 
 const GUARDS_KEY: &str = "zentra-trade-guards";
 const DAY_KEY: &str = "zentra-trade-guard-day";
@@ -40,6 +41,8 @@ const SIZING_KEY: &str = "vela-desktop-trade-sizing";
 const RESULT_MS: i64 = 1_600;
 /// How often the closed trades are read again.
 const DEALS_MS: i64 = 30_000;
+/// Without input for this long, the user is taken to be away.
+const AWAY: std::time::Duration = std::time::Duration::from_secs(60);
 /// A pointer that moved less than this pressed and did not drag.
 const DRAG_PX: f32 = 3.0;
 
@@ -303,6 +306,7 @@ pub struct Trading {
     pub status: HashMap<String, Status>,
     drag: Option<Drag>,
     asked_at: i64,
+    day_saved_at: i64,
     pub fake: Option<Fake>,
     /// Replay bars already given to each tab's paper account.
     fed: HashMap<ChartKey, zentra_core::Ohlcv>,
@@ -337,19 +341,25 @@ fn load_or_keep<T: Default>(file: &mut TextFile, parse: impl Fn(Option<&str>) ->
 }
 
 impl Trading {
+    /// Whether an order is on the wire without an answer.
+    pub(super) fn waiting(&self) -> bool {
+        !self.inflight.is_empty()
+    }
+
     /// The ticket whose lines show on a tab's chart.
     pub fn shown_ticket(&self, tab: &str) -> Option<&Ticket> {
         self.tabs.get(tab).filter(|t| t.shown()).map(|t| &t.ticket)
     }
 
-    pub fn new(dir: Option<std::path::PathBuf>) -> Trading {
-        let file = |key| TextFile::new(dir.clone(), key);
+    pub fn new(dirs: &Dirs) -> Trading {
+        let file = |key| TextFile::new(dirs.platform.clone(), key);
+        let shared = |key| TextFile::new(dirs.root.clone(), key);
         let mut files = Files {
             guards: file(GUARDS_KEY),
             day: file(DAY_KEY),
-            news: file(NEWS_KEY),
+            news: shared(NEWS_KEY),
             alerts: file(ALERTS_KEY),
-            display: file(DISPLAY_KEY),
+            display: shared(DISPLAY_KEY),
             stops: file(STOPS_KEY),
             sizing: file(SIZING_KEY),
         };
@@ -386,6 +396,7 @@ impl Trading {
             status: HashMap::new(),
             drag: None,
             asked_at: 0,
+            day_saved_at: 0,
             fake: None,
             fed: HashMap::new(),
             cursors: HashMap::new(),
@@ -520,7 +531,7 @@ impl Trading {
 
 impl App {
     pub(super) fn trade_connected(&self) -> bool {
-        self.mt5_connected || self.trading.fake.is_some()
+        self.platform.trades() && (self.feed_connected || self.trading.fake.is_some())
     }
 
     fn cell_of(&self, tab: &str) -> Option<&super::Cell> {
@@ -667,6 +678,15 @@ impl App {
         }
     }
 
+    /// Whether an order may leave the app. Asked right before each send, whatever is on screen.
+    pub fn may_trade(&self) -> bool {
+        self.platform.trades() && !self.switching
+    }
+
+    pub(super) fn no_trading(&self) -> Failure {
+        Failure { code: "trading-disabled".into(), message: msg("trade.platform", "Trading is not available on this platform. Nothing was sent.").into() }
+    }
+
     fn send_live(&mut self, tab: &str, order: LiveOrder) {
         let id = order.id();
         let ticket = match order.op() {
@@ -676,6 +696,9 @@ impl App {
         };
         self.trading.inflight.insert(id, Inflight { tab: tab.to_string(), ticket });
         self.trading.say(tab, msg("trade.sending", "Sending…"), false, true);
+        if !self.may_trade() {
+            return self.order_result(id, Err(self.no_trading()));
+        }
         // Another account signed in since the order was confirmed: nothing is sent.
         let same = self.trading.feed.snapshot.as_ref().is_some_and(|s| s.account.key() == order.account());
         let unsent = |message: &str| Err(Failure { code: "trading-disabled".into(), message: message.into() });
@@ -685,8 +708,8 @@ impl App {
             let result = fake.trade(order.into_request());
             self.order_result(id, result);
             self.poll_trading();
-        } else if let Some(tx) = &self.mt5_tx {
-            if tx.send(Mt5Command::Trade(order)).is_err() {
+        } else if let Some(tx) = &self.feed_tx {
+            if tx.send(FeedCommand::Trade(order)).is_err() {
                 self.order_result(id, unsent(msg("trade.not_connected", "MetaTrader 5 is not connected. Nothing was sent.")));
             }
         } else {
@@ -755,6 +778,14 @@ impl App {
         entry.bar.reset();
     }
 
+    /// The price moved: bid, ask and open profit follow it, faster than the timer asks.
+    /// With nobody at the computer the timer is enough.
+    pub(super) fn poll_on_tick(&mut self) {
+        if self.last_input.elapsed() < AWAY && self.trading.now() - self.trading.asked_at >= TICK_POLL_MS {
+            self.poll_trading();
+        }
+    }
+
     pub(super) fn poll_trading(&mut self) {
         if !self.trade_connected() {
             return;
@@ -792,7 +823,7 @@ impl App {
             let replies: Vec<Result<Value, String>> = requests.iter().map(|r| fake.read(r)).collect();
             self.snapshot_replies(replies);
         } else {
-            self.send(Mt5Command::Snapshot(requests));
+            self.send(FeedCommand::Snapshot(requests));
         }
         self.read_deals();
     }
@@ -849,7 +880,11 @@ impl App {
                 let from = self.trading.day_pages.as_ref().map_or(0, |d| d.1.from);
                 self.ask_deals(true, from, 0);
             }
-            let _ = self.trading.files.day.write(&self.trading.day.save());
+            // Snapshots come many times a second; the disk is spared.
+            if now - self.trading.day_saved_at >= POLL_MS {
+                self.trading.day_saved_at = now;
+                let _ = self.trading.files.day.write(&self.trading.day.save());
+            }
         }
         if again {
             self.poll_trading();
@@ -870,7 +905,7 @@ impl App {
             let reply = fake.read(&request);
             self.deals_reply(day, reply);
         } else {
-            self.send(Mt5Command::Deals { day, request });
+            self.send(FeedCommand::Deals { day, request });
         }
     }
 
@@ -914,7 +949,7 @@ impl App {
     }
 
     /// Alerts watch the live price only.
-    pub(super) fn alert_tick(&mut self, symbol: &str, close: f64) {
+    pub fn alert_tick(&mut self, symbol: &str, close: f64) {
         let fired = self.trading.alerts.tick(symbol, close, false);
         if fired.is_empty() {
             return;
@@ -930,11 +965,11 @@ impl App {
             }
             self.notice = Some(text);
         }
-        self.save_alerts();
+        let _ = self.save_alerts();
     }
 
-    fn save_alerts(&mut self) {
-        let _ = self.trading.files.alerts.write(&self.trading.alerts.save());
+    pub(super) fn save_alerts(&self) -> Result<(), String> {
+        self.trading.files.alerts.write(&self.trading.alerts.save())
     }
 
     fn replay_charts(&self, tab: &str) -> Vec<(ChartKey, ReplayChart)> {
@@ -1032,7 +1067,7 @@ impl App {
         let _ = self.trading.files.sizing.write(&text);
     }
 
-    pub(super) fn save_display(&mut self) {
+    pub fn save_display(&mut self) {
         let _ = self.trading.files.display.write(&self.trading.display.save());
     }
 
@@ -1196,12 +1231,12 @@ impl App {
                 self.menu = None;
                 let digits = Some(self.engine.symbol.price_precision);
                 if self.trading.alerts.add(&symbol, round_price(price, digits)) {
-                    self.save_alerts();
+                    let _ = self.save_alerts();
                 }
             }
             TradeMsg::RemoveAlert(index) => {
                 self.trading.alerts.remove(index);
-                self.save_alerts();
+                let _ = self.save_alerts();
             }
             TradeMsg::Guard(key, on) => self.edit_guards(|g| key.set(g, on)),
             TradeMsg::GuardValue(key, text) => {
@@ -1406,7 +1441,7 @@ impl App {
             let color = match level.role {
                 Role::Sl => p.down_text,
                 Role::Tp => p.up_text,
-                Role::Entry if level.side == Side::Buy => p.accent,
+                Role::Entry if level.side == Side::Buy => p.order(),
                 Role::Entry => p.down_text,
             };
             let price = level.price;
@@ -1474,7 +1509,7 @@ impl App {
             if read.entry > 0.0 {
                 let lots = read.sizing.map_or(0.0, |s| s.lots);
                 let side = ticket.side;
-                let color = if side == Side::Buy { p.accent } else { p.down_text };
+                let color = if side == Side::Buy { p.order() } else { p.down_text };
                 let at = read.entry;
                 let is_armed = matches!(&armed, Some((Op::Place { .. }, _)));
                 let word = side_word(side);

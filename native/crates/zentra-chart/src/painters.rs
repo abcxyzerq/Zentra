@@ -1,6 +1,6 @@
 use iced::alignment::{Horizontal, Vertical};
 use iced::widget::canvas::{self, Frame, LineDash, Path, Stroke, Text};
-use iced::{Color, Point, Size};
+use iced::{Color, Point, Rectangle, Size};
 use zentra_core::{
     ActiveIndicator, BandFill, ChartEngine, ChartType, CrosshairMode, HLine, LineStyle, Ohlcv,
     OverlayLine, PaneBounds, PlotSeries, PlotStyle, PriceScale, PriceScalePosition,
@@ -31,6 +31,16 @@ fn make_stroke(color: Color, width: f32, style: LineStyle) -> Stroke<'static> {
     s
 }
 
+/// A soft light behind the newest bar. The canvas has no round gradient; more rings than these
+/// would not show in 8 bits a colour.
+fn glow(frame: &mut Frame, at: Point) {
+    const RINGS: u8 = 18;
+    for i in 0..RINGS {
+        let radius = 110.0 - 104.0 * f32::from(i) / f32::from(RINGS - 1);
+        frame.fill(&Path::circle(at, radius), with_alpha(Color::WHITE, 0.004));
+    }
+}
+
 /// Draws the background fill and vertical/horizontal gridlines (no `with_clip` calls).
 pub fn draw_bg_and_grid_layer(
     frame: &mut Frame,
@@ -38,10 +48,18 @@ pub fn draw_bg_and_grid_layer(
     geom: &ChartGeometry,
     palette: &ChartPalette,
 ) {
-    frame.fill_rectangle(Point::ORIGIN, Size::new(geom.width, geom.height), palette.bg);
-
     let display_bars = engine.display_bars_ref();
     let bar_count = display_bars.len();
+    if palette.ground.a > 0.0 {
+        frame.fill_rectangle(Point::ORIGIN, Size::new(geom.width, geom.height), palette.ground);
+    } else if let (Some(last), Some(pane), Some(scale)) = (display_bars.last(), geom.pane_by_id("main"), engine.price_scales.get("main")) {
+        let x = geom.plot_x + engine.time_scale.index_to_x((bar_count - 1) as f64, bar_count, geom.plot_width);
+        let y = scale.price_to_y(last.close, pane.top, pane.height);
+        if (geom.plot_x..=geom.plot_x + geom.plot_width).contains(&x) {
+            let plot = Rectangle::new(Point::new(geom.plot_x, pane.top), Size::new(geom.plot_width, pane.height));
+            frame.with_clip(plot, |frame| glow(frame, Point::new(x, y)));
+        }
+    }
 
     let (vis_from, vis_to) = if bar_count > 0 {
         engine.time_scale.visible_range(bar_count, geom.plot_width)
@@ -845,6 +863,22 @@ fn draw_plot_series(
                 }
             }
         }
+        PlotStyle::MarkAbove | PlotStyle::MarkBelow => {
+            let away = if plot.style == PlotStyle::MarkAbove { -1.0 } else { 1.0 };
+            // As wide as a bar, within what can still be seen and told apart.
+            let half = (spacing * 0.45).clamp(2.5, 5.0);
+            for i in first..=last {
+                let Some(p) = at(i) else { continue };
+                let base = p.y + away * 4.0;
+                let triangle = Path::new(|b| {
+                    b.move_to(Point::new(p.x - half, base));
+                    b.line_to(Point::new(p.x + half, base));
+                    b.line_to(Point::new(p.x, base + away * half * 1.6));
+                    b.close();
+                });
+                frame.fill(&triangle, ink(i));
+            }
+        }
     }
 }
 
@@ -901,7 +935,7 @@ fn draw_price_axes(
     frame.fill_rectangle(
         Point::new(geom.price_axis_x, 0.0),
         Size::new(geom.price_axis_width, geom.height),
-        palette.bg,
+        palette.ground,
     );
 
     // Inner border separating plot and price axis
@@ -953,10 +987,16 @@ fn price_line(frame: &mut Frame, geom: &ChartGeometry, y: f32, color: Color, das
 }
 
 /// Prices on the axis beside `y`, one under the other, on a plate as wide as the widest.
-fn price_plate(frame: &mut Frame, geom: &ChartGeometry, y: f32, lines: &[String], fill: Color, ink: Color, size: f32) {
+fn price_plate(frame: &mut Frame, geom: &ChartGeometry, y: f32, lines: &[String], fill: Color, ink: Color, palette: &ChartPalette) {
+    let size = palette.text_size;
     let width = lines.iter().map(|l| crate::measure::text_width(l, size)).fold(0.0, f32::max) + 8.0;
     let x = geom.price_axis_x + 1.0;
-    frame.fill_rectangle(Point::new(x, y - 8.0), Size::new(width, 16.0 * lines.len() as f32), fill);
+    let (at, plate) = (Point::new(x, y - 8.0), Size::new(width, 16.0 * lines.len() as f32));
+    if palette.halo {
+        frame.fill(&Path::rounded_rectangle(at, plate, 4.0.into()), fill);
+    } else {
+        frame.fill_rectangle(at, plate, fill);
+    }
     for (i, line) in lines.iter().enumerate() {
         frame.fill_text(Text {
             content: line.clone(),
@@ -994,7 +1034,7 @@ pub fn draw_last_price(
     }
     let fill = palette.last_price.unwrap_or(if last.is_bullish() { palette.bull } else { palette.bear });
     if engine.options.show_last_price_line {
-        price_line(frame, geom, y, fill, &DASH_DOTTED);
+        price_line(frame, geom, y, if palette.halo { palette.text_muted } else { fill }, &DASH_DOTTED);
     }
     let mut lines = Vec::new();
     if engine.options.last_price_label {
@@ -1011,7 +1051,7 @@ pub fn draw_last_price(
         lines.push(if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m:02}:{s:02}") });
     }
     if !lines.is_empty() {
-        price_plate(frame, geom, y, &lines, fill, ink_on(fill), palette.text_size);
+        price_plate(frame, geom, y, &lines, fill, ink_on(fill), palette);
     }
 }
 
@@ -1032,7 +1072,7 @@ pub fn draw_bid_ask(frame: &mut Frame, engine: &ChartEngine, geom: &ChartGeometr
         price_line(frame, geom, y, color, &[6.0, 4.0]);
         if tag && engine.options.axis_labels {
             let text = format_scale_price(price, true, scale, &engine.symbol);
-            price_plate(frame, geom, y, &[text], color, Color::WHITE, palette.text_size);
+            price_plate(frame, geom, y, &[text], color, Color::WHITE, palette);
         }
     }
 }
@@ -1078,7 +1118,7 @@ fn draw_time_axis(
     frame.fill_rectangle(
         Point::new(0.0, geom.time_axis_y),
         Size::new(geom.width, geom.time_axis_height),
-        palette.bg,
+        palette.ground,
     );
 
     // Top border

@@ -32,7 +32,7 @@ use std::collections::BTreeMap;
 
 use super::cell::{Cell, ChartKey, DataSource, Undo, apply_step, diff};
 use super::undo;
-use crate::mt5_sub::Mt5Command;
+use crate::feed::FeedCommand;
 use super::i18n::msg;
 use super::replay_app::{ReplayCommand, ReplayMsg};
 use super::trade_app::TradeMsg;
@@ -1132,7 +1132,7 @@ impl App {
         }
         for (key, symbol, tf) in wanted {
             let request = zentra_indicators::Request { symbol, timeframe: tf.into(), limit: 5000, from: None, to: None };
-            self.send(Mt5Command::Fetch { key, instance: format!("{MAGNIFIER}{tf}"), id: 0, requests: vec![request] });
+            self.send(FeedCommand::Fetch { key, instance: format!("{MAGNIFIER}{tf}"), id: 0, requests: vec![request] });
         }
     }
 

@@ -1,4 +1,5 @@
-//! The program's icon and version, compiled by the Windows SDK's `rc.exe`, and the fill sounds.
+//! The program's icon and version, compiled by the Windows SDK's `rc.exe`, the fill sounds and the
+//! indicators' pictures.
 //! Without an SDK or the sound files the build still works, only without them.
 
 use std::path::{Path, PathBuf};
@@ -21,8 +22,32 @@ fn sounds() {
     std::fs::write(out, format!("[\n{list}]")).expect("OUT_DIR can be written");
 }
 
+/// The pictures on the indicators' cards, `<id>-dark.png` and `<id>-light.png`. Those of this
+/// computer's own indicators lie with them, and a public build leaves them out too.
+fn pictures() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut dirs = vec![root.join("assets/indicators")];
+    let local = root.join("../zentra-indicators/src/local/pictures");
+    if std::env::var_os("ZENTRA_PUBLIC").is_none() && local.is_dir() {
+        dirs.push(local);
+    }
+    let mut list = String::new();
+    for dir in dirs {
+        println!("cargo:rerun-if-changed={}", dir.display());
+        let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).into_iter().flatten().filter_map(|e| Some(e.ok()?.path())).collect();
+        files.sort();
+        for file in files.iter().filter(|f| f.extension().is_some_and(|e| e == "png")) {
+            let name = file.file_stem().unwrap_or_default().to_string_lossy();
+            list += &format!("({name:?}, include_bytes!({file:?})),\n");
+        }
+    }
+    let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("cargo sets OUT_DIR")).join("pictures.rs");
+    std::fs::write(out, format!("&[\n{list}]")).expect("OUT_DIR can be written");
+}
+
 fn main() {
     sounds();
+    pictures();
     let icon = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/icon.ico");
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed={}", icon.display());

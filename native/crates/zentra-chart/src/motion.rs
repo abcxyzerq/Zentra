@@ -17,7 +17,7 @@ const LONGEST_MS: f32 = 34.0;
 const ZOOM_MS: f32 = 70.0;
 const SCALE_MS: f32 = 80.0;
 const FLING_MS: f32 = 110.0;
-const PRICE_MS: f32 = 170.0;
+const PRICE_MS: f32 = 80.0;
 const REVEAL_MS: f32 = 500.0;
 const REWIND_MS: f32 = 650.0;
 /// Pixels a millisecond: a drag let go slower than this stops where it is.

@@ -24,7 +24,7 @@ use super::super::study_app;
 use super::work::{self, Call, Source, Sweep};
 use super::{AgentMsg, Done, FETCH, Kind, PAGE};
 use crate::demo_data::{DEMO_SYMBOLS, find_demo_spec};
-use crate::mt5_sub::Mt5Command;
+use crate::feed::FeedCommand;
 use crate::state::{App, ChartKey, Message, RightPanel};
 
 const DEFAULT_BARS: usize = 500;
@@ -379,10 +379,10 @@ impl App {
         if wanted == chart {
             return Ok(chart.into());
         }
-        if !self.mt5_symbols.is_empty() {
-            return self.mt5_symbols.iter().find(|s| s.name.eq_ignore_ascii_case(wanted)).map(|s| s.name.clone()).ok_or_else(no);
+        if !self.feed_symbols.is_empty() {
+            return self.feed_symbols.iter().find(|s| s.name.eq_ignore_ascii_case(wanted)).map(|s| s.name.clone()).ok_or_else(no);
         }
-        if self.mt5_connected {
+        if self.feed_connected {
             return Ok(wanted.into());
         }
         find_demo_spec(wanted).map(|s| s.ticker.to_string()).ok_or_else(no)
@@ -616,7 +616,7 @@ impl App {
             })
             .collect();
         let shown = self.windows.get(&self.focus).is_none_or(|w| !self.minimized.contains(w));
-        json!({"tabs": tabs, "theme": self.theme_id(), "mt5": {"connected": self.mt5_connected, "demo": self.demo}, "window": {"visible": shown}})
+        json!({"tabs": tabs, "theme": self.theme_id(), "mt5": {"connected": self.feed_connected, "demo": self.demo}, "window": {"visible": shown}})
     }
 
     fn agent_scene(&self, key: &ChartKey) -> Value {
@@ -682,7 +682,7 @@ impl App {
         let (from, to) = (time_of(args, "from")?, time_of(args, "to")?);
         let head = json!({"tab": key.0, "cell": key.1, "symbol": symbol, "timeframe": timeframe});
         let mut ask = BarsWait { head, symbol, served, timeframe, from, limit, bars: Vec::new() };
-        if !self.mt5_connected {
+        if !self.feed_connected {
             if !self.demo {
                 return Err("MetaTrader 5 is not connected.".into());
             }
@@ -691,7 +691,7 @@ impl App {
             ask.bars = bars;
             return ask.answer().map(Out::Ready);
         }
-        let command = Mt5Command::Fetch { key: (String::new(), String::new()), instance: FETCH.into(), id, requests: vec![ask.request(to)] };
+        let command = FeedCommand::Fetch { key: (String::new(), String::new()), instance: FETCH.into(), id, requests: vec![ask.request(to)] };
         self.send(command);
         wait(Kind::Bars(Box::new(ask)), Task::none())
     }
@@ -908,7 +908,7 @@ impl App {
 
     fn agent_write_presets(&self) -> Result<(), String> {
         // The panel's own writer is private to it: the same file, opened the same way.
-        Saved::open(self.data_dir.clone(), PRESETS_KEY).0.write(&self.backtest.presets)
+        Saved::open(self.platform_dir.clone(), PRESETS_KEY).0.write(&self.backtest.presets)
     }
 
     fn agent_save_preset(&mut self, args: &Value) -> Result<Out, String> {
@@ -1027,8 +1027,8 @@ impl App {
             None
         };
         let mut replies = None;
-        let data = if self.mt5_connected {
-            let commands = self.mt5_tx.clone().ok_or("MetaTrader 5 is not connected.")?;
+        let data = if self.feed_connected {
+            let commands = self.feed_tx.clone().ok_or("MetaTrader 5 is not connected.")?;
             let (tx, rx) = std::sync::mpsc::channel();
             replies = Some(tx);
             Source::Terminal { commands, replies: rx }
@@ -1037,10 +1037,10 @@ impl App {
         } else {
             return Err("MetaTrader 5 is not connected.".into());
         };
-        let listed: Vec<String> = if self.mt5_symbols.is_empty() {
+        let listed: Vec<String> = if self.feed_symbols.is_empty() {
             DEMO_SYMBOLS.iter().map(|s| s.ticker.to_string()).collect()
         } else {
-            self.mt5_symbols.iter().map(|s| s.name.clone()).collect()
+            self.feed_symbols.iter().map(|s| s.name.clone()).collect()
         };
         let cancel: Arc<AtomicBool> = Arc::default();
         let call = Call {

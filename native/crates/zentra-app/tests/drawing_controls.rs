@@ -5,6 +5,8 @@
 mod demo_data;
 #[path = "../src/icons.rs"]
 mod icons;
+#[path = "../src/feed.rs"]
+mod feed;
 #[path = "../src/mt5_sub.rs"]
 mod mt5_sub;
 #[path = "../src/state.rs"]

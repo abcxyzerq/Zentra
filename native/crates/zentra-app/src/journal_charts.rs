@@ -285,7 +285,7 @@ impl canvas::Program<Message> for Hours<'_> {
             let step = nice_step(range, 3.0);
             let mut value = (low / step).ceil() * step;
             while value <= high + step * 1e-6 {
-                frame.fill_rectangle(Point::new(Self::AXIS, y(value)), Size::new(bounds.width - Self::AXIS, 1.0), with_alpha(p.border, 0.5));
+                frame.fill_rectangle(Point::new(Self::AXIS, y(value)), Size::new(bounds.width - Self::AXIS, 1.0), p.hint());
                 label(frame, fmt::money(value + 0.0), Point::new(0.0, y(value)), 12.0, p.text_muted, iced::alignment::Horizontal::Left);
                 value += step;
             }

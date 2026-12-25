@@ -446,7 +446,7 @@ impl App {
         if saved.is_empty() {
             return vec![self.engine.symbol.ticker.clone()];
         }
-        let listed: Vec<&str> = self.mt5_symbols.iter().map(|s| s.name.as_str()).collect();
+        let listed: Vec<&str> = self.feed_symbols.iter().map(|s| s.name.as_str()).collect();
         let mut out: Vec<String> = Vec::new();
         for s in saved {
             // A name saved on another account runs as this account names it.
@@ -620,7 +620,7 @@ impl App {
             Some(data) => data,
             None if self.trading.fixed_clock() => Data::Reference,
             None if self.demo || self.offline => Data::Demo,
-            None => match self.mt5_tx.clone().filter(|_| self.mt5_connected) {
+            None => match self.feed_tx.clone().filter(|_| self.feed_connected) {
                 Some(commands) => {
                     let (tx, rx) = std::sync::mpsc::channel();
                     replies = Some(tx);

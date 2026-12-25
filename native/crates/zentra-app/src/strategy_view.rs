@@ -116,7 +116,7 @@ fn toolbar<'a>(app: &'a App, width: f32, p: ChartPalette) -> Element<'a, Message
     bar = bar
         .push(text(counts).size(12).color(p.text_muted))
         .push(controls::outline_button(msg("strategy.pause_all", "Pause all"), (count(LinkState::Live) > 0).then(|| send(StrategyMsg::PauseAll)), p));
-    column![container(bar).padding(Padding { left: 14.0, right: 8.0, top: 0.0, bottom: 0.0 }).center_y(TOOLBAR - 1.0).width(Length::Fill).style(fill(p.surface)), rule(p)].into()
+    column![container(bar).padding(Padding { left: 14.0, right: 8.0, top: 0.0, bottom: 0.0 }).center_y(TOOLBAR - 1.0).width(Length::Fill).style(fill(p.over(p.surface))), rule(p)].into()
 }
 
 /// The canvas with the charts on it, the zoom box and the open orders.
@@ -226,17 +226,17 @@ fn orders<'a>(app: &'a App, p: ChartPalette) -> Element<'a, Message> {
         scrollable(groups).height(Length::Fill).direction(controls::scrollbar()).style(controls::scroll_style(p)).into()
     };
     let edge = container(Space::new().width(1).height(Length::Fill)).style(fill(p.border));
-    row![edge, container(column![container(head).padding([10, 12]), rule(p), body]).width(ORDERS_W - 1.0).height(Length::Fill).style(fill(p.surface))].into()
+    row![edge, container(column![container(head).padding([10, 12]), rule(p), body]).width(ORDERS_W - 1.0).height(Length::Fill).style(fill(p.over(p.surface)))].into()
 }
 
 /// The panel, `width` wide.
 pub fn panel<'a>(app: &'a App, width: f32, p: ChartPalette) -> Element<'a, Message> {
     let mut body = column![];
     if !app.strategies.maximized {
-        body = body.push(container(head_buttons(app, p)).padding([0, 10]).center_y(36).width(Length::Fill).style(fill(p.surface))).push(rule(p));
+        body = body.push(container(head_buttons(app, p)).padding([0, 10]).center_y(36).width(Length::Fill).style(fill(p.over(p.surface)))).push(rule(p));
     }
     let body = body.push(toolbar(app, width, p)).push(stage(app, p));
-    let mut layers = stack![container(body).width(width).height(Length::Fill).style(fill(p.bg))];
+    let mut layers = stack![container(body).width(width).height(Length::Fill).style(fill(p.over(p.bg)))];
     if let Some(overlay) = &app.strategies.overlay {
         layers = layers.push(floating(app, overlay, width, p));
     }
@@ -337,7 +337,7 @@ fn floating<'a>(app: &'a App, overlay: &'a Overlay, width: f32, p: ChartPalette)
             let first = if app.link_state(link) == LinkState::Live {
                 item(msg("strategy.pause", "Pause"), Some(send(StrategyMsg::Pause(id.clone()))))
             } else {
-                item(msg("strategy.start", "Start live…"), app.scripts.get(&link.strategy_id).map(|_| send(StrategyMsg::AskLive(id.clone()))))
+                item(msg("strategy.start", "Start live…"), app.scripts.get(&link.strategy_id).filter(|_| app.platform.trades()).map(|_| send(StrategyMsg::AskLive(id.clone()))))
             };
             let items = vec![
                 first,
@@ -405,8 +405,8 @@ const SEARCH: &str = "strategy-search";
 /// The list that adds a chart: the terminal's symbols, or the demo's.
 fn symbols<'a>(app: &'a App, query: &'a str, tf: &str, tf_open: bool, p: ChartPalette) -> Element<'a, Message> {
     let wanted = query.trim().to_ascii_lowercase();
-    let listed: Vec<(String, String)> = if app.mt5_connected && !app.mt5_symbols.is_empty() {
-        app.mt5_symbols.iter().map(|s| (s.name.clone(), s.description.clone().unwrap_or_default())).collect()
+    let listed: Vec<(String, String)> = if app.feed_connected && !app.feed_symbols.is_empty() {
+        app.feed_symbols.iter().map(|s| (s.name.clone(), s.description.clone().unwrap_or_default())).collect()
     } else {
         DEMO_SYMBOLS.iter().map(|s| (s.ticker.to_string(), s.description.to_string())).collect()
     };
@@ -623,7 +623,7 @@ fn link_dialog<'a>(app: &'a App, form: &'a LinkForm, window: &str, p: ChartPalet
     };
 
     let mut body = column![inputs, scrollable(fields).height(Length::Shrink).direction(controls::scrollbar()).style(controls::scroll_style(p)), size_head, size].spacing(12);
-    if form.link.is_none() {
+    if form.link.is_none() && app.platform.trades() {
         let start = row![
             strong(msg("strategy.start_head", "Start")),
             Space::new().width(Length::Fill),

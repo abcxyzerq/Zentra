@@ -4,7 +4,7 @@
 use std::io::{BufRead, BufReader, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::OnceLock;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use iced::Subscription;
 use iced::futures::SinkExt;
@@ -24,6 +24,19 @@ pub fn claim(port: u16) -> Option<Option<TcpListener>> {
         Ok(listener) => Some(Some(listener)),
         Err(_) => (!ask(addr)).then_some(None),
     }
+}
+
+/// The same for a process that a closing Zentra started: waits for that one to end, without
+/// asking it to show itself.
+pub fn claim_after(port: u16, wait: Duration) -> Option<Option<TcpListener>> {
+    let until = Instant::now() + wait;
+    while Instant::now() < until {
+        if let Ok(listener) = TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], port))) {
+            return Some(Some(listener));
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    claim(port)
 }
 
 fn ask(addr: SocketAddr) -> bool {

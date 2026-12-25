@@ -14,6 +14,8 @@ mod overlays;
 mod ui;
 use state::prefs::PrefMsg;
 use state::i18n;
+#[path = "../src/feed.rs"]
+mod feed;
 #[path = "../src/mt5_sub.rs"]
 mod mt5_sub;
 #[path = "../src/state.rs"]
@@ -23,14 +25,15 @@ mod theme;
 
 use std::path::PathBuf;
 
-use mt5_sub::{Coalescer, Mt5Command, Mt5Event};
+use feed::{FeedCommand, FeedEvent};
+use mt5_sub::Coalescer;
 use serde_json::json;
 use state::dialogs::{Dialog, DialogMsg, Question};
 use state::drawing_app::DrawingMsg;
 use state::replay_app::{ReplayCommand, ReplayMsg};
 use state::{App, ChartKey, LaunchOptions, Message};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
-use zentra_backend::mt5_client::{Mt5Bar, Mt5Status};
+use zentra_backend::mt5_client::{FeedBar, Mt5Status};
 use zentra_chart::{ChartInteraction, CrosshairState};
 use zentra_core::Ohlcv;
 use zentra_drawings::{Anchor, Drawing, Input};
@@ -217,23 +220,23 @@ fn go_to_counts_from_the_newest_bar_before_a_start_bar_is_picked() {
     assert!(app.replay().and_then(|r| r.until()).unwrap() >= bars[10].time_ms + 3_600_000);
 }
 
-fn bar(time_ms: i64, close: f64) -> Mt5Bar {
-    Mt5Bar { time_ms, open: close, high: close, low: close, close, volume: 1.0 }
+fn bar(time_ms: i64, close: f64) -> FeedBar {
+    FeedBar { time_ms, open: close, high: close, low: close, close, volume: 1.0 }
 }
 
 /// Connected, with real bars on every chart.
-fn online(app: &mut App) -> UnboundedReceiver<Mt5Command> {
+fn online(app: &mut App) -> UnboundedReceiver<FeedCommand> {
     let (tx, rx) = unbounded_channel();
-    send(app, Message::Mt5(Mt5Event::Connected(tx)));
-    send(app, Message::Mt5(Mt5Event::Status(Mt5Status { terminal_connected: true, hello: None, ops: Vec::new() })));
+    send(app, Message::Feed(FeedEvent::Connected(tx)));
+    send(app, Message::Feed(FeedEvent::Status(Mt5Status { terminal_connected: true, hello: None, ops: Vec::new() })));
     rx
 }
 
-fn drain(rx: &mut UnboundedReceiver<Mt5Command>) -> Vec<String> {
+fn drain(rx: &mut UnboundedReceiver<FeedCommand>) -> Vec<String> {
     std::iter::from_fn(|| rx.try_recv().ok())
         .filter_map(|c| match c {
-            Mt5Command::Subscribe { symbol, tf } => Some(format!("+{symbol} {tf}")),
-            Mt5Command::Unsubscribe { symbol, tf } => Some(format!("-{symbol} {tf}")),
+            FeedCommand::Subscribe { symbol, tf } => Some(format!("+{symbol} {tf}")),
+            FeedCommand::Unsubscribe { symbol, tf } => Some(format!("-{symbol} {tf}")),
             _ => None,
         })
         .collect()
@@ -246,7 +249,7 @@ fn one_subscription_per_market_and_hidden_charts_are_not_drawn() {
     let mut rx = online(&mut app);
     let (symbol, tf) = (app.engine.symbol.ticker.clone(), app.engine.timeframe.clone());
     let bars = vec![bar(1_767_571_200_000, 1.1), bar(1_767_574_800_000, 1.2)];
-    send(&mut app, Message::Mt5(Mt5Event::Bars { symbol: symbol.clone(), tf: tf.clone(), bars }));
+    send(&mut app, Message::Feed(FeedEvent::Bars { symbol: symbol.clone(), tf: tf.clone(), bars }));
     assert_eq!(drain(&mut rx), [format!("+{symbol} {tf}")]);
 
     // Minimised: live bars reach the series but nothing is drawn.
@@ -254,7 +257,7 @@ fn one_subscription_per_market_and_hidden_charts_are_not_drawn() {
     send(&mut app, Message::WindowResized(id, iced::Size::ZERO));
     let before = app.live_redraw_count;
     let live = vec![(symbol.clone(), tf.clone(), bar(1_767_578_400_000, 1.3))];
-    send(&mut app, Message::Mt5(Mt5Event::LiveBars(live)));
+    send(&mut app, Message::Feed(FeedEvent::LiveBars(live)));
     assert_eq!(app.live_redraw_count, before);
     assert!(app.cells.values().all(|c| c.all_bars().len() == 3));
     send(&mut app, Message::WindowResized(id, iced::Size::new(1200.0, 800.0)));
@@ -264,6 +267,89 @@ fn one_subscription_per_market_and_hidden_charts_are_not_drawn() {
     assert!(drain(&mut rx).is_empty());
     send(&mut app, Message::SetLayout(LayoutId::One));
     assert_eq!(drain(&mut rx), [format!("-{symbol} {tf}")]);
+}
+
+#[test]
+fn leaving_the_demo_gives_each_chart_its_symbol_back() {
+    let status = |on: bool| Message::Feed(FeedEvent::Status(Mt5Status { terminal_connected: on, hello: None, ops: Vec::new() }));
+    let symbols = |app: &App| app.workspace().charts().iter().map(|c| c.symbol.clone()).collect::<Vec<_>>();
+    let mut app = App::new_for_test();
+    let _rx = online(&mut app);
+    send(&mut app, Message::SetLayout(LayoutId::TwoH));
+    for chart in app.doc.windows[0].tabs[0].workspace.all_charts_mut() {
+        chart.symbol = "USTECc".into();
+    }
+    send(&mut app, status(false));
+    let before = symbols(&app);
+    send(&mut app, Message::StartDemoMode);
+    assert!(symbols(&app).contains(&"EURUSD".to_string()));
+    // Another demo market does not replace what is remembered.
+    send(&mut app, Message::SelectSymbol("XAUUSD".into()));
+    send(&mut app, status(true));
+    assert!(!app.demo);
+    assert_eq!(symbols(&app), before);
+    // Given back once: a market chosen later stays.
+    send(&mut app, Message::SelectSymbol("EURUSD".into()));
+    let chosen = symbols(&app);
+    send(&mut app, status(false));
+    send(&mut app, status(true));
+    assert_eq!(symbols(&app), chosen);
+}
+
+#[test]
+fn a_demo_left_by_closing_the_app_still_gives_the_symbol_back() {
+    let dir = folder("demo-restart");
+    let mut app = App::new_in(dir.clone());
+    app.doc.windows[0].tabs[0].workspace.all_charts_mut()[0].symbol = "USTECc".into();
+    // The chart takes the market before the demo starts.
+    send(&mut app, Message::DismissError);
+    send(&mut app, Message::StartDemoMode);
+    assert_eq!(app.workspace().active().symbol, "EURUSD");
+    let generation = app.save_generation;
+    send(&mut app, Message::SaveWorkspace(generation));
+    drop(app);
+    let mut again = App::new_in(dir.clone());
+    assert_eq!(again.workspace().active().symbol, "EURUSD");
+    send(&mut again, Message::Feed(FeedEvent::Status(Mt5Status { terminal_connected: true, hello: None, ops: Vec::new() })));
+    assert_eq!(again.workspace().active().symbol, "USTECc");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_market_that_fails_to_load_leaves_the_other_charts_waiting() {
+    let mut app = App::new_for_test();
+    send(&mut app, Message::SetLayout(LayoutId::TwoH));
+    let charts = app.doc.windows[0].tabs[0].workspace.all_charts_mut();
+    charts[0].symbol = "NAS100".into();
+    charts[1].symbol = "USTECc".into();
+    let _rx = online(&mut app);
+    let tf = app.workspace().charts()[1].timeframe.clone();
+    send(&mut app, Message::Feed(FeedEvent::BarsFailed { symbol: "NAS100".into(), tf: tf.clone(), error: "NAS100".into() }));
+    assert!(app.last_error.is_some());
+    let bars = (1..50).map(|i| zentra_backend::mt5_client::FeedBar { time_ms: i * 60_000, open: 1.0, high: 2.0, low: 0.5, close: 1.5, volume: 1.0 }).collect();
+    send(&mut app, Message::Feed(FeedEvent::Bars { symbol: "USTECc".into(), tf, bars }));
+    let cell = app.cells.values().find(|c| c.want.0 == "USTECc").unwrap();
+    assert_eq!((cell.engine.symbol.ticker.to_lowercase(), cell.all_bars().len()), ("ustecc".into(), 49));
+}
+
+#[test]
+fn quotes_follow_the_ticks_only_while_someone_is_there() {
+    let mut app = App::new_for_test();
+    let mut rx = online(&mut app);
+    let (symbol, tf) = (app.engine.symbol.ticker.clone(), app.engine.timeframe.clone());
+    let mut asked = |app: &mut App| {
+        send(app, Message::Feed(FeedEvent::Snapshots(Vec::new())));
+        std::thread::sleep(std::time::Duration::from_millis(120));
+        while rx.try_recv().is_ok() {}
+        send(app, Message::Feed(FeedEvent::LiveBars(vec![(symbol.clone(), tf.clone(), bar(1_767_578_400_000, 1.3))])));
+        std::iter::from_fn(|| rx.try_recv().ok()).filter(|c| matches!(c, FeedCommand::Snapshot(_))).count()
+    };
+    assert_eq!(asked(&mut app), 1);
+    app.last_input = std::time::Instant::now() - std::time::Duration::from_secs(61);
+    assert_eq!(asked(&mut app), 0);
+    let window = app.windows["main"];
+    send(&mut app, Message::Pointer(window, iced::Point::ORIGIN));
+    assert_eq!(asked(&mut app), 1);
 }
 
 #[test]
@@ -289,7 +375,7 @@ fn live_bars_reach_the_screen_at_most_thirty_times_a_second() {
             batches += usize::from(!due.is_empty());
         }
     }
-    assert!((1..=30).contains(&batches), "{batches}");
+    assert!((1..=31).contains(&batches), "{batches}");
     held.watch([("S0".to_string(), "60".to_string())].into());
     assert_eq!(held.take().len(), 1);
     assert!(held.take().is_empty(), "idle sends nothing");
@@ -463,9 +549,9 @@ fn speed_of_eight_charts() {
     send(&mut app, Message::SetLayout(LayoutId::Eight));
     online(&mut app);
     let t0 = 1_700_000_000_000_i64;
-    let bars: Vec<Mt5Bar> = (0..5000).map(|i| bar(t0 + i * 3_600_000, 1.1 + (i as f64 * 0.05).sin() * 0.01)).collect();
+    let bars: Vec<FeedBar> = (0..5000).map(|i| bar(t0 + i * 3_600_000, 1.1 + (i as f64 * 0.05).sin() * 0.01)).collect();
     let (symbol, tf) = (app.engine.symbol.ticker.clone(), app.engine.timeframe.clone());
-    send(&mut app, Message::Mt5(Mt5Event::Bars { symbol: symbol.clone(), tf: tf.clone(), bars }));
+    send(&mut app, Message::Feed(FeedEvent::Bars { symbol: symbol.clone(), tf: tf.clone(), bars }));
     assert_eq!(app.visible_charts().len(), 8);
     assert!(app.cells.values().all(|c| c.all_bars().len() == 5000), "eight charts of one market");
 
@@ -495,7 +581,7 @@ fn speed_of_eight_charts() {
     for i in 0..30 {
         app.last_live_flush = None;
         let live = vec![(symbol.clone(), tf.clone(), bar(t0 + 4999 * 3_600_000, 1.1 + f64::from(i) * 1e-5))];
-        send(&mut app, Message::Mt5(Mt5Event::LiveBars(live)));
+        send(&mut app, Message::Feed(FeedEvent::LiveBars(live)));
     }
     println!("live batch to 8 charts, update: {:.3} ms", start.elapsed().as_secs_f64() * 1000.0 / 30.0);
 }

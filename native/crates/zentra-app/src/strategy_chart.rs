@@ -21,7 +21,7 @@ use super::super::script_run::{Job, Runner};
 use super::super::{App, DataSource, script_app};
 use super::{CANVAS, bare, canvas};
 use crate::demo_data::{demo_symbol_info, generate_demo_bars};
-use crate::mt5_sub::Mt5Command;
+use crate::feed::FeedCommand;
 
 const BARS: usize = 600;
 /// The shortest time between two script runs of one chart on live bars.
@@ -224,7 +224,7 @@ fn fetch(app: &mut App, id: &str) {
     if let Some(node) = app.strategies.charts.nodes.get_mut(id) {
         node.asked = Some(run);
     }
-    app.send(Mt5Command::Fetch { key: (CANVAS.into(), id.into()), instance: CANVAS.into(), id: run, requests: vec![request] });
+    app.send(FeedCommand::Fetch { key: (CANVAS.into(), id.into()), instance: CANVAS.into(), id: run, requests: vec![request] });
 }
 
 /// Draws the live bars that arrived: only charts on the canvas do any work.

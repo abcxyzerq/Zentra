@@ -263,18 +263,18 @@ pub fn tabs<'a>(app: &'a App, p: ChartPalette) -> El<'a> {
 
 /// The Journal over the charts, in `size`.
 pub fn covering<'a>(app: &'a App, size: Size, p: ChartPalette) -> El<'a> {
-    container(body(app, size, p)).width(size.width).height(size.height).style(filled(p.bg)).into()
+    container(body(app, size, p)).width(size.width).height(size.height).style(filled(p.over(p.bg))).into()
 }
 
 /// The Journal as a panel beside the charts.
 pub fn docked<'a>(app: &'a App, height: f32, p: ChartPalette) -> El<'a> {
     let width = app.journal.width;
-    let top = container(tabs(app, p)).height(53).center_y(53).padding([0, 10]).width(Length::Fill).style(filled(p.surface));
+    let top = container(tabs(app, p)).height(53).center_y(53).padding([0, 10]).width(Length::Fill).style(filled(p.over(p.surface)));
     let inner = column![top, hline(p.border), body(app, Size::new(width - 4.0, height - 54.0), p)];
     let grip = mouse_area(container(vline(p.border)).width(4).height(Length::Fill).align_x(Alignment::End))
         .interaction(iced::mouse::Interaction::ResizingColumn)
         .on_press(send(J::Grab));
-    row![grip, container(inner).width(width - 4.0).height(Length::Fill).style(filled(p.bg))].into()
+    row![grip, container(inner).width(width - 4.0).height(Length::Fill).style(filled(p.over(p.bg)))].into()
 }
 
 fn body<'a>(app: &'a App, size: Size, p: ChartPalette) -> El<'a> {
@@ -314,20 +314,20 @@ fn body<'a>(app: &'a App, size: Size, p: ChartPalette) -> El<'a> {
 fn page<'a>(size: Size, work: impl FnOnce(Size) -> El<'a>, side: El<'a>, side_width: f32, p: ChartPalette) -> El<'a> {
     let pad = Padding { top: 12.0, right: 16.0, bottom: 20.0, left: 16.0 };
     if size.width < NARROW {
-        let rail = container(side).width(size.width).padding(pad).style(filled(p.surface));
+        let rail = container(side).width(size.width).padding(pad).style(filled(p.over(p.surface)));
         let all = column![work(size), hline(p.border), rail];
         return scroll(all, p).width(size.width).height(size.height).into();
     }
     let main = work(Size::new(size.width - side_width, size.height));
     let rail = scroll(container(side).padding(pad).width(side_width - 1.0), p).height(size.height);
-    row![main, vline(p.border), container(rail).style(filled(p.surface))].into()
+    row![main, vline(p.border), container(rail).style(filled(p.over(p.surface)))].into()
 }
 
 /// Who the journal follows and how its sync went.
 fn sync_line<'a>(ui: &'a JournalUi, stacked: bool, p: ChartPalette) -> El<'a> {
     let status = tag("status", small(ui.status.as_str(), p.text_muted));
     let sync = tag("sync", btn(msg("journal.sync", "Sync"), Kind::Ghost, false, Length::Shrink, Some(send(J::Sync)), p));
-    let line = row![status, sync].spacing(8).align_y(Alignment::Center);
+    let line = row![status].push(ui.syncs.then_some(sync)).spacing(8).align_y(Alignment::Center);
     let who = ui.who();
     if !stacked {
         return row![tag("who", small(who, p.text)), line].spacing(8).align_y(Alignment::Center).into();
@@ -811,7 +811,7 @@ fn table<'a>(app: &'a App, size: Size, p: ChartPalette) -> El<'a> {
 fn sync_status<'a>(ui: &'a JournalUi, p: ChartPalette) -> El<'a> {
     let status = tag("status", small(ui.status.as_str(), p.text_muted));
     let sync = tag("sync", btn(msg("journal.sync", "Sync"), Kind::Ghost, false, Length::Shrink, Some(send(J::Sync)), p));
-    let line = row![status, sync].spacing(8).align_y(Alignment::Center);
+    let line = row![status].push(ui.syncs.then_some(sync)).spacing(8).align_y(Alignment::Center);
     hover(line, ui.who(), p)
 }
 

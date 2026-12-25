@@ -3,13 +3,13 @@
 use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
-use zentra_backend::mt5_client::{Mt5Bar, Mt5Status};
+use zentra_backend::mt5_client::{FeedBar, Mt5Status};
 use zentra_chart::{ChartInteraction, CrosshairState};
 use zentra_core::timeframe_to_ms;
 use zentra_indicators::Request;
 use zentra_workspace::replay::GoTo;
 
-use crate::mt5_sub::{Mt5Command, Mt5Event};
+use crate::feed::{FeedCommand, FeedEvent};
 use crate::state::replay_app::{ReplayCommand, ReplayMsg};
 use crate::state::{App, Message, RightPanel};
 
@@ -24,16 +24,16 @@ fn price(minute: i64) -> f64 {
     1.0 + ((minute as f64) / 97.0).sin() * 0.05 + ((minute as f64) / 7.0).cos() * 0.002
 }
 
-fn bar(time_ms: i64, span: i64) -> Mt5Bar {
+fn bar(time_ms: i64, span: i64) -> FeedBar {
     let first = (time_ms - START) / MINUTE;
     let prices: Vec<f64> = (first..=first + span / MINUTE).map(price).collect();
     let (open, close) = (prices[0], prices[prices.len() - 1]);
     let (high, low) = (prices.iter().copied().fold(open, f64::max), prices.iter().copied().fold(open, f64::min));
-    Mt5Bar { time_ms, open, high, low, close, volume: (span / MINUTE) as f64 }
+    FeedBar { time_ms, open, high, low, close, volume: (span / MINUTE) as f64 }
 }
 
 /// What the terminal answers: the first `limit` bars from a time, or the last ones up to one.
-fn answer(r: &Request) -> Vec<Mt5Bar> {
+fn answer(r: &Request) -> Vec<FeedBar> {
     let span = timeframe_to_ms(&r.timeframe);
     let end = START + HOURS * HOUR;
     let from = r.from.unwrap_or(START).max(START);
@@ -47,15 +47,15 @@ fn answer(r: &Request) -> Vec<Mt5Bar> {
 
 struct Rig {
     app: App,
-    wire: UnboundedReceiver<Mt5Command>,
+    wire: UnboundedReceiver<FeedCommand>,
 }
 
 impl Rig {
     fn new() -> Self {
         let mut app = App::new_for_test();
         let (tx, wire) = unbounded_channel();
-        let _ = app.update(Message::Mt5(Mt5Event::Connected(tx)));
-        let _ = app.update(Message::Mt5(Mt5Event::Status(Mt5Status { terminal_connected: true, hello: None, ops: Vec::new() })));
+        let _ = app.update(Message::Feed(FeedEvent::Connected(tx)));
+        let _ = app.update(Message::Feed(FeedEvent::Status(Mt5Status { terminal_connected: true, hello: None, ops: Vec::new() })));
         let mut rig = Rig { app, wire };
         rig.serve();
         rig.send(Message::SelectTimeframe("60".into()));
@@ -75,14 +75,14 @@ impl Rig {
     fn serve(&mut self) {
         while let Ok(command) = self.wire.try_recv() {
             let event = match command {
-                Mt5Command::LoadBars { symbol, tf, limit } => {
+                FeedCommand::LoadBars { symbol, tf, limit } => {
                     let bars = answer(&Request { symbol: symbol.clone(), timeframe: tf.clone(), limit, from: None, to: None });
-                    Mt5Event::Bars { symbol, tf, bars }
+                    FeedEvent::Bars { symbol, tf, bars }
                 }
-                Mt5Command::Fetch { key, instance, id, requests } => Mt5Event::Fetched { key, instance, id, bars: requests.iter().map(answer).collect() },
+                FeedCommand::Fetch { key, instance, id, requests } => FeedEvent::Fetched { key, instance, id, bars: requests.iter().map(answer).collect() },
                 _ => continue,
             };
-            let _ = self.app.update(Message::Mt5(event));
+            let _ = self.app.update(Message::Feed(event));
         }
     }
 

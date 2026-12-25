@@ -657,7 +657,7 @@ impl<Message> Program<Message> for TagProgram<'_> {
                 let lines = view.marks_cache.draw(renderer, size, |frame| marks::draw(frame, engine, &geom, &view.palette, &view.marks));
                 let Some(at) = cursor.position_in(bounds).filter(|_| !view.marks.lines.is_empty()) else { return vec![lines] };
                 let mut frame = Frame::new(renderer, size);
-                marks::hover(&mut frame, engine, &geom, &view.marks, at);
+                marks::hover(&mut frame, engine, &geom, &view.marks, at, view.palette.halo);
                 return vec![lines, frame.into_geometry()];
             }
         }]
@@ -867,7 +867,7 @@ impl<'a, Message> Program<Message> for ChartProgram<'a, Message> {
                     let pos = cursor.position_in(bounds)?;
                     let zone = geom.hit_test(pos.x, pos.y)?;
 
-                    if let Some((i, part)) = marks::hit(self.engine, &geom, &self.view.marks, pos) {
+                    if let Some((i, part)) = marks::hit(self.engine, &geom, &self.view.marks, pos, self.view.palette.halo) {
                         state.drag = DragKind::Mark { from_y: pos.y };
                         state.last_cursor = None;
                         state.last_click = None;
@@ -1308,7 +1308,7 @@ impl<'a, Message> Program<Message> for ChartProgram<'a, Message> {
             Some(HitZone::Divider { .. }) => return mouse::Interaction::ResizingRow,
             None => return mouse::Interaction::default(),
         }
-        if let Some((i, part)) = cursor.position_in(bounds).and_then(|p| marks::hit(self.engine, &geom, &self.view.marks, p)) {
+        if let Some((i, part)) = cursor.position_in(bounds).and_then(|p| marks::hit(self.engine, &geom, &self.view.marks, p, self.view.palette.halo)) {
             let line = &self.view.marks.lines[i];
             return match part {
                 "" if line.drag || line.grab_line => mouse::Interaction::ResizingVertically,

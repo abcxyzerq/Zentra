@@ -23,13 +23,43 @@ fn time_marks_stand_on_round_times_of_the_zone() {
 #[test]
 fn a_chosen_background_never_hides_the_text_on_it() {
     let hex = |s: &str| zentra_chart::parse_hex_color(s, iced::Color::TRANSPARENT);
-    for theme in ["quiet-dark", "quiet-light", "pastel", "dark", "light"] {
+    for theme in zentra_chart::LOOKS {
         for ground in ["#e6e6e6", "#ffffff", "#000000", "#131722", "#f5e6c8", "#1e3a5f"] {
             let p = zentra_chart::ChartPalette::of(theme).on_background(Some(hex(ground)), None);
             for (name, ink) in [("text", p.text), ("muted", p.text_muted), ("bright", p.bright), ("up", p.readable(p.bull)), ("down", p.readable(p.bear))] {
                 let c = zentra_chart::contrast(ink, p.bg);
                 assert!(c >= 3.0, "{theme} on {ground}: {name} {c:.2}");
             }
+        }
+    }
+}
+
+/// The looks made for this app keep their own inks readable; the others copy today's.
+#[test]
+fn each_new_look_reads_on_its_own_ground() {
+    use zentra_chart::contrast;
+    for id in ["halo-dark", "halo-light", "pastel-dark"] {
+        let p = zentra_chart::ChartPalette::of(id);
+        assert_ne!(p, zentra_chart::ChartPalette::dark(), "{id} is a look of its own");
+        for (name, ink, ground, least) in [
+            ("text", p.text, p.bg, 4.5),
+            ("muted", p.text_muted, p.bg, 4.5),
+            ("gain", p.up_text, p.bg, 4.5),
+            ("loss", p.down_text, p.bg, 4.5),
+            ("muted on a panel", p.text_muted, p.surface, 4.5),
+            ("gain on a panel", p.up_text, p.surface, 4.5),
+            ("loss on a panel", p.down_text, p.surface, 4.5),
+            ("muted on a menu", p.text_muted, p.elevated, 4.5),
+            ("up candle", p.bull, p.bg, 3.0),
+            ("down candle", p.bear, p.bg, 3.0),
+            ("Buy", p.buy_fg, p.buy_bg, 4.5),
+            ("Sell", p.sell_fg, p.sell_bg, 4.5),
+            ("Buy on the bar", p.bar_buy_fg, p.bar_buy, 4.5),
+            ("Sell on the bar", p.bar_sell_fg, p.bar_sell, 4.5),
+            ("header", p.frame_muted, p.frame, 4.5),
+        ] {
+            let c = contrast(ink, ground);
+            assert!(c >= least, "{id}: {name} {c:.2}");
         }
     }
 }

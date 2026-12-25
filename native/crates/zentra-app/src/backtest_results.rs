@@ -698,7 +698,7 @@ impl ResultsUi {
         .align_y(Alignment::Center);
         column![
             button(line).padding(0).width(Length::Fill).style(controls::face(p, None, p.text, Color::TRANSPARENT, 0.0)).on_press(ResultMsg::Show(t.opened_at, t.closed_at)),
-            rule::horizontal(1).style(move |_| rule::Style { color: with_alpha(p.border, 0.5), radius: 0.0.into(), fill_mode: rule::FillMode::Full, snap: true }),
+            rule::horizontal(1).style(move |_| rule::Style { color: p.hint(), radius: 0.0.into(), fill_mode: rule::FillMode::Full, snap: true }),
         ]
         .into()
     }
@@ -1571,7 +1571,7 @@ fn table<'a>(heads: [&'a str; 4], rows: Vec<Row<'a>>, p: ChartPalette) -> Elemen
         }
         out = out.push(line);
         if i + 1 < count {
-            out = out.push(rule::horizontal(1).style(move |_| rule::Style { color: with_alpha(p.border, if r.sub { 1.0 } else { 0.5 }), radius: 0.0.into(), fill_mode: rule::FillMode::Full, snap: true }));
+            out = out.push(rule::horizontal(1).style(move |_| rule::Style { color: if r.sub { p.border } else { p.hint() }, radius: 0.0.into(), fill_mode: rule::FillMode::Full, snap: true }));
         }
     }
     out.into()

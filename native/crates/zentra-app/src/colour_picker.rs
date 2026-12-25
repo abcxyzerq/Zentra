@@ -87,7 +87,7 @@ pub fn color_picker_body<'a>(
     let slide = on.clone();
     let opacity = Surface {
         kind: Kind::Opacity(current),
-        knob: p.selected,
+        knob: p.knob(),
         on: Box::new(move |x, _| Message::Colour(ColourMsg::Slide(Box::new(slide(hex(Color { a: (x * 100.0).round() / 100.0, ..current })))))),
     };
     let shown = colours.percent.clone().unwrap_or_else(|| format!("{:.0}%", current.a * 100.0));

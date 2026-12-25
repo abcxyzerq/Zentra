@@ -172,6 +172,9 @@ impl App {
 
     /// Escape closes the layers that are not menus or forms. True when one was open.
     pub(super) fn dismiss_top(&mut self) -> bool {
+        if self.platform_ask.take().is_some() {
+            return true;
+        }
         if self.trading.size_edit.take().is_some() || self.template_name.take().is_some() || self.goto_input.take().is_some() || self.submenu.take().is_some() {
             return true;
         }
@@ -316,6 +319,8 @@ impl App {
                 self.right_panel = RightPanel::Account;
             }
             _ if name.starts_with("60-") => self.backtest_screen(name),
+            "platform-menu" => menu(self, Menu::Platform, 0.0, 0.0),
+            "platform-ask" => self.platform_ask = Some((zentra_workspace::platform::Platform::Crypto, 1)),
             "35" => menu(self, Menu::Account, 1300.0, 18.0),
             "36" => {
                 let window = self.focus.clone();
@@ -328,7 +333,7 @@ impl App {
                     "31a" => PrefMsg::Tab(1),
                     "31t" => PrefMsg::Tab(2),
                     "31s" => PrefMsg::Tab(3),
-                    "32" => PrefMsg::Open("theme"),
+                    "32" => PrefMsg::Open("priceStyle"),
                     "33" | "33-custom" => PrefMsg::Open("candles.up"),
                     _ => PrefMsg::Tab(0),
                 }));
@@ -360,7 +365,7 @@ impl App {
             // No reference pictures: the message about taken ports and the import's four states.
             "ports" => {
                 let (retry, _) = tokio::sync::mpsc::channel(1);
-                let _ = self.update(Message::Mt5(crate::mt5_sub::Mt5Event::PortsTaken(retry)));
+                let _ = self.update(Message::Feed(crate::feed::FeedEvent::PortsTaken(retry)));
             }
             "import-ask" | "import-ready" | "import-done" | "import-failed" => {
                 use super::import_app::ImportDialog;

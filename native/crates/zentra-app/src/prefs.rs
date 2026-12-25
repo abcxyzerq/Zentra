@@ -168,7 +168,7 @@ impl App {
         } else if key == "barsToFetch" {
             self.doc.rest.insert(key.into(), value);
             // Every chart asks for its market again, with the new count.
-            if self.mt5_connected {
+            if self.feed_connected {
                 for cell in self.cells.values_mut() {
                     cell.want = Default::default();
                 }

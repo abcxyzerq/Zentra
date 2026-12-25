@@ -102,7 +102,7 @@ pub fn panel<'a>(app: &'a App, width: f32, p: ChartPalette) -> Element<'a, Messa
             p,
         ))
         .push(controls::icon_button(&glyphs::CROSS, 30.0, 16.0, p.text_muted, false, Some(Message::ToggleRightPanel(RightPanel::Script)), p)) };
-    let head = container(head).width(Length::Fill).height(HEADER - 1.0).align_y(Alignment::Center).padding([0, 8]).style(fill(p.surface));
+    let head = container(head).width(Length::Fill).height(HEADER - 1.0).align_y(Alignment::Center).padding([0, 8]).style(fill(p.over(p.surface)));
 
     let code = code_view(&ui.editor, width - 1.0, ui.error_line, p);
     let code = container(
@@ -115,7 +115,7 @@ pub fn panel<'a>(app: &'a App, width: f32, p: ChartPalette) -> Element<'a, Messa
             .height(Length::Fill),
     )
     .height(Length::Fill)
-    .style(fill(p.bg));
+    .style(fill(p.over(p.bg)));
 
     let keys = msg("script.keys", "Ctrl+S save · Ctrl+Enter run");
     let (status, bad) = ui.status.clone().or_else(|| app.scripts.error.clone().map(|e| (e, true))).unwrap_or_else(|| (keys.into(), false));
@@ -135,7 +135,7 @@ pub fn panel<'a>(app: &'a App, width: f32, p: ChartPalette) -> Element<'a, Messa
         .height(if strategy { 34.0 } else { 29.0 })
         .align_y(Alignment::Center)
         .padding(Padding { left: 14.0, right: 8.0, ..Padding::ZERO })
-        .style(fill(p.surface));
+        .style(fill(p.over(p.surface)));
 
     let body = column![head, rule(p), code, rule(p), foot].width(Length::Fill);
     let edge = container(Space::new().width(1).height(Length::Fill)).style(fill(p.border));
@@ -314,7 +314,8 @@ pub fn library<'a>(app: &'a App, query: &str, p: ChartPalette) -> Element<'a, Me
     let starred = app.favorite_indicators();
     let row = |id: String, name: String, tag, star: bool, on_star, actions, press| {
         let key = id.clone();
-        controls::picker_row(name, tag, star, app.picker_hover.as_deref() == Some(&id), on_star, actions, press, move |over| Message::PickerHover(key.clone(), over), controls::medium(), p)
+        let picture = crate::icons::pictures::indicator(&id, !app.is_dark);
+        controls::picker_card(name, picture, tag, star, app.picker_hover.as_deref() == Some(&id), on_star, actions, press, move |over| Message::PickerHover(key.clone(), over), p)
     };
     let mut rows: Vec<(bool, String, Element<'a, Message>)> = Vec::new();
     for s in all.into_iter().filter(|s| query.is_empty() || s.name.to_lowercase().contains(query)) {
@@ -340,5 +341,5 @@ pub fn library<'a>(app: &'a App, query: &str, p: ChartPalette) -> Element<'a, Me
         return container(text(msg("indicators.none", "No indicators match.")).size(13).color(p.text_muted)).center_x(Length::Fill).padding(12).into();
     }
     rows.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
-    rows.into_iter().fold(Column::new(), |list, r| list.push(r.2)).into()
+    controls::cards(rows.into_iter().map(|r| r.2))
 }

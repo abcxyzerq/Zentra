@@ -22,7 +22,7 @@ use zentra_trading::feed::deals_request;
 
 use super::i18n::msg;
 use super::{App, Message, RightPanel};
-use crate::mt5_sub::Mt5Command;
+use crate::feed::FeedCommand;
 
 /// The docked panel: its first width and limits.
 pub const DOCKED: f32 = 460.0;
@@ -199,6 +199,8 @@ pub struct Fields {
 }
 
 pub struct JournalUi {
+    /// Whether there is an account whose trades can be read.
+    pub syncs: bool,
     /// The app's data folder.
     pub dir: Option<PathBuf>,
     /// Read on first opening.
@@ -242,8 +244,9 @@ pub struct JournalUi {
 }
 
 impl JournalUi {
-    pub fn new(dir: Option<PathBuf>) -> Self {
+    pub fn new(dir: Option<PathBuf>, syncs: bool) -> Self {
         JournalUi {
+            syncs,
             dir,
             journal: None,
             shown_panel: false,
@@ -543,7 +546,7 @@ impl App {
 
     /// The account the terminal is logged in to; a demo run has the made-up one.
     fn journal_account(&self) -> Option<(i64, String, String)> {
-        if self.trading.has_fake() || self.mt5_connected {
+        if self.trading.has_fake() || self.feed_connected {
             let a = &self.trading.feed.snapshot.as_ref()?.account;
             return Some((a.login, a.server.clone(), a.currency.clone()));
         }
@@ -672,7 +675,7 @@ impl App {
     }
 
     fn journal_sync(&mut self) -> Task<Message> {
-        if self.journal.sync.is_some() || self.journal.error().is_some() {
+        if !self.platform.trades() || self.journal.sync.is_some() || self.journal.error().is_some() {
             return Task::none();
         }
         let Some(account) = self.journal_account() else {
@@ -694,13 +697,13 @@ impl App {
         if let Some(reply) = self.trading.fake_read(&request) {
             return self.journal_page(number, reply);
         }
-        if !self.mt5_connected && self.demo {
+        if !self.feed_connected && self.demo {
             return self.journal_page(number, Ok(super::reference::read(&request)));
         }
-        let Some(tx) = &self.mt5_tx else {
+        let Some(tx) = &self.feed_tx else {
             return self.journal_page(number, Err(msg("journal.sync.offline", pages::NOT_CONNECTED).into()));
         };
-        let _ = tx.send(Mt5Command::JournalDeals { number, request });
+        let _ = tx.send(FeedCommand::JournalDeals { number, request });
         Task::none()
     }
 

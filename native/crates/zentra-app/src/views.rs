@@ -11,7 +11,7 @@ use crate::icons::controls::{self, close_button, icon_button, semibold};
 use crate::i18n::msg;
 use crate::icons::badges::symbol_icon;
 use crate::icons::glyphs::{self, Shape, glyph};
-use crate::icons::tool_icon;
+use crate::icons::{pictures, tool_icon};
 use crate::state::dialogs::{Dialog, DialogMsg};
 use crate::state::drawing_app::DrawingMsg;
 use crate::state::study_app;
@@ -255,13 +255,13 @@ fn indicators<'a>(app: &'a App, window: &str, p: ChartPalette) -> Element<'a, Me
         let entry = |name: &str, id: &str, place: &'static str| -> Element<'a, Message> {
             let on = starred.iter().any(|s| s == id);
             let key = format!("{place}{id}");
-            controls::picker_row(name.to_string(), None, on, app.picker_hover.as_deref() == Some(&key), Message::FavoriteIndicator(id.to_string()), Vec::new(), Message::AddIndicator(id.to_string()), move |over| Message::PickerHover(key.clone(), over), semibold(), p)
+            controls::picker_card(name.to_string(), pictures::indicator(id, !app.is_dark), None, on, app.picker_hover.as_deref() == Some(&key), Message::FavoriteIndicator(id.to_string()), Vec::new(), Message::AddIndicator(id.to_string()), move |over| Message::PickerHover(key.clone(), over), p)
         };
         // The starred ones first, in the order they were starred; they stay in the list too.
         let first: Vec<_> = starred.iter().filter_map(|id| catalog.iter().find(|c| c.1 == *id)).collect();
         if !first.is_empty() {
             content = content.push(group(msg("indicators.favorites", "Favorites")));
-            content = first.into_iter().fold(content, |c, (name, id)| c.push(entry(name, id, "star:")));
+            content = content.push(controls::cards(first.into_iter().map(|(name, id)| entry(name, id, "star:"))));
         }
         if catalog.is_empty() {
             if count == 0 {
@@ -269,9 +269,7 @@ fn indicators<'a>(app: &'a App, window: &str, p: ChartPalette) -> Element<'a, Me
             }
         } else {
             content = content.push(group(msg("indicators.builtin", "Built-in")));
-        }
-        for (name, id) in &catalog {
-            content = content.push(entry(name, id, ""));
+            content = content.push(controls::cards(catalog.iter().map(|(name, id)| entry(name, id, ""))));
         }
     } else {
         content = content.push(crate::ui::script_view::library(app, &q, p));
@@ -299,7 +297,7 @@ fn side_panel<'a>(title: &'static str, which: RightPanel, body: impl Into<Elemen
     let inner = column![header, line(Length::Fill, 1.0.into()), body.into()].width(PANEL_WIDTH - 1.0).height(Length::Fill);
     container(row![line(1.0.into(), Length::Fill), inner])
         .height(Length::Fill)
-        .style(move |_| container::Style { background: Some(p.surface.into()), text_color: Some(p.text), ..Default::default() })
+        .style(move |_| container::Style { background: Some(p.over(p.surface).into()), text_color: Some(p.text), ..Default::default() })
         .into()
 }
 
@@ -487,7 +485,7 @@ pub fn home<'a>(app: &'a App, p: ChartPalette) -> Element<'a, Message> {
         .height(Length::Fill)
         .center_x(Length::Fill)
         .padding(Padding { top: 36.0, ..Padding::ZERO })
-        .style(move |_| container::Style { background: Some(p.bg.into()), text_color: Some(p.text), ..Default::default() })
+        .style(move |_| container::Style { background: Some(p.over(p.bg).into()), text_color: Some(p.text), ..Default::default() })
         .into()
 }
 

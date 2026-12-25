@@ -1,7 +1,9 @@
 use iced::Color;
 
-/// The theme every surface reads: chart, drawings, trading lines and widgets. The two looks
-/// are Quiet dark (default) and Quiet light.
+use crate::look::{Style, split};
+
+/// The theme every surface reads: chart, drawings, trading lines and widgets. Quiet dark is the
+/// default; the others are in `look.rs`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ChartPalette {
     /// The chart, and fields cut into the chrome.
@@ -29,6 +31,8 @@ pub struct ChartPalette {
     pub sell_fg: Color,
     /// Ink on an accent or danger fill.
     pub on_fill: Color,
+    /// Words on a tag's cell that waits for the press that confirms it, on the line's colour.
+    pub armed_fg: Color,
     pub shadow: Color,
     pub grid: Color,
     /// Drawn at [`CROSSHAIR_OPACITY`].
@@ -70,6 +74,15 @@ pub struct ChartPalette {
     pub bar_buy_fg: Color,
     pub bar_sell: Color,
     pub bar_sell_fg: Color,
+    /// What the chart lays down under itself: `bg`, or nothing where the window's own ground shows.
+    pub ground: Color,
+    /// Halo's shapes: a smoke behind the window, square tags, raised edges.
+    pub halo: bool,
+    /// Fills and closed trades on the chart, and the line from an entry to a winning exit.
+    pub trade_buy: Color,
+    pub trade_sell: Color,
+    pub trade_exit: Color,
+    pub link_win: Color,
 }
 
 /// Every theme's crosshair, and the ground of the prices and times it marks on the scales.
@@ -106,6 +119,7 @@ impl ChartPalette {
             sell_bg: rgb(0x4a2d2b),
             sell_fg: rgb(0xf0c9c5),
             on_fill: rgb(0x1a1a1a),
+            armed_fg: Color::WHITE,
             shadow: Color::from_rgba8(0, 0, 0, 0.4),
             grid: rgb(0x242424),
             crosshair: CROSSHAIR,
@@ -135,6 +149,12 @@ impl ChartPalette {
             bar_buy_fg: rgb(0xc4e3d8),
             bar_sell: rgb(0x4a2d2b),
             bar_sell_fg: rgb(0xf0c9c5),
+            ground: rgb(0x1a1a1a),
+            halo: false,
+            trade_buy: rgb(0x2962ff),
+            trade_sell: rgb(0xf23645),
+            trade_exit: rgb(0xd500f9),
+            link_win: rgb(0x089981),
         }
     }
 
@@ -162,6 +182,7 @@ impl ChartPalette {
             sell_bg: rgb(0xf5dedb),
             sell_fg: rgb(0x822c26),
             on_fill: rgb(0xffffff),
+            armed_fg: Color::WHITE,
             shadow: Color::from_rgba8(0, 0, 0, 0.12),
             grid: rgb(0xf1f1f1),
             crosshair: CROSSHAIR,
@@ -191,6 +212,12 @@ impl ChartPalette {
             bar_buy_fg: rgb(0x1b5344),
             bar_sell: rgb(0xf5dedb),
             bar_sell_fg: rgb(0x822c26),
+            ground: rgb(0xffffff),
+            halo: false,
+            trade_buy: rgb(0x2962ff),
+            trade_sell: rgb(0xf23645),
+            trade_exit: rgb(0xd500f9),
+            link_win: rgb(0x089981),
         }
     }
 }
@@ -203,18 +230,24 @@ impl ChartPalette {
 
     /// The look a saved theme id names; an unknown one is Quiet dark.
     pub fn of(id: &str) -> Self {
-        match id {
-            "quiet-light" => Self::light(),
-            "pastel" => Self::pastel(),
-            "dark" => Self::classic_dark(),
-            "light" => Self::classic_light(),
-            _ => Self::dark(),
+        match split(id) {
+            (Style::Quiet, false) => Self::dark(),
+            (Style::Quiet, true) => Self::light(),
+            (Style::Halo, false) => Self::halo_dark(),
+            (Style::Halo, true) => Self::halo_light(),
+            (Style::Classic, false) => Self::classic_dark(),
+            (Style::Classic, true) => Self::classic_light(),
+            (Style::Pastel, false) => Self::pastel_dark(),
+            (Style::Pastel, true) => Self::pastel(),
         }
     }
 
     /// The inks of a chart whose background or text colour the user chose. Everything on the chart
     /// reads on that background; menus, dialogs and panels keep the theme's own palette.
     pub fn on_background(mut self, bg: Option<Color>, text: Option<Color>) -> Self {
+        // Smoke would show through a half-transparent choice.
+        let bg = bg.map(|c| if self.halo && c.a < 1.0 { mix(self.bg, c, c.a) } else { c });
+        self.ground = bg.unwrap_or(self.ground);
         let bg = bg.filter(|c| *c != self.bg);
         let text = text.filter(|c| *c != self.text_muted);
         if bg.is_none() && text.is_none() {
@@ -234,8 +267,29 @@ impl ChartPalette {
         self
     }
 
-    /// Candle parts in the theme's up and down.
+    /// The ground of a region that lies on the window's own: nothing in Halo, else `base`.
+    pub fn over(&self, base: Color) -> Color {
+        if self.halo { Color::TRANSPARENT } else { base }
+    }
+
+    /// A line fainter than `border`.
+    pub fn hint(&self) -> Color {
+        self.border.scale_alpha(0.5)
+    }
+
+    /// The round handle of a slider, which its rail must not show through.
+    pub fn knob(&self) -> Color {
+        if self.selected.a < 1.0 { mix(self.elevated, self.bright, 0.7) } else { self.selected }
+    }
+
+    /// The lines and tags of a position or an order to buy.
+    pub fn order(&self) -> Color {
+        if self.halo { self.accent_text } else { self.accent }
+    }
+
+    /// Candle parts in the theme's up and down, on the theme's own ground.
     fn candles(mut self, up: Color, down: Color) -> Self {
+        self.ground = self.bg;
         (self.bull, self.body_up, self.wick_up) = (up, up, up);
         (self.bear, self.body_down, self.wick_down) = (down, down, down);
         self
@@ -282,6 +336,151 @@ impl ChartPalette {
             ..Self::light()
         }
         .candles(up, down)
+    }
+
+    /// Pastel after dark: its indigo and mauve on a deep violet.
+    pub fn pastel_dark() -> Self {
+        let (accent, up_text, down_text) = (rgb(0x8385e0), rgb(0x8ad3bd), rgb(0xeda3b5));
+        let (buy, sell, frame) = (rgb(0x28433f), rgb(0x4a2e3b), rgb(0x4a4757));
+        let (up, down) = (rgb(0x6fbfa8), rgb(0xe0879d));
+        Self {
+            volume_up: with_alpha(up, 0.35),
+            volume_down: with_alpha(down, 0.35),
+            bg: rgb(0x1f1d2a),
+            surface: rgb(0x262433),
+            elevated: rgb(0x262433),
+            border: rgb(0x363347),
+            strong: rgb(0x4c4861),
+            text: rgb(0xd5d2e2),
+            text_muted: rgb(0x9f9bb3),
+            bright: rgb(0xf5f3fc),
+            accent,
+            accent_text: rgb(0xb3b4f5),
+            selected: mix(rgb(0x262433), accent, 0.28),
+            up_text,
+            down_text,
+            buy_bg: buy,
+            buy_fg: up_text,
+            sell_bg: sell,
+            sell_fg: down_text,
+            on_fill: rgb(0x1f1d2a),
+            armed_fg: rgb(0x1f1d2a),
+            grid: rgb(0x292637),
+            tag: rgb(0x262433),
+            separator: rgb(0x363347),
+            frame,
+            frame_text: mix(frame, Color::WHITE, 0.82),
+            frame_muted: mix(frame, Color::WHITE, 0.82),
+            frame_bright: Color::WHITE,
+            bar_buy: buy,
+            bar_buy_fg: up_text,
+            bar_sell: sell,
+            bar_sell_fg: down_text,
+            ..Self::dark()
+        }
+        .candles(up, down)
+    }
+
+    /// Halo dark: thin layers of white on black.
+    pub fn halo_dark() -> Self {
+        let (bg, white, muted) = (rgb(0x0a0a0b), |a| Color::from_rgba8(255, 255, 255, a), rgb(0x9e9ea6));
+        let (text, up_text, down_text, bar) = (rgb(0xdcdce0), rgb(0xb3ccc2), rgb(0xcf919a), rgb(0x1f1f23));
+        Self {
+            bg,
+            surface: rgb(0x121214),
+            elevated: rgb(0x19191c),
+            border: white(0.07),
+            strong: white(0.12),
+            text,
+            text_muted: muted,
+            bright: Color::WHITE,
+            accent: Color::WHITE,
+            accent_text: rgb(0xa7b2c4),
+            last_price: Some(Color::WHITE),
+            selected: white(0.10),
+            up_text,
+            down_text,
+            buy_bg: rgb(0x12352b),
+            buy_fg: up_text,
+            sell_bg: rgb(0x3c1c23),
+            sell_fg: down_text,
+            on_fill: bg,
+            armed_fg: bg,
+            grid: white(0.045),
+            tag: rgb(0x121214),
+            volume_height: 0.1,
+            volume_text: muted,
+            separator: white(0.07),
+            frame: rgb(0x020203),
+            frame_text: text,
+            frame_muted: muted,
+            frame_bright: Color::WHITE,
+            bar_buy: bar,
+            bar_buy_fg: text,
+            bar_sell: bar,
+            bar_sell_fg: text,
+            ..Self::dark()
+        }
+        .candles(rgb(0xa6c2b7), rgb(0x9c4854))
+        .on_smoke()
+    }
+
+    /// Halo light: the same on silver.
+    pub fn halo_light() -> Self {
+        let (ink, muted) = (|a| Color::from_rgba8(12, 12, 30, a), rgb(0x595963));
+        let (text, bright, up_text, down_text, bar) = (rgb(0x2c2c33), rgb(0x0b0b0f), rgb(0x2f6656), rgb(0x8f3543), rgb(0xebebef));
+        Self {
+            bg: rgb(0xfdfdfe),
+            surface: Color::WHITE,
+            elevated: Color::WHITE,
+            border: ink(0.09),
+            strong: ink(0.14),
+            text,
+            text_muted: muted,
+            bright,
+            accent: rgb(0x17171c),
+            accent_text: rgb(0x47566b),
+            last_price: Some(rgb(0x17171c)),
+            selected: ink(0.08),
+            up_text,
+            down_text,
+            buy_bg: rgb(0xd5efe5),
+            buy_fg: up_text,
+            sell_bg: rgb(0xfadfe4),
+            sell_fg: down_text,
+            on_fill: Color::WHITE,
+            grid: ink(0.055),
+            tag: Color::WHITE,
+            volume_height: 0.1,
+            volume_text: muted,
+            separator: ink(0.09),
+            frame: rgb(0xf1f1f3),
+            frame_text: text,
+            frame_muted: muted,
+            frame_bright: bright,
+            bar_buy: bar,
+            bar_buy_fg: text,
+            bar_sell: bar,
+            bar_sell_fg: text,
+            ..Self::light()
+        }
+        .candles(rgb(0x4a8271), rgb(0xa04856))
+        .on_smoke()
+    }
+
+    /// Halo's own ways, in the colours set so far.
+    fn on_smoke(self) -> Self {
+        Self {
+            ground: Color::TRANSPARENT,
+            halo: true,
+            volume_up: with_alpha(self.bull, 0.26),
+            volume_down: with_alpha(self.bear, 0.26),
+            trade_buy: self.bull,
+            trade_sell: self.bear,
+            trade_exit: self.text_muted,
+            link_win: self.bull,
+            ..self
+        }
     }
 
     /// Today's Dark: the UI kit's dark tokens with the desktop's black surfaces.
@@ -453,7 +652,7 @@ pub fn mix(a: Color, b: Color, t: f32) -> Color {
     Color::from_rgb(at(a.r, b.r), at(a.g, b.g), at(a.b, b.b))
 }
 
-/// Returns a copy of `color` with its alpha channel multiplied by `factor`.
+/// Returns a copy of `color` with its alpha channel replaced by `alpha`.
 #[inline]
 pub fn with_alpha(color: Color, alpha: f32) -> Color {
     Color {
@@ -465,6 +664,61 @@ pub fn with_alpha(color: Color, alpha: f32) -> Color {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_halo_leaves_the_chart_unpainted() {
+        for id in crate::LOOKS {
+            let p = ChartPalette::of(id);
+            assert_eq!(p.halo, split(id).0 == Style::Halo, "{id}");
+            assert_eq!(p.ground, p.over(p.bg), "{id}");
+            assert_eq!(p.over(p.surface), if p.halo { Color::TRANSPARENT } else { p.surface }, "{id}");
+            assert_eq!(p.bg.a, 1.0, "{id}");
+        }
+    }
+
+    #[test]
+    fn armed_cells_and_knobs_can_be_seen_in_the_new_looks() {
+        for id in ["halo-dark", "halo-light", "pastel-dark"] {
+            let p = ChartPalette::of(id);
+            for line in [p.order(), p.up_text, p.down_text] {
+                assert!(contrast(p.armed_fg, line) >= 4.5, "{id}: {line:?}");
+            }
+            assert!(!p.halo || contrast(p.on_fill, p.accent) >= 4.5, "{id}: a hovered slice of the wheel");
+            assert!(p.knob().a == 1.0 && (!p.halo || contrast(p.knob(), p.elevated) >= 3.0), "{id}");
+        }
+        let quiet = ChartPalette::dark();
+        assert_eq!((quiet.armed_fg, quiet.knob()), (Color::WHITE, quiet.selected));
+    }
+
+    /// A share of a border that is itself see-through stays fainter than it.
+    #[test]
+    fn a_hint_of_a_border_is_fainter_than_the_border() {
+        for id in crate::LOOKS {
+            let p = ChartPalette::of(id);
+            assert_eq!(p.hint().a, p.border.a * 0.5, "{id}");
+        }
+    }
+
+    #[test]
+    fn pastel_dark_paints_volume_in_its_candles_colours() {
+        let p = ChartPalette::pastel_dark();
+        assert_eq!((p.volume_up, p.volume_down), (with_alpha(p.bull, 0.35), with_alpha(p.bear, 0.35)));
+    }
+
+    #[test]
+    fn a_chosen_background_is_opaque_on_smoke() {
+        let (halo, red) = (ChartPalette::halo_dark(), Color::from_rgb8(200, 0, 0));
+        assert_eq!(halo.on_background(Some(red), None).ground, red);
+        // Its own black, chosen by hand, hides the smoke too.
+        assert_eq!(halo.on_background(Some(halo.bg), None).ground, halo.bg);
+        let half = halo.on_background(Some(with_alpha(red, 0.5)), None);
+        assert_eq!((half.ground, half.bg), (mix(halo.bg, red, 0.5), mix(halo.bg, red, 0.5)));
+        // A text colour alone leaves the smoke.
+        assert_eq!(halo.on_background(None, Some(red)).ground.a, 0.0);
+        // The other styles paint what was chosen.
+        let quiet = ChartPalette::dark().on_background(Some(with_alpha(red, 0.5)), None);
+        assert_eq!((quiet.ground, quiet.bg), (with_alpha(red, 0.5), with_alpha(red, 0.5)));
+    }
 
     #[test]
     fn parse_hex_formats() {

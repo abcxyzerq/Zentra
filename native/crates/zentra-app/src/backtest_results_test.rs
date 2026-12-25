@@ -83,7 +83,7 @@ fn with_nets(base: &Shown, id: u64, nets: &[f64]) -> Shown {
     Shown { id, detail: Arc::new(detail), ..base.clone() }
 }
 
-fn renderer() -> Renderer {
+pub(crate) fn renderer() -> Renderer {
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
     let renderer = runtime.block_on(<Renderer as Headless>::new(zentra_chart::TABULAR, iced::Pixels(16.0), Some("tiny-skia"))).expect("a software renderer");
     for font in crate::fonts::all() {
@@ -105,8 +105,12 @@ impl Operation for Texts {
 }
 
 /// Lays the view out and draws it (the canvases too); returns its texts and the picture.
-fn draw(mut element: Element<'_, ResultMsg>, size: Size, renderer: &mut Renderer) -> (Vec<String>, Vec<u8>) {
-    let p = ChartPalette::dark();
+fn draw(element: Element<'_, ResultMsg>, size: Size, renderer: &mut Renderer) -> (Vec<String>, Vec<u8>) {
+    draw_at(element, size, 1.0, ChartPalette::dark(), renderer)
+}
+
+/// The same with `scale` pixels to the unit, on the ground of `p`.
+pub(crate) fn draw_at<M>(mut element: Element<'_, M>, size: Size, scale: f32, p: ChartPalette, renderer: &mut Renderer) -> (Vec<String>, Vec<u8>) {
     let mut tree = Tree::new(&element);
     let node = element.as_widget_mut().layout(&mut tree, renderer, &Limits::new(Size::ZERO, size));
     // A widget takes its enabled look at its first redraw.
@@ -118,7 +122,7 @@ fn draw(mut element: Element<'_, ResultMsg>, size: Size, renderer: &mut Renderer
     element.as_widget_mut().operate(&mut tree, Layout::new(&node), renderer, &mut texts);
     iced::advanced::Renderer::reset(renderer, Rectangle::with_size(size));
     element.as_widget().draw(&tree, renderer, &iced::Theme::Dark, &renderer::Style { text_color: p.text }, Layout::new(&node), mouse::Cursor::Unavailable, &Rectangle::with_size(size));
-    let pixels = renderer.screenshot(Size::new(size.width as u32, size.height as u32), 1.0, p.bg);
+    let pixels = renderer.screenshot(Size::new((size.width * scale) as u32, (size.height * scale) as u32), scale, p.bg);
     (texts.0, pixels)
 }
 

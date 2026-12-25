@@ -14,7 +14,7 @@ use super::i18n::msg;
 use super::script_run::{Done, Job, Runner};
 use super::study_app::{cut_at, demo_answer};
 use super::{App, DataSource};
-use crate::mt5_sub::Mt5Command;
+use crate::feed::FeedCommand;
 
 /// Before the script's own colour: the plot colours in order.
 const COLOURS: [&str; 6] = ["#2962ff", "#f0b90b", "#ab47bc", "#26a69a", "#ef5350", "#ff7043"];
@@ -472,8 +472,8 @@ impl App {
         if demo {
             let bars = requests.iter().map(demo_answer).collect();
             self.script_bars(key.clone(), instance, id, bars);
-        } else if self.mt5_tx.is_some() {
-            self.send(Mt5Command::Fetch { key: key.clone(), instance, id, requests });
+        } else if self.feed_tx.is_some() {
+            self.send(FeedCommand::Fetch { key: key.clone(), instance, id, requests });
         } else {
             self.script_bars(key.clone(), instance, id, Vec::new());
         }

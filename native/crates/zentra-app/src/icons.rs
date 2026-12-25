@@ -14,6 +14,9 @@ pub mod drop_mark;
 #[path = "badges.rs"]
 pub mod badges;
 
+#[path = "pictures.rs"]
+pub mod pictures;
+
 use iced::{Color, Element};
 
 /// A tool's icon at the size the flyouts and lists use.

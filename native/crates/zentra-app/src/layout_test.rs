@@ -149,6 +149,54 @@ macro_rules! ui {
 }
 
 #[test]
+fn only_regions_let_the_smoke_through() {
+    use iced::{Background, Color, Theme};
+    let fill = |s: iced::widget::container::Style| match s.background {
+        Some(Background::Color(c)) => c,
+        other => panic!("{other:?}"),
+    };
+    for id in zentra_chart::LOOKS {
+        let (p, t) = (ChartPalette::of(id), Theme::Dark);
+        let whole = iced::border::radius(8.0);
+        for floating in [
+            fill(crate::icons::controls::popup(p, p.border, 6.0)(&t)),
+            fill(crate::icons::controls::popup_light(p)(&t)),
+            fill(crate::theme::elevated_container(p)(&t)),
+        ] {
+            assert_eq!(floating.a, 1.0, "{id}");
+        }
+        let sheet = crate::theme::sheet(p, whole, false)(&t);
+        assert_eq!(crate::theme::sheet(p, whole, true)(&t), Default::default(), "a chart's picture is plain");
+        if p.halo {
+            assert_eq!(fill(crate::theme::chrome(p)(&t)), Color::TRANSPARENT);
+            assert!(fill(sheet).a > 0.5 && fill(sheet).a < 1.0 && sheet.border.radius == whole);
+        } else {
+            assert_eq!(fill(crate::theme::chrome(p)(&t)), p.surface);
+            assert_eq!(sheet, Default::default());
+        }
+    }
+}
+
+#[test]
+fn theme_and_style_stand_first_in_appearance() {
+    let (page, _) = lay_out(&open(&[]));
+    let at = |style: &str| page.at(&format!("style:{style}"));
+    let (quiet, halo, classic, pastel) = (at("quiet"), at("halo"), at("classic"), at("pastel"));
+    assert!(page.at("seg:theme").y + page.at("seg:theme").height < quiet.y);
+    assert!(quiet.width > 150.0 && quiet.height > 90.0, "{quiet:?}");
+    for card in [halo, classic, pastel] {
+        assert_eq!(card.size(), quiet.size());
+    }
+    assert!(quiet.y == halo.y && classic.y == pastel.y && quiet.x == classic.x && halo.x == pastel.x);
+    assert!(quiet.x + quiet.width < halo.x && quiet.y + quiet.height < classic.y);
+    // The page is 560 wide in the middle of a window of 1440.
+    assert!(halo.x + halo.width < 1000.0 - 18.0, "{halo:?}");
+    assert!(page.at("h:Chart type").y > pastel.y + pastel.height);
+    let old = Id::from("sel:theme".to_string());
+    assert!(page.boxes.iter().all(|b| b.0 != old));
+}
+
+#[test]
 fn settings_rows_stand_where_today_has_them() {
     let mut wrong = Vec::new();
     let (page, _) = lay_out(&open(&[]));
@@ -156,19 +204,22 @@ fn settings_rows_stand_where_today_has_them() {
         rect(&page, &format!("tab:{i}"), (449.0, y, 153.0, 34.0), &mut wrong);
     }
     rect(&page, "reset", (455.0, 661.0, 110.8, 30.0), &mut wrong);
-    labels_match(&page, ui!("30-settings-appearance"), &["Chart type", "Type", "Candles", "Body", "Borders", "Wick", "Spacing", "Theme", "Color theme"], 0.0, &mut wrong);
-    rect(&page, "sel:priceStyle", (771.9, 190.0, 124.0, 34.0), &mut wrong);
+    // Theme and Style are ours and stand first; today's rows follow them, less its one row for both.
+    let first = reference(ui!("30-settings-appearance"), &["div"]).into_iter().find(|l| l.0 == "Chart type").unwrap().1.y;
+    let moved = page.at("h:Chart type").y - first;
+    let gone = 24.0 + 22.0 + 16.0 + 34.0 + 16.0;
+    labels_match(&page, ui!("30-settings-appearance"), &["Chart type", "Type", "Candles", "Body", "Borders", "Wick", "Spacing"], moved, &mut wrong);
+    rect(&page, "sel:priceStyle", (771.9, 190.0 + moved, 124.0, 34.0), &mut wrong);
     for (name, x, y) in [("candles.up", 771.9, 302.0), ("candles.down", 805.9, 302.0), ("candles.borderUp", 771.9, 344.0), ("candles.wickDown", 805.9, 386.0)] {
-        rect(&page, &format!("sw:{name}"), (x, y, 26.0, 26.0), &mut wrong);
+        rect(&page, &format!("sw:{name}"), (x, y + moved, 26.0, 26.0), &mut wrong);
     }
-    rect(&page, "num:candleSpacing", (771.9, 428.0, 100.0, 34.0), &mut wrong);
-    rect(&page, "sel:theme", (771.9, 540.0, 124.0, 34.0), &mut wrong);
+    rect(&page, "num:candleSpacing", (771.9, 428.0 + moved, 100.0, 34.0), &mut wrong);
 
     // The second and third pictures are the same page, scrolled.
-    labels_match(&page, ui!("30-settings-appearance-2"), &["Background", "Text color", "Text size", "Indicator text size", "Panel separator color", "Scale border color", "Grid", "Vertical", "Horizontal", "Crosshair", "Color", "Width"], 480.0, &mut wrong);
+    labels_match(&page, ui!("30-settings-appearance-2"), &["Background", "Text color", "Text size", "Indicator text size", "Panel separator color", "Scale border color", "Grid", "Vertical", "Horizontal", "Crosshair", "Color", "Width"], 480.0 + moved - gone, &mut wrong);
     let third = reference(ui!("30-settings-appearance-3"), &["div"]).into_iter().find(|l| l.0 == "Grid").unwrap().1.y;
     let second = reference(ui!("30-settings-appearance-2"), &["div"]).into_iter().find(|l| l.0 == "Grid").unwrap().1.y;
-    labels_match(&page, ui!("30-settings-appearance-3"), &["Style", "Animation", "Animate zoom", "Pan momentum", "Animate price scale", "Animate price changes", "Reveal on load"], 480.0 + second - third, &mut wrong);
+    labels_match(&page, ui!("30-settings-appearance-3"), &["Style", "Animation", "Animate zoom", "Pan momentum", "Animate price scale", "Animate price changes", "Reveal on load"], 480.0 + second - third + moved - gone, &mut wrong);
 
     let (page, _) = lay_out(&open(&[PrefMsg::Tab(1)]));
     labels_match(&page, ui!("31-settings-advanced"), &["Time zone", "Margins", "Top", "Bottom", "Right", "Data", "Bars to fetch", "Favorite drawing tools", "Show favorites as"], 777.0, &mut wrong);
@@ -196,13 +247,6 @@ fn settings_rows_stand_where_today_has_them() {
     near("first drawing row", page.at("key:desktop.drawing.trendline").y, 620.0, &mut wrong);
     labels_match(&page, ui!("31-settings-shortcuts"), &["Chart", "Reset view (all history)", "Drawings"], 0.0, &mut wrong);
 
-    // 32: the open list of the theme select.
-    let (_, list) = lay_out(&open(&[PrefMsg::Open("theme")]));
-    let first = list.texts.iter().find(|t| t.0 == "Quiet dark").expect("the list").1;
-    near("option x", first.x, 787.0, &mut wrong);
-    near("option y", first.y + first.height / 2.0, 597.5, &mut wrong);
-    let second = list.texts.iter().find(|t| t.0 == "Quiet light").expect("the list").1;
-    near("option pitch", second.y - first.y, 31.0, &mut wrong);
     // 33: the picker ends under its swatch.
     let (_, picker) = lay_out(&open(&[PrefMsg::Open("candles.up")]));
     let shown = picker.at("picker");
@@ -232,17 +276,23 @@ fn a_popover_closes_on_escape_and_on_a_press_outside() {
         assert!(captured && matches!(sent.as_slice(), [Message::Dialog(DialogMsg::Pref(PrefMsg::Close))]), "{sent:?}");
     }
     // A press inside stays with the picker.
-    let (sent, _) = overlay_event(&app, &press, Point::new(545.0, 335.0));
+    let picker = lay_out(&app).1.at("picker");
+    let (sent, _) = overlay_event(&app, &press, Point::new(picker.x + 5.0, picker.center_y()));
     assert!(sent.is_empty(), "{sent:?}");
 }
 
 /// The whole window of a `--demo-reference` screen, as texts with their places.
 fn screen(name: &str) -> (App, Found) {
+    screen_with(name, |_| {})
+}
+
+fn screen_with(name: &str, change: impl FnOnce(&mut App)) -> (App, Found) {
     let renderer = renderer();
     let size = Size::new(1440.0, 900.0);
     let mut app = App::new_for_test();
     app.setup_reference();
     app.open_screen(name);
+    change(&mut app);
     let window = *app.windows.values().next().expect("a window");
     let mut found = Found::default();
     {
@@ -295,4 +345,77 @@ fn a_dragged_panel_edge_keeps_its_width() {
     let _ = app.update(Message::PointerReleased);
     assert_eq!(app.panel_width(crate::state::RightPanel::Trade), 500.0);
     assert_eq!(app.doc.rest["panelWidths"]["trade"], 500.0);
+}
+
+#[test]
+fn the_platform_button_leaves_room_for_the_account() {
+    struct Strip(Found, Option<Rectangle>);
+    impl Operation for Strip {
+        fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
+            operate(self);
+        }
+        fn text(&mut self, id: Option<&Id>, bounds: Rectangle, text: &str) {
+            self.0.text(id, bounds, text);
+        }
+        fn scrollable(&mut self, id: Option<&Id>, bounds: Rectangle, _: Rectangle, _: Vector, _: &mut dyn iced::advanced::widget::operation::Scrollable) {
+            if id == Some(&Id::from(crate::state::tabs_app::STRIP)) {
+                self.1 = Some(bounds);
+            }
+        }
+    }
+    let renderer = renderer();
+    let mut app = App::new_for_test();
+    app.setup_reference();
+    while app.doc.windows[0].tabs.len() < 12 {
+        let _ = app.update(Message::AddTab);
+    }
+    let window = *app.windows.values().next().expect("a window");
+    let mut widths = Vec::new();
+    for wide in [2400.0, 960.0] {
+        let size = Size::new(wide, 600.0);
+        app.sizes.insert(window, size);
+        let mut found = Strip(Found::default(), None);
+        let mut element = crate::ui::view(&app, window);
+        let mut tree = Tree::new(&element);
+        let node = element.as_widget_mut().layout(&mut tree, &renderer, &Limits::new(Size::ZERO, size));
+        element.as_widget_mut().operate(&mut tree, Layout::new(&node), &renderer, &mut found);
+        let header: Vec<_> = found.0.texts.iter().filter(|t| t.1.y < 36.0).collect();
+        let button = header.iter().find(|t| t.0 == "Forex/CFD").expect("the platform button").1;
+        let strip = found.1.expect("the tab strip");
+        assert!(button.x > 42.0 && button.x + button.width < strip.x, "{button:?} {strip:?}");
+        assert!((strip.x - crate::state::tabs_app::left(&app)).abs() < 0.5, "dragging a tab counts from {strip:?}");
+        // Tabs scrolled out of the strip still have a place, so the account is what ends the header.
+        let account = &header[header.len() - 3..];
+        let end = account.iter().map(|t| t.1.x + t.1.width).fold(0.0, f32::max);
+        assert!(account[0].1.x > strip.x + strip.width && end <= wide - crate::state::window_frame::BUTTONS, "{account:?} {strip:?}");
+        widths.push(account.iter().map(|t| (t.0.clone(), t.1.width.round())).collect::<Vec<_>>());
+    }
+    assert!(widths[0][2].0.ends_with("today"), "{widths:?}");
+    assert_eq!(widths[0], widths[1], "the account is not squeezed");
+}
+
+#[test]
+fn an_error_shows_on_every_page() {
+    type Change = fn(&mut App);
+    let pages: [(&str, Change); 6] = [
+        ("35", |_| {}),
+        ("36", |a| assert!(a.home())),
+        ("50", |a| assert!(a.journal_covers())),
+        ("60-report-full", |a| assert!(crate::ui::backtest_view::covers(a))),
+        ("62-orders", |a| {
+            a.strategies.maximized = true;
+            assert!(a.strategies_cover());
+        }),
+        ("61-script", |a| a.script_ui.cover = true),
+    ];
+    for (name, change) in pages {
+        let (_, found) = screen_with(name, |app| {
+            // Gives a new page its cell.
+            let _ = app.update(Message::CloseMenu);
+            change(app);
+            app.last_error = Some("Wait for the order to finish.".into());
+        });
+        let shown: Vec<_> = found.texts.iter().filter(|t| t.0 == "Wait for the order to finish.").collect();
+        assert_eq!(shown.len(), 1, "{name}");
+    }
 }

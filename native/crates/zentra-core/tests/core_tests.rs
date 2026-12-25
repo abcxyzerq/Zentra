@@ -256,6 +256,26 @@ fn exact_indicator_formulas() {
 }
 
 #[test]
+fn fractals_mark_confirmed_turns() {
+    let reg = IndicatorRegistry::new();
+    let marked = |highs: &[f64]| {
+        let bars: Vec<Ohlcv> = highs.iter().enumerate().map(|(i, &h)| Ohlcv { time_ms: i as i64, open: h, high: h, low: h - 20.0, close: h, volume: 1.0 }).collect();
+        let out = reg.compute("williams-fractal", &bars, &reg.default_inputs("williams-fractal").unwrap()).unwrap();
+        let at = |k: usize| out.plots[k].values.iter().enumerate().filter_map(|(i, v)| v.map(|v| (i, v))).collect::<Vec<_>>();
+        (at(0), at(1))
+    };
+    let none = Vec::new;
+    assert_eq!(marked(&[1.0, 2.0, 5.0, 3.0, 2.0, 2.5]), (vec![(2, 5.0)], none()));
+    assert_eq!(marked(&[5.0, 4.0, 1.0, 2.0, 3.0, 3.0]), (none(), vec![(2, -19.0)]));
+    // The second bar after the turn still forms.
+    assert_eq!(marked(&[1.0, 2.0, 5.0, 3.0, 2.0]), (none(), none()));
+    // One mark for equal highs, on the last; a flat start has nothing before it.
+    assert_eq!(marked(&[1.0, 2.0, 5.0, 5.0, 3.0, 2.0, 2.0]).0, vec![(3, 5.0)]);
+    assert_eq!(marked(&[5.0, 5.0, 5.0, 3.0, 2.0, 2.0]).0, none());
+    assert_eq!(marked(&[1.0, 2.0]), (none(), none()));
+}
+
+#[test]
 fn engine_integration_and_50k_sanity() {
     let mut engine = ChartEngine::new(
         SymbolInfo {

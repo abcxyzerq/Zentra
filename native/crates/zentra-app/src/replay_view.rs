@@ -74,7 +74,7 @@ fn track(p: ChartPalette, on: bool) -> impl Fn(&iced::Theme, slider::Status) -> 
             width: 4.0,
             border: iced::Border { radius: 2.0.into(), ..Default::default() },
         },
-        handle: slider::Handle { shape: slider::HandleShape::Circle { radius: 7.0 }, background: fill.into(), border_width: 2.0, border_color: p.bg },
+        handle: slider::Handle { shape: slider::HandleShape::Circle { radius: 7.0 }, background: if p.halo { p.knob() } else { fill }.into(), border_width: 2.0, border_color: p.bg },
     }
 }
 

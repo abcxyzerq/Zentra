@@ -1447,6 +1447,30 @@ fn zigzag(c: &Ctx) -> IndicatorOutput {
     IndicatorOutput { lines: turns.windows(2).enumerate().map(leg).collect(), ..Default::default() }
 }
 
+/// Highs over, and lows under, `periods` bars on each side. Of equal bars in a row the last one is
+/// marked. The newest bar still forms, so it confirms nothing yet.
+fn fractals(c: &Ctx) -> IndicatorOutput {
+    let side = c.len("periods");
+    let marks = |value: fn(&Ohlcv) -> f64| {
+        let v: Vec<f64> = c.bars.iter().map(value).collect();
+        let mut out = vec![f64::NAN; v.len()];
+        for i in side..v.len().saturating_sub(side + 1) {
+            if !v[i + 1..=i + side].iter().all(|&x| x < v[i]) {
+                continue;
+            }
+            let first = v[..i].iter().rposition(|&x| x != v[i]).map_or(0, |k| k + 1);
+            if first >= side && v[first - side..first].iter().all(|&x| x < v[i]) {
+                out[i] = v[i];
+            }
+        }
+        out
+    };
+    let highs = marks(|b| b.high);
+    let lows = marks(|b| -b.low).into_iter().map(|x| -x).collect();
+    let mark = |id, title, values, key, style| PlotSeries { legend: false, ..plot(id, title, values, c.ink(key)).drawn(style) };
+    plots(vec![mark("up", "Up Fractal", highs, "upColor", PlotStyle::MarkAbove), mark("down", "Down Fractal", lows, "downColor", PlotStyle::MarkBelow)])
+}
+
 /// What indicator `id` plots; None for one that is not in the catalog.
 pub fn compute(id: &str, c: &Ctx) -> Option<IndicatorOutput> {
     let c = &c;
@@ -1528,8 +1552,7 @@ pub fn compute(id: &str, c: &Ctx) -> Option<IndicatorOutput> {
         "pivot-points" => pivots(c),
         "52-week-high-low" => year_range(c),
         "zigzag" => zigzag(c),
-        // Its marks have no painter in the app this one follows, so it draws nothing there either.
-        "williams-fractal" => IndicatorOutput::default(),
+        "williams-fractal" => fractals(c),
         _ => return None,
     })
 }

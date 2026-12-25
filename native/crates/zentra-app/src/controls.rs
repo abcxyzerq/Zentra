@@ -90,11 +90,12 @@ pub fn icon_button<'a, M: Clone + 'a>(
         .into()
 }
 
-/// A row of the Indicators dialog: a star, the name, a badge, then buttons. The star and the
-/// buttons show on the row under the pointer; a set star stays.
+/// A card of the Indicators dialog: its picture, or a script's glyph, with a badge on it, over the
+/// name. The star and the buttons show on the card under the pointer; a set star stays.
 #[allow(clippy::too_many_arguments)]
-pub fn picker_row<'a, M: Clone + 'a>(
+pub fn picker_card<'a, M: Clone + 'a>(
     name: String,
+    picture: Option<iced::widget::image::Handle>,
     tag: Option<&'static str>,
     starred: bool,
     over: bool,
@@ -102,21 +103,40 @@ pub fn picker_row<'a, M: Clone + 'a>(
     actions: Vec<(&'static Shape, &'static str, M)>,
     press: M,
     hover: impl Fn(bool) -> M + 'a,
-    font: iced::Font,
     p: ChartPalette,
 ) -> Element<'a, M> {
-    let (shape, ink) = if starred { (&glyphs::STAR_FILLED, p.warning) } else { (&glyphs::STAR, p.text_muted) };
-    let mark: Element<'a, M> = if starred || over { icon_button(shape, 26.0, 12.0, ink, false, Some(star), p) } else { Space::new().width(26).into() };
-    let mut line = row![mark, text(name).size(13).font(font).color(p.bright).width(Length::Fill)].spacing(8).align_y(Alignment::Center);
-    if let Some(tag) = tag {
-        let edge = move |_: &Theme| container::Style { border: border(p.border, 1.0, 4.0), ..Default::default() };
-        line = line.push(container(caption(tag, 9.0, bold(), p.accent, 0.54)).padding([1, 7]).style(edge));
-    }
+    let picture: Element<'a, M> = match picture {
+        Some(picture) => iced::widget::image(picture).width(Length::Fill).height(Length::Fill).content_fit(iced::ContentFit::Cover).border_radius(5).into(),
+        None => container(glyph(&glyphs::SCRIPT, 28.0, p.text_muted)).center(Length::Fill).into(),
+    };
+    // On a ground of their own: they lie over the picture.
+    let ground = move |_: &Theme| container::Style { background: Some(p.elevated.into()), border: border(p.border, 1.0, 6.0), ..Default::default() };
+    let mut tools = row![].spacing(4);
     if over {
-        line = actions.into_iter().fold(line, |line, (shape, title, m)| line.push(tip(icon_button(shape, 26.0, 12.0, p.text_muted, false, Some(m), p), title, tooltip::Position::Top, p)));
+        tools = actions.into_iter().fold(tools, |line, (shape, title, m)| line.push(container(tip(icon_button(shape, 24.0, 12.0, p.text_muted, false, Some(m), p), title, tooltip::Position::Bottom, p)).style(ground)));
     }
-    let body = button(container(line).center_y(Length::Fill)).width(Length::Fill).height(40).padding([0, 6]).style(face(p, None, p.text, Color::TRANSPARENT, 4.0)).on_press(press);
+    if starred || over {
+        let (shape, ink) = if starred { (&glyphs::STAR_FILLED, p.warning) } else { (&glyphs::STAR, p.text_muted) };
+        tools = tools.push(container(icon_button(shape, 24.0, 12.0, ink, false, Some(star), p)).style(ground));
+    }
+    let mut top = iced::widget::stack![container(picture).padding(4), container(tools).align_right(Length::Fill).padding(8)].height(CARD_PICTURE);
+    if let Some(tag) = tag {
+        top = top.push(container(container(caption(tag, 9.0, bold(), p.accent, 0.54)).padding([3, 6]).style(ground)).padding(8));
+    }
+    // Room for a name of two lines.
+    let foot = container(text(name).size(12).line_height(1.25).font(semibold()).color(p.bright)).center_y(CARD_NAME).width(Length::Fill).padding([0, 10]).clip(true);
+    let edge = if over { p.strong } else { p.border };
+    let body = button(column![top, foot]).width(Length::Fill).height(CARD_PICTURE + CARD_NAME + 2.0).padding(1).style(face(p, None, p.text, edge, 8.0)).on_press(press);
     mouse_area(body).on_enter(hover(true)).on_exit(hover(false)).into()
+}
+
+const CARD_PICTURE: f32 = 110.0;
+const CARD_NAME: f32 = 38.0;
+
+/// The cards of the Indicators dialog, three in a row, clear of the scroll bar.
+pub fn cards<'a, M: 'a>(all: impl IntoIterator<Item = Element<'a, M>>) -> Element<'a, M> {
+    let grid = iced::widget::grid(all).columns(3).spacing(8).height(Length::Shrink);
+    container(grid).padding(Padding { top: 6.0, right: 10.0, bottom: 8.0, left: 0.0 }).into()
 }
 
 /// The close cross of dialogs, panels and toasts.
@@ -137,6 +157,25 @@ pub fn outline_button<'a, M: Clone + 'a>(label: impl text::IntoFragment<'a>, mes
         .into()
 }
 
+/// Halo's chosen choice, `height` tall: a light upper edge in dark, a white card in light.
+pub fn raised(p: ChartPalette, height: f32) -> impl Fn(&Theme, button::Status) -> button::Style {
+    let dark = zentra_chart::ink_on(p.bg) == Color::WHITE;
+    let fill = with_alpha(p.bright, 0.12);
+    // A border has one colour all round, so the edge is the first pixel of the fill.
+    let edge = with_alpha(p.bright, 0.26);
+    let lit = iced::gradient::Linear::new(iced::Radians(std::f32::consts::PI))
+        .add_stop(0.0, edge)
+        .add_stop(1.0 / height, edge)
+        .add_stop(1.0 / height + 0.001, fill)
+        .add_stop(1.0, fill);
+    move |_, _| button::Style {
+        background: Some(if dark { lit.into() } else { Color::WHITE.into() }),
+        text_color: p.bright,
+        border: border(if dark { Color::TRANSPARENT } else { p.border }, if dark { 0.0 } else { 1.0 }, 4.0),
+        ..button::Style::default()
+    }
+}
+
 /// A row of choices, the chosen one raised.
 pub fn segmented<'a, M: Clone + 'a, T: PartialEq + Copy>(options: &[(T, &'a str)], chosen: T, on: impl Fn(T) -> M, p: ChartPalette) -> Element<'a, M> {
     let cells = options.iter().fold(row![].spacing(2), |line, &(value, label)| {
@@ -145,13 +184,16 @@ pub fn segmented<'a, M: Clone + 'a, T: PartialEq + Copy>(options: &[(T, &'a str)
             button(container(text(label).size(12).line_height(1.4).font(medium())).center_y(Length::Fill))
                 .height(24)
                 .padding([0, 8])
-                .style(face(p, active.then(|| with_alpha(p.bright, 0.12)), if active { p.bright } else { p.text_muted }, Color::TRANSPARENT, 5.0))
+                .style(move |t, s| match p.halo {
+                    true if active => raised(p, 24.0)(t, s),
+                    halo => face(p, active.then(|| with_alpha(p.bright, 0.12)), if active { p.bright } else { p.text_muted }, Color::TRANSPARENT, if halo { 4.0 } else { 5.0 })(t, s),
+                })
                 .on_press(on(value)),
         )
     });
     container(cells)
         .padding(2)
-        .style(move |_| container::Style { background: Some(with_alpha(p.bright, 0.06).into()), border: border(Color::TRANSPARENT, 0.0, 7.0), ..Default::default() })
+        .style(move |_| container::Style { background: Some(with_alpha(p.bright, 0.06).into()), border: border(Color::TRANSPARENT, 0.0, if p.halo { 6.0 } else { 7.0 }), ..Default::default() })
         .into()
 }
 
@@ -318,7 +360,7 @@ pub fn slider_bar<'a, M: Clone + 'a>(range: std::ops::RangeInclusive<f32>, value
             rail: slider::Rail { backgrounds: (p.selected.into(), p.border.into()), width: 4.0, border: border(Color::TRANSPARENT, 0.0, 2.0) },
             handle: slider::Handle {
                 shape: slider::HandleShape::Circle { radius: 7.0 },
-                background: p.selected.into(),
+                background: p.knob().into(),
                 border_width: 2.0,
                 border_color: p.bg,
             },

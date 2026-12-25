@@ -7,6 +7,8 @@
 mod demo_data;
 #[path = "../src/icons.rs"]
 mod icons;
+#[path = "../src/feed.rs"]
+mod feed;
 #[path = "../src/mt5_sub.rs"]
 mod mt5_sub;
 #[path = "../src/state.rs"]
@@ -88,14 +90,14 @@ fn older_bars_leave_a_zoomed_out_chart_where_it_is() {
     let mut app = with("smt-divergence", "15");
     let all = app.engine.series.bars().to_vec();
     let (symbol, tf) = (app.engine.symbol.ticker.clone(), app.engine.timeframe.clone());
-    let before = |ms: i64| zentra_backend::mt5_client::Mt5Bar { time_ms: all[0].time_ms - ms * 900_000, open: 1.0, high: 1.2, low: 0.9, close: 1.1, volume: 1.0 };
+    let before = |ms: i64| zentra_backend::mt5_client::FeedBar { time_ms: all[0].time_ms - ms * 900_000, open: 1.0, high: 1.2, low: 0.9, close: 1.1, volume: 1.0 };
     let zoom = |app: &mut App| {
         app.engine.time_scale.bar_spacing = 2.0;
         app.engine.time_scale.right_offset = 1.0;
         (app.engine.time_scale.bar_spacing, app.engine.time_scale.right_offset)
     };
     let view = zoom(&mut app);
-    let _ = app.update(Message::Mt5(mt5_sub::Mt5Event::OlderBars { symbol, tf, bars: (1..400).rev().map(before).collect() }));
+    let _ = app.update(Message::Feed(feed::FeedEvent::OlderBars { symbol, tf, bars: (1..400).rev().map(before).collect() }));
     assert_eq!(app.engine.series.bars().len(), all.len() + 399, "the page was taken");
     assert_eq!((app.engine.time_scale.bar_spacing, app.engine.time_scale.right_offset), view);
 }
@@ -117,11 +119,11 @@ fn no_indicator_moves_the_chart_when_the_timeframe_changes() {
 
 #[test]
 fn a_new_connection_keeps_the_view_and_another_timeframe_keeps_the_zoom() {
-    use mt5_sub::Mt5Event;
+    use feed::FeedEvent;
     let mut app = App::new_for_test();
-    let bar = |i: i64| zentra_backend::mt5_client::Mt5Bar { time_ms: i * 900_000, open: 1.0, high: 1.2, low: 0.9, close: 1.1, volume: 1.0 };
+    let bar = |i: i64| zentra_backend::mt5_client::FeedBar { time_ms: i * 900_000, open: 1.0, high: 1.2, low: 0.9, close: 1.1, volume: 1.0 };
     let load = |app: &mut App, tf: &str, from: i64| {
-        let _ = app.update(Message::Mt5(Mt5Event::Bars { symbol: app.engine.symbol.ticker.clone(), tf: tf.into(), bars: (from..1000).map(bar).collect() }));
+        let _ = app.update(Message::Feed(FeedEvent::Bars { symbol: app.engine.symbol.ticker.clone(), tf: tf.into(), bars: (from..1000).map(bar).collect() }));
     };
     let tf = app.engine.timeframe.clone();
     load(&mut app, &tf, 0);
@@ -146,24 +148,24 @@ fn a_new_connection_keeps_the_view_and_another_timeframe_keeps_the_zoom() {
 
 #[test]
 fn smt_waits_for_the_account_s_symbols() {
-    use mt5_sub::{Mt5Command, Mt5Event};
+    use feed::{FeedCommand, FeedEvent};
     let mut app = App::new_for_test();
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
-    let _ = app.update(Message::Mt5(Mt5Event::Connected(tx)));
-    let _ = app.update(Message::Mt5(Mt5Event::Status(zentra_backend::mt5_client::Mt5Status { terminal_connected: true, hello: None, ops: Vec::new() })));
+    let _ = app.update(Message::Feed(FeedEvent::Connected(tx)));
+    let _ = app.update(Message::Feed(FeedEvent::Status(zentra_backend::mt5_client::Mt5Status { terminal_connected: true, hello: None, ops: Vec::new() })));
     let _ = app.update(Message::SelectSymbol("NAS100".into()));
     let _ = app.update(Message::AddIndicator("smt-divergence".into()));
-    let info = |name: &str| serde_json::from_value::<zentra_backend::mt5_client::Mt5SymbolInfo>(serde_json::json!({ "name": name, "digits": 2, "point": 0.01 })).unwrap();
+    let info = |name: &str| serde_json::from_value::<zentra_backend::mt5_client::FeedSymbol>(serde_json::json!({ "name": name, "digits": 2, "point": 0.01 })).unwrap();
     let (tf, start) = (app.engine.timeframe.clone(), 1_700_000_000_000i64);
-    let bar = |i: i64| zentra_backend::mt5_client::Mt5Bar { time_ms: start + i * 3_600_000, open: 1.0, high: 1.2, low: 0.9, close: 1.1, volume: 1.0 };
-    let _ = app.update(Message::Mt5(Mt5Event::SymbolInfo(info("NAS100"))));
-    let _ = app.update(Message::Mt5(Mt5Event::Bars { symbol: "NAS100".into(), tf, bars: (0..300).map(bar).collect() }));
+    let bar = |i: i64| zentra_backend::mt5_client::FeedBar { time_ms: start + i * 3_600_000, open: 1.0, high: 1.2, low: 0.9, close: 1.1, volume: 1.0 };
+    let _ = app.update(Message::Feed(FeedEvent::SymbolInfo(info("NAS100"))));
+    let _ = app.update(Message::Feed(FeedEvent::Bars { symbol: "NAS100".into(), tf, bars: (0..300).map(bar).collect() }));
     let mut asked = || std::iter::from_fn(|| rx.try_recv().ok()).find_map(|c| match c {
-        Mt5Command::Fetch { key, instance, id, requests } => Some((key, instance, id, requests)),
+        FeedCommand::Fetch { key, instance, id, requests } => Some((key, instance, id, requests)),
         _ => None,
     });
     assert!(asked().is_none(), "the symbols are not known yet");
-    let _ = app.update(Message::Mt5(Mt5Event::Symbols(vec![info("NAS100"), info("SP500")])));
+    let _ = app.update(Message::Feed(FeedEvent::Symbols(vec![info("NAS100"), info("SP500")])));
     assert_eq!(asked().expect("the comparison is asked for").3[0].symbol, "SP500");
 }
 

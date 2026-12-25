@@ -25,7 +25,7 @@ use zentra_journal::time::Zone;
 use zentra_trading::paper::PaperSpec;
 
 use super::backtest_settings::Settings;
-use crate::mt5_sub::Mt5Command;
+use crate::feed::FeedCommand;
 
 const CURVE_POINTS: usize = 1500;
 /// Bar sets kept between runs.
@@ -51,7 +51,7 @@ pub enum Data {
     Reference,
     /// Made-up bars ending at the range's end.
     Demo,
-    Terminal { commands: tokio::sync::mpsc::UnboundedSender<Mt5Command>, replies: Receiver<BarsReply> },
+    Terminal { commands: tokio::sync::mpsc::UnboundedSender<FeedCommand>, replies: Receiver<BarsReply> },
 }
 
 pub struct Script {
@@ -487,7 +487,7 @@ fn fetch(data: &Data, symbol: &str, tf: &str, from: i64, to: i64, cancel: &Atomi
         Data::Terminal { commands, replies } => {
             static NUMBER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
             let number = NUMBER.fetch_add(1, Ordering::Relaxed);
-            let command = Mt5Command::BacktestBars { number, symbol: symbol.into(), tf: tf.into(), from_ms: from, to_ms: to };
+            let command = FeedCommand::BacktestBars { number, symbol: symbol.into(), tf: tf.into(), from_ms: from, to_ms: to };
             commands.send(command).map_err(|_| NOT_CONNECTED)?;
             let asked = Instant::now();
             loop {

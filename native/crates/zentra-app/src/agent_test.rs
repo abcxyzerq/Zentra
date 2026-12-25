@@ -5,9 +5,9 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
-use zentra_backend::mt5_client::Mt5Bar;
+use zentra_backend::mt5_client::FeedBar;
 
-use crate::mt5_sub::{Mt5Command, Mt5Event};
+use crate::feed::{FeedCommand, FeedEvent};
 use crate::state::agent_app::{AgentMsg, Request, crop, tools, work};
 use crate::state::{App, Message, RightPanel};
 
@@ -22,36 +22,36 @@ const INDICATOR: &str = "plot(ta.ema(close, input('len', 9, { min: 1 })), 'EMA')
 struct Agent {
     app: App,
     next: u64,
-    commands: Option<mpsc::UnboundedReceiver<Mt5Command>>,
+    commands: Option<mpsc::UnboundedReceiver<FeedCommand>>,
     /// Every command the app sent, by name.
     sent: Vec<&'static str>,
 }
 
-fn name_of(c: &Mt5Command) -> &'static str {
+fn name_of(c: &FeedCommand) -> &'static str {
     match c {
-        Mt5Command::LoadBars { .. } => "LoadBars",
-        Mt5Command::LoadOlderBars { .. } => "LoadOlderBars",
-        Mt5Command::ListSymbols { .. } => "ListSymbols",
-        Mt5Command::LoadInfo { .. } => "LoadInfo",
-        Mt5Command::Subscribe { .. } => "Subscribe",
-        Mt5Command::Unsubscribe { .. } => "Unsubscribe",
-        Mt5Command::Watch(_) => "Watch",
-        Mt5Command::Trade(_) => "Trade",
-        Mt5Command::Snapshot(_) => "Snapshot",
-        Mt5Command::Deals { .. } => "Deals",
-        Mt5Command::JournalDeals { .. } => "JournalDeals",
-        Mt5Command::BacktestBars { .. } => "BacktestBars",
-        Mt5Command::Fetch { .. } => "Fetch",
+        FeedCommand::LoadBars { .. } => "LoadBars",
+        FeedCommand::LoadOlderBars { .. } => "LoadOlderBars",
+        FeedCommand::ListSymbols { .. } => "ListSymbols",
+        FeedCommand::LoadInfo { .. } => "LoadInfo",
+        FeedCommand::Subscribe { .. } => "Subscribe",
+        FeedCommand::Unsubscribe { .. } => "Unsubscribe",
+        FeedCommand::Watch(_) => "Watch",
+        FeedCommand::Trade(_) => "Trade",
+        FeedCommand::Snapshot(_) => "Snapshot",
+        FeedCommand::Deals { .. } => "Deals",
+        FeedCommand::JournalDeals { .. } => "JournalDeals",
+        FeedCommand::BacktestBars { .. } => "BacktestBars",
+        FeedCommand::Fetch { .. } => "Fetch",
     }
 }
 
 /// Hour bars ending now, as a terminal would answer.
-fn bars(to_ms: i64, count: i64) -> Vec<Mt5Bar> {
+fn bars(to_ms: i64, count: i64) -> Vec<FeedBar> {
     (0..count)
         .map(|i| {
             let time_ms = to_ms - to_ms % 3_600_000 - (count - 1 - i) * 3_600_000;
             let price = 1.1 + ((time_ms / 3_600_000) as f64 / 6.0).sin() * 0.01;
-            Mt5Bar { time_ms, open: price, high: price + 0.002, low: price - 0.002, close: price, volume: 1.0 }
+            FeedBar { time_ms, open: price, high: price + 0.002, low: price - 0.002, close: price, volume: 1.0 }
         })
         .collect()
 }
@@ -66,8 +66,8 @@ impl Agent {
     fn connected() -> Self {
         let mut a = Self::new();
         let (tx, rx) = mpsc::unbounded_channel();
-        a.app.mt5_tx = Some(tx);
-        a.app.mt5_connected = true;
+        a.app.feed_tx = Some(tx);
+        a.app.feed_connected = true;
         a.commands = Some(rx);
         a
     }
@@ -80,19 +80,19 @@ impl Agent {
             self.sent.push(name_of(&command));
             let now = self.app.trading.now();
             match command {
-                Mt5Command::Fetch { key, instance, id, requests } => {
+                FeedCommand::Fetch { key, instance, id, requests } => {
                     let pages = requests.iter().map(|r| bars(r.to.unwrap_or(now), r.limit as i64)).collect();
-                    events.push(Mt5Event::Fetched { key, instance, id, bars: pages });
+                    events.push(FeedEvent::Fetched { key, instance, id, bars: pages });
                 }
-                Mt5Command::BacktestBars { number, from_ms, to_ms, .. } => {
+                FeedCommand::BacktestBars { number, from_ms, to_ms, .. } => {
                     let count = ((to_ms - from_ms) / 3_600_000).clamp(1, 3000);
-                    events.push(Mt5Event::BacktestBars { number, reply: Ok((bars(to_ms, count), None)) });
+                    events.push(FeedEvent::BacktestBars { number, reply: Ok((bars(to_ms, count), None)) });
                 }
                 _ => {}
             }
         }
         for e in events {
-            let _ = self.app.update(Message::Mt5(e));
+            let _ = self.app.update(Message::Feed(e));
         }
     }
 

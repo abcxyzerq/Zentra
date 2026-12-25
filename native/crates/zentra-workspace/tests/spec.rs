@@ -315,3 +315,31 @@ fn wheel_holds_opens_and_picks() {
     w.interrupt();
     assert!(!w.due(1000));
 }
+
+#[test]
+fn take_look_copies_the_look_and_nothing_else() {
+    let saved = |symbol: &str, theme: &str, extra: Value| {
+        let tab = |id: &str| json!({"id": id, "state": {"theme": theme, "timezone": "Asia/Tokyo", "charts": [{"id": "c1", "symbol": symbol, "timeframe": "5"}]}});
+        let mut doc = json!({"windows": [{"id": "main", "active": "a", "tabs": [tab("a"), tab("b")]}]});
+        doc.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        App::load(Some(&doc.to_string()), &[]).app
+    };
+    let mut from = saved("EURUSD", "quiet-light", json!({"shortcuts": {"x": ["ctrl+y"]}}));
+    let tab = from.windows[0].active_tab().id.clone();
+    from.tab_mut(&tab).unwrap().workspace.all_charts_mut().iter_mut().for_each(|c| {
+        c.rest.insert("priceStyle".into(), json!("bar"));
+    });
+    from.share_settings(&tab);
+    let mut to = saved("BTCUSDT", "quiet-dark", json!({"language": "vi", "favoriteSymbols": ["ETHUSDT"]}));
+    let markets = |a: &App| a.windows[0].tabs.iter().map(|t| (t.id.clone(), t.workspace.active().symbol.clone(), t.workspace.active().timeframe.clone())).collect::<Vec<_>>();
+    let before = markets(&to);
+    to.take_look(&from);
+    for t in to.windows[0].tabs.iter() {
+        assert_eq!((&t.workspace.rest["theme"], &t.workspace.active().rest["priceStyle"]), (&json!("quiet-light"), &json!("bar")));
+        assert_eq!(t.workspace.rest["timezone"], json!("Asia/Tokyo"));
+    }
+    assert_eq!(markets(&to), before);
+    assert_eq!(to.rest.get("shortcuts"), from.rest.get("shortcuts"));
+    assert!(to.rest.get("language").is_none(), "English is the absence of a language");
+    assert_eq!(to.rest["favoriteSymbols"], json!(["ETHUSDT"]));
+}

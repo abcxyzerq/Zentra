@@ -345,9 +345,9 @@ fn backtest_this_link_queues_its_script_market_and_inputs() {
 }
 
 /// The number of the history request the canvas sent.
-fn asked(wire: &mut UnboundedReceiver<crate::mt5_sub::Mt5Command>) -> u64 {
+fn asked(wire: &mut UnboundedReceiver<crate::feed::FeedCommand>) -> u64 {
     std::iter::from_fn(|| wire.try_recv().ok())
-        .find_map(|c| if let crate::mt5_sub::Mt5Command::Fetch { id, .. } = c { Some(id) } else { None })
+        .find_map(|c| if let crate::feed::FeedCommand::Fetch { id, .. } = c { Some(id) } else { None })
         .expect("history asked")
 }
 
@@ -356,7 +356,7 @@ fn a_canvas_chart_takes_only_real_live_bars_of_its_market_and_draws_none_when_of
     let mut app = App::new_for_test();
     add_link(&mut app, LONG);
     let (tx, mut wire) = unbounded_channel();
-    app.mt5_tx = Some(tx);
+    app.feed_tx = Some(tx);
     app.right_panel = RightPanel::Strategies;
     app.demo = false;
     app.offline = false;
@@ -412,4 +412,74 @@ fn a_canvas_charts_settings_are_its_own_and_cancel_takes_them_back() {
     assert_eq!(app.chart_config(), main, "the tab's chart is untouched");
     app.update_dialog(DialogMsg::Cancel);
     assert!(app.strategies.canvas.charts[0].look.is_none());
+}
+
+#[test]
+fn a_platform_without_trading_sends_no_target() {
+    use zentra_workspace::platform::Platform;
+    let mut r = rig(LONG);
+    r.app.platform = Platform::Crypto;
+    assert!(r.close_bar(5).is_empty());
+    assert!(r.app.strategies.sending.is_empty(), "nothing is left waiting for an answer");
+}
+
+mod switching {
+    use super::*;
+    use crate::state::Message;
+    use crate::state::platform_app::PlatformMsg;
+    use zentra_workspace::platform::Platform;
+
+    thread_local!(static STARTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+
+    fn live() -> Rig {
+        let mut r = rig(LONG);
+        let dir = std::env::temp_dir().join(format!("zentra-switch-{}", crate::state::script_store::new_id()));
+        r.app.data_dir = Some(dir);
+        r.app.relaunch = || {
+            STARTED.set(true);
+            Ok(())
+        };
+        r
+    }
+
+    fn say(r: &mut Rig, m: PlatformMsg) {
+        let _ = r.app.update(Message::Platform(m));
+    }
+
+    #[test]
+    fn a_live_strategy_is_asked_about() {
+        let mut r = live();
+        say(&mut r, PlatformMsg::Ask(Platform::Crypto));
+        assert_eq!((r.app.platform_ask, STARTED.get()), (Some((Platform::Crypto, 1)), false));
+        say(&mut r, PlatformMsg::Cancel);
+        assert!(r.app.platform_ask.is_none() && r.app.strategies.running(&r.link).is_some());
+        say(&mut r, PlatformMsg::Confirm);
+        assert!(!STARTED.get(), "the question is gone");
+        say(&mut r, PlatformMsg::Ask(Platform::Crypto));
+        let window = *r.app.windows.values().next().expect("a window");
+        let _ = r.app.update(Message::KeyPress { window, chord: None, key: Some(zentra_drawings::Key::Escape) });
+        assert!(r.app.platform_ask.is_none(), "Escape is a no");
+        assert_eq!(r.close_bar(5).len(), 1, "it still trades");
+    }
+
+    #[test]
+    fn a_confirmed_switch_starts() {
+        let mut r = live();
+        say(&mut r, PlatformMsg::Ask(Platform::Crypto));
+        say(&mut r, PlatformMsg::Confirm);
+        assert!(STARTED.get() && r.app.switching && r.app.platform_ask.is_none());
+        assert!(r.close_bar(5).is_empty());
+    }
+
+    #[test]
+    fn a_target_without_an_answer_blocks_the_switch() {
+        let mut r = live();
+        say(&mut r, PlatformMsg::Ask(Platform::Crypto));
+        assert_eq!(r.close_bar(5).len(), 1, "sent while the question is open");
+        say(&mut r, PlatformMsg::Confirm);
+        assert!(!STARTED.get() && !r.app.switching);
+        assert_eq!(r.app.last_error.as_deref(), Some("Wait for the order to finish."));
+        say(&mut r, PlatformMsg::Ask(Platform::Crypto));
+        assert!(!STARTED.get() && r.app.platform_ask.is_none());
+    }
 }

@@ -144,7 +144,7 @@ impl canvas::Program<Message> for Ring<'_> {
                 Some((first, rest)) if item.label.len() > 11 => format!("{first}\n{rest}"),
                 _ => item.label.clone(),
             };
-            frame.fill_text(label(name, at, if hot { Color::WHITE } else { p.text }, 11.0));
+            frame.fill_text(label(name, at, if hot { if p.halo { p.on_fill } else { Color::WHITE } } else { p.text }, 11.0));
         }
         frame.fill(&Path::circle(center, R_CENTER), Color { a: 0.97, ..p.surface });
         let (mode, other) = match o.mode {

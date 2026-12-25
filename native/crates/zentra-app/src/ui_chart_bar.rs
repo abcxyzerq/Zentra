@@ -103,14 +103,18 @@ pub fn chart_bar<'a>(app: &'a App, cell: &'a Cell, key: ChartKey, replaying: boo
         chips.push(open(glyph(&glyphs::CHEVRON, 14.0, p.text_muted), 18.0)).into()
     };
     let (indicators, replay) = (msg("toolbar.indicators", "Indicators"), msg("toolbar.replay", "Replay"));
+    let play: Element<'a, Message> = if app.platform.trades() {
+        row![separator(p), item(labelled(&glyphs::REPLAY, replay), labelled_width(cell, replay), Message::Replay(ReplayMsg::Command(ReplayCommand::Toggle)), replaying, p)].align_y(Alignment::Center).into()
+    } else {
+        Space::new().into()
+    };
     let bar = row![
         symbol,
         separator(p),
         timeframe,
         separator(p),
         item(labelled(&glyphs::INDICATORS, indicators), labelled_width(cell, indicators), Message::Typing(TypingMsg::Toggle(Picker::Indicators)), app.typing.picker == Some(Picker::Indicators), p),
-        separator(p),
-        item(labelled(&glyphs::REPLAY, replay), labelled_width(cell, replay), Message::Replay(ReplayMsg::Command(ReplayCommand::Toggle)), replaying, p),
+        play,
         Space::new().width(2),
         item(glyph(&glyphs::DOTS, 16.0, p.text_muted), 32.0, Message::OpenMenu(Menu::More), app.menu == Some(Menu::More), p),
     ]

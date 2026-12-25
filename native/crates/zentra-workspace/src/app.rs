@@ -122,7 +122,14 @@ pub struct Loaded {
 
 impl Default for App {
     fn default() -> Self {
-        let tab = Tab::chart("main", Workspace::new("EURUSD", "60"));
+        Self::on("EURUSD")
+    }
+}
+
+impl App {
+    /// One tab with one chart of `symbol`.
+    fn on(symbol: &str) -> Self {
+        let tab = Tab::chart("main", Workspace::new(symbol, "60"));
         let window = Window { id: "main".into(), tabs: Tabs(vec![tab]), active: 0, rest: Map::new() };
         Self { windows: vec![window], closed: Vec::new(), shared: None, next_id: 1, rest: Map::new() }
     }
@@ -434,6 +441,22 @@ impl App {
         changed
     }
 
+    /// Takes over how `from` looks and is used: theme, time zone, chart style, language and
+    /// shortcuts. Markets, tabs and drawings stay.
+    pub fn take_look(&mut self, from: &App) {
+        let look = from.shared.clone().unwrap_or_else(|| SharedSettings::take(&from.windows[0].active_tab().workspace));
+        for t in self.windows.iter_mut().flat_map(|w| w.tabs.0.iter_mut()) {
+            look.apply(&mut t.workspace);
+        }
+        self.shared = Some(look);
+        for key in ["language", "shortcuts"] {
+            match from.rest.get(key) {
+                Some(v) => self.rest.insert(key.into(), v.clone()),
+                None => self.rest.remove(key),
+            };
+        }
+    }
+
     /// Puts the shared settings on a tab, e.g. on charts a larger layout brought back.
     pub fn apply_shared(&mut self, id: &str) -> bool {
         let Some(shared) = self.shared.clone() else { return false };
@@ -441,7 +464,12 @@ impl App {
     }
 
     pub fn load(raw: Option<&str>, tools: &[&str]) -> Loaded {
-        let Some(raw) = raw else { return Loaded { app: Self::default(), damaged: false } };
+        Self::load_for(raw, tools, "EURUSD")
+    }
+
+    /// Opens on `symbol` when nothing usable is saved.
+    pub fn load_for(raw: Option<&str>, tools: &[&str], symbol: &str) -> Loaded {
+        let Some(raw) = raw else { return Loaded { app: Self::on(symbol), damaged: false } };
         let v: Value = serde_json::from_str(raw).unwrap_or(Value::Null);
         let mut rest = object(Some(&v));
         let mut damaged = false;
@@ -470,7 +498,7 @@ impl App {
             app.windows.push(Window { id, tabs: Tabs(tabs), active, rest: wr });
         }
         if app.windows.is_empty() {
-            return Loaded { app: Self::default(), damaged: true };
+            return Loaded { app: Self::on(symbol), damaged: true };
         }
         rest.remove("version");
         app.rest = rest;

@@ -8,6 +8,8 @@ mod drawing_view;
 mod fonts;
 mod icons;
 #[cfg(test)]
+mod platform_test;
+#[cfg(test)]
 mod agent_test;
 #[cfg(test)]
 mod journal_test;
@@ -20,9 +22,13 @@ mod pointer_test;
 #[cfg(test)]
 mod extras_test;
 #[cfg(test)]
+mod indicator_pictures_test;
+#[cfg(test)]
 mod replay_test;
+mod feed;
 mod mt5_sub;
 mod overlays;
+mod root;
 #[cfg(test)]
 mod script_test;
 mod state;
@@ -30,11 +36,14 @@ mod theme;
 mod ui;
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use serde_json::json;
 use zentra_chart::ChartInteraction;
 use zentra_core::ChartType;
+use zentra_workspace::platform::Platform;
 
+use crate::root::Root;
 use crate::state::{i18n, instance};
 use crate::state::{App, ChartTypeOption, LaunchOptions, Message};
 
@@ -79,6 +88,13 @@ fn parse_launch_options(args: impl IntoIterator<Item = String>) -> Result<Launch
             "--demo-old" => (opts.demo_old, opts.demo_reference, demo) = (Some(PathBuf::from(value()?)), true, true),
             "--demo-bench" => (opts.demo_bench, opts.demo_reference, demo) = (true, true, true),
             "--demo-at" => (opts.demo_at, demo) = (Some(value()?), true),
+            "--after-switch" => opts.after_switch = true,
+            "--platform" => {
+                let id = value()?;
+                opts.platform = Some(Platform::from_id(&id).filter(|p| p.available()).ok_or_else(|| {
+                    format!("{} {id}", i18n::msg("cli.platform", "Unknown platform:"))
+                })?);
+            }
             "--open" => opts.open = Some(value()?),
             "--crosshair" => opts.crosshair = true,
             "--light" => opts.light = true,
@@ -161,20 +177,21 @@ fn main() -> iced::Result {
     };
     // Only a live run owns data and ports; demo runs and screenshots may run beside it.
     if !opts.demo && opts.screenshot_path.is_none() {
-        match instance::claim(instance::PORT) {
+        let claimed = if opts.after_switch { instance::claim_after(instance::PORT, Duration::from_secs(10)) } else { instance::claim(instance::PORT) };
+        match claimed {
             None => return Ok(()),
             Some(listener) => listener.into_iter().for_each(instance::keep),
         }
     }
     state::cell::CALM.store(!zentra_backend::power::animations_on(), std::sync::atomic::Ordering::Relaxed);
     let _ = iced_winit::ON_POINTER.set(state::window_frame::show_pointer);
-    let mut app = iced::daemon(move || App::new_with_options(opts.clone()), App::update, ui::view);
+    let mut app = iced::daemon(move || Root::boot(opts.clone()), Root::update, Root::view);
     for font in fonts::all() {
         app = app.font(font);
     }
-    app.subscription(App::subscription)
-        .theme(App::theme)
-        .title(App::title)
+    app.subscription(Root::subscription)
+        .theme(Root::theme)
+        .title(Root::title)
         .default_font(zentra_chart::TABULAR)
         .antialiasing(true)
         .run()
@@ -204,7 +221,7 @@ mod tests {
     fn try_again_asks_the_relay_to_look_for_the_ports_once_more() {
         let mut app = App::new_for_test();
         let (retry, mut asked) = tokio::sync::mpsc::channel(1);
-        let _ = app.update(Message::Mt5(mt5_sub::Mt5Event::PortsTaken(retry)));
+        let _ = app.update(Message::Feed(feed::FeedEvent::PortsTaken(retry)));
         assert!(app.ports_retry.is_some() && app.last_error.is_some());
         let _ = app.update(Message::RetryPorts);
         assert!(asked.try_recv().is_ok());
@@ -212,8 +229,14 @@ mod tests {
     }
 
     #[test]
+    fn a_platform_can_be_given_for_one_run() {
+        assert_eq!(parse("--live --platform crypto").unwrap().platform, Some(Platform::Crypto));
+        assert_eq!(parse("--live").unwrap().platform, None);
+    }
+
+    #[test]
     fn a_mistyped_option_ends_the_program() {
-        for bad in ["--liv", "--Live", "live", "--live --demo-trad", "--open", "--screenshot --live", "--chart-type pie"] {
+        for bad in ["--liv", "--Live", "live", "--live --demo-trad", "--open", "--screenshot --live", "--chart-type pie", "--platform stocks", "--live --platform futures"] {
             assert!(parse(bad).is_err(), "{bad}");
         }
     }
