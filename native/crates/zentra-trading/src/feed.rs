@@ -11,6 +11,8 @@ use crate::paper;
 pub const POLL_MS: i64 = 1_000;
 /// A spec no reply has refreshed for this long is too old to size or check an order.
 pub const STALE_MS: i64 = 5 * POLL_MS;
+/// While prices move, they are asked for this often instead.
+pub const TICK_POLL_MS: i64 = 100;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

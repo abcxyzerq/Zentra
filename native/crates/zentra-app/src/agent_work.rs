@@ -19,7 +19,7 @@ use zentra_trading::paper::PaperSpec;
 
 use super::super::backtest_job::{BarsReply, TerminalBars};
 use super::{BARS_NUMBER, Done, Inbox};
-use crate::mt5_sub::Mt5Command;
+use crate::feed::FeedCommand;
 
 const MAX_TRADES: usize = 1000;
 const SWEEP_CURVE_POINTS: usize = 200;
@@ -148,7 +148,7 @@ impl Backtests {
 /// Where a backtest's bars come from.
 pub enum Source {
     Demo,
-    Terminal { commands: tokio::sync::mpsc::UnboundedSender<Mt5Command>, replies: Receiver<BarsReply> },
+    Terminal { commands: tokio::sync::mpsc::UnboundedSender<FeedCommand>, replies: Receiver<BarsReply> },
 }
 
 /// What `axes` of a sweep names, before the script's inputs are known.
@@ -230,7 +230,7 @@ impl Call {
             Source::Terminal { commands, replies } => {
                 *asked += 1;
                 let number = BARS_NUMBER + (id << 20) + *asked;
-                let command = Mt5Command::BacktestBars { number, symbol: symbol.into(), tf: self.timeframe.clone(), from_ms: from, to_ms: to };
+                let command = FeedCommand::BacktestBars { number, symbol: symbol.into(), tf: self.timeframe.clone(), from_ms: from, to_ms: to };
                 commands.send(command).map_err(|_| "MetaTrader 5 is not connected.")?;
                 let since = Instant::now();
                 loop {

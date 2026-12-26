@@ -31,10 +31,24 @@ fn border(color: Color, width: f32, radius: f32) -> Border {
     Border { color, width, radius: radius.into() }
 }
 
+/// What Halo lays over the smoke, under the charts, the toolbar and the panels.
+pub fn veil(p: ChartPalette) -> Color {
+    if zentra_chart::ink_on(p.bg) == Color::WHITE { Color::from_rgba8(3, 3, 4, 0.66) } else { Color::from_rgba8(255, 255, 255, 0.86) }
+}
+
+/// The veil as one sheet; the regions on it paint nothing. Other styles have no sheet,
+/// nor has a picture taken of a chart, which is `plain`.
+pub fn sheet(p: ChartPalette, corners: iced::border::Radius, plain: bool) -> impl Fn(&Theme) -> container::Style {
+    move |_| match p.halo && !plain {
+        true => container::Style { background: Some(veil(p).into()), border: Border { radius: corners, ..Default::default() }, ..Default::default() },
+        false => container::Style::default(),
+    }
+}
+
 /// A region of the frame: header, order bar.
 pub fn chrome(p: ChartPalette) -> impl Fn(&Theme) -> container::Style {
     move |_| container::Style {
-        background: Some(p.surface.into()),
+        background: Some(p.over(p.surface).into()),
         text_color: Some(p.text),
         ..Default::default()
     }

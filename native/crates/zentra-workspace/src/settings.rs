@@ -114,7 +114,7 @@ pub fn chart_schema() -> Vec<Input> {
 pub fn app_schema() -> Vec<Input> {
     let zones: Vec<&str> = crate::time::ZONES.iter().map(|z| z.0).collect();
     vec![
-        Input::new("theme", "Theme", choice(&["quiet-dark", "quiet-light", "pastel", "dark", "light"]), json!("quiet-dark")),
+        Input::new("theme", "Theme", choice(&["quiet-dark", "quiet-light", "halo-dark", "halo-light", "dark", "light", "pastel-dark", "pastel"]), json!("quiet-dark")),
         Input::new("timezone", "Time zone", choice(&zones), json!("Etc/UTC")),
         Input::new("language", "Language", choice(&["en", "vi"]), json!("en")),
         Input::new("favoritesMode", "Show favorites as", choice(&["wheel", "bar"]), json!("wheel")),

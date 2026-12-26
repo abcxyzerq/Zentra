@@ -1,10 +1,10 @@
 //! The four pages of the Settings dialog. Rows are placed by fixed heights, so that they land
 //! where today's app has them.
 
-use iced::widget::{Column, Space, column, container, row, scrollable, text};
+use iced::widget::{Column, Row, Space, column, container, row, scrollable, text};
 use iced::{Alignment, Color, Element, Length, Padding, Pixels};
 use serde_json::{Value, json};
-use zentra_chart::{ChartPalette, parse_hex_color, with_alpha};
+use zentra_chart::{ChartPalette, Style, id_of, parse_hex_color, split, with_alpha};
 use zentra_core::{ChartType, PriceScaleMode};
 use zentra_trading::settings::{CLOSED_TRADE_DAYS, LineValues, SOUNDS};
 use zentra_workspace::shortcuts::COMMANDS;
@@ -17,6 +17,7 @@ use crate::icons::glyphs::{self, glyph};
 use crate::state::cell::{animated, paint_config};
 use crate::state::colour_app::Colours;
 use super::colour_picker::color_picker;
+use super::style_card::style_card;
 use crate::state::dialogs::DialogMsg;
 use crate::state::import_app::ImportMsg;
 use crate::state::prefs::{BARS, DEFAULT_MARGIN, PrefMsg, Prefs, command_label};
@@ -188,8 +189,17 @@ fn appearance<'a>(d: &'a Prefs, app: &'a App, p: ChartPalette) -> Column<'a, Mes
     let kind = app.workspace().active().rest.get("priceStyle").and_then(Value::as_str).unwrap_or("candlestick");
     let types = ChartType::ALL.iter().map(|t| (json!(t.id()), chart_type_label(*t).to_string())).collect();
     let kind = Select { key: "priceStyle", options: types, chosen: json!(kind), width: 124.0 };
+    let (style, light) = split(app.theme_id());
+    let shades = [(false, msg("settings.theme.dark", "Dark")), (true, msg("settings.theme.light", "Light"))];
+    let shade = controls::segmented(&shades, light, |light| set("theme", json!(id_of(style, light))), p);
+    let card = |s: Style| style_card(s, light, s == style, p);
+    let cards = Style::ALL.chunks(2).fold(Column::new().spacing(10), |c, pair| c.push(Row::with_children(pair.iter().map(|s| card(*s))).spacing(10)));
     let mut out = Column::new()
-        .push(heading("settings.chart_type", "Chart type", true, p))
+        .push(heading("settings.theme", "Theme", true, p))
+        .push(named("seg:theme".into(), shade))
+        .push(heading("settings.look", "Style", false, p))
+        .push(cards)
+        .push(heading("settings.chart_type", "Chart type", false, p))
         .push(line(msg("settings.type", "Type"), wide, select(d, kind, choose("priceStyle"), p), 34.0, p))
         .push(heading("settings.candles", "Candles", false, p));
     let parts = [
@@ -215,19 +225,8 @@ fn appearance<'a>(d: &'a Prefs, app: &'a App, p: ChartPalette) -> Column<'a, Mes
         out = out.push(pair.align_y(Alignment::Center).height(26));
     }
     let spacing = number(d, "candleSpacing", int("candleSpacing", 1), "", p);
-    let themes = [
-        ("quiet-dark", msg("settings.theme.dark", "Quiet dark")),
-        ("quiet-light", msg("settings.theme.light", "Quiet light")),
-        ("pastel", msg("settings.theme.pastel", "Pastel")),
-        ("dark", msg("settings.theme.classic_dark", "Dark")),
-        ("light", msg("settings.theme.classic_light", "Light")),
-    ];
-    let themes = themes.into_iter().map(|(id, label)| (json!(id), label.to_string())).collect();
-    let theme = Select { key: "theme", options: themes, chosen: json!(app.theme_id()), width: 124.0 };
     out = out
         .push(line(msg("settings.spacing", "Spacing"), wide, spacing, 34.0, p))
-        .push(heading("settings.theme", "Theme", false, p))
-        .push(line(msg("settings.color_theme", "Color theme"), wide, select(d, theme, choose("theme"), p), 34.0, p))
         .push(heading("settings.background", "Background & text", false, p))
         .push(line(msg("settings.bg", "Background"), wide, swatches.one("background", shown.bg, true), 26.0, p))
         .push(line(msg("settings.text_color", "Text color"), wide, swatches.one("textColor", shown.text_muted, true), 26.0, p))

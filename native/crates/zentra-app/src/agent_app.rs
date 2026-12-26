@@ -18,7 +18,7 @@ use super::backtest_job::BarsReply;
 use super::i18n::msg;
 use super::persist::TextFile;
 use super::{App, ChartKey, Message, RightPanel};
-use crate::mt5_sub::{Mt5Command, Mt5Event};
+use crate::feed::{FeedCommand, FeedEvent};
 
 #[path = "agent_tools.rs"]
 pub mod tools;
@@ -474,13 +474,13 @@ impl App {
     }
 
     /// Bars for `get_bars` or an agent's backtest; `None` passes on every other event.
-    pub(super) fn agent_mt5(&mut self, event: Mt5Event) -> Option<Mt5Event> {
+    pub(super) fn agent_mt5(&mut self, event: FeedEvent) -> Option<FeedEvent> {
         match event {
-            Mt5Event::Fetched { instance, id, mut bars, .. } if instance == FETCH => {
+            FeedEvent::Fetched { instance, id, mut bars, .. } if instance == FETCH => {
                 self.agent_bars(id, bars.pop().unwrap_or_default().into_iter().map(super::to_bar).collect());
                 None
             }
-            Mt5Event::BacktestBars { number, reply } if number >= BARS_NUMBER => {
+            FeedEvent::BacktestBars { number, reply } if number >= BARS_NUMBER => {
                 if let Some(Waiting { kind: Kind::Backtest { replies: Some(tx) }, .. }) = self.agent.waiting.get(&((number - BARS_NUMBER) >> 20)) {
                     let reply = reply.map(|(bars, spec)| super::backtest_job::TerminalBars { bars: bars.into_iter().map(super::to_bar).collect(), spec });
                     let _ = tx.send((number, reply));
@@ -495,7 +495,7 @@ impl App {
     pub(super) fn agent_bars(&mut self, id: u64, page: Vec<Ohlcv>) {
         let Some(Waiting { kind: Kind::Bars(wait), .. }) = self.agent.waiting.get_mut(&id) else { return };
         if let Some(next) = wait.take(page) {
-            let command = Mt5Command::Fetch { key: (String::new(), String::new()), instance: FETCH.into(), id, requests: vec![next] };
+            let command = FeedCommand::Fetch { key: (String::new(), String::new()), instance: FETCH.into(), id, requests: vec![next] };
             self.send(command);
             return;
         }

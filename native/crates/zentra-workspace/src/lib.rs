@@ -6,6 +6,7 @@
 pub mod app;
 pub mod drawings;
 pub mod grid;
+pub mod platform;
 pub mod presets;
 pub mod replay;
 pub mod settings;

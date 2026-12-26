@@ -369,6 +369,12 @@ fn on_terminal_line(state: &Shared, conn: u64, line: &str) -> bool {
             st.last_bar.clear();
             st.broadcast_status();
         }
+        // Positions or orders changed: whoever shows them asks again.
+        Some("trade") => {
+            for client in st.clients.keys() {
+                st.send_client(*client, line.to_owned());
+            }
+        }
         Some(_) => {}
         None => {
             let Some(id) = msg.get("id").and_then(Value::as_u64) else { return true };

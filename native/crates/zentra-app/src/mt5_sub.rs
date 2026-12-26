@@ -7,10 +7,10 @@ use iced::Subscription;
 use iced::stream;
 use tokio::sync::mpsc;
 use zentra_backend::mt5_bridge;
-use zentra_backend::mt5_client::{Mt5Bar, Mt5Client, Mt5LiveEvent, Mt5Status, Mt5SymbolInfo};
+use zentra_backend::mt5_client::{FeedBar, Mt5Client, Mt5LiveEvent, Mt5Status};
 use zentra_backend::token;
 use serde_json::Value;
-use zentra_indicators::Request;
+use crate::feed::{FeedCommand, FeedEvent};
 use zentra_trading::route::{Failure, LiveOrder};
 use zentra_core::{Ohlcv, normalize_timeframe, to_mt5_timeframe};
 
@@ -36,8 +36,8 @@ fn fold_start(time_ms: i64, minutes: i64) -> i64 {
 }
 
 /// `bars`, ascending, as bars of `minutes`.
-pub fn fold(bars: &[Mt5Bar], minutes: i64) -> Vec<Mt5Bar> {
-    let mut out: Vec<Mt5Bar> = Vec::new();
+pub fn fold(bars: &[FeedBar], minutes: i64) -> Vec<FeedBar> {
+    let mut out: Vec<FeedBar> = Vec::new();
     for b in bars {
         let time_ms = fold_start(b.time_ms, minutes);
         match out.last_mut().filter(|last| last.time_ms == time_ms) {
@@ -47,16 +47,16 @@ pub fn fold(bars: &[Mt5Bar], minutes: i64) -> Vec<Mt5Bar> {
                 last.close = b.close;
                 last.volume += b.volume;
             }
-            None => out.push(Mt5Bar { time_ms, ..b.clone() }),
+            None => out.push(FeedBar { time_ms, ..b.clone() }),
         }
     }
     out
 }
 
 /// What the bar forming is folded from, per symbol and length in minutes on a chart.
-type Folds = Arc<Mutex<BTreeMap<(String, i64), BTreeMap<i64, Mt5Bar>>>>;
+type Folds = Arc<Mutex<BTreeMap<(String, i64), BTreeMap<i64, FeedBar>>>>;
 
-fn keep(part: &mut BTreeMap<i64, Mt5Bar>, bar: Mt5Bar, minutes: i64) {
+fn keep(part: &mut BTreeMap<i64, FeedBar>, bar: FeedBar, minutes: i64) {
     let start = fold_start(bar.time_ms, minutes);
     if part.keys().next_back().is_none_or(|&last| fold_start(last, minutes) <= start) {
         part.retain(|&t, _| fold_start(t, minutes) == start);
@@ -65,7 +65,7 @@ fn keep(part: &mut BTreeMap<i64, Mt5Bar>, bar: Mt5Bar, minutes: i64) {
 }
 
 /// History in any timeframe the app offers.
-async fn history(c: &Mt5Client, folds: &Folds, symbol: &str, tf: &str, limit: usize, from: Option<i64>, to: Option<i64>) -> Result<Vec<Mt5Bar>, String> {
+async fn history(c: &Mt5Client, folds: &Folds, symbol: &str, tf: &str, limit: usize, from: Option<i64>, to: Option<i64>) -> Result<Vec<FeedBar>, String> {
     let tf = to_mt5_timeframe(&normalize_timeframe(tf));
     let Some((minutes, part)) = folded(&tf) else {
         return c.get_bars(symbol, &tf, limit, from, to).await;
@@ -94,11 +94,11 @@ async fn history(c: &Mt5Client, folds: &Folds, symbol: &str, tf: &str, limit: us
 
 /// The bars from `from_ms` to `to_ms`, a page at a time going back. A terminal that keeps less
 /// history answers with what it has.
-async fn paged_history(c: &Mt5Client, folds: &Folds, symbol: &str, tf: &str, from_ms: i64, to_ms: i64) -> Result<Vec<Mt5Bar>, String> {
+async fn paged_history(c: &Mt5Client, folds: &Folds, symbol: &str, tf: &str, from_ms: i64, to_ms: i64) -> Result<Vec<FeedBar>, String> {
     const PAGE: usize = 5000;
     // Far past a year of one-minute bars and their warm-up.
     const MOST: usize = 1_000_000;
-    let mut pages: Vec<Vec<Mt5Bar>> = Vec::new();
+    let mut pages: Vec<Vec<FeedBar>> = Vec::new();
     let (mut to, mut count) = (to_ms, 0);
     while count < MOST {
         let page = history(c, folds, symbol, tf, PAGE, None, Some(to / 1000)).await?;
@@ -114,19 +114,20 @@ async fn paged_history(c: &Mt5Client, folds: &Folds, symbol: &str, tf: &str, fro
         }
         to = first - 1000;
     }
-    let mut out: Vec<Mt5Bar> = pages.into_iter().rev().flatten().filter(|b| b.time_ms >= from_ms && b.time_ms <= to_ms).collect();
+    let mut out: Vec<FeedBar> = pages.into_iter().rev().flatten().filter(|b| b.time_ms >= from_ms && b.time_ms <= to_ms).collect();
     out.dedup_by_key(|b| b.time_ms);
     Ok(out)
 }
 
-/// Live bars reach the screen at most this often: at most 30 redraws a second.
-pub const BATCH: Duration = Duration::from_millis(40);
+/// Live bars reach the app at most this often: 30 redraws a second. The first bar after
+/// a pause does not wait.
+pub const BATCH: Duration = Duration::from_millis(33);
 
 /// Holds live bars between redraws. A bar held again replaces the earlier state; bars of
 /// markets no chart on screen shows wait until one does.
 #[derive(Default)]
 pub struct Coalescer {
-    held: BTreeMap<(String, String, i64), Mt5Bar>,
+    held: BTreeMap<(String, String, i64), FeedBar>,
     /// `None` until the app says what is on screen.
     watched: Option<BTreeSet<(String, String)>>,
 }
@@ -137,7 +138,7 @@ fn market(symbol: &str, tf: &str) -> (String, String) {
 }
 
 impl Coalescer {
-    pub fn push(&mut self, symbol: &str, tf: &str, bar: Mt5Bar) {
+    pub fn push(&mut self, symbol: &str, tf: &str, bar: FeedBar) {
         let (symbol, tf) = market(symbol, tf);
         self.held.insert((symbol, tf, bar.time_ms), bar);
         // shortcut: a hidden market keeps only its newest bars; older ones come with the next load.
@@ -151,7 +152,7 @@ impl Coalescer {
     }
 
     /// The bars due now, oldest first per market. Empty means no message and no frame.
-    pub fn take(&mut self) -> Vec<(String, String, Mt5Bar)> {
+    pub fn take(&mut self) -> Vec<(String, String, FeedBar)> {
         let due: Vec<(String, String, i64)> = self
             .held
             .keys()
@@ -189,7 +190,7 @@ fn account_of(hello: Option<&Value>) -> Option<String> {
 }
 
 /// The second relay's client, reconnecting on its own.
-async fn algo_worker(ws_url: String, mut output: iced::futures::channel::mpsc::Sender<Mt5Event>) {
+async fn algo_worker(ws_url: String, mut output: iced::futures::channel::mpsc::Sender<FeedEvent>) {
     let mut backoff_ms: u64 = 200;
     loop {
         tokio::time::sleep(Duration::from_millis(backoff_ms)).await;
@@ -200,7 +201,7 @@ async fn algo_worker(ws_url: String, mut output: iced::futures::channel::mpsc::S
         backoff_ms = 200;
         let (tx, mut rx) = mpsc::unbounded_channel::<AlgoCommand>();
         let (done_tx, mut done_rx) = mpsc::unbounded_channel::<AlgoEvent>();
-        if output.send(Mt5Event::Algo(AlgoEvent::Connected(tx))).await.is_err() {
+        if output.send(FeedEvent::Algo(AlgoEvent::Connected(tx))).await.is_err() {
             return;
         }
         let mut newest: BTreeMap<(String, String), i64> = BTreeMap::new();
@@ -218,6 +219,8 @@ async fn algo_worker(ws_url: String, mut output: iced::futures::channel::mpsc::S
                         *last = bar.time_ms;
                         AlgoEvent::Bar { symbol, tf, time: bar.time_ms }
                     }
+                    // ZentraAlgo does not send it.
+                    Some(Mt5LiveEvent::TradeChanged) => continue,
                     Some(Mt5LiveEvent::Disconnected) | None => break,
                 },
                 command = rx.recv() => match command {
@@ -251,87 +254,63 @@ async fn algo_worker(ws_url: String, mut output: iced::futures::channel::mpsc::S
                     None => break,
                 },
             };
-            if output.send(Mt5Event::Algo(event)).await.is_err() {
+            if output.send(FeedEvent::Algo(event)).await.is_err() {
                 return;
             }
         }
         let off = AlgoEvent::Status { terminal: false, account: None };
-        if output.send(Mt5Event::Algo(off)).await.is_err() {
+        if output.send(FeedEvent::Algo(off)).await.is_err() {
             return;
         }
     }
 }
 
-/// Commands sent from the UI thread to the background MT5 worker.
-#[derive(Debug)]
-pub enum Mt5Command {
-    LoadBars { symbol: String, tf: String, limit: usize },
-    LoadOlderBars {
-        symbol: String,
-        tf: String,
-        to_ms: i64,
-        limit: usize,
-    },
-    #[allow(dead_code)]
-    ListSymbols { query: Option<String> },
-    LoadInfo { symbol: String },
-    Subscribe { symbol: String, tf: String },
-    Unsubscribe { symbol: String, tf: String },
-    /// The markets some chart on screen shows: live bars of the others are held back.
-    Watch(BTreeSet<(String, String)>),
-    /// Built by the gate only; sent once.
-    Trade(LiveOrder),
-    /// `snapshot` requests, answered together.
-    Snapshot(Vec<Value>),
-    /// A page of deals, for the day's starting balance or the closed trades.
-    Deals { day: bool, request: Value },
-    /// A page of deals for the Journal.
-    JournalDeals { number: u64, request: Value },
-    /// Every bar of a range for a backtest, loaded in pages, with the symbol's details.
-    BacktestBars { number: u64, symbol: String, tf: String, from_ms: i64, to_ms: i64 },
-    /// The other markets an indicator reads.
-    Fetch { key: (String, String), instance: String, id: u64, requests: Vec<Request> },
-}
-
-/// Events emitted from the background MT5 worker back to the UI thread.
-#[derive(Debug, Clone)]
-pub enum Mt5Event {
-    Connected(mpsc::UnboundedSender<Mt5Command>),
-    /// Another program holds the ports; a message on the sender looks again.
-    PortsTaken(mpsc::Sender<()>),
-    Status(Mt5Status),
-    Symbols(Vec<Mt5SymbolInfo>),
-    SymbolInfo(Mt5SymbolInfo),
-    Bars {
-        symbol: String,
-        tf: String,
-        bars: Vec<Mt5Bar>,
-    },
-    OlderBars {
-        symbol: String,
-        tf: String,
-        bars: Vec<Mt5Bar>,
-    },
-    LiveBar {
-        symbol: String,
-        tf: String,
-        bar: Mt5Bar,
-    },
-    /// Live bars gathered since the last batch, the latest state of each.
-    LiveBars(Vec<(String, String, Mt5Bar)>),
-    Error(String),
-    Traded { id: u64, result: Result<Value, Failure> },
-    Snapshots(Vec<Result<Value, String>>),
-    Deals { day: bool, reply: Result<Value, String> },
-    JournalDeals { number: u64, reply: Result<Value, String> },
-    Fetched { key: (String, String), instance: String, id: u64, bars: Vec<Vec<Mt5Bar>> },
-    BacktestBars { number: u64, reply: Result<(Vec<Mt5Bar>, Option<Value>), String> },
-    Algo(AlgoEvent),
+/// Drains the event channel into the app, live bars in batches. False once the app is gone.
+async fn deliver(
+    events: &mut mpsc::UnboundedReceiver<FeedEvent>,
+    watched: &mut mpsc::UnboundedReceiver<BTreeSet<(String, String)>>,
+    output: &mut iced::futures::channel::mpsc::Sender<FeedEvent>,
+) -> bool {
+    let mut bars = Coalescer::default();
+    let mut next = tokio::time::Instant::now();
+    let mut held = false;
+    loop {
+        let event = tokio::select! {
+            // In this order: bars that came together leave together.
+            biased;
+            event = events.recv() => match event {
+                Some(FeedEvent::LiveBar { symbol, tf, bar }) => {
+                    bars.push(&symbol, &tf, bar);
+                    held = true;
+                    continue;
+                }
+                Some(event) => event,
+                None => return true,
+            },
+            Some(set) = watched.recv() => {
+                bars.watch(set);
+                held = true;
+                continue;
+            }
+            _ = tokio::time::sleep_until(next), if held => {
+                held = false;
+                let due = bars.take();
+                if due.is_empty() {
+                    continue;
+                }
+                next = tokio::time::Instant::now() + BATCH;
+                FeedEvent::LiveBars(due)
+            }
+        };
+        if output.send(event).await.is_err() {
+            return false;
+        }
+    }
 }
 
 /// Background subscription that starts both embedded MT5 relays and connects `Mt5Client`
 /// with a persistent reconnect loop and non-dropping channel sends.
-pub fn mt5_subscription() -> Subscription<Mt5Event> {
+pub fn mt5_subscription() -> Subscription<FeedEvent> {
     Subscription::run(|| {
         stream::channel(64, async move |mut output| {
             let relay_token: Arc<str> = Arc::from(token::random_hex(32));
@@ -345,7 +324,7 @@ pub fn mt5_subscription() -> Subscription<Mt5Event> {
                     Err(err) => {
                         eprintln!("MT5 relay: {err}");
                         let (retry, mut again) = mpsc::channel(1);
-                        if output.send(Mt5Event::PortsTaken(retry)).await.is_err() || again.recv().await.is_none() {
+                        if output.send(FeedEvent::PortsTaken(retry)).await.is_err() || again.recv().await.is_none() {
                             return;
                         }
                     }
@@ -364,12 +343,12 @@ pub fn mt5_subscription() -> Subscription<Mt5Event> {
                 };
                 backoff_ms = 200;
 
-                let (cmd_tx, mut cmd_rx) = mpsc::unbounded_channel::<Mt5Command>();
-                if output.send(Mt5Event::Connected(cmd_tx)).await.is_err() {
+                let (cmd_tx, mut cmd_rx) = mpsc::unbounded_channel::<FeedCommand>();
+                if output.send(FeedEvent::Connected(cmd_tx)).await.is_err() {
                     return;
                 }
 
-                let (ev_tx, mut ev_rx) = mpsc::unbounded_channel::<Mt5Event>();
+                let (ev_tx, mut ev_rx) = mpsc::unbounded_channel::<FeedEvent>();
                 let (watch_tx, mut watch_rx) = mpsc::unbounded_channel();
 
                 let folds: Folds = Arc::default();
@@ -383,13 +362,13 @@ pub fn mt5_subscription() -> Subscription<Mt5Event> {
                         match ev {
                             Mt5LiveEvent::Status(status) => {
                                 let is_online = status.terminal_connected;
-                                let _ = live_ev_tx.send(Mt5Event::Status(status));
+                                let _ = live_ev_tx.send(FeedEvent::Status(status));
                                 if is_online {
                                     let c = live_client.clone();
                                     let t = live_ev_tx.clone();
                                     tokio::spawn(async move {
                                         // Without an answer too: what waits for the list goes on.
-                                        let _ = t.send(Mt5Event::Symbols(c.list_symbols(None).await.unwrap_or_default()));
+                                        let _ = t.send(FeedEvent::Symbols(c.list_symbols(None).await.unwrap_or_default()));
                                     });
                                 }
                             }
@@ -398,14 +377,17 @@ pub fn mt5_subscription() -> Subscription<Mt5Event> {
                                     for ((_, minutes), part) in folds.iter_mut().filter(|((s, m), _)| *s == symbol && folded(&m.to_string()).is_some_and(|f| f.1 == part_minutes)) {
                                         keep(part, bar.clone(), *minutes);
                                         if let Some(bar) = fold(&part.values().cloned().collect::<Vec<_>>(), *minutes).pop() {
-                                            let _ = live_ev_tx.send(Mt5Event::LiveBar { symbol: symbol.clone(), tf: minutes.to_string(), bar });
+                                            let _ = live_ev_tx.send(FeedEvent::LiveBar { symbol: symbol.clone(), tf: minutes.to_string(), bar });
                                         }
                                     }
                                 }
-                                let _ = live_ev_tx.send(Mt5Event::LiveBar { symbol, tf, bar });
+                                let _ = live_ev_tx.send(FeedEvent::LiveBar { symbol, tf, bar });
+                            }
+                            Mt5LiveEvent::TradeChanged => {
+                                let _ = live_ev_tx.send(FeedEvent::TradeChanged);
                             }
                             Mt5LiveEvent::Disconnected => {
-                                let _ = live_ev_tx.send(Mt5Event::Status(Mt5Status {
+                                let _ = live_ev_tx.send(FeedEvent::Status(Mt5Status {
                                     terminal_connected: false,
                                     hello: None,
                                     ops: Vec::new(),
@@ -423,22 +405,22 @@ pub fn mt5_subscription() -> Subscription<Mt5Event> {
                     let mut wanted: BTreeSet<(String, String)> = BTreeSet::new();
                     while let Some(cmd) = cmd_rx.recv().await {
                         match cmd {
-                            Mt5Command::LoadBars { symbol, tf, limit } => {
+                            FeedCommand::LoadBars { symbol, tf, limit } => {
                                 let c = client.clone();
                                 let t = cmd_ev_tx.clone();
                                 let f = folds.clone();
                                 tokio::spawn(async move {
                                     match history(&c, &f, &symbol, &tf, limit, None, None).await {
                                         Ok(bars) => {
-                                            let _ = t.send(Mt5Event::Bars { symbol, tf, bars });
+                                            let _ = t.send(FeedEvent::Bars { symbol, tf, bars });
                                         }
-                                        Err(err) => {
-                                            let _ = t.send(Mt5Event::Error(err));
+                                        Err(error) => {
+                                            let _ = t.send(FeedEvent::BarsFailed { symbol, tf, error });
                                         }
                                     }
                                 });
                             }
-                            Mt5Command::LoadOlderBars {
+                            FeedCommand::LoadOlderBars {
                                 symbol,
                                 tf,
                                 to_ms,
@@ -450,38 +432,38 @@ pub fn mt5_subscription() -> Subscription<Mt5Event> {
                                 tokio::spawn(async move {
                                     match history(&c, &f, &symbol, &tf, limit, None, Some(to_ms / 1000)).await {
                                         Ok(bars) => {
-                                            let _ = t.send(Mt5Event::OlderBars { symbol, tf, bars });
+                                            let _ = t.send(FeedEvent::OlderBars { symbol, tf, bars });
                                         }
                                         Err(err) => {
-                                            let _ = t.send(Mt5Event::Error(err));
+                                            let _ = t.send(FeedEvent::Error(err));
                                         }
                                     }
                                 });
                             }
-                            Mt5Command::ListSymbols { query } => {
+                            FeedCommand::ListSymbols { query } => {
                                 let c = client.clone();
                                 let t = cmd_ev_tx.clone();
                                 tokio::spawn(async move {
                                     match c.list_symbols(query.as_deref()).await {
                                         Ok(symbols) => {
-                                            let _ = t.send(Mt5Event::Symbols(symbols));
+                                            let _ = t.send(FeedEvent::Symbols(symbols));
                                         }
                                         Err(err) => {
-                                            let _ = t.send(Mt5Event::Error(err));
+                                            let _ = t.send(FeedEvent::Error(err));
                                         }
                                     }
                                 });
                             }
-                            Mt5Command::LoadInfo { symbol } => {
+                            FeedCommand::LoadInfo { symbol } => {
                                 let c = client.clone();
                                 let t = cmd_ev_tx.clone();
                                 tokio::spawn(async move {
                                     if let Ok(info) = c.symbol_info(&symbol).await {
-                                        let _ = t.send(Mt5Event::SymbolInfo(info));
+                                        let _ = t.send(FeedEvent::SymbolInfo(info));
                                     }
                                 });
                             }
-                            Mt5Command::Subscribe { symbol, tf } => {
+                            FeedCommand::Subscribe { symbol, tf } => {
                                 let tf = to_mt5_timeframe(&tf);
                                 if let (Some((minutes, _)), Ok(mut folds)) = (folded(&tf), folds.lock()) {
                                     folds.entry((symbol.clone(), minutes)).or_default();
@@ -489,53 +471,51 @@ pub fn mt5_subscription() -> Subscription<Mt5Event> {
                                 let _ = client.subscribe(&symbol, &wire(&tf));
                                 wanted.insert((symbol, tf));
                             }
-                            Mt5Command::Trade(order) => {
+                            FeedCommand::Trade(order) => {
                                 let c = client.clone();
                                 let t = cmd_ev_tx.clone();
                                 tokio::spawn(async move {
                                     let id = order.id();
                                     let result = c.trade(order).await;
-                                    let _ = t.send(Mt5Event::Traded { id, result });
+                                    let _ = t.send(FeedEvent::Traded { id, result });
                                 });
                             }
-                            Mt5Command::Snapshot(requests) => {
+                            FeedCommand::Snapshot(requests) => {
                                 let c = client.clone();
                                 let t = cmd_ev_tx.clone();
                                 tokio::spawn(async move {
-                                    let mut replies = Vec::new();
-                                    for request in requests {
-                                        replies.push(c.read(request).await);
-                                    }
-                                    let _ = t.send(Mt5Event::Snapshots(replies));
+                                    // Together: one by one, each symbol would cost another round trip.
+                                    let replies = futures_util::future::join_all(requests.into_iter().map(|r| c.read(r))).await;
+                                    let _ = t.send(FeedEvent::Snapshots(replies));
                                 });
                             }
-                            Mt5Command::Deals { day, request } => {
-                                let c = client.clone();
-                                let t = cmd_ev_tx.clone();
-                                tokio::spawn(async move {
-                                    let reply = c.read(request).await;
-                                    let _ = t.send(Mt5Event::Deals { day, reply });
-                                });
-                            }
-                            Mt5Command::JournalDeals { number, request } => {
+                            FeedCommand::Deals { day, request } => {
                                 let c = client.clone();
                                 let t = cmd_ev_tx.clone();
                                 tokio::spawn(async move {
                                     let reply = c.read(request).await;
-                                    let _ = t.send(Mt5Event::JournalDeals { number, reply });
+                                    let _ = t.send(FeedEvent::Deals { day, reply });
                                 });
                             }
-                            Mt5Command::BacktestBars { number, symbol, tf, from_ms, to_ms } => {
+                            FeedCommand::JournalDeals { number, request } => {
+                                let c = client.clone();
+                                let t = cmd_ev_tx.clone();
+                                tokio::spawn(async move {
+                                    let reply = c.read(request).await;
+                                    let _ = t.send(FeedEvent::JournalDeals { number, reply });
+                                });
+                            }
+                            FeedCommand::BacktestBars { number, symbol, tf, from_ms, to_ms } => {
                                 let c = client.clone();
                                 let f = folds.clone();
                                 let t = cmd_ev_tx.clone();
                                 tokio::spawn(async move {
                                     let reply = paged_history(&c, &f, &symbol, &tf, from_ms, to_ms).await;
                                     let spec = c.read(zentra_trading::feed::snapshot_request(number, &symbol)).await.ok().and_then(|mut d| d.get_mut("spec").map(Value::take)).filter(|s| !s.is_null());
-                                    let _ = t.send(Mt5Event::BacktestBars { number, reply: reply.map(|bars| (bars, spec)) });
+                                    let _ = t.send(FeedEvent::BacktestBars { number, reply: reply.map(|bars| (bars, spec)) });
                                 });
                             }
-                            Mt5Command::Fetch { key, instance, id, requests } => {
+                            FeedCommand::Fetch { key, instance, id, requests } => {
                                 let c = client.clone();
                                 let f = folds.clone();
                                 let t = cmd_ev_tx.clone();
@@ -547,13 +527,13 @@ pub fn mt5_subscription() -> Subscription<Mt5Event> {
                                         let got = history(&c, &f, &r.symbol, &r.timeframe, r.limit.max(1), r.from.map(secs), r.to.map(secs)).await;
                                         bars.push(got.unwrap_or_default());
                                     }
-                                    let _ = t.send(Mt5Event::Fetched { key, instance, id, bars });
+                                    let _ = t.send(FeedEvent::Fetched { key, instance, id, bars });
                                 });
                             }
-                            Mt5Command::Watch(set) => {
+                            FeedCommand::Watch(set) => {
                                 let _ = watch_tx.send(set);
                             }
-                            Mt5Command::Unsubscribe { symbol, tf } => {
+                            FeedCommand::Unsubscribe { symbol, tf } => {
                                 let tf = to_mt5_timeframe(&tf);
                                 if let (Some((minutes, _)), Ok(mut folds)) = (folded(&tf), folds.lock()) {
                                     folds.remove(&(symbol.clone(), minutes));
@@ -569,40 +549,12 @@ pub fn mt5_subscription() -> Subscription<Mt5Event> {
                     }
                 });
 
-                // Drain the event channel into the app, live bars in batches.
-                let mut bars = Coalescer::default();
-                let mut tick = tokio::time::interval(BATCH);
-                tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-                loop {
-                    let event = tokio::select! {
-                        event = ev_rx.recv() => match event {
-                            Some(Mt5Event::LiveBar { symbol, tf, bar }) => {
-                                bars.push(&symbol, &tf, bar);
-                                continue;
-                            }
-                            Some(event) => event,
-                            None => break,
-                        },
-                        Some(set) = watch_rx.recv() => {
-                            bars.watch(set);
-                            continue;
-                        }
-                        _ = tick.tick() => {
-                            let due = bars.take();
-                            if due.is_empty() {
-                                continue;
-                            }
-                            Mt5Event::LiveBars(due)
-                        }
-                    };
-                    if output.send(event).await.is_err() {
-                        live_task.abort();
-                        cmd_task.abort();
-                        return;
-                    }
-                }
+                let alive = deliver(&mut ev_rx, &mut watch_rx, &mut output).await;
                 live_task.abort();
                 cmd_task.abort();
+                if !alive {
+                    return;
+                }
             }
         })
     })
@@ -614,11 +566,40 @@ mod tests {
 
     #[test]
     fn three_quarter_hours_make_one_bar() {
-        let bar = |minute: i64, price: f64| Mt5Bar { time_ms: minute * 60_000, open: price, high: price + 1.0, low: price - 1.0, close: price + 0.5, volume: 2.0 };
+        let bar = |minute: i64, price: f64| FeedBar { time_ms: minute * 60_000, open: price, high: price + 1.0, low: price - 1.0, close: price + 0.5, volume: 2.0 };
         let out = fold(&[bar(0, 10.0), bar(15, 12.0), bar(30, 8.0), bar(45, 9.0)], 45);
         assert_eq!(out.len(), 2);
         assert_eq!((out[0].open, out[0].high, out[0].low, out[0].close, out[0].volume), (10.0, 13.0, 7.0, 8.5, 6.0));
         assert_eq!(out[1].time_ms, 45 * 60_000);
+    }
+
+    #[tokio::test]
+    async fn the_first_bar_after_a_pause_does_not_wait_and_a_burst_is_batched() {
+        let (tx, mut events) = mpsc::unbounded_channel();
+        let (_watch, mut watched) = mpsc::unbounded_channel();
+        let (mut output, mut out) = iced::futures::channel::mpsc::channel(64);
+        tokio::spawn(async move { deliver(&mut events, &mut watched, &mut output).await });
+        let live = |close: f64| FeedEvent::LiveBar { symbol: "S".into(), tf: "M1".into(), bar: FeedBar { time_ms: 0, open: 1.0, high: 9.0, low: 0.0, close, volume: 1.0 } };
+        let close = |event: Option<FeedEvent>| match event {
+            Some(FeedEvent::LiveBars(bars)) => bars.iter().map(|b| b.2.close).collect::<Vec<_>>(),
+            other => panic!("{other:?}"),
+        };
+        use futures_util::StreamExt;
+        let mut waits = Vec::new();
+        for i in 0..20 {
+            tokio::time::sleep(Duration::from_millis(40)).await;
+            let sent = std::time::Instant::now();
+            tx.send(live(f64::from(i))).unwrap();
+            assert_eq!(close(out.next().await), [f64::from(i)]);
+            waits.push(sent.elapsed());
+        }
+        waits.sort();
+        assert!(waits[10] < Duration::from_millis(5), "{waits:?}");
+        // Right after a batch, updates of one bar wait together and the newest wins.
+        for c in [21.0, 22.0, 23.0] {
+            tx.send(live(c)).unwrap();
+        }
+        assert_eq!(close(out.next().await), [23.0]);
     }
 
     #[test]

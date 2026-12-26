@@ -14,7 +14,7 @@ use super::cell::{Cell, ChartKey, cut_bars, input_to_value, value_to_input};
 use super::i18n::msg;
 use crate::demo_data::{DEMO_SYMBOLS, generate_demo_bars};
 use super::App;
-use crate::mt5_sub::Mt5Command;
+use crate::feed::FeedCommand;
 
 pub fn descriptors() -> &'static [Descriptor] {
     static LIST: OnceLock<Vec<Descriptor>> = OnceLock::new();
@@ -200,7 +200,7 @@ impl App {
                 continue;
             }
             // A comparison symbol can only be found among all the account has.
-            if self.mt5_connected && !self.symbols_listed && cell.data_source == super::DataSource::Live {
+            if self.feed_connected && !self.symbols_listed && cell.data_source == super::DataSource::Live {
                 continue;
             }
             let live = cell.full.is_none();
@@ -244,7 +244,7 @@ impl App {
                     }
                 } else {
                     let instance = cell.studies[i].instance.clone();
-                    self.send(Mt5Command::Fetch { key: key.clone(), instance, id: fetch.id, requests });
+                    self.send(FeedCommand::Fetch { key: key.clone(), instance, id: fetch.id, requests });
                 }
             }
         }
@@ -257,12 +257,12 @@ impl App {
         }
         let listed: Vec<&str> = if super::reference::is_custom() {
             super::reference::fixture()["symbols"].as_array().into_iter().flatten().filter_map(|s| s["ticker"].as_str()).collect()
-        } else if self.mt5_symbols.is_empty() && self.mt5_connected {
+        } else if self.feed_symbols.is_empty() && self.feed_connected {
             return wanted[symbols::prefix(wanted).len()..].to_string();
-        } else if self.mt5_symbols.is_empty() {
+        } else if self.feed_symbols.is_empty() {
             DEMO_SYMBOLS.iter().map(|s| s.ticker).collect()
         } else {
-            self.mt5_symbols.iter().map(|s| s.name.as_str()).collect()
+            self.feed_symbols.iter().map(|s| s.name.as_str()).collect()
         };
         let ticker = &wanted[symbols::prefix(wanted).len()..];
         symbols::equivalent_ticker(ticker, &listed).map_or_else(String::new, str::to_string)

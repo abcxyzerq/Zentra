@@ -197,11 +197,19 @@ fn tiles<'a>(f: &Form, p: ChartPalette) -> Element<'a, Message> {
         let shown = if price > 0.0 { format_price(price, f.digits as usize) } else { "—".into() };
         let content = column![line_of(label, 11.0, 15.4), line_of(shown, 13.0, 18.2).font(controls::medium())].align_x(align).width(Length::Fill);
         let edge = if chosen { ink } else { Color { a: 0.4, ..ink } };
+        let (fill, over) = (mix(p.surface, candle, 0.14), mix(p.surface, candle, 0.22));
+        let (fill, over, edge, width) = match p.halo {
+            true if chosen => {
+                let ground = if side == Side::Buy { p.buy_bg } else { p.sell_bg };
+                (ground, ground, ink.scale_alpha(0.45), 1.0)
+            }
+            _ => (fill, over, edge, if chosen { 2.0 } else { 1.0 }),
+        };
         button(content)
             .width(Length::Fill)
             .height(51.6)
             .padding([9, 11])
-            .style(faced(Some(mix(p.surface, candle, 0.14)), Some(mix(p.surface, candle, 0.22)), ink, edge, if chosen { 2.0 } else { 1.0 }, 6.0))
+            .style(faced(Some(fill), Some(over), ink, edge, width, 6.0))
             .on_press(send(TradeMsg::Side(side)))
     };
     let both = row![tile(Side::Sell, msg("trade.sell", "Sell"), f.bid), tile(Side::Buy, msg("trade.buy", "Buy"), f.ask)].spacing(6);
@@ -221,13 +229,16 @@ fn kinds<'a>(f: &Form, p: ChartPalette) -> Element<'a, Message> {
             .width(Length::Fill)
             .height(22.8)
             .padding([3, 0])
-            .style(faced(on.then_some(p.surface), None, if on { p.bright } else { p.text_muted }, Color::TRANSPARENT, 0.0, 4.0))
+            .style(move |t, s| match p.halo && on {
+                true => controls::raised(p, 22.8)(t, s),
+                false => faced(on.then_some(p.surface), None, if on { p.bright } else { p.text_muted }, Color::TRANSPARENT, 0.0, 4.0)(t, s),
+            })
             .on_press(send(TradeMsg::Pending(pending)))
     };
     named("tp:kinds", row![cell(kind_label(Kind::Market), !f.pending, false), cell(msg("trade.pending", "Pending"), f.pending, true)].spacing(4))
         .padding(3)
         .height(28.8)
-        .style(move |_| edged(Some(p.bg), p.border, 0.0, 6.0))
+        .style(move |_| edged(Some(if p.halo { zentra_chart::with_alpha(p.bright, 0.06) } else { p.bg }), p.border, 0.0, 6.0))
         .into()
 }
 
@@ -322,10 +333,27 @@ fn drain<'a>(left: f32, color: Color, height: f32) -> Element<'a, Message> {
     .into()
 }
 
+/// The ground and the words of the button that sends the order.
+fn big_button(side: Side, p: ChartPalette) -> (Color, Color) {
+    let dark = zentra_chart::ink_on(p.bg) == Color::WHITE;
+    match (p.halo, side) {
+        (false, Side::Buy) => (p.buy_bg, p.buy_fg),
+        (false, Side::Sell) => (p.sell_bg, p.sell_fg),
+        (true, Side::Buy) if dark => (p.bull, p.bg),
+        (true, Side::Buy) => (p.up_text, Color::WHITE),
+        (true, Side::Sell) => (if dark { p.bear } else { p.down_text }, Color::WHITE),
+    }
+}
+
 fn submit<'a>(f: &Form, p: ChartPalette) -> Element<'a, Message> {
-    let (fill, ink) = if f.side == Side::Buy { (p.buy_bg, p.buy_fg) } else { (p.sell_bg, p.sell_fg) };
+    let (fill, ink) = big_button(f.side, p);
     let ready = f.venue != Venue::Offline && f.error.is_empty();
-    let dim = if ready { 1.0 } else { 0.45 };
+    // Halo's inks are made for the full fill: a dimmed one hides them, so it goes neutral.
+    let (fill, ink, dim) = match (ready, p.halo) {
+        (true, _) => (fill, ink, 1.0),
+        (false, true) => (zentra_chart::with_alpha(p.bright, 0.08), p.text_muted, 1.0),
+        (false, false) => (fill, ink, 0.45),
+    };
     let (main, small) = submit_label(f);
     let face = column![
         line_of(main, 13.0, 18.2).font(controls::medium()).color(ink.scale_alpha(dim)),
@@ -639,7 +667,7 @@ fn framed<'a>(title: &'static str, badge: Element<'a, Message>, body: Element<'a
     container(row![edge, inner])
         .width(width)
         .height(Length::Fill)
-        .style(move |_| container::Style { background: Some(p.surface.into()), text_color: Some(p.text), ..Default::default() })
+        .style(move |_| container::Style { background: Some(p.over(p.surface).into()), text_color: Some(p.text), ..Default::default() })
         .into()
 }
 
@@ -944,7 +972,12 @@ pub fn order_bar<'a>(app: &'a App, tab: &str, p: ChartPalette) -> Option<Element
         };
         let (fill, ink) = if side == Side::Buy { (p.bar_buy, p.bar_buy_fg) } else { (p.bar_sell, p.bar_sell_fg) };
         let label = text(label).size(13).font(zentra_chart::weight(zentra_chart::TABULAR, iced::font::Weight::Semibold));
-        button(container(label).center(Length::Fill))
+        let mut face = Row::new().spacing(6).align_y(Alignment::Center);
+        if p.halo {
+            let dot = if side == Side::Buy { p.bull } else { p.bear };
+            face = face.push(container(Space::new().width(6).height(6)).style(move |_| edged(Some(dot), dot, 0.0, 3.0)));
+        }
+        button(container(face.push(label)).center(Length::Fill))
             .width(112)
             .height(24)
             .padding(0)
@@ -983,6 +1016,10 @@ fn today(app: &App, account: &zentra_trading::feed::Account) -> Option<f64> {
 }
 
 pub fn account_chip<'a>(app: &'a App, tab: &str, p: ChartPalette) -> Element<'a, Message> {
+    if !app.platform.trades() {
+        let content = crate::ui::header::account_text(msg("trade.no_account", "No account"), p.frame_muted.scale_alpha(0.75), None, None);
+        return container(content).height(26).padding([6, 8]).into();
+    }
     let venue = app.shown_venue(tab);
     let (snapshot, _) = app.shown_market(tab, &app.symbol_of(tab));
     let equity = snapshot.as_ref().map(|s| money(s.account.equity));
@@ -1046,4 +1083,23 @@ pub fn account_menu<'a>(app: &'a App, p: ChartPalette) -> Column<'a, Message> {
             .height(26)
             .align_y(iced::Alignment::Center),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_big_button_reads_in_both_shades_of_halo() {
+        for id in ["halo-dark", "halo-light"] {
+            for side in [Side::Buy, Side::Sell] {
+                let (fill, ink) = big_button(side, ChartPalette::of(id));
+                let got = zentra_chart::contrast(ink, fill);
+                assert!(got >= 4.5, "{id} {side:?}: {got}");
+                assert_eq!(fill.a, 1.0);
+            }
+        }
+        let p = ChartPalette::of("quiet-dark");
+        assert_eq!(big_button(Side::Buy, p), (p.buy_bg, p.buy_fg), "other styles keep theirs");
+    }
 }

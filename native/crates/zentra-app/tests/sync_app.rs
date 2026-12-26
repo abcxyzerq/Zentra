@@ -12,6 +12,8 @@ mod drawing_view;
 mod overlays;
 #[path = "../src/ui.rs"]
 mod ui;
+#[path = "../src/feed.rs"]
+mod feed;
 #[path = "../src/mt5_sub.rs"]
 mod mt5_sub;
 #[path = "../src/state.rs"]

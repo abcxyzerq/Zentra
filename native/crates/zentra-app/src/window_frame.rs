@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use iced::widget::{Space, column, container, mouse_area, row};
 use iced::window::{self, Direction};
-use iced::{Color, Element, Length, Task, mouse};
+use iced::{Color, Element, Length, Subscription, Task, mouse};
 use zentra_chart::ChartPalette;
 
 use crate::icons::button::{self, button};
@@ -54,6 +54,27 @@ impl Frame {
         let twice = self.pressed.is_some_and(|before| now.duration_since(before) < DOUBLE_PRESS);
         self.pressed = (!twice).then_some(now);
         twice
+    }
+
+    pub fn update(&mut self, id: window::Id, message: FrameMsg) -> Task<Message> {
+        match message {
+            FrameMsg::Grab => {
+                if self.press(Instant::now()) {
+                    return window::toggle_maximize(id);
+                }
+                return window::drag(id);
+            }
+            FrameMsg::Minimize => return window::minimize(id, true),
+            FrameMsg::Maximize => return window::toggle_maximize(id),
+            FrameMsg::Close => return Task::done(Message::WindowCloseRequested(id)),
+            FrameMsg::Resize(direction) => return window::drag_resize(id, direction),
+            FrameMsg::Maximized(on) => self.maximized = on,
+            FrameMsg::Scale(scale) => {
+                self.scale = scale;
+                zentra_chart::set_pixel_scale(scale);
+            }
+        }
+        Task::none()
     }
 }
 
@@ -105,8 +126,31 @@ pub fn show_pointer(window: &iced_winit::winit::window::Window, shape: iced::mou
     }
 }
 
+/// Opens a window, then reads its scale.
+pub fn open(settings: window::Settings) -> (window::Id, Task<Message>) {
+    let (id, open) = window::open(settings);
+    (id, open.then(|id| Task::batch([window::scale_factor(id).map(move |s| Message::Frame(id, FrameMsg::Scale(s))), offer_layouts(id)])))
+}
+
+/// Brings a window back from the taskbar and to the front.
+pub fn show(id: window::Id) -> Task<Message> {
+    Task::batch([window::minimize(id, false), window::gain_focus(id)])
+}
+
+/// The size, the scale and the close button of every window.
+pub fn events() -> [Subscription<Message>; 3] {
+    [
+        window::close_requests().map(Message::WindowCloseRequested),
+        window::resize_events().map(|(id, size)| Message::WindowResized(id, size)),
+        iced::event::listen_with(|event, _, id| match event {
+            iced::Event::Window(window::Event::Rescaled(scale)) => Some(Message::Frame(id, FrameMsg::Scale(scale))),
+            _ => None,
+        }),
+    ]
+}
+
 /// The snap layouts of Windows open over the maximize button.
-pub fn offer_layouts(id: window::Id) -> Task<Message> {
+fn offer_layouts(id: window::Id) -> Task<Message> {
     with_handle(id, |hwnd| zentra_backend::shell::offer_layouts(hwnd, BUTTON, HEADER))
 }
 
@@ -130,25 +174,7 @@ impl App {
     }
 
     pub(super) fn update_frame(&mut self, id: window::Id, message: FrameMsg) -> Task<Message> {
-        let frame = self.frames.entry(id).or_default();
-        match message {
-            FrameMsg::Grab => {
-                if frame.press(Instant::now()) {
-                    return window::toggle_maximize(id);
-                }
-                return window::drag(id);
-            }
-            FrameMsg::Minimize => return window::minimize(id, true),
-            FrameMsg::Maximize => return window::toggle_maximize(id),
-            FrameMsg::Close => return Task::done(Message::WindowCloseRequested(id)),
-            FrameMsg::Resize(direction) => return window::drag_resize(id, direction),
-            FrameMsg::Maximized(on) => frame.maximized = on,
-            FrameMsg::Scale(scale) => {
-                frame.scale = scale;
-                zentra_chart::set_pixel_scale(scale);
-            }
-        }
-        Task::none()
+        self.frames.entry(id).or_default().update(id, message)
     }
 
     /// Every chart draws for the pixels of the window it is in.

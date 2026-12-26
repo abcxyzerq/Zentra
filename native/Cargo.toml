@@ -32,7 +32,7 @@ hyper-util = { version = "0.1", features = ["tokio"] }
 http-body-util = "0.1"
 rusqlite = { version = "0.34", features = ["bundled"] }
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", "Win32_System_ProcessStatus", "Win32_UI_WindowsAndMessaging"] }
-iced = { version = "0.14", features = ["wgpu", "canvas", "tokio", "advanced"] }
+iced = { version = "0.14", features = ["wgpu", "canvas", "tokio", "advanced", "image-without-codecs"] }
 
 # Each lists its changes in CHANGES.md.
 [patch.crates-io]

@@ -8,18 +8,23 @@ use iced::window;
 use iced::{Point, Size, Subscription, Task, Theme};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
-use zentra_backend::mt5_client::{Mt5Bar, Mt5SymbolInfo};
+use zentra_backend::mt5_client::{FeedBar, FeedSymbol};
 use zentra_chart::{ChartInteraction, ChartPalette, CrosshairState, apply_interaction};
 use zentra_core::{ChartType, Ohlcv, PriceScaleMode, SymbolInfo, normalize_timeframe};
 use zentra_drawings::{Input, Settings};
 use drawing_app::MAGNIFIER;
 use window_frame::FrameMsg;
+use zentra_workspace::platform::Platform;
+use self::platform_app::Dirs;
 use zentra_workspace::app::App as Doc;
 use zentra_workspace::grid::{Axis, LayoutId};
 use zentra_workspace::shortcuts::Shortcuts;
 use zentra_workspace::wheel::Wheel;
 use zentra_workspace::workspace::{SyncLink, Workspace};
 
+/// Where a chart keeps the symbol that Demo Mode replaced.
+const BEFORE_DEMO: &str = "beforeDemo";
+/// Live candles are drawn at most 30 times a second.
 const MIN_LIVE_INTERVAL: Duration = Duration::from_millis(33);
 
 #[derive(Debug, Clone, Default)]
@@ -52,12 +57,17 @@ pub struct LaunchOptions {
     pub demo_at: Option<String>,
     /// Measures frames; see `bench`.
     pub demo_bench: bool,
+    /// In place of the saved platform, for this run only.
+    pub platform: Option<Platform>,
+    /// Started by a Zentra that is ending to change its platform.
+    pub after_switch: bool,
     /// The screen opened for a reference picture.
     pub open: Option<String>,
 }
 
 use crate::demo_data::{DEMO_SYMBOLS, demo_symbol_info, find_demo_spec, generate_demo_bars};
-use crate::mt5_sub::{Mt5Command, Mt5Event, mt5_subscription};
+use crate::feed::{FeedCommand, FeedEvent};
+use crate::mt5_sub::mt5_subscription;
 use crate::theme::zentra_theme;
 #[path = "crash.rs"]
 pub mod crash;
@@ -105,6 +115,8 @@ pub mod backtest_job;
 pub mod backtest_settings;
 #[path = "journal_app.rs"]
 pub mod journal_app;
+#[path = "platform_app.rs"]
+pub mod platform_app;
 #[path = "persist.rs"]
 pub mod persist;
 #[path = "colour_app.rs"]
@@ -241,6 +253,8 @@ pub enum Menu {
     Time,
     /// The replay's update interval.
     Interval,
+    /// Under the platform's name in the title bar.
+    Platform,
 }
 
 /// A submenu of the More menu.
@@ -292,7 +306,7 @@ pub enum Message {
     Clock,
     ToggleRail,
     ScreenshotCaptured(window::Screenshot),
-    Mt5(Mt5Event),
+    Feed(FeedEvent),
     Drawing(DrawingMsg),
     Journal(journal_app::JournalMsg),
     Agent(agent_app::AgentMsg),
@@ -385,6 +399,9 @@ pub enum Message {
     FavTool(&'static str),
     Swap(swap::SwapMsg),
     Import(import_app::ImportMsg),
+    Platform(platform_app::PlatformMsg),
+    /// For the page before there is an app; see `root`.
+    Pick(platform_app::PickMsg),
     /// Saves everything and ends the app.
     Quit,
     /// The MetaTrader 5 ports were taken: look again.
@@ -432,9 +449,9 @@ pub struct App {
     pub symbol_search: String,
     pub indicator_search: String,
     pub picker_hover: Option<String>,
-    pub mt5_tx: Option<mpsc::UnboundedSender<Mt5Command>>,
-    pub mt5_connected: bool,
-    pub mt5_symbols: Vec<Mt5SymbolInfo>,
+    pub feed_tx: Option<mpsc::UnboundedSender<FeedCommand>>,
+    pub feed_connected: bool,
+    pub feed_symbols: Vec<FeedSymbol>,
     /// Whether the terminal has named its symbols; until then the list holds only the charts' own.
     pub symbols_listed: bool,
     pub last_error: Option<String>,
@@ -443,6 +460,10 @@ pub struct App {
     pub flush_scheduled: bool,
     pub last_live_flush: Option<Instant>,
     pub live_redraw_count: u64,
+    /// How long the last live flush worked.
+    live_cost: Duration,
+    /// When the user last moved the pointer, pressed a key or used a control.
+    pub last_input: Instant,
     pub screenshot_path: Option<PathBuf>,
     pub drawing_store: DrawingStore,
     pub colours: colour_app::Colours,
@@ -543,7 +564,16 @@ pub struct App {
     journal_range: Option<(String, i64, i64)>,
     pub(crate) started: Instant,
     /// The app's data folder; demo runs have none.
+    /// Shared by every platform; Forex/CFD keeps its own files here too.
     pub data_dir: Option<PathBuf>,
+    pub platform_dir: Option<PathBuf>,
+    pub platform: Platform,
+    /// The app is about to start again on another platform: nothing more is sent.
+    pub switching: bool,
+    /// The question before a switch: where to, and how many live strategies it stops.
+    pub platform_ask: Option<(Platform, usize)>,
+    /// Replaced in tests.
+    pub relaunch: fn() -> Result<(), String>,
     /// The old Zentra's folder, which is only ever read.
     pub old_dir: Option<PathBuf>,
     /// Set while the MetaTrader 5 ports are taken.
@@ -575,7 +605,7 @@ fn panel_key(panel: RightPanel) -> &'static str {
     }
 }
 
-fn to_bar(b: Mt5Bar) -> Ohlcv {
+fn to_bar(b: FeedBar) -> Ohlcv {
     Ohlcv { time_ms: b.time_ms, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume }
 }
 
@@ -586,7 +616,7 @@ impl App {
     }
 
     /// The user's data folder; demo and screenshot runs have none.
-    fn data_dir(opts: &LaunchOptions) -> Option<PathBuf> {
+    pub(crate) fn data_dir(opts: &LaunchOptions) -> Option<PathBuf> {
         (!opts.demo && opts.screenshot_path.is_none())
             .then(|| zentra_backend::storage::default_app_data_dir().ok())
             .flatten()
@@ -594,16 +624,25 @@ impl App {
 
     /// Whether this run starts the relay and talks to a terminal.
     pub fn uses_mt5(&self) -> bool {
-        !self.offline
+        !self.offline && self.platform == Platform::Forex
     }
 
+    /// A run without the user's data.
     pub fn new_with_options(opts: LaunchOptions) -> (Self, Task<Message>) {
-        let data_dir = Self::data_dir(&opts);
+        let platform = opts.platform.unwrap_or(Platform::Forex);
+        Self::open(opts, None, platform, None, None)
+    }
+
+    /// Opens `platform` with the files in `data_dir`. `imported` is what came over from the old
+    /// Zentra, `unsaved` why the choice of the platform could not be saved.
+    pub fn open(
+        opts: LaunchOptions,
+        data_dir: Option<PathBuf>,
+        platform: Platform,
+        imported: Option<import_app::ImportDialog>,
+        unsaved: Option<String>,
+    ) -> (Self, Task<Message>) {
         let old_dir = data_dir.as_ref().and_then(|_| zentra_backend::storage::legacy_app_data_dir());
-        if let Some(dir) = &data_dir {
-            crash::install(dir.clone());
-        }
-        let imported = data_dir.as_ref().and_then(|dir| import_app::prepare(dir, old_dir.as_deref()));
         let crashed = data_dir.as_deref().and_then(crash::take_report);
         let demo_dir = opts.demo_old.as_deref().and_then(|old| {
             reference::use_file(&old.join("fixture.json"));
@@ -612,7 +651,8 @@ impl App {
             old_data::stage(old, &native).and_then(|_| old_data::apply_pending(&native, 0)).inspect_err(|e| eprintln!("{e}")).ok()?;
             Some(native)
         });
-        let mut app = Self::build_initial(opts.demo, data_dir.or(demo_dir));
+        let mut app = Self::build_initial(opts.demo, Dirs::new(data_dir.or(demo_dir), platform), platform);
+        app.last_error = app.last_error.take().or(unsaved);
         app.old_dir = old_dir;
         app.dialog = imported.map(Dialog::Import);
         app.notice = crashed.map(|file| {
@@ -709,7 +749,13 @@ impl App {
     /// An app whose files live in `dir`, without a relay.
     #[allow(dead_code)]
     pub fn new_in(dir: PathBuf) -> Self {
-        let mut app = Self::build_initial(false, Some(dir));
+        Self::new_on(dir, Platform::Forex)
+    }
+
+    /// The same on any platform, with the shared files in `root`.
+    #[allow(dead_code)]
+    pub fn new_on(root: PathBuf, platform: Platform) -> Self {
+        let mut app = Self::build_initial(false, Dirs::new(Some(root), platform), platform);
         app.offline = true;
         let _ = app.after_update();
         app
@@ -717,7 +763,7 @@ impl App {
 
     /// Never touches the disk.
     pub fn new_for_test() -> Self {
-        let mut app = Self::build_initial(true, None);
+        let mut app = Self::build_initial(true, Dirs::default(), Platform::Forex);
         let _ = app.after_update();
         app
     }
@@ -778,7 +824,7 @@ impl App {
             cell.view_state.invalidate_base();
         }
         self.trading.use_reference();
-        self.mt5_symbols = reference::fixture()["symbols"]
+        self.feed_symbols = reference::fixture()["symbols"]
             .as_array()
             .into_iter()
             .flatten()
@@ -788,7 +834,7 @@ impl App {
             })
             .collect();
         // The pictures' symbol list comes from a connected terminal.
-        self.mt5_connected = true;
+        self.feed_connected = true;
         self.doc.rest.insert("syncDrawings".into(), json!(false));
         self.poll_trading();
         let _ = self.after_update();
@@ -796,7 +842,7 @@ impl App {
 
     /// What the broker says of a symbol.
     pub fn about(&self, ticker: &str) -> crate::icons::badges::About<'_> {
-        let info = self.mt5_symbols.iter().find(|s| s.name == ticker);
+        let info = self.feed_symbols.iter().find(|s| s.name == ticker);
         crate::icons::badges::About {
             description: info.and_then(|i| i.description.as_deref()).unwrap_or(""),
             kind: info.and_then(|i| i.kind.as_deref()).unwrap_or(""),
@@ -833,14 +879,15 @@ impl App {
         cell.view_state.invalidate_overlay();
     }
 
-    fn build_initial(demo: bool, dir: Option<PathBuf>) -> Self {
+    fn build_initial(demo: bool, dirs: Dirs, platform: Platform) -> Self {
+        let dir = dirs.platform.clone();
         let mut workspace_file = TextFile::new(dir.clone(), WORKSPACE_KEY);
         let mut error = None;
         let raw = workspace_file.read().unwrap_or_else(|e| {
             error = Some(e);
             None
         });
-        let loaded = Doc::load(raw.as_deref(), &tabs_app::TOOLS.map(|t| t.0));
+        let loaded = Doc::load_for(raw.as_deref(), &tabs_app::TOOLS.map(|t| t.0), platform.default_symbol());
         if loaded.damaged
             && let Some(raw) = &raw
         {
@@ -850,7 +897,10 @@ impl App {
                 Err(e) => e,
             });
         }
-        let doc = loaded.app;
+        let mut doc = loaded.app;
+        if let Some(root) = dirs.root.as_deref().filter(|_| raw.is_none() || loaded.damaged) {
+            platform_app::borrow_look(root, platform, &mut doc);
+        }
         let (strategies, strategies_error) = strategy_app::StrategyUi::new(dir.clone());
         error = error.or(strategies_error);
         let mut app = App {
@@ -868,9 +918,9 @@ impl App {
             symbol_search: String::new(),
             indicator_search: String::new(),
             picker_hover: None,
-            mt5_tx: None,
-            mt5_connected: false,
-            mt5_symbols: Vec::new(),
+            feed_tx: None,
+            feed_connected: false,
+            feed_symbols: Vec::new(),
             symbols_listed: false,
             last_error: error,
             subscribed: BTreeSet::new(),
@@ -878,14 +928,21 @@ impl App {
             flush_scheduled: false,
             last_live_flush: None,
             live_redraw_count: 0,
+            live_cost: Duration::ZERO,
+            last_input: Instant::now(),
             screenshot_path: None,
-            data_dir: dir.clone(),
+            platform,
+            switching: false,
+            platform_ask: None,
+            relaunch: platform_app::relaunch,
+            data_dir: dirs.root.clone(),
+            platform_dir: dir.clone(),
             old_dir: None,
             ports_retry: None,
-            journal: journal_app::JournalUi::new(dir.clone()),
+            journal: journal_app::JournalUi::new(dir.clone(), platform.trades()),
             agent: Default::default(),
             backtest: backtest_app::BacktestUi::new(dir.clone()),
-            scripts: script_store::ScriptStore::new(dir.clone()),
+            scripts: script_store::ScriptStore::new(dirs.root.clone()),
             script_ui: Default::default(),
             script_runner: None,
             backtest_request: None,
@@ -895,7 +952,7 @@ impl App {
             drawing_store: DrawingStore::new(dir.clone()),
             colours: Default::default(),
             drawing_links: Vec::new(),
-            trading: trade_app::Trading::new(dir.clone()),
+            trading: trade_app::Trading::new(&dirs),
             drawing_ui: DrawingUi::default(),
             active_at: Default::default(),
             grid_width: Default::default(),
@@ -1033,8 +1090,8 @@ impl App {
         });
     }
 
-    fn send(&self, command: Mt5Command) {
-        if let Some(tx) = &self.mt5_tx {
+    fn send(&self, command: FeedCommand) {
+        if let Some(tx) = &self.feed_tx {
             let _ = tx.send(command);
         }
     }
@@ -1070,12 +1127,10 @@ impl App {
         for (i, w) in self.doc.windows.iter().enumerate() {
             if !self.windows.contains_key(&w.id) {
                 // Demo windows keep their size: screenshots of them are compared.
-                let (id, open) = window::open(window_frame::settings(i == 0, i == 0 && !self.demo));
+                let (id, open) = window_frame::open(window_frame::settings(i == 0, i == 0 && !self.demo));
                 self.windows.insert(w.id.clone(), id);
                 self.frames.insert(id, window_frame::Frame::default());
-                tasks.push(open.then(|id| {
-                    Task::batch([window::scale_factor(id).map(move |s| Message::Frame(id, FrameMsg::Scale(s))), window_frame::offer_layouts(id)])
-                }));
+                tasks.push(open);
             }
         }
         Task::batch(tasks)
@@ -1085,13 +1140,8 @@ impl App {
         let mut all = vec![
             iced::event::listen_with(drawing_app::key_event),
             iced::event::listen_with(wheel_app::pointer_event),
-            window::close_requests().map(Message::WindowCloseRequested),
-            window::resize_events().map(|(id, size)| Message::WindowResized(id, size)),
-            iced::event::listen_with(|event, _, id| match event {
-                iced::Event::Window(window::Event::Rescaled(scale)) => Some(Message::Frame(id, FrameMsg::Scale(scale))),
-                _ => None,
-            }),
         ];
+        all.extend(window_frame::events());
         if let Some(shown) = instance::subscription() {
             all.push(shown.map(|()| Message::ShowWindow));
         }
@@ -1136,13 +1186,16 @@ impl App {
         if self.cells.values().any(|c| c.view_state.animating()) && !self.journal_covers() {
             all.push(window::frames().map(Message::Animate));
         }
-        if !self.offline {
-            all.push(mt5_subscription().map(Message::Mt5));
+        if self.uses_mt5() {
+            all.push(mt5_subscription().map(Message::Feed));
         }
         Subscription::batch(all)
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
+        if matches!(message, Message::Pointer(..) | Message::KeyPress { .. } | Message::In(..)) {
+            self.last_input = Instant::now();
+        }
         // Pointer moves only matter while something follows them.
         if let Message::Pointer(window, at) = message {
             self.pointer.insert(window, at);
@@ -1306,7 +1359,8 @@ impl App {
                 self.share();
             }
             Message::ToggleTheme => {
-                let next = if self.is_dark { "quiet-light" } else { "quiet-dark" };
+                let (style, light) = zentra_chart::split(self.theme_id());
+                let next = zentra_chart::id_of(style, !light);
                 self.edit_workspace(|ws| ws.rest.insert("theme".into(), json!(next)));
                 self.share();
             }
@@ -1320,7 +1374,14 @@ impl App {
                     cell.set_data_source(DataSource::Demo);
                 }
                 if find_demo_spec(&self.engine.symbol.ticker).is_none() {
+                    let was: Vec<String> = self.all_charts_mut().map(|c| c.symbol.clone()).collect();
                     self.select_symbol("EURUSD");
+                    // Linked charts changed with it. Saved with the chart: the app may close first.
+                    for (chart, was) in self.all_charts_mut().zip(was) {
+                        if chart.symbol != was {
+                            chart.rest.insert(BEFORE_DEMO.into(), json!(was));
+                        }
+                    }
                 }
             }
             Message::DismissError => {
@@ -1333,6 +1394,7 @@ impl App {
                 self.price_scale_mut_main();
                 self.reset_view(from);
             }
+            Message::ToggleRightPanel(RightPanel::Trade) if !self.platform.trades() => {}
             Message::ToggleRightPanel(panel) => {
                 self.menu = None;
                 let was = self.right_panel;
@@ -1358,6 +1420,9 @@ impl App {
             }
             Message::Import(m) => self.update_import(m),
             Message::Quit => return self.close(),
+            Message::Platform(m) => return self.update_platform(m),
+            // The second press of a double click on a card.
+            Message::Pick(_) => {}
             Message::RetryPorts => {
                 if let Some(retry) = self.ports_retry.take() {
                     self.last_error = None;
@@ -1366,7 +1431,7 @@ impl App {
             }
             Message::ShowWindow => {
                 let main = self.windows.get(&self.doc.windows[0].id).copied();
-                return main.map_or_else(Task::none, |id| Task::batch([window::minimize(id, false), window::gain_focus(id)]));
+                return main.map_or_else(Task::none, window_frame::show);
             }
             Message::FlushLiveFrame => {
                 self.flush_scheduled = false;
@@ -1378,7 +1443,7 @@ impl App {
                 }
                 return iced::exit();
             }
-            Message::Mt5(ev) => return self.agent_mt5(ev).map_or_else(Task::none, |ev| self.handle_mt5_event(ev)),
+            Message::Feed(ev) => return self.agent_mt5(ev).map_or_else(Task::none, |ev| self.handle_feed_event(ev)),
             Message::Pointer(window, at) => self.pointer_moved(window, at),
             Message::PointerReleased => {
                 self.split = None;
@@ -1652,12 +1717,17 @@ impl App {
         });
     }
 
+    /// The charts of every tab, also those a smaller grid keeps aside.
+    fn all_charts_mut(&mut self) -> impl Iterator<Item = &mut zentra_workspace::workspace::Chart> {
+        self.doc.windows.iter_mut().flat_map(|w| w.tabs.iter_mut()).flat_map(|t| t.workspace.all_charts_mut())
+    }
+
     fn select_symbol(&mut self, ticker: &str) {
         if ticker.is_empty() {
             return;
         }
         self.last_error = None;
-        if !self.mt5_connected {
+        if !self.feed_connected {
             if !self.demo {
                 self.last_error = Some(msg("error.offline", "MT5 is offline — switch to Demo Mode to view synthetic bars").into());
                 return;
@@ -1819,7 +1889,7 @@ impl App {
     /// Asks for the bars before the oldest one when that is nearly on screen.
     fn load_older(&mut self, key: &ChartKey, width: f32) {
         let Some(cell) = self.cells.get_mut(key) else { return };
-        if self.mt5_connected && cell.data_source == DataSource::Live && !cell.loading_older {
+        if self.feed_connected && cell.data_source == DataSource::Live && !cell.loading_older {
             let (from, _) = cell.engine.time_scale.visible_range(cell.engine.display_bars_ref().len(), width);
             if from <= 20
                 && let Some(oldest) = cell.all_bars().first().map(|b| b.time_ms)
@@ -1829,7 +1899,7 @@ impl App {
                     self.replay_older(key, oldest);
                     return;
                 }
-                let command = Mt5Command::LoadOlderBars {
+                let command = FeedCommand::LoadOlderBars {
                     symbol: cell.engine.symbol.ticker.clone(),
                     tf: cell.engine.timeframe.clone(),
                     to_ms: oldest.saturating_sub(1),
@@ -1926,31 +1996,31 @@ impl App {
         }
     }
 
-    fn handle_mt5_event(&mut self, ev: Mt5Event) -> Task<Message> {
+    fn handle_feed_event(&mut self, ev: FeedEvent) -> Task<Message> {
         match ev {
-            Mt5Event::Connected(tx) => {
-                self.mt5_tx = Some(tx);
+            FeedEvent::Connected(tx) => {
+                self.feed_tx = Some(tx);
                 self.subscribed.clear();
                 self.watched.clear();
                 self.orders_lost();
             }
-            Mt5Event::PortsTaken(retry) => {
+            FeedEvent::PortsTaken(retry) => {
                 self.ports_retry = Some(retry);
                 self.last_error = Some(msg("error.ports_taken", "The old Zentra or another program is using the MetaTrader 5 ports, so this app stays disconnected. Close it, then press Try again.").into());
             }
-            Mt5Event::Traded { id, result } => {
+            FeedEvent::Traded { id, result } => {
                 self.order_result(id, result);
                 self.poll_trading();
             }
-            Mt5Event::Algo(event) => self.algo_event(event),
-            Mt5Event::Snapshots(replies) => self.snapshot_replies(replies),
-            Mt5Event::Deals { day, reply } => self.deals_reply(day, reply),
-            Mt5Event::BacktestBars { number, reply } => {
+            FeedEvent::Algo(event) => self.algo_event(event),
+            FeedEvent::Snapshots(replies) => self.snapshot_replies(replies),
+            FeedEvent::Deals { day, reply } => self.deals_reply(day, reply),
+            FeedEvent::BacktestBars { number, reply } => {
                 let reply = reply.map(|(bars, spec)| backtest_job::TerminalBars { bars: bars.into_iter().map(to_bar).collect(), spec });
                 self.backtest_bars(number, reply);
             }
-            Mt5Event::JournalDeals { number, reply } => return self.update_journal(journal_app::JournalMsg::Deals(number, reply)),
-            Mt5Event::Fetched { key, instance, id, bars } => {
+            FeedEvent::JournalDeals { number, reply } => return self.update_journal(journal_app::JournalMsg::Deals(number, reply)),
+            FeedEvent::Fetched { key, instance, id, bars } => {
                 let mut bars: Vec<Vec<Ohlcv>> = bars.into_iter().map(|b| b.into_iter().map(to_bar).collect()).collect();
                 if instance == strategy_app::CANVAS {
                     strategy_app::chart::fetched(self, &key.1, id, bars.pop().unwrap_or_default());
@@ -1967,12 +2037,20 @@ impl App {
                     self.study_bars(key, instance, id, bars);
                 }
             }
-            Mt5Event::Status(status) => {
-                let was = self.mt5_connected;
-                self.mt5_connected = status.terminal_connected;
+            FeedEvent::Status(status) => {
+                let was = self.feed_connected;
+                self.feed_connected = status.terminal_connected;
                 if status.terminal_connected && !was {
                     self.last_error = None;
                     self.demo = false;
+                    self.commit_drawings();
+                    for chart in self.all_charts_mut() {
+                        if let Some(Value::String(was)) = chart.rest.remove(BEFORE_DEMO)
+                            && find_demo_spec(&chart.symbol).is_some()
+                        {
+                            chart.symbol = was;
+                        }
+                    }
                     // The canvas charts are built again, from the terminal's bars.
                     self.strategies.charts.drop_all();
                     // Every chart asks for its market again.
@@ -1992,16 +2070,16 @@ impl App {
                     }
                 }
             }
-            Mt5Event::Symbols(symbols) => {
+            FeedEvent::Symbols(symbols) => {
                 self.symbols_listed = true;
                 if !symbols.is_empty() {
-                    self.mt5_symbols = symbols;
+                    self.feed_symbols = symbols;
                 }
             }
-            Mt5Event::SymbolInfo(info) => {
-                match self.mt5_symbols.iter_mut().find(|s| s.name.eq_ignore_ascii_case(&info.name)) {
+            FeedEvent::SymbolInfo(info) => {
+                match self.feed_symbols.iter_mut().find(|s| s.name.eq_ignore_ascii_case(&info.name)) {
                     Some(existing) => *existing = info.clone(),
-                    None => self.mt5_symbols.push(info.clone()),
+                    None => self.feed_symbols.push(info.clone()),
                 }
                 for cell in self.cells.values_mut() {
                     if cell.engine.symbol.ticker.eq_ignore_ascii_case(&info.name) {
@@ -2013,7 +2091,7 @@ impl App {
                     }
                 }
             }
-            Mt5Event::Bars { symbol, tf, bars } => {
+            FeedEvent::Bars { symbol, tf, bars } => {
                 let tf = normalize_timeframe(&tf);
                 if bars.is_empty() {
                     return Task::none();
@@ -2041,7 +2119,7 @@ impl App {
                     cell.set_data_source(DataSource::Live);
                 }
             }
-            Mt5Event::OlderBars { symbol, tf, bars } => {
+            FeedEvent::OlderBars { symbol, tf, bars } => {
                 let tf = normalize_timeframe(&tf);
                 let bars: Vec<Ohlcv> = bars.into_iter().map(to_bar).collect();
                 for cell in self.cells.values_mut() {
@@ -2058,18 +2136,30 @@ impl App {
                     }
                 }
             }
-            Mt5Event::LiveBar { symbol, tf, bar } => self.live_bar(&symbol, &tf, to_bar(bar)),
-            Mt5Event::LiveBars(bars) => {
+            FeedEvent::LiveBar { symbol, tf, bar } => self.live_bar(&symbol, &tf, to_bar(bar)),
+            FeedEvent::LiveBars(bars) => {
                 for (symbol, tf, bar) in bars {
                     self.live_bar(&symbol, &tf, to_bar(bar));
                 }
+                self.poll_on_tick();
             }
-            Mt5Event::Error(err) => {
-                // What was asked for did not come: each chart keeps the market it shows.
+            FeedEvent::TradeChanged => self.poll_trading(),
+            FeedEvent::Error(err) => {
+                for cell in self.cells.values_mut() {
+                    cell.loading_older = false;
+                }
+                self.last_error = Some(err);
+            }
+            FeedEvent::BarsFailed { symbol, tf, error } => {
+                // What was asked for did not come: a chart that wanted it keeps the market it shows.
+                let tf = normalize_timeframe(&tf);
                 let mut failed = Vec::new();
                 for (key, cell) in &mut self.cells {
-                    cell.loading_older = false;
-                    if cell.pending_load.take().is_some() && !cell.all_bars().is_empty() {
+                    if !cell.pending_load.as_ref().is_some_and(|(s, t)| *s == symbol && normalize_timeframe(t) == tf) {
+                        continue;
+                    }
+                    cell.pending_load = None;
+                    if !cell.all_bars().is_empty() {
                         cell.want = (cell.engine.symbol.ticker.clone(), cell.engine.timeframe.clone());
                         failed.push((key.clone(), cell.want.clone()));
                     }
@@ -2080,7 +2170,7 @@ impl App {
                         c.timeframe = timeframe;
                     }
                 }
-                self.last_error = Some(err);
+                self.last_error = Some(error);
             }
         }
         self.schedule_flush()
@@ -2122,11 +2212,13 @@ impl App {
             return Task::none();
         }
         let elapsed = self.last_live_flush.map(|t| t.elapsed());
-        if elapsed.is_none_or(|e| e >= MIN_LIVE_INTERVAL) {
+        // Heavy indicators slow the live frames down, never the pointer or an order.
+        let interval = MIN_LIVE_INTERVAL.max(self.live_cost * 3);
+        if elapsed.is_none_or(|e| e >= interval) {
             self.flush_live();
         } else if !self.flush_scheduled {
             self.flush_scheduled = true;
-            let remaining = MIN_LIVE_INTERVAL.saturating_sub(elapsed.unwrap_or_default());
+            let remaining = interval.saturating_sub(elapsed.unwrap_or_default());
             return Task::perform(async move { tokio::time::sleep(remaining).await }, |_| Message::FlushLiveFrame);
         }
         Task::none()
@@ -2134,6 +2226,7 @@ impl App {
 
     /// Hidden charts stay dirty and do no drawing work.
     fn flush_live(&mut self) {
+        let start = Instant::now();
         let mut drawn = false;
         for key in self.visible_charts() {
             if let Some(cell) = self.cells.get_mut(&key)
@@ -2148,6 +2241,7 @@ impl App {
         if drawn {
             self.run_studies(false);
             self.last_live_flush = Some(Instant::now());
+            self.live_cost = start.elapsed();
             self.live_redraw_count += 1;
         }
     }
@@ -2166,7 +2260,7 @@ impl App {
     }
 
     fn resolve_symbol_info(&self, ticker: &str) -> SymbolInfo {
-        if let Some(m) = self.mt5_symbols.iter().find(|s| s.name.eq_ignore_ascii_case(ticker)) {
+        if let Some(m) = self.feed_symbols.iter().find(|s| s.name.eq_ignore_ascii_case(ticker)) {
             return SymbolInfo {
                 ticker: m.name.clone(),
                 description: m.description.clone(),
@@ -2212,7 +2306,7 @@ impl App {
             // A new-tab page asks for no bars: it may never become a chart.
             if self.cells[&key].want != market && !self.doc.tab(&key.0).is_some_and(|t| t.home) {
                 let info = self.resolve_symbol_info(&market.0);
-                let (connected, demo) = (self.mt5_connected, self.demo);
+                let (connected, demo) = (self.feed_connected, self.demo);
                 let Some(cell) = self.cells.get_mut(&key) else { continue };
                 let new_symbol = cell.want.0 != market.0;
                 cell.want = market.clone();
@@ -2261,13 +2355,13 @@ impl App {
         for (market, new_symbol) in loads {
             if sent.insert(market.clone()) {
                 let limit = self.bars_to_fetch();
-                self.send(Mt5Command::LoadBars { symbol: market.0.clone(), tf: market.1, limit });
+                self.send(FeedCommand::LoadBars { symbol: market.0.clone(), tf: market.1, limit });
                 if new_symbol {
-                    self.send(Mt5Command::LoadInfo { symbol: market.0 });
+                    self.send(FeedCommand::LoadInfo { symbol: market.0 });
                 }
             }
         }
-        if !self.mt5_connected {
+        if !self.feed_connected {
             return;
         }
         let live = |c: &Cell| {
@@ -2278,13 +2372,13 @@ impl App {
         let next: BTreeSet<(String, String)> = self.cells.values().filter_map(live).chain(canvas).collect();
         let watched: BTreeSet<(String, String)> = self.visible_charts().iter().filter_map(|k| live(self.cells.get(k)?)).chain(on_canvas).collect();
         for (symbol, tf) in self.subscribed.difference(&next) {
-            self.send(Mt5Command::Unsubscribe { symbol: symbol.clone(), tf: tf.clone() });
+            self.send(FeedCommand::Unsubscribe { symbol: symbol.clone(), tf: tf.clone() });
         }
         for (symbol, tf) in next.difference(&self.subscribed) {
-            self.send(Mt5Command::Subscribe { symbol: symbol.clone(), tf: tf.clone() });
+            self.send(FeedCommand::Subscribe { symbol: symbol.clone(), tf: tf.clone() });
         }
         if watched != self.watched {
-            self.send(Mt5Command::Watch(watched.clone()));
+            self.send(FeedCommand::Watch(watched.clone()));
         }
         self.subscribed = next;
         self.watched = watched;
@@ -2404,8 +2498,8 @@ impl App {
         }
     }
 
-    /// Saves everything and ends the app. A failed save is shown once before giving up.
-    fn close(&mut self) -> Task<Message> {
+    /// Saves everything. False when some of it could not be: `last_error` says what.
+    fn save_all(&mut self) -> bool {
         self.commit_drawings();
         let drawings = self.save_drawings();
         let workspace = self.workspace_file.write(&self.doc.save());
@@ -2417,7 +2511,17 @@ impl App {
         if !journal {
             self.last_error.clone_from(&self.journal.save_error);
         }
-        if (drawings && workspace.is_ok() && journal) || std::mem::replace(&mut self.close_warned, true) {
+        // The last price each alert saw: one crossed while the app is away fires on the next tick.
+        let alerts = self.save_alerts();
+        if let Err(e) = &alerts {
+            self.last_error = Some(format!("{}: {e}", msg("error.alerts.save", "Could not save the price alerts")));
+        }
+        drawings && workspace.is_ok() && journal && alerts.is_ok()
+    }
+
+    /// Saves everything and ends the app. A failed save is shown once before giving up.
+    fn close(&mut self) -> Task<Message> {
+        if self.save_all() || std::mem::replace(&mut self.close_warned, true) {
             iced::exit()
         } else {
             Task::none()
@@ -2425,7 +2529,7 @@ impl App {
     }
 }
 
-fn save_screenshot(path: &std::path::Path, shot: &window::Screenshot) {
+pub(crate) fn save_screenshot(path: &std::path::Path, shot: &window::Screenshot) {
     let (w, h) = (shot.size.width, shot.size.height);
     let near = |px: &[u8], c: [u8; 3]| (0..3).all(|i| px[i].abs_diff(c[i]) <= 12);
     let pixels = shot.rgba.as_chunks::<4>().0;

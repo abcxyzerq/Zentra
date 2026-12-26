@@ -14,12 +14,16 @@ mod chart_controls;
 pub mod layout_view;
 #[path = "legend.rs"]
 pub mod legend;
+#[path = "platform_view.rs"]
+pub mod platform_view;
 #[path = "ui_header.rs"]
 pub mod header;
 #[path = "menus.rs"]
 pub mod menus;
 #[path = "colour_picker.rs"]
 pub mod colour_picker;
+#[path = "style_card.rs"]
+mod style_card;
 #[path = "prefs_view.rs"]
 pub mod prefs_view;
 #[path = "views.rs"]
@@ -107,11 +111,18 @@ fn build(app: &App, id: window::Id) -> Element<'_, Message> {
         }
     });
     let mut chart = stack![grid(app, tab, focused)].width(Length::Fill).height(Length::Fill);
-    if let Some((message, bad)) = app.last_error.as_ref().map(|e| (e, true)).or_else(|| app.notice.as_ref().map(|n| (n, false))).filter(|_| !app.agent.capturing) {
-        let retry = (bad && app.ports_retry.is_some()).then(|| (msg("error.retry", "Try again"), Message::RetryPorts));
-        chart = chart.push(toast::toast(message, bad, retry, p));
-    }
+    let home = app.home_in(&name);
     let cover = focused && (app.right_panel == RightPanel::Script && app.script_ui.cover || app.strategies_cover());
+    // The message goes over the charts, or over the page that hides them: there only an error shows.
+    let hidden = home || cover || focused && (app.journal_covers() || backtest_view::covers(app));
+    let shown = app.last_error.as_ref().map(|e| (e, true)).or_else(|| app.notice.as_ref().filter(|_| !hidden).map(|n| (n, false))).filter(|_| !app.agent.capturing);
+    let mut toast = shown.map(|(message, bad)| {
+        let retry = (bad && app.ports_retry.is_some()).then(|| (msg("error.retry", "Try again"), Message::RetryPorts));
+        toast::toast(message, bad, retry, p)
+    });
+    if let Some(toast) = toast.take_if(|_| !hidden) {
+        chart = chart.push(toast);
+    }
     let mut main_row = if cover { row![] } else { row![chart] }.width(Length::Fill).height(Length::Fill);
     if let Some(Some(panel)) = panel {
         let resizable = matches!(app.right_panel, RightPanel::Trade | RightPanel::Account | RightPanel::Backtest | RightPanel::Script | RightPanel::Strategies);
@@ -125,9 +136,10 @@ fn build(app: &App, id: window::Id) -> Element<'_, Message> {
         };
         main_row = main_row.push(panel);
     }
-    let home = app.home_in(&name);
+    let bare = app.rail_hidden || app.tool_of(&tab.id).is_some();
+    let corners = if bare { iced::border::radius(8.0) } else { iced::border::right(8.0) };
     let mut body = column![].width(Length::Fill).height(Length::Fill);
-    body = body.push(main_row);
+    body = body.push(on_sheet(app, main_row, corners, p));
     if let Some(bar) = trade_view::order_bar(app, &tab.id, p).filter(|_| !cover && app.tool_of(&tab.id).is_none()) {
         body = body.push(bar);
     }
@@ -141,13 +153,13 @@ fn build(app: &App, id: window::Id) -> Element<'_, Message> {
     if focused && app.journal_covers() {
         let window = app.window_size(&name);
         let used = app.rail_width();
-        body = column![journal_view::covering(app, Size::new(window.width - used, window.height - 37.0), p)];
+        body = column![on_sheet(app, journal_view::covering(app, Size::new(window.width - used, window.height - 37.0), p), corners, p)];
     }
     if focused && backtest_view::covers(app) {
         let used = app.rail_width();
-        body = column![backtest_view::panel_size(app, app.window_size(&name), used)];
+        body = column![on_sheet(app, backtest_view::panel_size(app, app.window_size(&name), used), corners, p)];
     }
-    let page: Element<'_, Message> = if home { views::home(app, p) } else { 
+    let page: Element<'_, Message> = if home { on_sheet(app, views::home(app, p), iced::border::radius(8.0), p) } else { 
         // The list of a rail button reaches over the order bar, to the foot of the window.
         let mut right = stack![body].width(Length::Fill).height(Length::Fill);
         if let Some(list) = focused.then(|| drawing_view::tool_list(app)).flatten() {
@@ -158,7 +170,7 @@ fn build(app: &App, id: window::Id) -> Element<'_, Message> {
     let root = column![header::header(app, id, &name, tab, p), page].width(Length::Fill).height(Length::Fill);
 
     // Always a stack, so an opening menu does not rebuild the chart under it.
-    let mut layers = stack![root].width(Length::Fill).height(Length::Fill);
+    let mut layers = stack![behind(app, p), root].width(Length::Fill).height(Length::Fill);
     if focused {
         // The drawing toolbar and dialog float over the whole window; the charts are laid out by then.
         if !home && !cover && app.front_tool().is_none() {
@@ -190,6 +202,12 @@ fn build(app: &App, id: window::Id) -> Element<'_, Message> {
         if let Some(dialog) = views::dialog(app, &name, p) {
             layers = layers.push(dialog);
         }
+        if let Some((to, live)) = app.platform_ask {
+            layers = layers.push(platform_view::question(to, live, p));
+        }
+    }
+    if let Some(toast) = toast {
+        layers = layers.push(toast);
     }
     if app.wheel_window == Some(id)
         && let Some(open) = &app.wheel.open
@@ -204,6 +222,23 @@ fn build(app: &App, id: window::Id) -> Element<'_, Message> {
         layers = layers.push(mouse_area(Space::new().width(Length::Fill).height(Length::Fill)).interaction(shape));
     }
     Element::from(layers).map(move |m| Message::In(id, Box::new(m)))
+}
+
+fn on_sheet<'a>(app: &App, content: impl Into<Element<'a, Message>>, corners: iced::border::Radius, p: ChartPalette) -> Element<'a, Message> {
+    container(content).width(Length::Fill).height(Length::Fill).style(crate::theme::sheet(p, corners, app.agent.capturing)).into()
+}
+
+/// Halo's smoke, the window's lowest layer. A picture taken of a chart is plain.
+fn behind<'a>(app: &App, p: ChartPalette) -> Element<'a, Message> {
+    if !p.halo {
+        return Space::new().into();
+    }
+    if app.agent.capturing {
+        return container(Space::new()).width(Length::Fill).height(Length::Fill).style(move |_| p.bg.into()).into();
+    }
+    let light = zentra_chart::ink_on(p.bg) == Color::BLACK;
+    let smoke = iced::widget::image(crate::icons::pictures::smoke(light)).width(Length::Fill).height(Length::Fill).content_fit(iced::ContentFit::Cover);
+    container(smoke).style(move |_| p.frame.into()).into()
 }
 
 /// The starred tools on a bar the user can put anywhere; a tool dragged sideways changes places.
@@ -283,6 +318,11 @@ fn grid<'a>(app: &'a App, tab: &'a Tab, focused: bool) -> Element<'a, Message> {
                     Axis::Columns => size.width - GAP * (ws.tracks.cols.len() - 1) as f32,
                     Axis::Rows => size.height - GAP * (ws.tracks.rows.len() - 1) as f32,
                 };
+                // The charts let the sheet through, so the line between them is laid by hand.
+                if app.view_state.ui.halo {
+                    let line = app.view_state.ui.border;
+                    layers = layers.push(pin(container(Space::new()).width(s.rect.w).height(s.rect.h).style(move |_| line.into())).x(s.rect.x).y(s.rect.y));
+                }
                 let (grip, at) = layout_view::seam(s.axis, s.index, s.rect, length, ink);
                 layers = layers.push(pin(grip).x(at.x).y(at.y));
             }
@@ -296,7 +336,7 @@ fn grid<'a>(app: &'a App, tab: &'a Tab, focused: bool) -> Element<'a, Message> {
         }
         layers.width(Length::Fill).height(Length::Fill).into()
     });
-    let ground = app.view_state.ui.border;
+    let ground = app.view_state.ui.over(app.view_state.ui.border);
     // The gaps show the ground.
     container(charts).id(grid_id(&tab.id)).style(move |_| ground.into()).into()
 }
@@ -338,7 +378,7 @@ fn cell_view<'a>(app: &'a App, cell: &'a Cell, key: ChartKey, active: bool, many
     let ring = active && app.doc.tab(&key_tab).is_some_and(|t| t.workspace.maximized().is_none());
     if ring {
         let edge = container(Space::new()).width(Length::Fill).height(Length::Fill).style(move |_| container::Style {
-            border: iced::Border { color: p.bright, width: 2.0, radius: 0.0.into() },
+            border: iced::Border { color: if p.halo { p.text_muted } else { p.bright }, width: 2.0, radius: 0.0.into() },
             ..container::Style::default()
         });
         layers = layers.push(edge);

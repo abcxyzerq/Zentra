@@ -10,7 +10,7 @@ use zentra_workspace::time::{from_local_input, to_local_input};
 use super::cell::{Away, CALM, DataSource, Finer, cut_bars};
 use super::i18n::msg;
 use super::{App, Cell, ChartKey, RightPanel};
-use crate::mt5_sub::Mt5Command;
+use crate::feed::FeedCommand;
 
 #[derive(Debug, Clone, Copy)]
 pub enum ReplayCommand {
@@ -127,13 +127,13 @@ impl App {
 
     fn fetch_replay(&mut self, key: &ChartKey, instance: &str, requests: Vec<Request>) -> u64 {
         self.replay_fetch += 1;
-        self.send(Mt5Command::Fetch { key: key.clone(), instance: instance.into(), id: self.replay_fetch, requests });
+        self.send(FeedCommand::Fetch { key: key.clone(), instance: instance.into(), id: self.replay_fetch, requests });
         self.replay_fetch
     }
 
     /// Whether the terminal can be asked for more bars of this chart.
     fn can_reach(&self, key: &ChartKey) -> bool {
-        self.mt5_connected && self.cells.get(key).is_some_and(|c| c.data_source == DataSource::Live)
+        self.feed_connected && self.cells.get(key).is_some_and(|c| c.data_source == DataSource::Live)
     }
 
     /// Keeps the finer bars the tab's interval asks for loaded around its position; demo charts
@@ -525,6 +525,8 @@ impl App {
         let now = self.now_ms();
         match m {
             ReplayMsg::Command(ReplayCommand::Toggle) if self.replay().is_some() => self.close_replay(),
+            // Its demo account needs tick sizes and values only MetaTrader 5 reports so far.
+            ReplayMsg::Command(ReplayCommand::Toggle) if !self.platform.trades() => {}
             ReplayMsg::Command(ReplayCommand::Toggle) => {
                 if self.all_bars().is_empty() {
                     self.notice = Some(msg("replay.no_history", "Replay needs loaded chart history.").into());

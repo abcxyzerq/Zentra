@@ -245,10 +245,14 @@ impl App {
             M::Pref(m) => self.update_prefs(m),
             M::OpenVolume => {
                 let saved = self.chart_config()["volume"].as_object().cloned().unwrap_or_default();
+                // What is chosen shows at half its strength.
+                let look = zentra_chart::ChartPalette::of(self.theme_id());
+                let ink = |c: iced::Color| json!(format!("{}{:02x}", super::script_app::hex(c), (c.a * 510.0).min(255.0).round() as u8));
+                let height = (look.volume_height * 100.0).round() as i64;
                 let mut schema = vec![
-                    Input::new("upColor", &format!("\u{1}{}", msg("volume.up", "Up color")), Kind::Colour, json!("#089981")),
-                    Input::new("downColor", &format!("\u{1}{}", msg("volume.down", "Down color")), Kind::Colour, json!("#f23645")),
-                    Input::new("height", &format!("\u{1}{}", msg("volume.height", "Height %")), Kind::Integer { min: 5, max: 100 }, json!(20)),
+                    Input::new("upColor", &format!("\u{1}{}", msg("volume.up", "Up color")), Kind::Colour, ink(look.volume_up)),
+                    Input::new("downColor", &format!("\u{1}{}", msg("volume.down", "Down color")), Kind::Colour, ink(look.volume_down)),
+                    Input::new("height", &format!("\u{1}{}", msg("volume.height", "Height %")), Kind::Integer { min: 5, max: 100 }, json!(height)),
                 ];
                 schema[2].hint = msg("volume.height.hint", "How much of the pane the tallest volume bar fills.").into();
                 self.open_dialog(VOLUME, msg("data.volume", "Volume").to_string(), schema, &saved);
@@ -349,7 +353,11 @@ impl App {
                 let Some(Dialog::Settings(d)) = &mut self.dialog else { return };
                 let changes = d.form.reset();
                 d.typed = d.form.values().iter().map(|(k, v)| (k.clone(), plain(v))).collect();
-                self.apply_dialog(changes);
+                // The volume's defaults are the style's own, so nothing of them is kept.
+                match d.target == VOLUME && d.canvas.is_none() {
+                    true => self.reset_volume(),
+                    false => self.apply_dialog(changes),
+                }
             }
             M::LayoutName(name) => {
                 if let Some(Dialog::Layouts(d)) = &mut self.dialog {

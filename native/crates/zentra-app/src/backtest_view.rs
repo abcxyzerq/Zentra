@@ -314,13 +314,13 @@ pub fn panel<'a>(app: &'a App, width: f32, p: ChartPalette) -> El<'a> {
         None if has => results(app, width, p),
         None => empty(app, p),
     };
-    let body = container(body).width(Length::Fill).height(Length::Fill).style(move |_| container::Style { background: Some(p.bg.into()), ..Default::default() });
+    let body = container(body).width(Length::Fill).height(Length::Fill).style(move |_| container::Style { background: Some(p.over(p.bg).into()), ..Default::default() });
     let mut inner = Column::new();
     if !ui.full {
         inner = inner.push(tabs(app, p)).push(line(p));
     }
     let inner = inner.push(setup_row(app, p)).push(line(p)).push(body);
-    let ground = if ui.full { p.bg } else { p.elevated };
+    let ground = p.over(if ui.full { p.bg } else { p.elevated });
     let edge = container(Space::new().width(1).height(Length::Fill)).style(move |_| container::Style { background: Some(p.border.into()), ..Default::default() });
     container(row![edge, inner]).width(width).height(Length::Fill).style(move |_| container::Style { background: Some(ground.into()), ..Default::default() }).into()
 }
@@ -1093,8 +1093,8 @@ fn markets_page<'a>(app: &'a App, p: ChartPalette) -> El<'a> {
     match setup.picker {
         Some(Picker::Symbols) => {
             let mut all: Vec<(String, String)> = Vec::new();
-            let listed = app.mt5_symbols.iter().map(|s| (s.name.clone(), s.description.clone().unwrap_or_default()));
-            let demo = crate::demo_data::DEMO_SYMBOLS.iter().filter(|_| app.mt5_symbols.is_empty()).map(|s| (s.ticker.to_string(), s.description.to_string()));
+            let listed = app.feed_symbols.iter().map(|s| (s.name.clone(), s.description.clone().unwrap_or_default()));
+            let demo = crate::demo_data::DEMO_SYMBOLS.iter().filter(|_| app.feed_symbols.is_empty()).map(|s| (s.ticker.to_string(), s.description.to_string()));
             for (name, about) in saved.symbols.iter().map(|s| (s.clone(), String::new())).chain(std::iter::once((chart_symbol.clone(), msg("backtest.current_chart", "Current chart").into()))).chain(listed).chain(demo) {
                 if !all.iter().any(|a| display_symbol(&a.0).eq_ignore_ascii_case(display_symbol(&name))) {
                     all.push((name, about));

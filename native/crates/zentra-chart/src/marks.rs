@@ -102,6 +102,8 @@ pub enum MarkInput {
 
 const HEIGHT: f32 = 18.0;
 const CHIP_GAP: f32 = 3.0;
+/// The coloured bar at the left of a square tag, as wide as the two borders of a round one.
+const BAR: f32 = 2.0;
 
 fn height(l: &MarkLine) -> f32 {
     if l.ticket.is_some() { 20.0 } else { HEIGHT }
@@ -134,13 +136,13 @@ fn part_width(l: &MarkLine, i: usize) -> f32 {
     p.text.chars().count() as f32 * (size * 0.6 + spacing) + pad * 2.0 + if divided(l, i) { 1.0 } else { 0.0 }
 }
 
-/// With the gaps after the chips and the tag's border.
+/// With the gaps after the chips and the tag's border or bar.
 fn tag_width(l: &MarkLine) -> f32 {
     (0..l.parts.len()).map(|i| part_width(l, i) + if l.parts[i].is_chip() { CHIP_GAP } else { 0.0 }).sum::<f32>() + 2.0
 }
 
-/// Every tag cell's rectangle, per line, and each line's y.
-fn layout(map: &Map, marks: &Marks) -> Vec<(f32, Vec<Rectangle>)> {
+/// Every tag cell's rectangle, per line, and each line's y. `square` tags are Halo's.
+fn layout(map: &Map, marks: &Marks, square: bool) -> Vec<(f32, Vec<Rectangle>)> {
     let plot = map.plot();
     let ys: Vec<f32> = marks.lines.iter().map(|l| map.y(l.price)).collect();
     // Alerts, the account's lines and those of the order being set up stack among themselves.
@@ -160,6 +162,9 @@ fn layout(map: &Map, marks: &Marks) -> Vec<(f32, Vec<Rectangle>)> {
             let mut x = if l.at_left { plot.x + 8.0 } else { plot.x + plot.width - right.unwrap_or(12.0) as f32 - tag_width(l) };
             let rects = (0..l.parts.len())
                 .map(|i| {
+                    if square && !l.parts[i].is_chip() && (i == 0 || l.parts[i - 1].is_chip()) {
+                        x += BAR;
+                    }
                     let r = Rectangle { x, y: y - height(l) / 2.0, width: part_width(l, i), height: height(l) };
                     x += r.width + if l.parts[i].is_chip() { CHIP_GAP } else { 0.0 };
                     r
@@ -171,9 +176,9 @@ fn layout(map: &Map, marks: &Marks) -> Vec<(f32, Vec<Rectangle>)> {
 }
 
 /// The wash of the button under the pointer.
-pub(crate) fn hover(frame: &mut Frame, engine: &ChartEngine, geom: &ChartGeometry, marks: &Marks, at: Point) {
+pub(crate) fn hover(frame: &mut Frame, engine: &ChartEngine, geom: &ChartGeometry, marks: &Marks, at: Point, square: bool) {
     let Some(map) = Map::new(engine, geom).filter(|m| m.plot().contains(at)) else { return };
-    for (l, (_, rects)) in marks.lines.iter().zip(layout(&map, marks)).rev() {
+    for (l, (_, rects)) in marks.lines.iter().zip(layout(&map, marks, square)).rev() {
         let Some(i) = rects.iter().position(|r| r.contains(at)) else { continue };
         let wash = match l.parts[i].id {
             "x" | "be" if !l.parts[i].armed => with_alpha(l.color, 0.22),
@@ -181,17 +186,20 @@ pub(crate) fn hover(frame: &mut Frame, engine: &ChartEngine, geom: &ChartGeometr
             _ => return,
         };
         let r = rects[i];
+        if square {
+            return frame.fill_rectangle(r.position(), r.size(), wash);
+        }
         return frame.fill_rectangle(Point::new(r.x + 1.0, r.y + 1.0), Size::new(r.width, r.height - 2.0), wash);
     }
 }
 
 /// The line and cell under `at`. Tags win over lines.
-pub(crate) fn hit(engine: &ChartEngine, geom: &ChartGeometry, marks: &Marks, at: Point) -> Option<(usize, &'static str)> {
+pub(crate) fn hit(engine: &ChartEngine, geom: &ChartGeometry, marks: &Marks, at: Point, square: bool) -> Option<(usize, &'static str)> {
     let map = Map::new(engine, geom)?;
     if !map.plot().contains(at) {
         return None;
     }
-    let laid = layout(&map, marks);
+    let laid = layout(&map, marks, square);
     for (i, (_, rects)) in laid.iter().enumerate().rev() {
         if let Some(j) = rects.iter().position(|r| r.contains(at)) {
             return Some((i, marks.lines[i].parts[j].id));
@@ -217,7 +225,7 @@ pub(crate) fn draw(frame: &mut Frame, engine: &ChartEngine, geom: &ChartGeometry
         // On the bar the time falls in.
         let point = |(t, p): (i64, f64)| Point::new(map.x_of_index(map.index(t as f64).floor()), map.y(p));
         for (from, to, win) in &marks.links {
-            let color = if *win { LINK_WIN } else { TRADE_SELL };
+            let color = if *win { palette.link_win } else { palette.trade_sell };
             line(frame, point(*from), point(*to), color, 1.0, LineStyle::Dashed);
         }
         for a in &marks.arrows {
@@ -225,7 +233,7 @@ pub(crate) fn draw(frame: &mut Frame, engine: &ChartEngine, geom: &ChartGeometry
             if at.x < plot.x || at.x > plot.x + plot.width {
                 continue;
             }
-            let (color, dir) = if a.buy { (TRADE_BUY, 1.0) } else { (TRADE_SELL, -1.0) };
+            let (color, dir) = if a.buy { (palette.trade_buy, 1.0) } else { (palette.trade_sell, -1.0) };
             // A block arrow with its tip at the price.
             let head = Path::new(|p| {
                 let to = |x: f32, y: f32| Point::new(at.x + x, at.y + y * dir);
@@ -239,7 +247,7 @@ pub(crate) fn draw(frame: &mut Frame, engine: &ChartEngine, geom: &ChartGeometry
             text(frame, &a.text, Point::new(at.x, at.y + 26.0 * dir), palette.text_muted, Horizontal::Center);
         }
         draw_trades(frame, &map, palette, &marks.trades);
-        let laid = layout(&map, marks);
+        let laid = layout(&map, marks, palette.halo);
         for (mark, (y, _)) in marks.lines.iter().zip(&laid) {
             let y = y.round() + 0.5;
             let dash: &[f32] = match mark.style {
@@ -250,6 +258,8 @@ pub(crate) fn draw(frame: &mut Frame, engine: &ChartEngine, geom: &ChartGeometry
             let stroke = Stroke { line_dash: LineDash { segments: dash, offset: 0 }, ..Stroke::default().with_color(mark.color).with_width(1.0) };
             frame.stroke(&Path::line(Point::new(plot.x, y), Point::new(plot.x + plot.width, y)), stroke);
         }
+        let square = palette.halo;
+        let corner = if square { 0.0 } else { 3.0 };
         for (mark, (_, rects)) in marks.lines.iter().zip(&laid) {
             let chips = mark.parts.iter().take_while(|p| p.is_chip()).count();
             let Some(first) = rects.get(chips).copied() else { continue };
@@ -277,48 +287,52 @@ pub(crate) fn draw(frame: &mut Frame, engine: &ChartEngine, geom: &ChartGeometry
             };
             for (part, r) in mark.parts.iter().zip(rects).take(chips) {
                 let color = with_alpha(part.solid.map_or(mark.color, |c| c.1), 0.85);
-                let edge = Path::rounded_rectangle(Point::new(r.x + 0.5, r.y + 0.5), Size::new(r.width - 1.0, r.height - 1.0), 3.0.into());
+                let edge = Path::rounded_rectangle(Point::new(r.x + 0.5, r.y + 0.5), Size::new(r.width - 1.0, r.height - 1.0), corner.into());
                 frame.fill(&edge, with_alpha(palette.tag, 0.85));
                 frame.stroke(&edge, Stroke { line_dash: LineDash { segments: &[3.0, 2.0], offset: 0 }, ..Stroke::default().with_color(color).with_width(1.0) });
                 words(frame, part, r.center(), color);
             }
-            // A one pixel border around the cells.
-            let at = Point::new(first.x, first.y);
+            // A one pixel border around the cells, or a bar before them.
+            let at = Point::new(if square { first.x - BAR } else { first.x }, first.y);
             let whole = Size::new(rects[chips..].iter().map(|r| r.width).sum::<f32>() + 2.0, first.height);
-            let outline = Path::rounded_rectangle(at, whole, 3.0.into());
-            frame.fill(&outline, palette.tag);
+            if square {
+                // A pixel of the chart around it parts it from a tag underneath.
+                frame.fill_rectangle(Point::new(at.x - 1.0, at.y - 1.0), Size::new(whole.width + 2.0, whole.height + 2.0), palette.bg);
+                frame.fill_rectangle(at, whole, palette.tag);
+                frame.fill_rectangle(at, Size::new(BAR, whole.height), mark.color);
+            } else {
+                frame.fill(&Path::rounded_rectangle(at, whole, 3.0.into()), palette.tag);
+            }
             for (i, (part, r)) in mark.parts.iter().zip(rects).enumerate().skip(chips) {
-                let r = Rectangle { x: r.x + 1.0, y: r.y + 1.0, height: r.height - 2.0, ..*r };
+                let r = if square { *r } else { Rectangle { x: r.x + 1.0, y: r.y + 1.0, height: r.height - 2.0, ..*r } };
                 let mut ink = mark.ticket.unwrap_or(mark.color);
                 if let Some((ground, own)) = part.solid {
                     frame.fill_rectangle(r.position(), r.size(), ground);
                     ink = own;
                 } else if part.armed {
                     frame.fill_rectangle(r.position(), r.size(), mark.color);
-                    ink = Color::WHITE;
+                    ink = palette.armed_fg;
                 } else if part.filled {
                     frame.fill_rectangle(r.position(), r.size(), with_alpha(mark.color, 0.16));
                 }
                 if divided(mark, i) {
-                    frame.fill_rectangle(r.position(), Size::new(1.0, r.height), mark.color);
+                    frame.fill_rectangle(r.position(), Size::new(1.0, r.height), if square { palette.strong } else { mark.color });
                 }
                 words(frame, part, r.center(), ink);
             }
-            frame.stroke(&Path::rounded_rectangle(Point::new(at.x + 0.5, at.y + 0.5), Size::new(whole.width - 1.0, whole.height - 1.0), 3.0.into()), Stroke::default().with_color(mark.color).with_width(1.0));
+            if !square {
+                frame.stroke(&Path::rounded_rectangle(Point::new(at.x + 0.5, at.y + 0.5), Size::new(whole.width - 1.0, whole.height - 1.0), 3.0.into()), Stroke::default().with_color(mark.color).with_width(1.0));
+            }
             if let Some(tip) = &mark.tip {
                 let size = Size::new(tip.chars().count() as f32 * 6.6 + 14.0, 19.0);
-                let corner = Point::new(at.x + whole.width - size.width, at.y - 6.0 - size.height);
-                frame.fill(&Path::rounded_rectangle(corner, size, 3.0.into()), palette.bright);
-                words(frame, &Part { text: tip.clone(), ..Part::default() }, Point::new(corner.x + size.width / 2.0, corner.y + size.height / 2.0), palette.tag);
+                let place = Point::new(at.x + whole.width - size.width, at.y - 6.0 - size.height);
+                frame.fill(&Path::rounded_rectangle(place, size, corner.into()), palette.bright);
+                words(frame, &Part { text: tip.clone(), ..Part::default() }, Point::new(place.x + size.width / 2.0, place.y + size.height / 2.0), palette.tag);
             }
         }
     });
 }
 
-const TRADE_BUY: Color = Color::from_rgb8(0x29, 0x62, 0xff);
-const TRADE_SELL: Color = Color::from_rgb8(0xf2, 0x36, 0x45);
-const LINK_WIN: Color = Color::from_rgb8(0x08, 0x99, 0x81);
-const TRADE_EXIT: Color = Color::from_rgb8(0xd5, 0x00, 0xf9);
 /// Between the bar and its first arrow.
 const TRADE_GAP: f32 = 6.0;
 
@@ -350,7 +364,7 @@ fn draw_trades(frame: &mut Frame, map: &Map, palette: &ChartPalette, trades: &[T
         }
         // Down the screen for a buy, up for a sell.
         let dir = if t.buy { 1.0 } else { -1.0 };
-        let color = if t.exit { TRADE_EXIT } else if t.buy { TRADE_BUY } else { TRADE_SELL };
+        let color = if t.exit { palette.trade_exit } else if t.buy { palette.trade_buy } else { palette.trade_sell };
         let edge = map.y(t.edge);
         let at = |dx: f32, away: f32| Point::new(x + dx, edge + away * dir);
         let price = map.y(t.price);
@@ -390,7 +404,32 @@ fn draw_trades(frame: &mut Frame, map: &Map, palette: &ChartPalette, trades: &[T
 
 #[cfg(test)]
 mod trade_tests {
+    use zentra_core::{Ohlcv, PriceScalePosition, SymbolInfo};
+
     use super::*;
+
+    #[test]
+    fn a_square_tag_is_hit_where_it_is_drawn() {
+        let mut engine = ChartEngine::new(SymbolInfo::default(), "60");
+        engine.set_bars((0..100).map(|i| Ohlcv { time_ms: i * 3_600_000, open: 10.0, high: 12.0, low: 8.0, close: 10.0, volume: 1.0 }).collect());
+        engine.auto_fit_scales(800.0, 400.0);
+        let geom = ChartGeometry::compute(Size::new(864.0, 422.0), &engine.panes, PriceScalePosition::Right);
+        let part = |id, text: &str| Part { id, text: text.into(), ..Part::default() };
+        let parts = vec![part("tp+", "TP"), part("", "Buy"), part("", "0.5"), part("be", "BE"), part("x", "×")];
+        let marks = Marks { lines: vec![MarkLine { price: 10.0, parts, grab_line: true, ..MarkLine::default() }], ..Marks::default() };
+        let map = Map::new(&engine, &geom).unwrap();
+        let (round, flat) = (layout(&map, &marks, false).remove(0).1, layout(&map, &marks, true).remove(0).1);
+        assert_eq!(flat[0], round[0], "the chip keeps its place");
+        // The round tag has a pixel of border on each side; the square one has its bar at the left.
+        assert_eq!(flat[1].x, round[1].x + BAR);
+        assert_eq!(flat[4].x + flat[4].width, round[4].x + round[4].width + 2.0);
+        for pair in flat[1..].windows(2) {
+            assert_eq!(pair[0].x + pair[0].width, pair[1].x);
+        }
+        for (r, p) in flat.iter().zip(&marks.lines[0].parts) {
+            assert_eq!(hit(&engine, &geom, &marks, r.center(), true), Some((0, p.id)));
+        }
+    }
 
     #[test]
     fn marks_of_one_bar_and_side_stack_without_touching() {

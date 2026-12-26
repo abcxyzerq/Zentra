@@ -125,12 +125,11 @@ fn more<'a>(app: &'a App, p: ChartPalette) -> Vec<Entry<'a, Message>> {
         item(&glyphs::EYE_OFF, msg("drawing.hide_all", "Hide all"), drawn.then(|| drawing(DrawingMsg::HideAll)), p),
         item(&glyphs::POPOUT, msg("tabs.reopen", "Reopen closed"), app.doc.can_reopen().then_some(Message::ReopenTab), p),
     ];
-    let terminal = if app.uses_mt5() {
-        format!("MT5 127.0.0.1:{}", zentra_backend::mt5_bridge::DEFAULT_TERMINAL_PORT)
-    } else {
-        msg("footer.offline_short", "Demo, no terminal").to_string()
-    };
-    list.push(Entry::Note(terminal));
+    if app.uses_mt5() {
+        list.push(Entry::Note(format!("MT5 127.0.0.1:{}", zentra_backend::mt5_bridge::DEFAULT_TERMINAL_PORT)));
+    } else if app.platform.trades() {
+        list.push(Entry::Note(msg("footer.offline_short", "Demo, no terminal").to_string()));
+    }
     list
 }
 
@@ -488,7 +487,7 @@ pub fn layer<'a>(app: &'a App, window: &str, menu: &Menu, p: ChartPalette) -> Ve
         Menu::More => {
             use crate::ui::chart_bar::labelled_width;
             // Everything before the button, with the words of its neighbours in this language.
-            let words = labelled_width(under, msg("toolbar.indicators", "Indicators")) + labelled_width(under, msg("toolbar.replay", "Replay"));
+            let words = labelled_width(under, msg("toolbar.indicators", "Indicators")) + if app.platform.trades() { labelled_width(under, msg("toolbar.replay", "Replay")) } else { 0.0 };
             let at = Point::new(bar.x + 101.0 + words + grow + chips, bar.y + 29.8);
             let mut out = placed(more(app, p), Look::Plain, 220.0, at);
             if let Some(sub) = app.submenu {
@@ -545,6 +544,7 @@ pub fn layer<'a>(app: &'a App, window: &str, menu: &Menu, p: ChartPalette) -> Ve
         Menu::Tab(id) => placed(tab(app, window, id), Look::Values, 180.0, pointer),
         // These hang from their buttons on the replay bar.
         Menu::Goto | Menu::Interval => Vec::new(),
+        Menu::Platform => vec![(Point::new(crate::state::tabs_app::LEFT, 38.0), opaque(crate::ui::platform_view::menu(app, p)))],
         Menu::Account => {
             let body = crate::ui::trade_view::account_menu(app, p);
             let card = container(body).width(240).padding([10, 12]).style(controls::popup(p, p.border, 6.0));

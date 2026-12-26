@@ -704,7 +704,7 @@ pub enum Place {
 }
 
 pub fn is_light(theme: Option<&str>) -> bool {
-    theme.is_some_and(|t| t.contains("light") || t == "pastel")
+    theme.is_some_and(|t| zentra_chart::split(t).1)
 }
 
 pub fn input_to_value(v: &InputValue) -> Value {
@@ -809,13 +809,17 @@ pub fn paint_config(p: &mut ChartPalette, config: &Value) {
     p.separator = colour(&config["separatorColor"], p.border);
     let number = |key: &str, default: f64, min: f64, max: f64| config[key].as_f64().map_or(default, |v| v.clamp(min, max)) as f32;
     let volume = &config["volume"];
+    // What Reset stored before each style had a volume of its own.
+    let old = volume["upColor"] == "#089981" && volume["downColor"] == "#f23645" && volume["height"] == 20;
+    let hidden = volume["hidden"] == true;
+    let volume = if old { &Value::Null } else { volume };
     for (ink, key) in [(&mut p.volume_up, "upColor"), (&mut p.volume_down, "downColor")] {
         // Half as strong as chosen, for the candles in front of the bars.
         *ink = colour(&volume[key], iced::Color { a: ink.a * 2.0, ..*ink });
         ink.a *= 0.5;
     }
-    let height = volume["height"].as_f64().map_or(20.0, |v| v.clamp(5.0, 100.0));
-    p.volume_height = if volume["hidden"] == true { 0.0 } else { height as f32 / 100.0 };
+    let height = volume["height"].as_f64().map_or(f64::from(p.volume_height) * 100.0, |v| v.clamp(5.0, 100.0));
+    p.volume_height = if hidden { 0.0 } else { height as f32 / 100.0 };
     p.text_size = number("textSize", 11.0, 8.0, 24.0);
     p.indicator_scale = number("indicatorTextSize", 75.0, 50.0, 200.0) / 75.0;
     p.candle_spacing = number("candleSpacing", 1.0, 0.0, 10.0);

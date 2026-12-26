@@ -636,6 +636,9 @@ impl App {
             None => want,
         };
         self.strategies.sending.insert(id, Sending { ticket, want, entry });
+        if !self.may_trade() {
+            return self.strategy_result(id, Err(self.no_trading()));
+        }
         if !self.strategies.algo.as_ref().is_some_and(|tx| tx.send(AlgoCommand::Trade(order)).is_ok()) {
             let message = msg("trade.not_connected", "MetaTrader 5 is not connected. Nothing was sent.").into();
             self.strategy_result(id, Err(Failure { code: "trading-disabled".into(), message }));

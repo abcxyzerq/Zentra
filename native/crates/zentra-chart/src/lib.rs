@@ -6,6 +6,7 @@ mod motion;
 pub mod drawings_layer;
 pub mod format;
 pub mod layout;
+mod look;
 pub mod marks;
 pub mod painters;
 pub mod palette;
@@ -33,6 +34,7 @@ pub use format::{
 };
 pub use marks::{Arrow, MarkInput, MarkLine, Marks, Part, TradeMark};
 pub use layout::{ChartGeometry, DIVIDER_REACH, HitZone, PRICE_AXIS_WIDTH, TIME_AXIS_HEIGHT};
+pub use look::{LOOKS, Style, id_of, split};
 pub use palette::{ChartPalette, contrast, ink_on, mix, parse_hex_color, with_alpha};
 pub use widget::{VOLUME, crosshair_at,
     ChartInteraction, ChartViewState, CrosshairState, StatusLine, apply_interaction, chart_canvas,

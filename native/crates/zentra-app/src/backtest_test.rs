@@ -130,11 +130,11 @@ fn a_failed_market_is_told_and_the_others_run() {
 fn a_terminal_that_goes_away_fails_the_market_not_the_app() {
     let mut app = app();
     let (commands, mut sent) = tokio::sync::mpsc::unbounded_channel();
-    app.mt5_tx = Some(commands.clone());
+    app.feed_tx = Some(commands.clone());
     let (tx, replies) = std::sync::mpsc::channel();
     let rx = app.backtest_start(Some(Data::Terminal { commands, replies })).unwrap();
     app.backtest.replies = Some(tx);
-    let crate::mt5_sub::Mt5Command::BacktestBars { symbol, to_ms, from_ms, .. } = sent.blocking_recv().unwrap() else { panic!("bars are asked for") };
+    let crate::feed::FeedCommand::BacktestBars { symbol, to_ms, from_ms, .. } = sent.blocking_recv().unwrap() else { panic!("bars are asked for") };
     assert_eq!(symbol, "EURUSD");
     assert!(from_ms < to_ms);
     app.backtest_bars(u64::MAX, Err(NOT_CONNECTED.into()));

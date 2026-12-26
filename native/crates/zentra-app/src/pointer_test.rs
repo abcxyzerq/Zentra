@@ -177,6 +177,47 @@ fn the_volume_takes_its_colours_and_height() {
     assert_eq!(app.view_state.palette.volume_height, 0.2, "Cancel takes it back");
 }
 
+/// Reset gives the volume back to the style, whichever it is; so do an earlier version's defaults.
+#[test]
+fn a_reset_volume_follows_the_style() {
+    let mut app = demo();
+    let theme = |app: &mut App, id: &str| {
+        let _ = app.update(Message::Dialog(DialogMsg::OpenChart));
+        let _ = app.update(Message::Dialog(DialogMsg::Pref(crate::state::prefs::PrefMsg::Set("theme", json!(id)))));
+    };
+    let volume = |app: &App| (app.view_state.palette.volume_up, app.view_state.palette.volume_down, app.view_state.palette.volume_height);
+    let own = |id: &str| (ChartPalette::of(id).volume_up, ChartPalette::of(id).volume_down, ChartPalette::of(id).volume_height);
+    theme(&mut app, "halo-dark");
+    app.set_volume([("hidden".to_string(), json!(false))]);
+    let _ = app.update(Message::Dialog(DialogMsg::OpenVolume));
+    let _ = app.update(Message::Dialog(DialogMsg::Set("upColor".into(), json!("#ff0000"))));
+    let _ = app.update(Message::Dialog(DialogMsg::Typed("height".into(), "40".into())));
+    let _ = app.update(Message::Dialog(DialogMsg::Reset));
+    assert_eq!(volume(&app), own("halo-dark"));
+    theme(&mut app, "quiet-dark");
+    assert_eq!(volume(&app), own("quiet-dark"));
+    app.set_volume([("upColor".to_string(), json!("#089981")), ("downColor".to_string(), json!("#f23645")), ("height".to_string(), json!(20))]);
+    theme(&mut app, "halo-dark");
+    assert_eq!(volume(&app), own("halo-dark"), "defaults an earlier version stored");
+}
+
+/// The Volume dialog starts from the look's own colours, so a new height leaves them.
+#[test]
+fn a_new_volume_height_keeps_halos_colours() {
+    let mut app = demo();
+    let _ = app.update(Message::Dialog(DialogMsg::OpenChart));
+    let _ = app.update(Message::Dialog(DialogMsg::Pref(crate::state::prefs::PrefMsg::Set("theme", json!("halo-dark")))));
+    let before = app.view_state.palette;
+    assert_eq!(before.volume_height, 0.1);
+    let _ = app.update(Message::Dialog(DialogMsg::OpenVolume));
+    let _ = app.update(Message::Dialog(DialogMsg::Typed("height".into(), "40".into())));
+    let p = app.view_state.palette;
+    assert_eq!(p.volume_height, 0.4);
+    for (a, b) in [(p.volume_up, before.volume_up), (p.volume_down, before.volume_down)] {
+        assert!((a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs() + (a.a - b.a).abs() < 0.01, "{a:?} for {b:?}");
+    }
+}
+
 /// What a press and release at `at` sends through the whole window.
 fn click(app: &App, id: iced::window::Id, at: iced::Point) -> Vec<String> {
     let (renderer, size) = (crate::layout_test::renderer(), iced::Size::new(1440.0, 900.0));
@@ -329,9 +370,9 @@ fn the_offset_moves_the_plotted_line_and_reset_takes_it_back() {
 
 /// The middle of tab `at` of the main window, and of its close button.
 fn tab_at(app: &App, at: usize) -> (Point, Point) {
-    use crate::state::tabs_app::{GAP, LEFT, tab_width};
+    use crate::state::tabs_app::{GAP, left, tab_width};
     let tabs = &app.doc.windows[0].tabs;
-    let left = LEFT + tabs.iter().take(at).map(|t| tab_width(app, t, tabs.len()) + GAP).sum::<f32>();
+    let left = left(app) + tabs.iter().take(at).map(|t| tab_width(app, t, tabs.len()) + GAP).sum::<f32>();
     let width = tab_width(app, &tabs[at], tabs.len());
     (Point::new(left + width / 3.0, 18.0), Point::new(left + width - 14.0, 18.0))
 }
@@ -748,4 +789,16 @@ fn starring_a_timeframe_leaves_its_open_list_in_place() {
     let _ = app.update(Message::FavoriteTimeframe("1".into()));
     let chips = crate::ui::chart_bar::timeframes_of(app.favorite_timeframes(), &app, &app).0;
     assert_eq!(chips.last().map(|c| c.0.as_str()), Some("1"));
+}
+
+#[test]
+fn the_platform_menu_opens_from_the_title_bar() {
+    let mut app = App::new_for_test();
+    pointer(&mut app, Point::new(70.0, 18.0), 1);
+    assert_eq!(app.menu, Some(Menu::Platform));
+    // Futures cannot be chosen yet: the press does nothing.
+    pointer(&mut app, Point::new(150.0, 38.0 + 6.0 + 54.0 * 1.5), 1);
+    assert_eq!(app.menu, Some(Menu::Platform));
+    pointer(&mut app, Point::new(150.0, 38.0 + 6.0 + 54.0 * 2.5), 1);
+    assert_eq!(app.menu, None);
 }

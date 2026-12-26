@@ -13,7 +13,7 @@ use crate::i18n::msg;
 use crate::state::dialogs::DialogMsg;
 use crate::state::drawing_app::DrawingMsg as M;
 use crate::state::{App, Cell, Message, RightPanel};
-use crate::theme::{chrome, rule, selected_button};
+use crate::theme::{chrome, rule, selected_button, sheet};
 
 pub const WIDTH: f32 = 44.0;
 /// The rail is an odd number of pixels wide: its buttons stand on whole ones, left of the middle.
@@ -105,7 +105,10 @@ pub fn rail<'a>(app: &'a App, cell: &'a Cell) -> Element<'a, Message> {
         item(shape, 32.0, 18.0, p.text_muted, label, app.right_panel == which, Some(Message::ToggleRightPanel(which)), p)
     };
     let replaying = app.doc.tab(&app.active.0).is_some_and(|t| t.replay.is_some());
-    let mut bottom = column![panel(&glyphs::TRADE, msg("toolbar.trade", "Trade"), RightPanel::Trade)].align_x(Alignment::Center);
+    let mut bottom = column![].align_x(Alignment::Center);
+    if app.platform.trades() {
+        bottom = bottom.push(panel(&glyphs::TRADE, msg("toolbar.trade", "Trade"), RightPanel::Trade));
+    }
     // The demo account only follows a replay.
     if replaying {
         bottom = bottom.push(panel(&glyphs::ACCOUNT, msg("account.title", "Account"), RightPanel::Account));
@@ -128,7 +131,10 @@ pub fn rail<'a>(app: &'a App, cell: &'a Cell) -> Element<'a, Message> {
         rule(p),
         container(bottom).width(Length::Fill).center_x(Length::Fill).padding(Padding { top: 4.0, bottom: 4.0, ..HALF }),
     ];
-    let page = move |_: &iced::Theme| iced::widget::container::Style { background: Some(p.bg.into()), ..chrome(p)(&iced::Theme::Dark) };
+    let page = move |t: &iced::Theme| match p.halo {
+        true => iced::widget::container::Style { text_color: Some(p.text), ..sheet(p, iced::border::left(8.0), false)(t) },
+        false => iced::widget::container::Style { background: Some(p.bg.into()), ..chrome(p)(t) },
+    };
     let edge = container(Space::new().width(1).height(Length::Fill)).style(move |_| iced::widget::container::Style {
         background: Some(p.border.into()),
         ..Default::default()

@@ -7,6 +7,8 @@
 mod demo_data;
 #[path = "../src/icons.rs"]
 mod icons;
+#[path = "../src/feed.rs"]
+mod feed;
 #[path = "../src/mt5_sub.rs"]
 mod mt5_sub;
 #[path = "../src/state.rs"]
@@ -21,6 +23,7 @@ use state::trade_app::{Field, GuardKey, TradeMsg, Venue};
 use state::{App, Message};
 use zentra_chart::{ChartInteraction, MarkInput};
 use zentra_trading::paper::Side;
+use zentra_workspace::platform::Platform;
 
 fn app(fail: Option<FakeFail>) -> App {
     let mut app = App::new_for_test();
@@ -234,9 +237,9 @@ fn a_lost_terminal_leaves_a_sent_order_unknown() {
     let mut a = App::new_for_test();
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     a.trading.now = Some(1_000_000);
-    let _ = a.update(Message::Mt5(mt5_sub::Mt5Event::Connected(tx)));
+    let _ = a.update(Message::Feed(feed::FeedEvent::Connected(tx)));
     let status_on = zentra_backend::mt5_client::Mt5Status { terminal_connected: true, hello: None, ops: Vec::new() };
-    let _ = a.update(Message::Mt5(mt5_sub::Mt5Event::Status(status_on.clone())));
+    let _ = a.update(Message::Feed(feed::FeedEvent::Status(status_on.clone())));
     send(&mut a, TradeMsg::Poll);
     let symbol = a.symbol_of(&a.active.0);
     let reply = serde_json::json!({
@@ -246,7 +249,7 @@ fn a_lost_terminal_leaves_a_sent_order_unknown() {
                  "volumeMin": 0.01, "volumeMax": 10.0, "volumeStep": 0.01, "bid": 1.1, "ask": 1.1001}
     });
     zentra_trading::feed::parse_snapshot(&reply).unwrap();
-    let _ = a.update(Message::Mt5(mt5_sub::Mt5Event::Snapshots(vec![Ok(reply)])));
+    let _ = a.update(Message::Feed(feed::FeedEvent::Snapshots(vec![Ok(reply)])));
     assert_eq!(a.venue(&a.active.0), Venue::Real);
     send(&mut a, TradeMsg::Sizing(zentra_trading::sizing::Mode::Lots));
     send(&mut a, TradeMsg::Preset(0.1));
@@ -254,10 +257,15 @@ fn a_lost_terminal_leaves_a_sent_order_unknown() {
     press_twice(&mut a, TradeMsg::Submit);
     let mut orders = 0;
     while let Ok(command) = rx.try_recv() {
-        orders += matches!(command, mt5_sub::Mt5Command::Trade(_)) as usize;
+        orders += matches!(command, feed::FeedCommand::Trade(_)) as usize;
     }
     assert_eq!(orders, 1, "{}", status(&a));
-    let _ = a.update(Message::Mt5(mt5_sub::Mt5Event::Status(zentra_backend::mt5_client::Mt5Status { terminal_connected: false, ..status_on })));
+    // Nor is the app left for another platform before the answer.
+    a.data_dir = Some(std::env::temp_dir().join(format!("zentra-inflight-{}", std::process::id())));
+    a.relaunch = || panic!("switched with an order on the wire");
+    let _ = a.update(Message::Platform(state::platform_app::PlatformMsg::Ask(Platform::Crypto)));
+    assert_eq!((a.last_error.as_deref(), a.switching), (Some("Wait for the order to finish."), false));
+    let _ = a.update(Message::Feed(feed::FeedEvent::Status(zentra_backend::mt5_client::Mt5Status { terminal_connected: false, ..status_on })));
     assert!(status(&a).contains("Status unknown"), "{}", status(&a));
 }
 
@@ -420,4 +428,74 @@ fn the_line_shortcuts_never_send() {
     chord(&mut app, "escape", Some(zentra_drawings::Key::Escape));
     assert_eq!(side(&app), None, "Escape takes them off");
     assert!(!ops(&app).iter().any(|op| op == "order"), "{:?}", ops(&app));
+}
+
+/// Everything that sends an order: the ticket, a position's button and a dragged line.
+fn try_every_order(a: &mut App, ticket: i64) {
+    wait(a, 1_000);
+    press_twice(a, TradeMsg::Submit);
+    wait(a, 1_000);
+    press_twice(a, TradeMsg::Close(ticket));
+    wait(a, 1_000);
+    let (key, price) = (a.active.clone(), bid(a));
+    for input in [
+        MarkInput::Down { key: format!("t:{ticket}:entry"), part: "sl+", price },
+        MarkInput::Move { price: price - 0.0050, dy: 40.0, per_px: 0.0001 },
+        MarkInput::Up,
+    ] {
+        let _ = a.update(Message::Cell(key.clone(), ChartInteraction::Mark(input)));
+    }
+}
+
+// In both, the terminal is connected and has an account: only the gate can refuse.
+#[test]
+fn a_platform_without_trading_sends_no_order() {
+    let mut a = app(None);
+    let ticket = buy(&mut a);
+    let sent = ops(&a).len();
+    a.platform = Platform::Crypto;
+    try_every_order(&mut a, ticket);
+    assert_eq!(ops(&a).len(), sent);
+    assert!(!status(&a).is_empty(), "the refusal is said");
+    a.platform = Platform::Forex;
+    try_every_order(&mut a, ticket);
+    assert!(ops(&a).len() > sent, "the same presses do send where trading is allowed");
+}
+
+#[test]
+fn no_order_leaves_while_the_app_switches() {
+    let mut a = app(None);
+    let ticket = buy(&mut a);
+    let sent = ops(&a).len();
+    a.switching = true;
+    try_every_order(&mut a, ticket);
+    assert_eq!(ops(&a).len(), sent);
+}
+
+#[test]
+fn crypto_shows_no_trading() {
+    let dir = std::env::temp_dir().join(format!("zentra-crypto-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut a = App::new_on(dir, Platform::Crypto);
+    assert!(!a.uses_mt5());
+    let tab = a.active.0.clone();
+    a.trading.use_fake(None);
+    send(&mut a, TradeMsg::Poll);
+    assert!(a.trading.feed.snapshot.is_none(), "no account is asked for");
+    assert_eq!(a.venue(&tab), Venue::Offline);
+
+    let _ = a.update(Message::ToggleRightPanel(state::RightPanel::Trade));
+    assert_eq!(a.right_panel, state::RightPanel::None);
+    let _ = a.update(Message::StartDemoMode);
+    assert!(!a.engine.visible_bars().is_empty());
+    let _ = a.update(Message::Replay(ReplayMsg::Command(ReplayCommand::Toggle)));
+    assert!(a.doc.tab(&tab).unwrap().replay.is_none());
+
+    // Alerts need no account.
+    send(&mut a, TradeMsg::AddAlert(100.0));
+    let symbol = a.symbol_of(&tab);
+    assert_eq!(a.trading.alerts.0.len(), 1);
+    a.alert_tick(&symbol, 99.0);
+    a.alert_tick(&symbol, 101.0);
+    assert!(a.trading.alerts.0.is_empty());
 }

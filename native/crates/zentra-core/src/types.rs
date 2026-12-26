@@ -332,6 +332,10 @@ pub enum PlotStyle {
     Cross,
     StepLine,
     Columns,
+    /// A triangle clear over the value, pointing up.
+    MarkAbove,
+    /// A triangle clear under the value, pointing down.
+    MarkBelow,
 }
 
 /// Stroke dash style for lines, plots, and horizontal reference levels.

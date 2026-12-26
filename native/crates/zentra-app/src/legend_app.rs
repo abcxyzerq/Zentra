@@ -93,6 +93,14 @@ impl App {
         let _ = self.update(next);
     }
 
+    /// Gives the volume's colours and height back to the style.
+    pub fn reset_volume(&mut self) {
+        let mut volume = self.chart_config()["volume"].as_object().cloned().unwrap_or_default();
+        volume.retain(|key, _| key == "hidden");
+        self.set_config("volume", volume.into());
+        self.share();
+    }
+
     /// Changes the look of the volume on every chart that shares its settings.
     pub fn set_volume(&mut self, changes: impl IntoIterator<Item = (String, serde_json::Value)>) {
         let mut volume = self.chart_config()["volume"].as_object().cloned().unwrap_or_default();

@@ -10,7 +10,7 @@ use crate::icons::glyphs::{self, glyph};
 use crate::icons::badges::symbol_icon;
 use crate::i18n::msg;
 use crate::state::window_frame::{self, FrameMsg};
-use crate::state::tabs_app::{GAP, NAMING, QUIET, STRIP, tab_width, words};
+use crate::state::tabs_app::{GAP, NAMING, QUIET, SEAM, STRIP, platform_width, tab_width, words};
 use crate::state::{App, DataSource, Menu, Message, RightPanel};
 use crate::theme::{BOLD, SEMIBOLD, chrome, ghost_button, rule};
 
@@ -71,13 +71,14 @@ fn tab_face<'a>(app: &'a App, tab: &Tab, active: bool, count: usize, p: ChartPal
 pub fn header<'a>(app: &'a App, id: iced::window::Id, window: &str, shown: &Tab, p: ChartPalette) -> Element<'a, Message> {
     let mut bar = Row::new().align_y(Alignment::Center).padding(Padding { left: 10.0, ..Padding::ZERO }).height(window_frame::HEADER);
     bar = bar.push(container(glyph(&glyphs::BRAND, 20.0, p.frame_muted)).width(32));
+    bar = bar.push(super::platform_view::button(app, p));
     let tabs: Vec<&Tab> = app.doc.windows.iter().find(|w| w.id == window).into_iter().flat_map(|w| w.tabs.iter()).collect();
     let mut strip = Row::new().align_y(Alignment::Center).spacing(GAP);
     for tab in &tabs {
         strip = strip.push(tab_face(app, tab, tab.id == shown.id, tabs.len(), p));
     }
-    // The strip leaves room for the account and the window buttons, and scrolls past that.
-    let most = (app.window_size(window).width - 480.0).max(120.0);
+    // Beside the brand mark and the platform, the strip leaves room for the account and the window buttons, and scrolls past that.
+    let most = (app.window_size(window).width - 480.0 - platform_width(app) - SEAM).max(120.0);
     let all: f32 = tabs.iter().map(|t| tab_width(app, t, tabs.len()) + GAP).sum::<f32>() - GAP;
     let strip = scrollable(strip)
         .id(STRIP)
@@ -118,7 +119,7 @@ pub fn header<'a>(app: &'a App, id: iced::window::Id, window: &str, shown: &Tab,
     let maximized = app.frames.get(&id).is_some_and(|f| f.maximized);
     bar = bar.push(Space::new().width(6)).push(window_frame::buttons(id, maximized, p));
     let bar = mouse_area(bar).on_press(Message::Frame(id, FrameMsg::Grab));
-    column![container(bar).width(Length::Fill).style(move |t| iced::widget::container::Style { background: Some(p.frame.into()), text_color: Some(p.frame_text), ..chrome(p)(t) }), rule(p)].into()
+    column![container(bar).width(Length::Fill).style(move |t| iced::widget::container::Style { background: Some(p.over(p.frame).into()), text_color: Some(p.frame_text), ..chrome(p)(t) }), rule(p)].into()
 }
 
 /// The venue, equity and today's result, as the header writes them.

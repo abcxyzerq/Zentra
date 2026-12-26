@@ -5,14 +5,17 @@ use iced::Point;
 use zentra_workspace::app::Tab;
 
 use super::i18n::msg;
-use super::{App, RightPanel};
+use super::{App, RightPanel, platform_app};
 
 /// The tools a tab can hold as its whole page, by the id the document keeps.
 pub const TOOLS: [(&str, RightPanel); 4] =
     [("backtest", RightPanel::Backtest), ("journal", RightPanel::Journal), ("script", RightPanel::Script), ("strategies", RightPanel::Strategies)];
 
-/// Where the first tab starts in the header, and the room between two tabs.
+/// The brand mark's room in the header; the platform's button follows it.
 pub const LEFT: f32 = 42.0;
+/// The line between that button and the tabs, with the room around it.
+pub const SEAM: f32 = 17.0;
+/// The room between two tabs.
 pub const GAP: f32 = 4.0;
 /// A press that travels less than this is a click.
 const TRAVEL: f32 = 5.0;
@@ -24,6 +27,17 @@ pub const STRIP: &str = "tab-strip";
 /// Room each tab keeps at its end for its cross, which shows while the pointer is on the tab.
 const CROSS_ROOM: f32 = 28.0;
 pub const NAMING: f32 = 140.0;
+
+/// How wide the button with the platform's name is.
+pub fn platform_width(app: &App) -> f32 {
+    let name = zentra_chart::width_in(platform_app::name(app.platform), 12.0, zentra_chart::weight(zentra_chart::TABULAR, crate::theme::SEMIBOLD));
+    9.0 + 15.0 + 7.0 + name.ceil() + 7.0 + 9.0 + 9.0
+}
+
+/// Where the first tab starts in the header.
+pub fn left(app: &App) -> f32 {
+    LEFT + platform_width(app) + SEAM
+}
 
 /// A tab's words: what it shows, its interval when another tab has the same symbol, and how many
 /// charts it holds.
@@ -207,7 +221,7 @@ impl App {
         drag.moving = true;
         let id = drag.id.clone();
         let Some(window) = self.doc.windows.iter().find(|w| w.tabs.iter().any(|t| t.id == id)) else { return };
-        let mut x = LEFT - self.tab_scroll;
+        let mut x = left(self) - self.tab_scroll;
         let mut to = 0;
         for tab in window.tabs.iter() {
             let width = tab_width(self, tab, window.tabs.len());

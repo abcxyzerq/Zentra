@@ -116,8 +116,8 @@ fn rank(ticker: &str, description: &str, query: &str) -> Option<u8> {
 impl App {
     /// `(ticker, description, kind)` of every symbol there is.
     fn all_symbols(&self) -> Vec<(String, String, String)> {
-        if self.mt5_connected && !self.mt5_symbols.is_empty() {
-            return self.mt5_symbols.iter().map(|s| (s.name.clone(), s.description.clone().unwrap_or_default(), s.kind.clone().unwrap_or_default())).collect();
+        if self.feed_connected && !self.feed_symbols.is_empty() {
+            return self.feed_symbols.iter().map(|s| (s.name.clone(), s.description.clone().unwrap_or_default(), s.kind.clone().unwrap_or_default())).collect();
         }
         if reference::is_custom() {
             let text = |s: &serde_json::Value, key: &str| s[key].as_str().unwrap_or_default().to_string();

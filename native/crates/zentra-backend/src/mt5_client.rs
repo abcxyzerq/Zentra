@@ -23,7 +23,7 @@ const TRADE_TIMEOUT_MSG: &str =
     "order result unknown after timeout — check MetaTrader 5 terminal before retrying";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Mt5Bar {
+pub struct FeedBar {
     pub time_ms: i64,
     pub open: f64,
     pub high: f64,
@@ -32,7 +32,7 @@ pub struct Mt5Bar {
     pub volume: f64,
 }
 
-impl Mt5Bar {
+impl FeedBar {
     fn from_wire(v: &Value) -> Option<Self> {
         if let Some(arr) = v.as_array() {
             let t = arr.first()?.as_i64()?;
@@ -70,7 +70,7 @@ fn normalize_time_ms(t: i64) -> i64 {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Mt5SymbolInfo {
+pub struct FeedSymbol {
     pub name: String,
     pub description: Option<String>,
     /// What it is, as the bridge names it: `forex`, `index`, `crypto` and so on.
@@ -84,7 +84,7 @@ pub struct Mt5SymbolInfo {
     pub volume_step: Option<f64>,
 }
 
-impl Mt5SymbolInfo {
+impl FeedSymbol {
     fn from_wire(v: &Value) -> Option<Self> {
         let obj = v.as_object()?;
         let name = obj
@@ -151,7 +151,9 @@ impl Mt5Status {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Mt5LiveEvent {
     Status(Mt5Status),
-    Bar { symbol: String, tf: String, bar: Mt5Bar },
+    Bar { symbol: String, tf: String, bar: FeedBar },
+    /// Positions or orders changed in the terminal.
+    TradeChanged,
     Disconnected,
 }
 
@@ -220,9 +222,12 @@ impl Mt5Client {
                             v.get("symbol").and_then(Value::as_str).unwrap_or_default().to_owned();
                         let tf = v.get("tf").and_then(Value::as_str).unwrap_or_default().to_owned();
                         let bar_val = v.get("bar").unwrap_or(&v);
-                        if let Some(bar) = Mt5Bar::from_wire(bar_val) {
+                        if let Some(bar) = FeedBar::from_wire(bar_val) {
                             let _ = ev_tx.send(Mt5LiveEvent::Bar { symbol, tf, bar });
                         }
+                    }
+                    Some("trade") => {
+                        let _ = ev_tx.send(Mt5LiveEvent::TradeChanged);
                     }
                     Some(_) => {}
                     None => {
@@ -288,7 +293,7 @@ impl Mt5Client {
         Ok(reply)
     }
 
-    pub async fn list_symbols(&self, query: Option<&str>) -> Result<Vec<Mt5SymbolInfo>, String> {
+    pub async fn list_symbols(&self, query: Option<&str>) -> Result<Vec<FeedSymbol>, String> {
         let mut req = json!({ "op": "symbols" });
         if let Some(q) = query {
             req["query"] = json!(q);
@@ -300,13 +305,13 @@ impl Mt5Client {
             .and_then(Value::as_array)
             .cloned()
             .unwrap_or_default();
-        Ok(list.iter().filter_map(Mt5SymbolInfo::from_wire).collect())
+        Ok(list.iter().filter_map(FeedSymbol::from_wire).collect())
     }
 
-    pub async fn symbol_info(&self, symbol: &str) -> Result<Mt5SymbolInfo, String> {
+    pub async fn symbol_info(&self, symbol: &str) -> Result<FeedSymbol, String> {
         let reply = self.request(json!({ "op": "info", "symbol": symbol })).await?;
         let data = reply.get("data").unwrap_or(&reply);
-        Mt5SymbolInfo::from_wire(data)
+        FeedSymbol::from_wire(data)
             .ok_or_else(|| format!("invalid symbol info response for {symbol}"))
     }
 
@@ -317,7 +322,7 @@ impl Mt5Client {
         count: usize,
         from_sec: Option<i64>,
         to_sec: Option<i64>,
-    ) -> Result<Vec<Mt5Bar>, String> {
+    ) -> Result<Vec<FeedBar>, String> {
         let mut req = json!({
             "op": "bars",
             "symbol": symbol,
@@ -330,14 +335,16 @@ impl Mt5Client {
         if let Some(to) = to_sec {
             req["to"] = json!(normalize_time_ms(to));
         }
-        let reply = self.request(req).await?;
+        // A market not opened before is first downloaded by the terminal: over a minute for its months.
+        let patient = Self { timeout: self.timeout * 4, ..self.clone() };
+        let reply = patient.request(req).await?;
         let list = reply
             .get("bars")
             .or_else(|| reply.get("data"))
             .and_then(Value::as_array)
             .cloned()
             .unwrap_or_default();
-        Ok(list.iter().filter_map(Mt5Bar::from_wire).collect())
+        Ok(list.iter().filter_map(FeedBar::from_wire).collect())
     }
 
     pub async fn snapshot(&self) -> Result<Value, String> {
@@ -503,7 +510,7 @@ mod tests {
                             "tf": req["tf"],
                             "bar": { "t": 1_700_000_120, "o": 1.17, "h": 1.19, "l": 1.16, "c": 1.18, "v": 12.0 }
                         });
-                        let _ = write.write_all(format!("{bar}\n").as_bytes()).await;
+                        let _ = write.write_all(format!("{bar}\n{{\"ev\":\"trade\"}}\n").as_bytes()).await;
                         continue;
                     }
                     _ => continue,
@@ -553,6 +560,8 @@ mod tests {
             }
             other => panic!("expected live bar, got {other:?}"),
         }
+        let changed = tokio::time::timeout(Duration::from_secs(2), events.recv()).await.unwrap().unwrap();
+        assert_eq!(changed, Mt5LiveEvent::TradeChanged);
 
         assert!(client.get_deals(None, None, 0, 100).await.is_ok());
     }

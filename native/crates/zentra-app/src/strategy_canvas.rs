@@ -623,7 +623,7 @@ impl canvas::Program<Message> for Stage<'_> {
     fn draw(&self, _: &Pointer, renderer: &Renderer, _: &Theme, bounds: Rectangle, _: mouse::Cursor) -> Vec<canvas::Geometry> {
         let (app, p) = (self.app, self.p);
         let mut f = Frame::new(renderer, bounds.size());
-        f.fill_rectangle(Point::ORIGIN, bounds.size(), p.bg);
+        f.fill_rectangle(Point::ORIGIN, bounds.size(), p.over(p.bg));
         let v = app.strategies.canvas.view;
         let z = v.zoom as f32;
         let step = 22.0 * z;

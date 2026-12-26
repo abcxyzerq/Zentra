@@ -13,6 +13,8 @@ mod overlays;
 #[path = "../src/ui.rs"]
 mod ui;
 use state::i18n;
+#[path = "../src/feed.rs"]
+mod feed;
 #[path = "../src/mt5_sub.rs"]
 mod mt5_sub;
 #[path = "../src/state.rs"]
@@ -21,7 +23,7 @@ mod state;
 mod theme;
 
 use iced::{Event, event, keyboard, window};
-use mt5_sub::{Mt5Command, Mt5Event};
+use feed::{FeedCommand, FeedEvent};
 use serde_json::{Value, json};
 use state::dialogs::{Dialog, DialogMsg};
 use state::drawing_app::key_event;
@@ -90,6 +92,39 @@ fn press(chord: &str, status: event::Status) -> Option<Message> {
         repeat: false,
     });
     key_event(event, status, window::Id::unique())
+}
+
+#[test]
+fn the_shortcut_changes_the_shade_and_keeps_the_style() {
+    let mut app = open();
+    for (from, to) in [("quiet-dark", "quiet-light"), ("halo-dark", "halo-light"), ("dark", "light"), ("pastel-dark", "pastel")] {
+        set(&mut app, "theme", json!(from));
+        send(&mut app, Message::ToggleTheme);
+        assert_eq!((app.theme_id(), app.is_dark), (to, false));
+        send(&mut app, Message::ToggleTheme);
+        assert_eq!((app.theme_id(), app.is_dark), (from, true));
+    }
+}
+
+#[test]
+fn a_change_of_look_keeps_the_users_colours() {
+    let mut app = open();
+    set(&mut app, "candles.up", json!("#112233"));
+    set(&mut app, "background", json!("#223344"));
+    for id in zentra_chart::LOOKS {
+        set(&mut app, "theme", json!(id));
+        let p = app.view_state.palette;
+        assert_eq!((p.bull, p.ground), (iced::Color::from_rgb8(0x11, 0x22, 0x33), iced::Color::from_rgb8(0x22, 0x33, 0x44)), "{id}");
+    }
+}
+
+/// The workspace crate does not know the chart's looks, so it lists them again.
+#[test]
+fn a_saved_theme_may_be_any_look() {
+    let theme = zentra_workspace::settings::app_schema().into_iter().find(|i| i.key == "theme").expect("a theme");
+    for id in zentra_chart::LOOKS {
+        assert_eq!(theme.accept(&json!(id)), Some(json!(id)));
+    }
 }
 
 #[test]
@@ -185,10 +220,10 @@ fn advanced_rows_reach_the_chart_and_the_terminal() {
 
     assert_eq!(app.bars_to_fetch(), 500);
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
-    send(&mut app, Message::Mt5(Mt5Event::Connected(tx)));
-    send(&mut app, Message::Mt5(Mt5Event::Status(Mt5Status { terminal_connected: true, hello: None, ops: Vec::new() })));
+    send(&mut app, Message::Feed(FeedEvent::Connected(tx)));
+    send(&mut app, Message::Feed(FeedEvent::Status(Mt5Status { terminal_connected: true, hello: None, ops: Vec::new() })));
     let mut limits = || std::iter::from_fn(|| rx.try_recv().ok()).filter_map(|c| match c {
-        Mt5Command::LoadBars { limit, .. } => Some(limit),
+        FeedCommand::LoadBars { limit, .. } => Some(limit),
         _ => None,
     }).collect::<Vec<_>>();
     assert_eq!(limits(), [500]);

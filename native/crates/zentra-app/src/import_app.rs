@@ -2,6 +2,8 @@
 
 use std::path::Path;
 
+use zentra_workspace::platform::Platform;
+
 use super::dialogs::Dialog;
 use super::i18n::msg;
 use super::old_data::{self, Report};
@@ -50,9 +52,10 @@ pub fn prepare(native: &Path, old: Option<&Path>) -> Option<ImportDialog> {
 }
 
 impl App {
-    /// Whether this run has both a data folder and the old Zentra to import from.
+    /// Whether this run has both a data folder and the old Zentra to import from. That one only
+    /// knew MetaTrader 5.
     pub fn can_import(&self) -> bool {
-        self.data_dir.is_some() && self.old_dir.as_deref().is_some_and(old_data::has_data)
+        self.platform == Platform::Forex && self.data_dir.is_some() && self.old_dir.as_deref().is_some_and(old_data::has_data)
     }
 
     pub(super) fn update_import(&mut self, m: ImportMsg) {
